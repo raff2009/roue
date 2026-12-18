@@ -27,7 +27,7 @@ Catalog.Categories = {
 }
 
 -- L'identifiant d'une arme doit correspondre :
---   * au socle WeaponSlot_<id> du lobby (créé par tools/build_place.py) ;
+--   * au socle WeaponSlot_<id> de la boutique (créé par tools/map_boutique.py) ;
 --   * au modèle importé dans ReplicatedStorage/WeaponModels/<id>.
 Catalog.WeaponOrder = {
 	"knife_arcane",

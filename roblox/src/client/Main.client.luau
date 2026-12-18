@@ -50,8 +50,8 @@ gui:WaitForChild("Hud"):WaitForChild("BoutonBoutique").Activated:Connect(functio
 end)
 
 -- Chaque socle porte un ProximityPrompt : le nom du socle indique l'arme ou le coffre.
-local lobby = Workspace:WaitForChild("Lobby")
-for _, prompt in ipairs(lobby:GetDescendants()) do
+local mapModel = Workspace:WaitForChild("Map")
+for _, prompt in ipairs(mapModel:GetDescendants()) do
 	if prompt:IsA("ProximityPrompt") then
 		local slotName = prompt.Parent.Name
 		local weaponId = string.match(slotName, "^WeaponSlot_(.+)$")

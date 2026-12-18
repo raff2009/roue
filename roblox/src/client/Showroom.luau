@@ -39,10 +39,10 @@ local function spin(dt)
 end
 
 function Showroom.init()
-	local lobby = Workspace:WaitForChild("Lobby")
+	local mapModel = Workspace:WaitForChild("Map")
 	local models = ReplicatedStorage:WaitForChild("WeaponModels")
 
-	for _, slot in ipairs(lobby:GetDescendants()) do
+	for _, slot in ipairs(mapModel:GetDescendants()) do
 		if slot:IsA("BasePart") and string.sub(slot.Name, 1, #SLOT_PREFIX) == SLOT_PREFIX then
 			local id = string.sub(slot.Name, #SLOT_PREFIX + 1)
 			local definition = Catalog.Weapons[id]

@@ -17,8 +17,9 @@ use std::io::{BufReader, BufWriter};
 use std::process::ExitCode;
 
 use rbx_dom_weak::types::{
-    CFrame, Color3, Color3uint8, ContentId, Enum, Matrix3, NumberRange, Ref, UDim, UDim2, Variant,
-    Vector2, Vector3,
+    CFrame, Color3, Color3uint8, ColorSequence, ColorSequenceKeypoint, ContentId, Enum, Matrix3,
+    NumberRange, NumberSequence, NumberSequenceKeypoint, Ref, UDim, UDim2, Variant, Vector2,
+    Vector3,
 };
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 use rbx_reflection::{DataType, ReflectionDatabase};
@@ -129,11 +130,27 @@ fn numbers(value: &Value, expected: usize) -> Result<Vec<f64>, String> {
     items.iter().map(number).collect()
 }
 
+/// Reads a flat array of keypoints (`stride` numbers each). A sequence needs at
+/// least two keypoints, as Roblox requires.
+fn keypoint_numbers(value: &Value, stride: usize, what: &str) -> Result<Vec<f64>, String> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| format!("{what}: array of numbers expected"))?;
+    if items.len() % stride != 0 || items.len() < 2 * stride {
+        return Err(format!(
+            "{what}: needs at least 2 keypoints of {stride} numbers each"
+        ));
+    }
+    items.iter().map(number).collect()
+}
+
 /// Converts a `[type, args...]` JSON pair into a typed Roblox value.
 ///
 /// Supported: bool, string, protectedstring (scripts), float, int, vec2, vec3,
 /// color3 (0-1 floats), color3uint8 (0-255), cframe (position + right, up,
-/// back axes), udim2 (xs, xo, ys, yo), numberrange, content, enum (name, item).
+/// back axes), udim2 (xs, xo, ys, yo), numberrange, numbersequence
+/// ([time, value, envelope] per keypoint), colorsequence ([time, r, g, b] per
+/// keypoint), content, enum (name, item).
 fn parse_value(db: &Db, class: &str, key: &str, spec: &Value) -> Result<Variant, String> {
     let items = spec.as_array().ok_or("expected [type, value]")?;
     let kind = items
@@ -219,6 +236,25 @@ fn parse_value(db: &Db, class: &str, key: &str, spec: &Value) -> Result<Variant,
         "numberrange" => {
             let n = numbers(arg(1)?, 2)?;
             Ok(Variant::NumberRange(NumberRange::new(n[0] as f32, n[1] as f32)))
+        }
+        "numbersequence" => {
+            let n = keypoint_numbers(arg(1)?, 3, "numbersequence")?;
+            let keypoints = n
+                .chunks(3)
+                .map(|k| NumberSequenceKeypoint::new(k[0] as f32, k[1] as f32, k[2] as f32))
+                .collect();
+            Ok(Variant::NumberSequence(NumberSequence { keypoints }))
+        }
+        "colorsequence" => {
+            let n = keypoint_numbers(arg(1)?, 4, "colorsequence")?;
+            let keypoints = n
+                .chunks(4)
+                .map(|k| {
+                    let color = Color3::new(k[1] as f32, k[2] as f32, k[3] as f32);
+                    ColorSequenceKeypoint::new(k[0] as f32, color)
+                })
+                .collect();
+            Ok(Variant::ColorSequence(ColorSequence { keypoints }))
         }
         "content" => Ok(Variant::ContentId(ContentId::from(
             arg(1)?.as_str().ok_or("content URL expected")?.to_string(),

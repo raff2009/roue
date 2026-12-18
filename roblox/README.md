@@ -1,8 +1,9 @@
 # Armurerie Premium — jeu Roblox
 
 Fichier de lieu prêt à ouvrir dans Roblox Studio : `Armurerie.rbxlx`.
-Il contient le lobby (hôtel de luxe avec la boutique intégrée), les vitrines d'armes, les socles de coffres,
-l'éclairage, l'interface de la boutique et tous les scripts Luau.
+Il contient une carte extérieure en ruines (place circulaire, anneau de piliers, vallée, falaises, cascades,
+dragons en os) avec la boutique au centre, les vitrines d'armes, les autels de coffres, l'éclairage, l'interface
+de la boutique et tous les scripts Luau. C'est au pied de la boutique que les joueurs apparaissent.
 
 > Important : ce projet a été construit et vérifié hors de Studio (voir « Ce qui a été vérifié »).
 > La première ouverture dans Studio doit être suivie d'un test de jeu réel.
@@ -16,7 +17,7 @@ l'éclairage, l'interface de la boutique et tous les scripts Luau.
 4. Lancer **Jouer** (un joueur) puis **Serveur et clients** (plusieurs joueurs) pour les tests d'achat.
 
 Vérifier dans l'Explorateur :
-- `Workspace > Lobby` : hall, colonnes, lustres, escalier, réception, vitrines `WeaponSlot_<id>`, socles `CrateSlot_<id>`.
+- `Workspace > Map` : la place et l'anneau de ruines, la vallée, les falaises, les cascades, les dragons, les tours, et `Boutique` (colonnade, dôme doré, hall avec estrade et orbe, vitrines `WeaponSlot_<id>`, autels `CrateSlot_<id>`, apparitions `Spawn`).
 - `ReplicatedStorage > Shared` (Catalog, Core/Profile, Core/Shop) et `Remotes` (6 RemoteFunction).
 - `ServerScriptService > Server` (Main, DataService, ShopService).
 - `StarterPlayer > StarterPlayerScripts > Client` (Main, ShopUI, Showroom, Inspect, Audio, etc.).
@@ -50,7 +51,7 @@ Sans modèle importé, le socle reste vide et le jeu fonctionne quand même ; St
 
 ## 3. Ce que fait le jeu
 
-- **Boutique intégrée au lobby** : catégories, grille, fiche (rareté, description, skins), achat avec confirmation, équipement, skins.
+- **Boutique au centre de la carte**, là où l'on apparaît : catégories, grille, fiche (rareté, description, skins), achat avec confirmation, équipement, skins.
 - **Vitrines** : chaque arme tourne lentement sur son socle ; le skin choisi se voit ; une arme non possédée apparaît sombre.
 - **E sur un socle** ouvre la fiche de l'arme ; **F** inspecte l'arme sélectionnée (ou l'arme équipée) devant la caméra ; **Échap** ferme.
 - **Coffres** : Standard (600 pièces) et Prestige (1 800 pièces). Un coffre donne un skin selon une table de rareté ; un doublon est remboursé en pièces.
@@ -58,7 +59,7 @@ Sans modèle importé, le socle reste vide et le jeu fonctionne quand même ; St
 - **Sauvegarde** : DataStore `ArmurerieProfile`, clé par UserId, sauvegarde à la sortie, toutes les 90 s et à la fermeture du serveur.
   Un chargement échoué n'écrit jamais rien (le joueur joue sans sauvegarde et est prévenu).
   Une version plus récente écrite par un autre serveur n'est pas écrasée (contrôle de révision).
-- **Éclairage** : technologie Future, atmosphère, bloom, rayons de soleil, correction colorimétrique ; lumières de vitrine et lustres.
+- **Éclairage et effets** : technologie Future, atmosphère, bloom, rayons de soleil, correction colorimétrique ; lumières de vitrine, lustres, braseros et cristaux ; feu, cascades, brume et poussière dorée en particules.
 
 ## 4. Ce qui n'est pas fait (à savoir avant de publier)
 
@@ -73,6 +74,7 @@ Sans modèle importé, le socle reste vide et le jeu fonctionne quand même ; St
   Le pistolet à pompe, prévu dans le cahier des charges, n'a pas de modèle : son emplacement est réservé.
 - **Manette** : la navigation au gamepad n'est pas configurée dans la boutique (clavier et tactile fonctionnent).
 - **Équilibrage** : prix, pourcentages de coffres et pièces de départ (2 500) sont provisoires.
+- **Carte** : elle est construite avec des pièces primitives (blocs, cylindres, sphères) et des particules, pas avec les modèles Blender. Le rendu reste donc en deçà de l'image de référence. Pour aller plus loin, exporter la carte depuis Blender (OBJ ou FBX) et l'importer dans Studio.
 
 ## 5. Ce qui a été vérifié (et ce qui ne l'a pas été)
 
@@ -81,12 +83,14 @@ Vérifié :
 - `stylua --check src tests` : formatage Luau propre.
 - Le constructeur Rust (`tools/rbxbuild`) écrit le `.rbxlx`, le relit sans erreur (`verify`), et le XML est bien formé.
   Les 15 scripts sont écrits en `<ProtectedString name="Source">`, la balise que Studio utilise.
+- Aperçu de dessus de la carte et de la boutique généré depuis la même spécification : une approximation, pas un rendu Roblox.
 
 Non vérifié (aucune exécution dans Studio depuis cet environnement) :
 - L'ouverture du fichier dans Studio, le chargement des scripts et les éventuels avertissements.
 - Le comportement en jeu : achats, rotation des vitrines, inspection, prompts E, interface sur téléphone.
 - La sauvegarde DataStore (nécessite un lieu publié et l'accès API Studio activé).
 - Le rendu réel (réalisme) : l'éclairage et les matériaux sont posés, mais leur effet doit être jugé dans Studio.
+- Les particules utilisent les textures intégrées de Roblox (`sparkles_main`, `smoke_main`, `fire_main`) : à vérifier à l'écran.
 
 ## 6. Architecture
 
@@ -113,7 +117,10 @@ roblox/
       Audio.luau, AudioSlots.luau   audio (emplacements vides)
   tests/run_tests.lua      tests des modules purs (Lua 5.4)
   tools/
-    build_place.py         génère le lobby, l'interface, les remotes et les scripts
+    build_place.py         génère le lieu : carte, interface, éclairage, remotes et scripts
+    map_world.py           carte extérieure : place, ruines, vallée, falaises, cascades, dragons, tours
+    map_boutique.py        boutique : colonnade, dôme, hall, vitrines, autels, apparitions
+    place_kit.py           outils communs (pièces, anneaux, particules, panneaux)
     rbxbuild/              constructeur .rbxlx en Rust (crates rbx_*)
   stylua.toml
 ```
