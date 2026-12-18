@@ -7,12 +7,20 @@ and map_boutique.py (the pavilion, its hall, display cases and altars); shared h
 in place_kit.py. The place file is written by tools/rbxbuild (Rust, rbx_* crates from
 Rojo's ecosystem), so the XML is exactly what Roblox Studio reads and writes.
 
+With --blender-map, the geometry comes from the FBX files exported from Blender
+(tools/export_blender_map.py, see roblox/README.md). The place then keeps only what an FBX
+cannot carry: the spawns, the WeaponSlot_/CrateSlot_ slots with their ProximityPrompts
+(made invisible), and the boutique's lights and particles. It is written to
+roblox/Armurerie_blender.rbxlx and the primitive Armurerie.rbxlx is left as it is.
+
 Usage (from the repository root):
-    python3 roblox/tools/build_place.py
+    python3 roblox/tools/build_place.py                 # primitive map: Armurerie.rbxlx
+    python3 roblox/tools/build_place.py --blender-map   # logic only: Armurerie_blender.rbxlx
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -21,13 +29,16 @@ from pathlib import Path
 
 from map_boutique import boutique_model
 from map_world import world
-from place_kit import DARK, GOLD_TEXT, col, en, f, b, model, node, text, udim2, v2
+from place_kit import DARK, GOLD_TEXT, col, en, f, b, model, node, text, udim2, v2, v3
 
 ROOT = Path(__file__).resolve().parents[1]  # .../roblox
 SRC = ROOT / "src"
 BUILD_DIR = ROOT / "build"
 RBXBUILD = ROOT / "tools" / "rbxbuild" / "target" / "release" / "rbxbuild"
 OUTPUT = ROOT / "Armurerie.rbxlx"
+OUTPUT_BLENDER = ROOT / "Armurerie_blender.rbxlx"
+SLOT_PREFIXES = ("WeaponSlot_", "CrateSlot_")  # the names the Luau client reads
+LIGHT_CLASSES = ("PointLight", "SpotLight", "ParticleEmitter")
 
 
 # ------------------------------------------------------------------- map
@@ -35,6 +46,49 @@ def map_model():
     """The Map model: everything outdoors, with the Boutique model at the centre. The Luau
     client finds the slots and prompts by searching this model's descendants."""
     return model("Map", world() + [boutique_model()])
+
+
+def logic_only(nodes):
+    """What the Blender variant keeps of the boutique: the spawns; the slots, made invisible so
+    that the FBX geometry shows instead; and the lights and particles, each moved onto an
+    invisible carrier with the same CFrame. Everything else comes from the Blender files."""
+    kept = []
+    for item in nodes:
+        cls, name = item["class"], item.get("name", "")
+        if cls == "Model":
+            children = logic_only(item.get("children", []))
+            if children:
+                kept.append(node("Model", name, None, children))
+        elif cls == "SpawnLocation":
+            kept.append(item)
+        elif cls == "Part" and name.startswith(SLOT_PREFIXES):
+            props = dict(item["props"], Transparency=f(1.0), CanCollide=b(False),
+                         CanQuery=b(False))
+            kept.append(node("Part", name, props, item.get("children")))
+        elif cls == "Part":
+            lights = [c for c in item.get("children", []) if c["class"] in LIGHT_CLASSES]
+            if lights:
+                kept.append(carrier(name + "_Light", item["props"]["CFrame"], lights))
+    return kept
+
+
+def carrier(name, cframe, children):
+    """An invisible, non-colliding part at a given CFrame, carrying lights or particles."""
+    props = {
+        "Anchored": b(True),
+        "CanCollide": b(False),
+        "CanQuery": b(False),
+        "CastShadow": b(False),
+        "CFrame": cframe,
+        "Size": v3(1.0, 1.0, 1.0),
+        "Transparency": f(1.0),
+    }
+    return node("Part", name, props, children)
+
+
+def map_model_blender():
+    """The Map model of the Blender variant: the boutique's logic only (see logic_only)."""
+    return model("Map", logic_only([boutique_model()]))
 
 
 # ------------------------------------------------------ scripts & lighting
@@ -145,9 +199,9 @@ def gui_root():
     ])
 
 
-def services():
+def services(blender=False):
     return [
-        node("Workspace", None, None, [map_model()]),
+        node("Workspace", None, None, [map_model_blender() if blender else map_model()]),
         gui_root(),
         lighting_service(),
         node("ReplicatedStorage", None, None, [
@@ -180,18 +234,28 @@ def canonical_xml(path: Path) -> tuple[int, int]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Build the Armurerie Premium place file.")
+    parser.add_argument("--blender-map", action="store_true",
+                        help="logic only: the map geometry comes from the FBX files exported "
+                             "from Blender; writes Armurerie_blender.rbxlx")
+    args = parser.parse_args()
     if not RBXBUILD.exists():
         print(f"missing {RBXBUILD}: run `cargo build --release` in roblox/tools/rbxbuild",
               file=sys.stderr)
         return 1
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
-    spec_path = BUILD_DIR / "place.json"
-    spec_path.write_text(json.dumps({"services": services()}, ensure_ascii=False, indent=1),
-                         encoding="utf-8")
-    subprocess.run([str(RBXBUILD), "build", str(spec_path), str(OUTPUT)], check=True)
-    sources, contents = canonical_xml(OUTPUT)
+    output = OUTPUT_BLENDER if args.blender_map else OUTPUT
+    spec_path = BUILD_DIR / ("place_blender.json" if args.blender_map else "place.json")
+    spec_path.write_text(
+        json.dumps({"services": services(args.blender_map)}, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    subprocess.run([str(RBXBUILD), "build", str(spec_path), str(output)], check=True)
+    sources, contents = canonical_xml(output)
     print(f"script sources as <ProtectedString>: {sources}; content URLs as <url>: {contents}")
-    subprocess.run([str(RBXBUILD), "verify", str(OUTPUT)], check=True)
+    subprocess.run([str(RBXBUILD), "verify", str(output)], check=True)
+    if args.blender_map:
+        print(f"{output.name} : logique seule. Ouvre-le dans Studio, puis Fichier > Importer 3D "
+              "pour chaque .fbx exporté, et range les modèles importés dans Map.")
     return 0
 
 
