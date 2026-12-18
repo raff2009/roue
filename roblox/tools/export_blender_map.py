@@ -16,6 +16,8 @@ Rules applied:
   1.0 keeps Blender units, so 1 unit = 1 stud when Studio imports the file unchanged.
 - Objects hidden in the viewport or for rendering are skipped, and so are collections hidden
   or excluded in the view layer. Each object is written once per file, under its own name.
+- The collections named in NOT_EXPORTED (the sky and clouds "Ciel", the lights "Lumieres") are
+  never written: they are for the renders only.
 """
 
 import argparse
@@ -32,6 +34,7 @@ TEMP_NAME = "__roblox_export"
 GLOBAL_SCALE = 1.0      # multiplies every coordinate written to the FBX files
 STUD_LIMIT = 2048.0     # Roblox limits a part to 2048 studs along each axis
 TRIANGLE_LIMIT = 10000  # per mesh object: above this, Studio cannot import the object as one part
+NOT_EXPORTED = ("Ciel", "Lumieres")  # top-level collections of sky, clouds and lights: never written
 
 
 def parse_args():
@@ -93,7 +96,7 @@ def export_groups(scene, view_layer):
     """(name, mesh objects) for every group to export, in scene order."""
     groups = []
     for top in scene.collection.children:
-        if is_skipped(top, view_layer):
+        if top.name in NOT_EXPORTED or is_skipped(top, view_layer):
             continue
         if top.children:
             for sub in top.children:
