@@ -1,9 +1,10 @@
 // La forêt autour du marché et de Corbeval : sol vallonné (plat sous la ville et l'auberge), quatre espèces d'arbres
-// en instances (feuillage en deux niveaux de détail selon la distance), sous-bois en cellules qui ne s'affichent que
-// près du joueur, rochers couverts de mousse, menhir runique, cercle de pierres, ruisseau et petite cascade, chariot
+// en instances (feuillage en deux niveaux de détail selon la distance), sous-bois en blocs de 32 m dont chaque brin
+// s'efface au-delà de sa portée, rochers couverts de mousse, menhir runique, cercle de pierres, ruisseau et petite cascade, chariot
 // abandonné, faune discrète (oiseaux, corbeaux et lapins qui fuient, cerf au loin), rayons de lumière, brume, lucioles
-// et pluie. Tout est instancié : quelques centaines d'appels de dessin au plus, sans collision inutile.
+// et pluie. Tout est instancié ou fusionné : quelques dizaines d'appels de dessin pour toute la forêt, sans collision inutile.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, xf } from '../engine/geom.js';
 import { N, rng, ss, clamp } from '../engine/noise.js';
 import { proceduralTexture, glowTexture, alphaSprite } from '../engine/textures.js';
@@ -123,7 +124,7 @@ export function buildForest(scene, ctx) {
   root.name = 'forest';
   scene.add(root);
   const obstacles = [];
-  const layers = [];       // sous-bois en cellules : { grp, cx, cz, radius }
+  const layers = [];       // blocs de sous-bois : { obj, x0, x1, z0, z1, reach }
   const canopies = [];     // feuillage en deux niveaux de détail : { grp, near, far, cx, cz }
   const dyn = [];          // fonctions animées (oiseaux, bêtes, rayons)
 
@@ -310,16 +311,42 @@ export function buildForest(scene, ctx) {
       fn(x, z);
     }
   };
-  // Cellules de 14 m : chaque cellule est un InstancedMesh, affiché seulement près du joueur
-  const layer = (items, geo, mat, radius, cell = 14) => {
+  // Sous-bois : un InstancedMesh par bloc de 32 m et par type ; un bloc n'est dessiné que s'il a un brin à portée et dans le champ.
+  // La portée de chaque type (rayon + 10 m) est appliquée brin par brin dans le shader : au-delà, le brin est réduit à zéro.
+  const BLOCK = 32;
+  const playerXZ = { value: new THREE.Vector2() };
+  const _pv = new THREE.Matrix4(), _frustum = new THREE.Frustum();
+  const grassU = { value: 0 };
+  const WIND_GLSL = `
+      float gust = sin(uTime * 1.7 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27) + 0.5 * sin(uTime * 3.1 + instanceMatrix[3].z * 0.5);
+      float bend = position.y * 0.16 * gust;
+      transformed.x += bend;
+      transformed.z += bend * 0.4;`;
+  const FADE_GLSL = `
+      float fadeD = distance(instanceMatrix[3].xz, uPlayer);
+      transformed *= 1.0 - smoothstep(uReach - 1.0, uReach, fadeD);`;
+  const subMat = (base, radius, wind) => {
+    const m = base.clone();
+    m.customProgramCacheKey = () => (wind ? 'forest-sub-wind' : 'forest-sub');
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uPlayer = playerXZ;
+      sh.uniforms.uReach = { value: radius + 10 };
+      if (wind) sh.uniforms.uTime = grassU;
+      sh.vertexShader = `uniform vec2 uPlayer;\nuniform float uReach;\n${wind ? 'uniform float uTime;\n' : ''}`
+        + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${wind ? WIND_GLSL : ''}${FADE_GLSL}`);
+    };
+    return m;
+  };
+  const layer = (items, geo, mat, radius, wind = false) => {
     const cells = new Map();
     for (const it of items) {
-      const kx = Math.floor((it.x + 80) / cell), kz = Math.floor((it.z + 80) / cell), k = kx * 1000 + kz;
-      if (!cells.has(k)) cells.set(k, { cx: kx * cell - 80 + cell / 2, cz: kz * cell - 80 + cell / 2, list: [] });
+      const kx = Math.floor((it.x + 80) / BLOCK), kz = Math.floor((it.z + 80) / BLOCK), k = kx * 1000 + kz;
+      if (!cells.has(k)) cells.set(k, { cx: kx * BLOCK - 80 + BLOCK / 2, cz: kz * BLOCK - 80 + BLOCK / 2, list: [] });
       cells.get(k).list.push(it);
     }
+    const m = subMat(mat, radius, wind);
     for (const c of cells.values()) {
-      const im = new THREE.InstancedMesh(geo, mat, c.list.length);
+      const im = new THREE.InstancedMesh(geo, m, c.list.length);
       c.list.forEach((it, i) => {
         const y = it.y ?? groundHeight(it.x, it.z);
         im.setMatrixAt(i, xf(it.x, y + (it.dy ?? 0), it.z, it.rx ?? 0, it.ry ?? 0, it.rz ?? 0, it.sx ?? 1, it.sy ?? 1, it.sz ?? 1));
@@ -328,24 +355,23 @@ export function buildForest(scene, ctx) {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      const grp = new THREE.Group();
-      grp.add(im);
-      root.add(grp);
-      layers.push({ grp, cx: c.cx, cz: c.cz, radius, lod: null });
+      // Boîte serrée autour des brins du bloc : un bloc clairsemé n'est affiché que si un de ses brins est à portée,
+      // et seulement s'il est dans le champ de la caméra (test fait ici, plus large avec la sphère englobante de three)
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const it of c.list) {
+        const y = (it.y ?? groundHeight(it.x, it.z)) + (it.dy ?? 0);
+        x0 = Math.min(x0, it.x); x1 = Math.max(x1, it.x); z0 = Math.min(z0, it.z); z1 = Math.max(z1, it.z);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      const box = new THREE.Box3(new THREE.Vector3(x0 - 2.5, y0 - 0.5, z0 - 2.5), new THREE.Vector3(x1 + 2.5, y1 + 2.5, z1 + 2.5));
+      im.frustumCulled = false;
+      root.add(im);
+      layers.push({ obj: im, x0, x1, z0, z1, reach: radius + 10, box });
     }
   };
 
-  // Herbe : lames à motif alpha, qui ondulent au vent (décalage dans le vertex shader)
-  const grassU = { value: 0 };
+  // Herbe : lames à motif alpha, qui ondulent au vent (le décalage est dans subMat, côté shader)
   const grassMat = new THREE.MeshStandardMaterial({ map: alphaSprite('grass', 3), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1 });
-  grassMat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = grassU;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float gust = sin(uTime * 1.7 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27) + 0.5 * sin(uTime * 3.1 + instanceMatrix[3].z * 0.5);
-      float bend = position.y * 0.16 * gust;
-      transformed.x += bend;
-      transformed.z += bend * 0.4;`);
-  };
   const grassC = ['#4d6a2c', '#5d7a34', '#3f5a26', '#6b7f3a', '#56703a'];
   const grass = [], ferns = [], bushes = [], moss = [], rocks = [], pebbles = [], mush = [], glowMush = [], flowers = [], leaves = [], branches = [], bones = [], burrows = [];
   sample(26000, (x, z) => grass.push({ x, z, ry: r() * TAU, sx: 0.8 + r() * 0.6, sy: 0.7 + r() * 0.9, c: pick(grassC) }));
@@ -381,11 +407,11 @@ export function buildForest(scene, ctx) {
   const glowCapMat = new THREE.MeshStandardMaterial({ color: '#7ff0ff', emissive: '#48e6ff', emissiveIntensity: 1.2, roughness: 0.6 });
   const rockMat = getMat('mossStone');
 
-  layer(grass, new THREE.PlaneGeometry(0.5, 0.6).translate(0, 0.3, 0), grassMat, 22);
-  layer(ferns, new THREE.PlaneGeometry(1.1, 0.9).translate(0, 0.45, 0), grassMat, 26);
-  layer(bushes, new THREE.IcosahedronGeometry(1, 0), getMat('leafDark'), 40, 18);
-  layer(moss, new THREE.CircleGeometry(0.6, 8).rotateX(-Math.PI / 2), mossMat, 40, 18);
-  layer(rocks, new THREE.IcosahedronGeometry(1, 1), rockMat, 60, 20);
+  layer(grass, new THREE.PlaneGeometry(0.5, 0.6).translate(0, 0.3, 0), grassMat, 22, true);
+  layer(ferns, new THREE.PlaneGeometry(1.1, 0.9).translate(0, 0.45, 0), grassMat, 26, true);
+  layer(bushes, new THREE.IcosahedronGeometry(1, 0), getMat('leafDark'), 40);
+  layer(moss, new THREE.CircleGeometry(0.6, 8).rotateX(-Math.PI / 2), mossMat, 40);
+  layer(rocks, new THREE.IcosahedronGeometry(1, 1), rockMat, 60);
   layer(pebbles, new THREE.IcosahedronGeometry(0.22, 0), getMat('rockDark'), 26);
   layer(mush, new THREE.CylinderGeometry(0.07, 0.1, 0.4, 6).translate(0, 0.2, 0), getMat('mushroom'), 28);
   layer(mush, new THREE.SphereGeometry(0.22, 8, 5, 0, TAU, 0, Math.PI / 2).translate(0, 0.42, 0), capMat, 28);
@@ -488,14 +514,15 @@ export function buildForest(scene, ctx) {
   waterfall.material.side = THREE.DoubleSide;
   root.add(waterfall);
 
-  // Toiles d'araignée entre les arbres, nids et terriers déjà posés
+  // Toiles d'araignée entre les arbres, nids et terriers déjà posés : une seule géométrie, un seul appel de dessin
   const wm = new THREE.MeshBasicMaterial({ map: webTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.8 });
+  const webGeos = [];
   for (const t of trees.filter((q) => q.kind === 'oak').slice(0, 8)) {
-    const web = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), wm);
-    web.position.set(t.x + Math.cos(t.ry) * 2.2, groundHeight(t.x, t.z) + 2.0 + t.t, t.z + Math.sin(t.ry) * 2.2);
-    web.rotation.y = t.ry + 0.5;
-    root.add(web);
+    const pos = new THREE.Vector3(t.x + Math.cos(t.ry) * 2.2, groundHeight(t.x, t.z) + 2.0 + t.t, t.z + Math.sin(t.ry) * 2.2);
+    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.ry + 0.5, 0));
+    webGeos.push(new THREE.PlaneGeometry(1.6, 1.6).applyMatrix4(new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(1, 1, 1))));
   }
+  if (webGeos.length) root.add(new THREE.Mesh(mergeGeometries(webGeos), wm));
 
   // ---- Faune : oiseaux, corbeaux et lapins qui fuient, cerf au loin, mites autour de la porte ----
   const birdG = new THREE.BufferGeometry();
@@ -545,41 +572,63 @@ export function buildForest(scene, ctx) {
 
   // ---- Lumière : rayons à travers la canopée, taches de soleil au sol -----------------------
   const rayM = new THREE.MeshBasicMaterial({ map: rayTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0.3 });
-  const rays = [];
+  const rayGeos = [];
   for (let i = 0, k = 0; k < 12 && i < 400; i++) {
     const x = (r() * 2 - 1) * 55, z = -70 + r() * 150;
     if (reserved(x, z)) continue;
     k++;
-    const ray = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 22), rayM);
-    ray.position.set(x, 11, z);
-    ray.rotation.set(0.12, r() * TAU, 0.22);
-    root.add(ray);
-    rays.push(ray);
+    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, r() * TAU, 0.22));
+    rayGeos.push(new THREE.PlaneGeometry(1.8, 22).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, 11, z), quat, new THREE.Vector3(1, 1, 1))));
   }
-  const patchMat = (o) => new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#ffe9b0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o });
-  const patches = [];
+  if (rayGeos.length) root.add(new THREE.Mesh(mergeGeometries(rayGeos), rayM));
+  // Taches de soleil : une seule géométrie ; chaque sommet porte la couleur et l'alpha de sa tache, qui respire
+  const patchCol = new THREE.Color('#ffe9b0');
+  const patchGeos = [], patches = [];
+  let patchVerts = 0;
   for (let i = 0, k = 0; k < 24 && i < 400; i++) {
     const x = (r() * 2 - 1) * 60, z = -72 + r() * 150;
     if (reserved(x, z) || distStream(x, z) < 2) continue;
     k++;
-    const m = patchMat(0.2 + r() * 0.2);
-    const pm = new THREE.Mesh(new THREE.CircleGeometry(2.5 + r() * 2, 14).rotateX(-Math.PI / 2), m);
-    pm.position.set(x, groundHeight(x, z) + 0.05, z);
-    root.add(pm);
-    patches.push({ m, base: m.opacity, ph: r() * TAU });
+    const base = 0.2 + r() * 0.2;
+    const g = new THREE.CircleGeometry(2.5 + r() * 2, 14).rotateX(-Math.PI / 2).translate(x, groundHeight(x, z) + 0.05, z);
+    const n = g.attributes.position.count;
+    const col = new Float32Array(n * 4);
+    for (let v = 0; v < n; v++) col.set([patchCol.r, patchCol.g, patchCol.b, base], v * 4);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    patchGeos.push(g);
+    patches.push({ base, ph: r() * TAU, start: patchVerts, n });
+    patchVerts += n;
+  }
+  const patchGeo = patchGeos.length ? mergeGeometries(patchGeos) : null;
+  if (patchGeo) {
+    root.add(new THREE.Mesh(patchGeo, new THREE.MeshBasicMaterial({
+      map: glowTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    })));
   }
 
-  // Brume basse, lucioles et pluie (comme avant)
+  // Brume basse, lucioles et pluie (comme avant). La brume est un seul maillage de nappes qui font face à la caméra
   const glow = glowTexture();
   const mist = [];
   for (let i = 0; i < 26; i++) {
-    const m = new THREE.SpriteMaterial({ map: glow, color: '#7f9a92', transparent: true, opacity: 0.1, depthWrite: false });
-    const s = new THREE.Sprite(m);
-    s.position.set((r() * 2 - 1) * 50, 1.2 + r() * 1.5, -70 + r() * 110);
-    s.scale.setScalar(16 + r() * 10);
-    scene.add(s);
-    mist.push({ s, base: s.position.x, ph: r() * 6.28 });
+    const x = (r() * 2 - 1) * 50, y = 1.2 + r() * 1.5, z = -70 + r() * 110, s = 16 + r() * 10;
+    mist.push({ x, y, z, s, ph: r() * 6.28 });
   }
+  const mistPos = new Float32Array(mist.length * 12);
+  const mistUv = new Float32Array(mist.length * 8);
+  const mistIdx = [];
+  mist.forEach((_, i) => {
+    mistUv.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8);
+    mistIdx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+  });
+  const mistGeo = new THREE.BufferGeometry();
+  mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+  mistGeo.setAttribute('uv', new THREE.BufferAttribute(mistUv, 2));
+  mistGeo.setIndex(mistIdx);
+  const mistMesh = new THREE.Mesh(mistGeo, new THREE.MeshBasicMaterial({
+    map: glow, color: '#7f9a92', transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  mistMesh.frustumCulled = false;
+  root.add(mistMesh);
   const FL = 150;
   const fPos = new Float32Array(FL * 3), fPh = new Float32Array(FL);
   for (let i = 0; i < FL; i++) {
@@ -624,14 +673,33 @@ export function buildForest(scene, ctx) {
       rPos[i * 6 + 3] = x - 0.12; rPos[i * 6 + 4] = y + 1.9; rPos[i * 6 + 5] = z - 0.04;
     }
     rGeo.attributes.position.needsUpdate = true;
-    for (const m of mist) m.s.position.x = m.base + Math.sin(t * 0.05 + m.ph) * 4;
+    // Brume : chaque nappe est recalée face à la caméra, comme un sprite, et dérive doucement
+    ctx.camera.updateMatrixWorld();
+    const ce = ctx.camera.matrixWorld.elements;
+    const rx = ce[0], ry = ce[1], rz = ce[2], ux = ce[4], uy = ce[5], uz = ce[6];
+    for (let i = 0; i < mist.length; i++) {
+      const m = mist[i], cx = m.x + Math.sin(t * 0.05 + m.ph) * 4, h = m.s / 2;
+      for (let k = 0; k < 4; k++) {
+        const a = (k & 1 ? 1 : -1) * h, b = (k & 2 ? 1 : -1) * h, o = i * 12 + k * 3;
+        mistPos[o] = cx + rx * a + ux * b;
+        mistPos[o + 1] = m.y + ry * a + uy * b;
+        mistPos[o + 2] = m.z + rz * a + uz * b;
+      }
+    }
+    mistGeo.attributes.position.needsUpdate = true;
   });
 
   // Mise à jour à chaque image : visibilité des cellules, niveaux de détail, animaux, lumière
   function update(t, dt, player) {
     const px = player.x, pz = player.z;
     grassU.value = t;
-    for (const L of layers) L.grp.visible = Math.hypot(L.cx - px, L.cz - pz) < L.radius + 10;
+    playerXZ.value.set(px, pz);
+    ctx.camera.updateMatrixWorld();
+    _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse));
+    for (const L of layers) {
+      const dx = Math.max(0, L.x0 - px, px - L.x1), dz = Math.max(0, L.z0 - pz, pz - L.z1);
+      L.obj.visible = dx * dx + dz * dz < L.reach * L.reach && _frustum.intersectsBox(L.box);
+    }
     for (const c of canopies) {
       const d = Math.hypot(c.cx - px, c.cz - pz);
       c.grp.visible = d < 190;
@@ -676,7 +744,14 @@ export function buildForest(scene, ctx) {
     rabbitM.instanceMatrix.needsUpdate = true;
     // Rayons et taches de soleil qui respirent doucement
     rayM.opacity = 0.22 + 0.1 * Math.sin(t * 0.4);
-    for (const p of patches) p.m.opacity = p.base * (0.7 + 0.3 * Math.sin(t * 0.6 + p.ph));
+    if (patchGeo) {
+      const ca = patchGeo.attributes.color.array;
+      for (const p of patches) {
+        const a = p.base * (0.7 + 0.3 * Math.sin(t * 0.6 + p.ph));
+        for (let v = p.start; v < p.start + p.n; v++) ca[v * 4 + 3] = a;
+      }
+      patchGeo.attributes.color.needsUpdate = true;
+    }
     // Mites : elles tournent autour de la lumière de la porte
     for (let i = 0; i < mothN; i++) {
       mothPos[i * 3] += Math.sin(t * 0.8 + mothPh[i]) * dt * 0.6;

@@ -51,6 +51,7 @@ const ctx = {
   scene,
   lights,
   camPos: camera.position,
+  camera,
   animate(fn) { animators.push(fn); },
 };
 
