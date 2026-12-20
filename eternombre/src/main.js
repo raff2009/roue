@@ -13,6 +13,7 @@ import { buildNpcs } from './world/npcs.js';
 import { buildTavern } from './world/tavern.js';
 import { buildTown } from './world/town.js';
 import { crowd } from './world/crowd.js';
+import { initAtlas } from './atlas/overlay.js';
 import { createPlayer } from './world/player.js';
 import { buildChest, setChestOpen, setChestLocked } from './world/chests.js';
 import { portraitURL } from './world/portrait.js';
@@ -164,7 +165,10 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();                                     // le son démarre à la première touche
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  held.add(e.key.toLowerCase());
+  const letter = e.key.toLowerCase();                 // M se lit à la lettre, comme ZQSD (AZERTY)
+  if (atlas.isOpen()) { if (letter === 'm' || e.key === 'Escape') atlas.close(); return; }   // carte ouverte : seules M et Échap comptent
+  if (letter === 'm' && !ui.blocking() && !drunk.busy) { atlas.open(); return; }             // carte du Royaume
+  held.add(letter);
   syncMoveInput();
   if (e.code === 'Space' && !ui.blocking() && !drunk.busy) input.jump = true;
   if (e.code === 'KeyE' && !ui.blocking() && !drunk.busy) interact();
@@ -175,6 +179,11 @@ window.addEventListener('keyup', (e) => {
   syncMoveInput();
 });
 window.addEventListener('blur', () => { held.clear(); syncMoveInput(); });
+
+// Carte du Royaume (touche M) : pendant qu'elle est ouverte, le joueur ne bouge pas
+const atlas = initAtlas({
+  onOpen: () => { held.clear(); syncMoveInput(); input.jump = false; document.exitPointerLock?.(); },
+});
 
 // Clic : sur un PNJ, on lui parle (souris libre seulement) ; ailleurs, la souris se verrouille pour regarder
 canvas.addEventListener('click', (e) => {
@@ -475,7 +484,7 @@ frame();
 // Accès de test (console) : état, personnage, coffres, auberge, ville et ivresse
 window.__eternombre = {
   state, player, npcs, ui, camera, scene, renderer, SPAWN_CAMP, market, actions, chestMeshes, CHESTS, HIDDEN,
-  tavern, town, forest, drunk, audio, fx,
+  tavern, town, forest, drunk, audio, fx, atlas,
   talkTo, nearestTalk: () => nearestTalk(player.p), portrait: (n) => portraitURL(renderer, n),
   focusInfo: () => ({ on: focus.on, k: focus.k, name: focus.npc?.name ?? null }),
 };

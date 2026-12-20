@@ -30,7 +30,7 @@ Références : `references/map.png` (l'Atlas du Royaume) et `references/personna
 
 ### Échelle
 
-- Le monde couvre environ **3 km × 2 km**, soit le ratio 3:2 de `references/map.png` (à valider, voir section 10).
+- Le monde couvre **6 km × 4 km**, soit le ratio 3:2 de `references/map.png`. Décision de la section 0 : « faut qu'elle soit bien bien grande », pour que les 17 régions tiennent sans se toucher. La taille est la constante `WORLD` de `src/atlas/world.js`.
 - Les régions sont à de vraies distances les unes des autres, reliées par des chemins et des ponts. Rien n'est collé.
 - Repère de placement : fractions de la carte, x de 0 (ouest) à 1 (est), y de 0 (nord) à 1 (sud). Les valeurs ci-dessous sont des approximations à partir de l'Atlas.
 
@@ -63,6 +63,7 @@ Références : `references/map.png` (l'Atlas du Royaume) et `references/personna
 - Un panneau de bois à chaque croisement, avec le nom des régions.
 - Le nom de la région s'affiche à l'entrée, en police gothique.
 - Mini-carte en haut à droite (prompt 2) et grande carte avec la touche M, dans le style de l'Atlas (légende, boussole, échelle).
+- Grande carte (prompt 1, en place) : `src/atlas/` (géographie `world.js`, dessin `render.js`, touche M dans `overlay.js`, zoom `viewer.js`) et la page `atlas.html` (même dessin, export PNG). Le relief 3D du royaume n'est pas encore branché.
 
 ---
 
@@ -228,7 +229,7 @@ Chaque marchand a une animation de travail, une bulle de parole et sa propre ré
 
 ## 10. Questions ouvertes et incohérences
 
-1. **Échelle** : la carte fait 3:2 et sa barre d'échelle indique 1000 km, alors que le prompt 2 demande environ 3 km × 3 km. Proposition : 3 km × 2 km (ratio de la carte). À valider.
+1. **Échelle** : la carte fait 3:2 et sa barre d'échelle indiquait 1000 km, alors que le prompt 2 demandait environ 3 km × 3 km. Tranché : 6 km × 4 km (décision de la section 0), barre d'échelle en km réels (1 km = 500 px sur la carte).
 2. **Barre d'espace** : le prompt 1 la donne pour sauter, le prompt 5 pour la roulade en combat. Proposition : Espace saute hors combat, et roulade en combat. À valider.
 3. **Ancien prototype** : tout ce que j'ai fait (Grand Marché, château de Valmorne, village, grotte) doit-il être repris dans le Bois des Chuchotements en remplacement du décor actuel, ou seulement le marché ? Dans le second cas, les autres zones sont retirées du Royaume.
 4. **Apparence des PNJ** : l'image de référence (chevalier en plate, gobelin, quatre vues chacun) est arrivée, mais pas les fichiers 3D. Les deux archétypes en reprennent la silhouette et les couleurs : à valider à l'œil en jeu. Si les GLB ou FBX arrivent, ils remplaceront les archétypes.
