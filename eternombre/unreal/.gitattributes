@@ -1,0 +1,3 @@
+# Fichiers binaires : git ne doit jamais toucher aux fins de ligne de ces fichiers
+*.r16 binary
+*.png binary
