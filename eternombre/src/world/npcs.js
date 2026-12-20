@@ -9,6 +9,9 @@ import { MERCHANTS, FILLER_STALLS, RUMOURS, GROUP_DIALOGUE } from '../game/data.
 import { makeCharacter, pose } from './characters.js';
 
 const TUNICS = ['#4a3a2a', '#2e3a48', '#5a2a2a', '#3a4a30', '#5a4a28', '#3a3a46', '#6a4a2a'];
+// Chaque marchand a son geste : Grizzle remue son chaudron, Krok frappe l'enclume, etc.
+const IDLE_OF = { grizzle: 'stir', krok: 'hammer', odda: 'stir', snik: 'scratch', vashka: 'wipe', bolg: 'count' };
+const FILLER_IDLE = ['breathe', 'wipe', 'count', 'scratch', 'look', 'breathe'];
 
 // Bulle de dialogue : parchemin rond avec texte, dessinée sur un canevas
 function bubbleSprite(text) {
@@ -83,6 +86,7 @@ export function buildNpcs(scene) {
     const o = {
       race: m.race, tunic: m.look.tunic, hood: m.look.hood ? (m.look.hoodColor ?? m.look.tunic) : null,
       scarf: m.look.headscarf, apron: m.look.apron, age: m.look.age, armor: false,
+      idle: IDLE_OF[m.id] ?? 'breathe',
     };
     const ch = spawnHuman(group, o, p.x, p.z, slot.ry);
     const sp = bubbleSprite(m.hail);
@@ -96,7 +100,8 @@ export function buildNpcs(scene) {
   for (const f of FILLER_STALLS) {
     const slot = findSlot(f.side, f.k);
     const p = stallToWorld(slot, (r() - 0.5) * 0.8, -0.35);
-    const o = { race: f.race, tunic: TUNICS[Math.floor(r() * TUNICS.length)], apron: r() < 0.4, hood: r() < 0.3 ? '#2a1c33' : null };
+    const o = { race: f.race, tunic: TUNICS[Math.floor(r() * TUNICS.length)], apron: r() < 0.4, hood: r() < 0.3 ? '#2a1c33' : null,
+      idle: FILLER_IDLE[Math.floor(r() * FILLER_IDLE.length)], scarf: r() < 0.25 ? '#8a2a2a' : null };
     const ch = spawnHuman(group, o, p.x, p.z, slot.ry);
     const rumour = RUMOURS[Math.floor(r() * RUMOURS.length)];
     list.push({ kind: 'filler', name: f.race === 'goblin' ? 'Gobelin marchand' : 'Vendeur', title: 'Vendeur',
@@ -107,7 +112,7 @@ export function buildNpcs(scene) {
   const walkers = [];
   for (let i = 0; i < 9; i++) {
     const o = { race: r() < 0.4 ? 'goblin' : 'human', tunic: TUNICS[Math.floor(r() * TUNICS.length)],
-      hood: r() < 0.35 ? '#2a1c33' : null, cape: r() < 0.25 ? '#2a3a5a' : null };
+      hood: r() < 0.35 ? '#2a1c33' : null, cape: r() < 0.25 ? '#2a3a5a' : null, carry: r() < 0.3 };
     const x = (r() - 0.5) * 5.2, z = -40 + r() * 70;
     const ch = spawnHuman(group, o, x, z, 0);
     const w = { kind: 'wander', name: 'Passant', title: 'Passant', shop: null, lines: [RUMOURS[Math.floor(r() * RUMOURS.length)]],
@@ -165,6 +170,8 @@ export function buildNpcs(scene) {
   const tmp = new THREE.Vector3();
   function update(t, dt, player) {
     for (const n of list) {
+      // Hors de portée de la vue : on ne dessine plus le personnage (économie d'appels de dessin)
+      n.ch.root.visible = Math.hypot(n.x - player.x, n.z - player.z) < 48;
       if (n.kind === 'wander') {
         const dxp = n.x - player.x, dzp = n.z - player.z;
         const dp = Math.hypot(dxp, dzp);
@@ -195,10 +202,12 @@ export function buildNpcs(scene) {
         pose(n.ch, t, speed > 0 ? speed / 2.2 : 0, dt);
         continue;
       }
-      // Personnages à l'arrêt : légère respiration, regard vers le joueur si proche
-      pose(n.ch, t, 0, dt);
+      // Personnages à l'arrêt : idle propre, salut du marchand quand on approche, regard vers le joueur
       const dx = player.x - n.x, dz = player.z - n.z;
-      if (Math.hypot(dx, dz) < 6 && n.kind !== 'seated') {
+      const dist0 = Math.hypot(dx, dz);
+      if (n.kind === 'merchant') n.ch.wave = dist0 < 4.2;
+      pose(n.ch, t, 0, dt);
+      if (dist0 < 6 && n.kind !== 'seated') {
         const ang = Math.atan2(dx, dz) - n.ch.root.rotation.y;
         n.ch.head.rotation.y = THREE.MathUtils.clamp(Math.atan2(Math.sin(ang), Math.cos(ang)), -0.8, 0.8);
       }

@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { LightSystem } from './engine/lights.js';
 import { buildForest } from './world/forest.js';
 import { buildMarket } from './world/market.js';
+import { buildAmbient } from './world/ambient.js';
 import { buildNpcs } from './world/npcs.js';
 import { createPlayer } from './world/player.js';
 import { createEffects } from './game/effects.js';
@@ -53,6 +54,7 @@ composer.addPass(new OutputPass());
 // Monde
 const forest = buildForest(scene, ctx);
 const market = buildMarket(scene, ctx);
+buildAmbient(scene, ctx);
 const npcs = buildNpcs(scene);
 const colliders = {
   circles: [...forest.obstacles, ...market.circles, ...npcs.obstacles],

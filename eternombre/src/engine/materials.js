@@ -88,6 +88,8 @@ const SPEC = {
   leaf: { color: '#22361f', rough: 0.9 },
   leafDark: { color: '#13200f', rough: 0.95 },
   plank: { tex: 'wood', tile: 1.2, color: '#8a6446', rough: 0.85 },
+  hay: { color: '#b8964e', rough: 1 },
+  ember: { color: '#2a0a06', emissive: '#ff5a1a', ei: 2.2, rough: 0.6 },
 };
 
 const cache = {};

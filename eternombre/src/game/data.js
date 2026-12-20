@@ -50,7 +50,7 @@ export const MERCHANTS = [
     id: 'krok', name: 'Krok', title: 'Forgeron gobelin', race: 'goblin', side: 'E', k: 2, stall: 'weapon',
     hail: 'Une lame, une hache ? Tout est solide chez moi, même le prix !',
     talk: "J'ai forgé cette enclume avec le fer d'une cloche. Elle chante encore quand on la frappe la nuit.",
-    shop: 'krok', look: { tunic: '#3a3a36', apron: true },
+    shop: 'krok', look: { tunic: '#6a5a48', apron: true },
   },
   {
     id: 'odda', name: 'Mère Odda', title: 'Cuisinière', race: 'human', side: 'W', k: 4, stall: 'food',
