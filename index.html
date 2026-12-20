@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Le Monde de Valmorne — Étape 1 : la carte</title>
+  <style>
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #1b1e24; color: #e8dcc0;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+    canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+    }
+
+    /* Chargement */
+    #loader {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #272b33, #0b0c0f);
+      transition: opacity 0.9s ease;
+    }
+    #loader.done { opacity: 0; pointer-events: none; }
+    #loader h1 {
+      font-weight: normal; font-size: 22px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: #d8c49a; margin: 0 0 6px; text-align: center;
+    }
+    #loader .sub { font-style: italic; opacity: 0.6; font-size: 14px; margin-bottom: 26px; }
+    #bar-wrap { width: 320px; height: 3px; background: #2a2e36; border-radius: 2px; overflow: hidden; }
+    #bar { height: 100%; width: 0; background: linear-gradient(90deg, #7a5a2e, #e0bd7a); transition: width 0.25s; }
+    #loader-status { margin-top: 14px; font-size: 13px; opacity: 0.7; font-style: italic; min-height: 1em; }
+
+    /* Nom de zone */
+    #zone {
+      position: fixed; top: 13%; left: 0; right: 0; text-align: center; pointer-events: none;
+      opacity: 0; transition: opacity 1.2s ease;
+    }
+    #zone.show { opacity: 1; }
+    #zone-name {
+      font-size: 34px; letter-spacing: 0.14em; text-transform: uppercase; color: #f3e4bd;
+      text-shadow: 0 2px 14px #000, 0 0 2px #000;
+    }
+    #zone-sub { font-style: italic; font-size: 15px; opacity: 0.85; margin-top: 6px; text-shadow: 0 1px 8px #000; }
+
+    /* Mini-carte */
+    #minimap {
+      position: fixed; top: 14px; right: 14px; width: 240px; height: 240px;
+      border: 1px solid rgba(220, 190, 140, 0.55); border-radius: 4px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65); background: #111; pointer-events: none;
+    }
+
+    /* Aide */
+    #hint {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      font-size: 14px; line-height: 1.5; text-align: center;
+      background: rgba(10, 8, 6, 0.62); padding: 9px 18px; border-radius: 4px;
+      transition: opacity 0.8s ease; pointer-events: none; white-space: nowrap;
+    }
+    #hint b { color: #f0d79a; font-weight: normal; }
+    #hint.faded { opacity: 0; }
+    #hint.pinned { opacity: 1 !important; }
+
+    /* Statistiques (touche F3 ou ?debug) */
+    #stats {
+      position: fixed; top: 14px; left: 14px; padding: 8px 10px; border-radius: 4px;
+      background: rgba(0, 0, 0, 0.55); color: #cfe6d8; font: 12px/1.45 monospace; white-space: pre;
+      pointer-events: none; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <h1>Le Monde de Valmorne</h1>
+    <div class="sub">Étape 1 — la carte</div>
+    <div id="bar-wrap"><div id="bar"></div></div>
+    <div id="loader-status">Initialisation…</div>
+  </div>
+
+  <div id="vignette"></div>
+
+  <div id="zone">
+    <div id="zone-name"></div>
+    <div id="zone-sub"></div>
+  </div>
+
+  <canvas id="minimap" width="240" height="240"></canvas>
+
+  <div id="hint">
+    Cliquez dans la fenêtre pour regarder autour de vous<br />
+    <b>Z Q S D</b> avancer, reculer, glisser · <b>Souris</b> regarder · <b>Maj</b> accélérer<br />
+    <b>Espace / E</b> monter · <b>Ctrl / C</b> descendre · <b>F3</b> statistiques · <b>Échap</b> libérer la souris
+  </div>
+
+  <div id="stats"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
