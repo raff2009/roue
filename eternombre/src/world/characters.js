@@ -81,6 +81,7 @@ export function makeCharacter(o = {}) {
     gold: new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 1, roughness: 0.3, transparent: true }),
     wood: new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.85, transparent: true }),
     glow: new THREE.MeshStandardMaterial({ color: '#48e6ff', emissive: '#48e6ff', emissiveIntensity: 1.4, transparent: true }),
+    foam: new THREE.MeshStandardMaterial({ color: '#efe6c8', roughness: 0.9, transparent: true }),
   };
 
   const root = new THREE.Group();
@@ -150,6 +151,7 @@ export function makeCharacter(o = {}) {
     if (o.age) hb.add('hair', sph(headR * 0.5, 0, headR * 0.3, headR * 0.6, 1, 1.1, 0.5));  // barbe courte
   }
   if (o.beard === 'short') hb.add('hair', sph(headR * 0.5, 0, headR * 0.3, headR * 0.6, 1, 1.1, 0.5));
+  if (o.moustache) hb.add('hair', sph(headR * 0.36, 0, headR * 0.6, headR * 0.92, 1.6, 0.32, 0.5));   // moustache épaisse
   if (o.beard === 'long') hb.add('hair', cone(headR * 0.42, headR * 1.5, 0, -headR * 0.72, headR * 0.3, Math.PI));
   if (o.hood) hb.add('hood', sph(headR * 1.16, 0, headR * 1.02, -headR * 0.45, 1, 1.05, 1.05));
   if (o.scarf) hb.add('scarf', cyl(headR * 0.95, headR * 1.05, 0.12 * s, 0, -0.02 * s, 0));
@@ -224,6 +226,26 @@ export function makeCharacter(o = {}) {
     fill(shL, pb, M);
   }
 
+  if (o.prop === 'mug') {                                                              // chope de bière, en main droite
+    const pb = bins();
+    pb.add('wood', cyl(0.045 * s, 0.04 * s, 0.11 * s, 0, -0.74 * s, 0.04 * s));
+    pb.add('foam', sph(0.042 * s, 0, -0.68 * s, 0.04 * s, 1, 0.5, 1));
+    fill(shR, pb, M);
+  }
+  if (o.prop === 'lute') {                                                             // luth, en main gauche
+    const pb = bins();
+    pb.add('wood', sph(0.13 * s, 0, -0.36 * s, 0.05 * s, 1, 1.2, 0.35));
+    pb.add('wood', box(0.03 * s, 0.5 * s, 0.025 * s, 0, -0.8 * s, 0.05 * s));
+    pb.add('gold', box(0.02 * s, 0.02 * s, 0.03 * s, 0, -1.05 * s, 0.05 * s));
+    fill(shL, pb, M);
+  }
+  if (o.prop === 'tray') {                                                             // plateau de service, chopes dessus
+    const pb = bins();
+    pb.add('wood', box(0.38 * s, 0.025 * s, 0.28 * s, 0, -0.78 * s, 0.12 * s));
+    for (const dx of [-0.1, 0.07]) pb.add('foam', cyl(0.04 * s, 0.04 * s, 0.1 * s, dx * s, -0.7 * s, 0.12 * s));
+    fill(shL, pb, M);
+  }
+
   // Sac (porteurs de paniers) : posé sur la main gauche
   const sack = sph(0.11 * s, 0, -0.78 * s, 0.1 * s, 1, 1.1, 0.9);
   const sackMesh = new THREE.Mesh(sack, M.sack);
@@ -257,7 +279,7 @@ export function makeCharacter(o = {}) {
   const ch = {
     root, bob, lean: lw, head, eyes, hipL, hipR, shL, shR, cape, mats: Object.values(M),
     phase: Math.random() * 6.28, off: Math.random() * 10, legL, torsoL, shoulderY, seated: false,
-    idle: o.idle ?? 'breathe', act: 0, wave: false, point: false,
+    idle: o.idle ?? 'breathe', act: 0, wave: false, point: false, pocketT: 0,
     blinkT: 1 + Math.random() * 3, blinkDur: 0,
     blade: M.blade, bladeGlow,
   };
@@ -265,7 +287,34 @@ export function makeCharacter(o = {}) {
   return ch;
 }
 
-// Anime le personnage : vitesse 0..1 (marche), temps t, dt en secondes
+// Gestes à l'arrêt : a = { lx, rx, lz, rz } (rotations des bras), modifié en place.
+// Debout comme assis ; les gestes d'auberge (trinquer, rire, bras de fer, dés, chant, luth, sommeil) sont ici.
+const ARM_IDLE = {
+  wipe: (a, t, k) => { a.rx = -0.9 + Math.sin(t * 2.2 + k) * 0.3; a.rz = -0.08; },
+  count: (a, t, k) => { a.rx = -1.05; a.rz = -0.25 + Math.sin(t * 3 + k) * 0.05; },
+  stir: (a, t, k) => { a.rx = -1.0 + Math.sin(t * 2.4 + k) * 0.25; a.lx = -1.0 + Math.sin(t * 2.4 + k + 1.3) * 0.25; },
+  hammer: (a, t, k) => { a.rx = -1.3 + Math.max(0, Math.sin(t * 4.6 + k)) * 0.9; },
+  scratch: (a, t, k) => { const on = Math.sin(t * 0.37 + k) > 0.55; a.rx = on ? -2.4 + Math.sin(t * 9 + k) * 0.25 : 0.05; },
+  brew: (a, t, k) => { a.rx = -0.9 + Math.sin(t * 1.6 + k) * 0.25; a.lx = -0.3; },
+  chop: (a, t, k) => { a.rx = -1.9 + Math.max(0, Math.sin(t * 3.2 + k)) * 1.5; a.lx = -0.2; },
+  string: (a, t, k) => { a.rx = -0.9 + Math.sin(t * 0.9 + k) * 0.2; a.lx = -1.2 + Math.sin(t * 0.5 + k) * 0.05; },
+  rune: (a, t) => { a.lx = -1.4 + Math.sin(t * 0.8) * 0.15; a.rx = -1.4 + Math.sin(t * 0.8 + 1.5) * 0.15; },
+  pour: (a, t, k) => { a.rx = -0.9 + Math.sin(t * 0.7 + k) * 0.15; a.rz = -0.1; a.lx = -0.5 + Math.sin(t * 2.4 + k) * 0.3; },
+  toast: (a, t, k) => { const up = Math.max(0, Math.sin(t * 1.3 + k)); a.rx = -0.8 - up * 1.9; a.rz = -0.1; a.lx = -0.5; },
+  cheer: (a, t, k) => { const w = Math.sin(t * 5 + k) * 0.15; a.rx = -2.7 + w; a.lx = -2.7 - w; a.rz = -0.3; a.lz = 0.3; },
+  laugh: (a, t, k) => { a.rx = -0.4 + Math.sin(t * 9 + k) * 0.2; a.lx = -0.4; },
+  sing: (a, t, k) => { a.rx = -1.9 + Math.sin(t * 2.6 + k) * 0.5; a.lx = -0.3; a.rz = -0.3; },
+  dice: (a, t, k) => { a.rx = -1.2 - Math.max(0, Math.sin(t * 5.5 + k)) * 1.1; a.lx = -0.4; },
+  lute: (a, t, k) => { a.rx = -1.2 + Math.sin(t * 9 + k) * 0.2; a.lx = -0.9; },
+  arm: (a, t, k) => { a.rx = -1.4 + Math.sin(t * 5 + k) * 0.25; a.lx = -1.4 - Math.sin(t * 5 + k) * 0.25; },
+  sleep: (a) => { a.rx = 0.25; a.lx = 0.2; },
+  drink: (a, t, k) => { const up = Math.max(0, Math.sin(t * 0.9 + k)); a.rx = -0.9 - up * 1.4; a.rz = -0.1; },
+  talk: (a, t, k) => { a.rx = -0.9 + Math.sin(t * 3.1 + k) * 0.3; a.lx = -0.6 + Math.sin(t * 2.3 + k + 1) * 0.25; a.rz = -0.1; },
+  breathe: (a, t, k) => { a.rx = Math.sin(t * 1.1 + k) * 0.04; a.lx = Math.sin(t * 1.3 + k) * 0.04; },
+};
+
+// Anime le personnage : vitesse 0..1 (marche), temps t, dt en secondes.
+// ch.pocketT > 0 : le marchand range une pièce dans sa poche (achat).
 export function pose(ch, t, speed = 0, dt = 0) {
   ch.phase += dt * speed * 7.5;
   const k = ch.off;
@@ -275,6 +324,13 @@ export function pose(ch, t, speed = 0, dt = 0) {
   if (ch.blinkDur > 0) ch.blinkDur -= dt;
   const closed = ch.blinkDur > 0 ? 0.1 : 1;
   for (const e of ch.eyes) e.scale.y = closed;
+  const still = speed < 0.05;
+  const idle = ch.idle;
+
+  // Remise à zéro des mouvements de tête et de corps (chaque geste les reprend)
+  ch.head.rotation.x = 0;
+  ch.head.rotation.z = 0;
+  ch.bob.position.x = 0;
 
   if (!ch.seated) {
     const sw = Math.sin(ch.phase) * 0.7 * speed;
@@ -282,34 +338,37 @@ export function pose(ch, t, speed = 0, dt = 0) {
     ch.hipR.rotation.x = -sw;
     ch.bob.position.y = Math.abs(Math.cos(ch.phase)) * 0.04 * speed + Math.sin(t * 2.1 + k) * 0.01;
     // Bras : balancement en marchant, sinon petits gestes d'idle décalés dans le temps
-    let lx = -sw * 0.75, rx = sw * 0.75, lz = 0.04, rz = -0.04;
-    if (speed < 0.05) {
-      if (ch.idle === 'wipe') { rx = -0.9 + Math.sin(t * 2.2 + k) * 0.3; rz = -0.08; }
-      else if (ch.idle === 'count') { rx = -1.05; rz = -0.25 + Math.sin(t * 3 + k) * 0.05; }
-      else if (ch.idle === 'stir') { rx = -1.0 + Math.sin(t * 2.4 + k) * 0.25; lx = -1.0 + Math.sin(t * 2.4 + k + 1.3) * 0.25; }
-      else if (ch.idle === 'hammer') { rx = -1.3 + Math.max(0, Math.sin(t * 4.6 + k)) * 0.9; }
-      else if (ch.idle === 'scratch') {
-        const on = Math.sin(t * 0.37 + k) > 0.55;
-        rx = on ? -2.4 + Math.sin(t * 9 + k) * 0.25 : 0.05;
-      }
-      else if (ch.idle === 'brew') { rx = -0.9 + Math.sin(t * 1.6 + k) * 0.25; lx = -0.3; }          // bâton qui remue le chaudron
-      else if (ch.idle === 'chop') { rx = -1.9 + Math.max(0, Math.sin(t * 3.2 + k)) * 1.5; lx = -0.2; } // coups de couperet
-      else if (ch.idle === 'string') { rx = -0.9 + Math.sin(t * 0.9 + k) * 0.2; lx = -1.2 + Math.sin(t * 0.5 + k) * 0.05; }
-      else if (ch.idle === 'rune') { lx = -1.4 + Math.sin(t * 0.8) * 0.15; rx = -1.4 + Math.sin(t * 0.8 + 1.5) * 0.15; }
-      else if (ch.idle === 'pour') { rx = -0.9 + Math.sin(t * 0.7 + k) * 0.15; rz = -0.1; lx = -0.5 + Math.sin(t * 2.4 + k) * 0.3; }
-      else { lx = Math.sin(t * 1.3 + k) * 0.04; rx = Math.sin(t * 1.1 + k) * 0.04; }
+    const a = { lx: -sw * 0.75, rx: sw * 0.75, lz: 0.04, rz: -0.04 };
+    if (still) {
+      const f = ARM_IDLE[idle];
+      if (f) f(a, t, k); else { a.lx = Math.sin(t * 1.3 + k) * 0.04; a.rx = Math.sin(t * 1.1 + k) * 0.04; }
     }
-    if (ch.wave) { rx = -2.25; rz = 0.35 + Math.sin(t * 9 + k) * 0.35; }
-    if (ch.point) { rx = -1.45; rz = 0.05; }
-    ch.shL.rotation.x = lx; ch.shL.rotation.z = lz;
-    ch.shR.rotation.x = rx; ch.shR.rotation.z = rz;
-    if (ch.idle === 'look' && speed < 0.05) ch.head.rotation.y = Math.sin(t * 0.45 + k) * 0.55;
-    else if (ch.idle === 'brew' && speed < 0.05) ch.head.rotation.y = -0.45 + Math.sin(t * 0.7 + k) * 0.12;
-    else if (ch.idle === 'rune' && speed < 0.05) ch.head.rotation.y = Math.sin(t * 0.4 + k) * 0.2;
+    if (ch.wave) { a.rx = -2.25; a.rz = 0.35 + Math.sin(t * 9 + k) * 0.35; }
+    if (ch.point) { a.rx = -1.45; a.rz = 0.05; }
+    if (ch.pocketT > 0) { ch.pocketT -= dt; a.rx = -0.6; a.rz = 0.45; ch.head.rotation.x = 0.12; }
+    ch.shL.rotation.x = a.lx; ch.shL.rotation.z = a.lz;
+    ch.shR.rotation.x = a.rx; ch.shR.rotation.z = a.rz;
+    if (idle === 'laugh' && still) { ch.bob.position.x = Math.sin(t * 14 + k) * 0.012; ch.head.rotation.x = Math.sin(t * 10 + k) * 0.08; }
+    if (idle === 'look' && still) ch.head.rotation.y = Math.sin(t * 0.45 + k) * 0.55;
+    else if (idle === 'brew' && still) ch.head.rotation.y = -0.45 + Math.sin(t * 0.7 + k) * 0.12;
+    else if (idle === 'rune' && still) ch.head.rotation.y = Math.sin(t * 0.4 + k) * 0.2;
+    else if (idle === 'sing' && still) { ch.head.rotation.y = Math.sin(t * 0.8 + k) * 0.3; ch.head.rotation.z = Math.sin(t * 1.6 + k) * 0.12; }
     else ch.head.rotation.y = Math.sin(t * 0.7 + k) * 0.08;
   } else {
+    // Assis : coudes sur la table, gestes de la tablée
     ch.bob.position.y = Math.sin(t * 2.1 + k) * 0.008;
-    ch.head.rotation.y = Math.sin(t * 0.5 + k) * 0.35;
+    const a = { lx: -1.15, rx: -1.15, lz: 0.08, rz: -0.08 };
+    if (still) {
+      const f = ARM_IDLE[idle];
+      if (f) f(a, t, k); else a.rx += Math.sin(t * 1.1 + k) * 0.03;
+    }
+    if (ch.pocketT > 0) { ch.pocketT -= dt; a.rx = -0.6; a.rz = 0.45; ch.head.rotation.x = 0.12; }
+    ch.shL.rotation.x = a.lx; ch.shL.rotation.z = a.lz;
+    ch.shR.rotation.x = a.rx; ch.shR.rotation.z = a.rz;
+    if (idle === 'sleep') ch.head.rotation.x = 0.95 + Math.sin(t * 1.1 + k) * 0.02;   // tête sur les bras
+    if (idle === 'laugh') { ch.bob.position.x = Math.sin(t * 14 + k) * 0.012; ch.head.rotation.x = Math.sin(t * 10 + k) * 0.08; }
+    if (idle === 'sing') ch.head.rotation.z = Math.sin(t * 1.6 + k) * 0.12;
+    ch.head.rotation.y = idle === 'sleep' ? 0.2 : Math.sin(t * 0.5 + k) * 0.35;
   }
   ch.cape.rotation.x = 0.1 + speed * 0.3 + Math.sin(t * 2.2 + ch.phase * 0.2) * 0.06;
 }

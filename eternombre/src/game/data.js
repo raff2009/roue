@@ -7,92 +7,104 @@
 
 export const ITEMS = {
   // Potions (Morvax)
-  potion_heal: { name: 'Potion de soin', cat: 'potion', price: 20, color: '#c8282f', icon: 'flask', desc: 'Rend 50 % de vie.', use: { pct: 50 } },
-  potion_heal_big: { name: 'Grande potion de soin', cat: 'potion', price: 55, color: '#6e0c14', icon: 'flask', desc: 'Rend 100 % de vie.', use: { pct: 100 } },
-  potion_force: { name: 'Potion de force', cat: 'potion', price: 40, color: '#e0802a', icon: 'flask', desc: 'Dégâts ×1,5 pendant 60 s. Aura orange.', use: { buff: ['force', 'Force', 60] } },
-  potion_invis: { name: "Potion d'invisibilité", cat: 'potion', price: 60, color: '#a9c8ec', icon: 'flask', desc: 'Semi-transparent pendant 30 s. Les PNJ ne vous voient plus.', use: { buff: ['invis', 'Invisible', 30] } },
-  potion_speed: { name: 'Potion de vitesse', cat: 'potion', price: 35, color: '#48d070', icon: 'flask', desc: 'Course plus rapide pendant 45 s, avec une traînée.', use: { buff: ['speed', 'Vitesse', 45] } },
-  potion_night: { name: 'Potion de vision nocturne', cat: 'potion', price: 30, color: '#9a5ae0', icon: 'flask', desc: 'Voir dans le noir pendant 2 min.', use: { buff: ['night', 'Vision nocturne', 120] } },
-  potion_stone: { name: 'Potion de peau de pierre', cat: 'potion', price: 55, color: '#8c8f94', icon: 'flask', desc: 'Dégâts reçus −40 % pendant 45 s. La peau prend une teinte de pierre.', use: { buff: ['stone', 'Peau de pierre', 45] } },
-  potion_chance: { name: 'Potion de chance', cat: 'potion', price: 70, color: '#e8c040', icon: 'flask', desc: 'Pendant 5 min, les coffres donnent 50 % d’or en plus.', use: { buff: ['chance', 'Chance', 300] } },
-  potion_weak: { name: 'Potion de faiblesse', cat: 'potion', price: 45, color: '#2c4a22', icon: 'flask', desc: 'À lancer sur un ennemi : ses dégâts sont réduits de moitié pendant 30 s.', throw: true },
-  potion_fire: { name: 'Potion de feu', cat: 'potion', price: 50, color: '#ff3a1a', icon: 'flask', desc: 'À lancer : elle explose en flammes au contact.', throw: true },
-  potion_mystery: { name: 'Fiole mystère', cat: 'potion', price: 12, color: '#1a1a1e', icon: 'flask', desc: 'Effet au hasard, bon ou mauvais. Personne ne sait lequel avant de boire.', use: { mystery: true } },
+  potion_heal: { name: 'Potion de soin', cat: 'potion', color: '#c8282f', icon: 'flask', desc: 'Rend 50 % de vie.', use: { pct: 50 }, rarity: 'peu_commun' },
+  potion_heal_big: { name: 'Grande potion de soin', cat: 'potion', color: '#6e0c14', icon: 'flask', desc: 'Rend 100 % de vie.', use: { pct: 100 }, rarity: 'rare' },
+  potion_force: { name: 'Potion de force', cat: 'potion', color: '#e0802a', icon: 'flask', desc: 'Dégâts ×1,5 pendant 60 s. Aura orange.', use: { buff: ['force', 'Force', 60] }, rarity: 'peu_commun' },
+  potion_invis: { name: "Potion d'invisibilité", cat: 'potion', color: '#a9c8ec', icon: 'flask', desc: 'Semi-transparent pendant 30 s. Les PNJ ne vous voient plus.', use: { buff: ['invis', 'Invisible', 30] }, rarity: 'rare' },
+  potion_speed: { name: 'Potion de vitesse', cat: 'potion', color: '#48d070', icon: 'flask', desc: 'Course plus rapide pendant 45 s, avec une traînée.', use: { buff: ['speed', 'Vitesse', 45] }, rarity: 'peu_commun' },
+  potion_night: { name: 'Potion de vision nocturne', cat: 'potion', color: '#9a5ae0', icon: 'flask', desc: 'Voir dans le noir pendant 2 min.', use: { buff: ['night', 'Vision nocturne', 120] }, rarity: 'peu_commun' },
+  potion_stone: { name: 'Potion de peau de pierre', cat: 'potion', color: '#8c8f94', icon: 'flask', desc: 'Dégâts reçus −40 % pendant 45 s. La peau prend une teinte de pierre.', use: { buff: ['stone', 'Peau de pierre', 45] }, rarity: 'epique' },
+  potion_chance: { name: 'Potion de chance', cat: 'potion', color: '#e8c040', icon: 'flask', desc: 'Pendant 5 min, les coffres donnent 50 % d’or en plus.', use: { buff: ['chance', 'Chance', 300] }, rarity: 'epique' },
+  potion_weak: { name: 'Potion de faiblesse', cat: 'potion', color: '#2c4a22', icon: 'flask', desc: 'À lancer sur un ennemi : ses dégâts sont réduits de moitié pendant 30 s.', throw: true },
+  potion_fire: { name: 'Potion de feu', cat: 'potion', color: '#ff3a1a', icon: 'flask', desc: 'À lancer : elle explose en flammes au contact.', throw: true },
+  potion_mystery: { name: 'Fiole mystère', cat: 'potion', color: '#1a1a1e', icon: 'flask', desc: 'Effet au hasard, bon ou mauvais. Personne ne sait lequel avant de boire.', use: { mystery: true } },
 
   // Cuisine de Mère Odda
-  food_pain: { name: 'Pain noir et fromage', cat: 'food', price: 5, color: '#b07a3e', icon: 'bread', desc: 'Petit soin : +10 de vie.', use: { heal: 10 } },
-  food_ragout: { name: 'Ragoût de sanglier', cat: 'food', price: 15, color: '#8a3a2a', icon: 'bowl', desc: 'Rend 25 de vie. Vie max +10 pendant 5 min.', use: { heal: 25, buff: ['ragout', 'Ragoût', 300] } },
-  food_champi: { name: 'Brochette de champignons', cat: 'food', price: 10, color: '#3af0c8', icon: 'skewer', desc: 'Vision nocturne légère pendant 60 s.', use: { buff: ['night', 'Vision légère', 60] } },
+  food_pain: { name: 'Pain noir et fromage', cat: 'food', color: '#b07a3e', icon: 'bread', desc: 'Petit soin : +10 de vie.', use: { heal: 10 } },
+  food_ragout: { name: 'Ragoût de sanglier', cat: 'food', color: '#8a3a2a', icon: 'bowl', desc: 'Rend 25 de vie. Vie max +10 pendant 5 min.', use: { heal: 25, buff: ['ragout', 'Ragoût', 300] }, rarity: 'peu_commun' },
+  food_champi: { name: 'Brochette de champignons', cat: 'food', color: '#3af0c8', icon: 'skewer', desc: 'Vision nocturne légère pendant 60 s.', use: { buff: ['night', 'Vision légère', 60] } },
 
   // Boucherie de Gorga
-  meat_brochette: { name: 'Petite brochette', cat: 'food', price: 6, color: '#8a3a2a', icon: 'skewer', desc: 'Petit soin : +15 de vie.', use: { heal: 15 } },
-  meat_saucisse: { name: 'Saucisses grillées', cat: 'food', price: 12, color: '#9a4a30', icon: 'sausage', desc: 'Soin moyen : +30 de vie.', use: { heal: 30 } },
-  meat_cote: { name: 'Côtes de sanglier', cat: 'food', price: 22, color: '#8a3a2a', icon: 'rib', desc: 'Rend 30 de vie. Endurance +20 % pendant 3 min.', use: { heal: 30, buff: ['endu', 'Endurance', 180] } },
-  meat_jambon: { name: 'Gros jambon rôti', cat: 'food', price: 35, color: '#b8643a', icon: 'ham', desc: 'Rend 20 de vie. Vie max +20 pendant 5 min.', use: { heal: 20, buff: ['jambon', 'Gros jambon', 300] } },
-  meat_cuisse: { name: 'Cuisse de bête géante', cat: 'food', price: 60, color: '#a04a2a', icon: 'leg', desc: 'Gros soin : +60 de vie. Force +20 % pendant 5 min.', use: { heal: 60, buff: ['force20', 'Force +20 %', 300] } },
-  meat_crue: { name: 'Viande crue', cat: 'food', price: 3, color: '#6a1e1e', icon: 'meat', desc: 'Mangée crue, loin du feu, elle rend malade. Cuite au feu de camp : +20 de vie.', use: { raw: true } },
+  meat_brochette: { name: 'Petite brochette', cat: 'food', color: '#8a3a2a', icon: 'skewer', desc: 'Petit soin : +15 de vie.', use: { heal: 15 } },
+  meat_saucisse: { name: 'Saucisses grillées', cat: 'food', color: '#9a4a30', icon: 'sausage', desc: 'Soin moyen : +30 de vie.', use: { heal: 30 } },
+  meat_cote: { name: 'Côtes de sanglier', cat: 'food', color: '#8a3a2a', icon: 'rib', desc: 'Rend 30 de vie. Endurance +20 % pendant 3 min.', use: { heal: 30, buff: ['endu', 'Endurance', 180] }, rarity: 'peu_commun' },
+  meat_jambon: { name: 'Gros jambon rôti', cat: 'food', color: '#b8643a', icon: 'ham', desc: 'Rend 20 de vie. Vie max +20 pendant 5 min.', use: { heal: 20, buff: ['jambon', 'Gros jambon', 300] }, rarity: 'peu_commun' },
+  meat_cuisse: { name: 'Cuisse de bête géante', cat: 'food', color: '#a04a2a', icon: 'leg', desc: 'Gros soin : +60 de vie. Force +20 % pendant 5 min.', use: { heal: 60, buff: ['force20', 'Force +20 %', 300] } },
+  meat_crue: { name: 'Viande crue', cat: 'food', color: '#6a1e1e', icon: 'meat', desc: 'Mangée crue, loin du feu, elle rend malade. Cuite au feu de camp : +20 de vie.', use: { raw: true } },
 
   // Taverne du Gobelin Ivre (Hobb)
-  food_hydromel: { name: 'Hydromel', cat: 'food', price: 8, color: '#e0b84a', icon: 'mug', desc: 'Endurance +20 % pendant 2 min, vision un peu floue.', use: { buffs: [['endu', 'Endurance', 120], ['flou', 'Vision floue', 120]] } },
-  drink_biere: { name: 'Bière brune', cat: 'food', price: 4, color: '#6a3a14', icon: 'mug', desc: 'Petit soin : +12 de vie.', use: { heal: 12 } },
-  drink_vin: { name: 'Vin noir', cat: 'food', price: 14, color: '#3a0a16', icon: 'bottle', desc: 'Chaleur dans les veines pendant 3 min (résistance au froid, à venir).', use: { heal: 5, buff: ['chaud', 'Chaleur', 180] } },
-  drink_soupe: { name: 'Soupe chaude', cat: 'food', price: 10, color: '#c8a050', icon: 'bowl', desc: 'Rend 35 de vie.', use: { heal: 35 } },
+  food_hydromel: { name: 'Hydromel', cat: 'food', color: '#e0b84a', icon: 'mug', desc: 'Endurance +20 % pendant 2 min, vision un peu floue.', use: { buffs: [['endu', 'Endurance', 120], ['flou', 'Vision floue', 120]] } },
+  drink_biere: { name: 'Bière brune', cat: 'food', color: '#6a3a14', icon: 'mug', desc: 'Petit soin : +12 de vie.', use: { heal: 12 } },
+  drink_vin: { name: 'Vin noir', cat: 'food', color: '#3a0a16', icon: 'bottle', desc: 'Chaleur dans les veines pendant 3 min (résistance au froid, à venir).', use: { heal: 5, buff: ['chaud', 'Chaleur', 180] } },
+  drink_soupe: { name: 'Soupe chaude', cat: 'food', color: '#c8a050', icon: 'bowl', desc: 'Rend 35 de vie.', use: { heal: 35 } },
+
+  // Sanglier Noir (Borin) : boissons de la taverne d'entrée de Corbeval
+  drink_blonde: { name: 'Bière blonde', cat: 'food', color: '#e0b840', icon: 'mug', desc: 'Petit soin : +8 de vie. Un peu d’ivresse.', use: { heal: 8, ivresse: 1 } },
+  drink_brune_sanglier: { name: 'Bière brune du Sanglier', cat: 'food', color: '#5a2e12', icon: 'mug', desc: 'Soin moyen : +18 de vie. Un peu d’ivresse.', use: { heal: 18, ivresse: 1 }, rarity: 'peu_commun' },
+  drink_hydromel_dore: { name: 'Hydromel doré', cat: 'food', color: '#f0c040', icon: 'bottle', desc: 'Endurance +20 % pendant 2 min. Ivresse modérée.', use: { buff: ['endu', 'Endurance', 120], ivresse: 2 }, rarity: 'peu_commun' },
+  drink_vin_marais: { name: 'Vin noir des Marais', cat: 'food', color: '#2a0812', icon: 'bottle', desc: 'Résistance au froid pendant 3 min. Ivresse modérée.', use: { buff: ['froid', 'Résistance au froid', 180], ivresse: 2 }, rarity: 'peu_commun' },
+  drink_whisky_nain: { name: 'Whisky de nain', cat: 'food', color: '#a8601e', icon: 'bottle', desc: 'Force +15 % pendant 2 min. Ça réveille, et ça soûle.', use: { buff: ['force15', 'Force +15 %', 120], ivresse: 3 }, rarity: 'peu_commun' },
+  drink_liqueur_dragon: { name: 'Liqueur de dragon', cat: 'food', color: '#c01a10', icon: 'bottle', desc: 'Souffle de feu pendant 10 s. Brûle la gorge.', use: { buff: ['souffle', 'Souffle de feu', 10], ivresse: 4 }, rarity: 'rare' },
+  drink_tueuse: { name: 'La Tueuse', cat: 'food', color: '#5a0a0a', icon: 'bottle', desc: 'Ivresse +6 d’un coup. Personne ne sait ce qu’il y a dedans.', use: { ivresse: 6 }, rarity: 'legendaire' },
+  drink_eau: { name: 'Eau fraîche', cat: 'food', color: '#9ad0e0', icon: 'flask', desc: 'Dégrise un peu : ivresse −1.', use: { ivresse: -1 } },
+  food_soupe_pain: { name: 'Soupe chaude et pain', cat: 'food', color: '#c8a050', icon: 'bowl', desc: 'Rend 20 de vie. Dégrise : ivresse −2.', use: { heal: 20, ivresse: -2 } },
+  drink_cafe_sorcier: { name: 'Café noir de sorcier', cat: 'food', color: '#2a1a10', icon: 'mug', desc: 'Remet l’ivresse à zéro. Amer comme un remords.', use: { ivresseSet: 0 } },
 
   // Forge de Brakkar : armes et boucliers
-  weapon_rusty: { name: 'Épée rouillée', cat: 'weapon', price: 30, slot: 'melee', color: '#8a8478', icon: 'sword', stats: { dmg: 9, spd: 1.0 }, desc: 'Lourde, mais elle tient.' },
-  weapon_long: { name: 'Épée longue', cat: 'weapon', price: 80, slot: 'melee', color: '#b9c2cc', icon: 'sword', stats: { dmg: 14, spd: 1.0 }, desc: 'Lame équilibrée.' },
-  weapon_bastard: { name: 'Épée bâtarde', cat: 'weapon', price: 120, slot: 'melee', color: '#aab6c4', icon: 'sword', stats: { dmg: 18, spd: 0.85 }, desc: 'Se tient à une main ou à deux. Longue de bras.' },
-  weapon_axe: { name: 'Hache de guerre', cat: 'weapon', price: 90, slot: 'melee', color: '#7a6a58', icon: 'axe', stats: { dmg: 20, spd: 0.65 }, desc: 'Frappe lente, dégâts élevés.' },
-  weapon_mace: { name: 'Masse d’armes', cat: 'weapon', price: 70, slot: 'melee', color: '#6a6e76', icon: 'mace', stats: { dmg: 16, spd: 0.7 }, desc: 'Écrase les armures.' },
-  weapon_dagger: { name: 'Dague', cat: 'weapon', price: 40, slot: 'melee', color: '#a5adb6', icon: 'dagger', stats: { dmg: 6, spd: 1.6 }, desc: 'Rapide, pour les coups discrets.' },
-  weapon_spear: { name: 'Lance', cat: 'weapon', price: 60, slot: 'melee', color: '#9a8a6a', icon: 'spear', stats: { dmg: 12, spd: 0.9 }, desc: 'Garde l’ennemi à distance.' },
-  shield_wood: { name: 'Bouclier en bois', cat: 'weapon', price: 25, slot: 'off', color: '#7a5030', icon: 'shield', stats: { def: 8 }, desc: 'Léger, cerclé de fer.' },
-  shield_iron: { name: 'Bouclier en fer', cat: 'weapon', price: 60, slot: 'off', color: '#6c7682', icon: 'shield', stats: { def: 14 }, desc: 'Lourd, bloque bien les coups.' },
-  shield_crest: { name: 'Bouclier à blason', cat: 'weapon', price: 110, slot: 'off', color: '#8a2a22', icon: 'shield', stats: { def: 18 }, desc: 'Peint aux couleurs d’une maison oubliée.' },
-  mat_ingot: { name: 'Lingot de fer', cat: 'material', price: 15, color: '#6a7078', icon: 'ingot', desc: 'Ingrédient pour améliorer une arme.' },
-  mat_stone: { name: 'Pierre de forge', cat: 'material', price: 30, color: '#8a6a3a', icon: 'stone', desc: 'Indispensable au-delà du niveau +3.' },
+  weapon_rusty: { name: 'Épée rouillée', cat: 'weapon', slot: 'melee', color: '#8a8478', icon: 'sword', stats: { dmg: 9, spd: 1.0 , wt: 4.0 }, desc: 'Lourde, mais elle tient.' },
+  weapon_long: { name: 'Épée longue', cat: 'weapon', slot: 'melee', color: '#b9c2cc', icon: 'sword', stats: { dmg: 14, spd: 1.0 , wt: 3.2 }, desc: 'Lame équilibrée.', rarity: 'peu_commun' },
+  weapon_bastard: { name: 'Épée bâtarde', cat: 'weapon', slot: 'melee', color: '#aab6c4', icon: 'sword', stats: { dmg: 18, spd: 0.85 , wt: 3.8 }, desc: 'Se tient à une main ou à deux. Longue de bras.', rarity: 'rare' },
+  weapon_axe: { name: 'Hache de guerre', cat: 'weapon', slot: 'melee', color: '#7a6a58', icon: 'axe', stats: { dmg: 20, spd: 0.65 , wt: 5.5 }, desc: 'Frappe lente, dégâts élevés.', rarity: 'rare' },
+  weapon_mace: { name: 'Masse d’armes', cat: 'weapon', slot: 'melee', color: '#6a6e76', icon: 'mace', stats: { dmg: 16, spd: 0.7 , wt: 4.6 }, desc: 'Écrase les armures.', rarity: 'peu_commun' },
+  weapon_dagger: { name: 'Dague', cat: 'weapon', slot: 'melee', color: '#a5adb6', icon: 'dagger', stats: { dmg: 6, spd: 1.6 , wt: 1.1 }, desc: 'Rapide, pour les coups discrets.' },
+  weapon_spear: { name: 'Lance', cat: 'weapon', slot: 'melee', color: '#9a8a6a', icon: 'spear', stats: { dmg: 12, spd: 0.9 , wt: 2.8 }, desc: 'Garde l’ennemi à distance.', rarity: 'peu_commun' },
+  shield_wood: { name: 'Bouclier en bois', cat: 'weapon', slot: 'off', color: '#7a5030', icon: 'shield', stats: { def: 8 , wt: 3.0 }, desc: 'Léger, cerclé de fer.' },
+  shield_iron: { name: 'Bouclier en fer', cat: 'weapon', slot: 'off', color: '#6c7682', icon: 'shield', stats: { def: 14 , wt: 6.0 }, desc: 'Lourd, bloque bien les coups.', rarity: 'peu_commun' },
+  shield_crest: { name: 'Bouclier à blason', cat: 'weapon', slot: 'off', color: '#8a2a22', icon: 'shield', stats: { def: 18 , wt: 5.2 }, desc: 'Peint aux couleurs d’une maison oubliée.', rarity: 'epique' },
+  mat_ingot: { name: 'Lingot de fer', cat: 'material', color: '#6a7078', icon: 'ingot', desc: 'Ingrédient pour améliorer une arme.' },
+  mat_stone: { name: 'Pierre de forge', cat: 'material', color: '#8a6a3a', icon: 'stone', desc: 'Indispensable au-delà du niveau +3.' },
 
   // Étoffe de Vashka : armures
-  armor_leather: { name: 'Armure de cuir', cat: 'armor', price: 50, slot: 'body', color: '#5a3a22', icon: 'armor', stats: { def: 10 }, desc: 'Protection simple et souple.' },
-  armor_mail: { name: 'Cotte de mailles', cat: 'armor', price: 120, slot: 'body', color: '#8e98a2', icon: 'mail', stats: { def: 20 }, desc: 'Solide, mais bruyante.' },
-  armor_plate: { name: 'Armure de plaques', cat: 'armor', price: 240, slot: 'body', color: '#9aa4b0', icon: 'plate', stats: { def: 30 }, desc: 'Lourde : ralentit un peu la course.' },
-  armor_cape: { name: 'Cape à capuche', cat: 'armor', price: 30, slot: 'cape', color: '#3a2c3e', icon: 'cape', desc: 'Pour passer inaperçu sous la pluie.' },
-  armor_boots: { name: 'Bottes', cat: 'armor', price: 20, slot: 'boots', color: '#4a3424', icon: 'boots', stats: { spd: 5 }, desc: 'Pour marcher longtemps sur les pavés mouillés.' },
+  armor_leather: { name: 'Armure de cuir', cat: 'armor', slot: 'body', color: '#5a3a22', icon: 'armor', stats: { def: 10 }, desc: 'Protection simple et souple.' },
+  armor_mail: { name: 'Cotte de mailles', cat: 'armor', slot: 'body', color: '#8e98a2', icon: 'mail', stats: { def: 20 }, desc: 'Solide, mais bruyante.', rarity: 'peu_commun' },
+  armor_plate: { name: 'Armure de plaques', cat: 'armor', slot: 'body', color: '#9aa4b0', icon: 'plate', stats: { def: 30 }, desc: 'Lourde : ralentit un peu la course.', rarity: 'rare' },
+  armor_cape: { name: 'Cape à capuche', cat: 'armor', slot: 'cape', color: '#3a2c3e', icon: 'cape', desc: 'Pour passer inaperçu sous la pluie.' },
+  armor_boots: { name: 'Bottes', cat: 'armor', slot: 'boots', color: '#4a3424', icon: 'boots', stats: { spd: 5 }, desc: 'Pour marcher longtemps sur les pavés mouillés.' },
 
   // L'Arc de Sylva
-  bow_short: { name: 'Arc court', cat: 'bow', price: 45, slot: 'ranged', color: '#7a5a2a', icon: 'bow', stats: { dmg: 8, spd: 1.4 }, desc: 'Léger, rapide à tendre.' },
-  bow_long: { name: 'Arc long', cat: 'bow', price: 110, slot: 'ranged', color: '#6a4a22', icon: 'bow', stats: { dmg: 15, spd: 0.9 }, desc: 'Puissant, mais il faut de la force pour le tendre.' },
-  quiver: { name: 'Carquois', cat: 'bow', price: 15, slot: 'quiver', color: '#5a3a22', icon: 'quiver', desc: 'Il en faut un pour porter les flèches.' },
-  arrow: { name: 'Flèche', cat: 'ammo', price: 2, color: '#b8a888', icon: 'arrow', desc: 'Flèche simple, en lot.' },
-  arrow_fire: { name: 'Flèche de feu', cat: 'ammo', price: 6, color: '#ff7a2a', icon: 'arrow', desc: 'Pointe enduite de résine. Enflamme la cible.' },
-  arrow_poison: { name: 'Flèche empoisonnée', cat: 'ammo', price: 8, color: '#5a9a2a', icon: 'arrow', desc: 'Empoisonne la cible : perte de vie pendant 10 s.' },
+  bow_short: { name: 'Arc court', cat: 'bow', slot: 'ranged', color: '#7a5a2a', icon: 'bow', stats: { dmg: 8, spd: 1.4 , wt: 1.2 }, desc: 'Léger, rapide à tendre.', rarity: 'peu_commun' },
+  bow_long: { name: 'Arc long', cat: 'bow', slot: 'ranged', color: '#6a4a22', icon: 'bow', stats: { dmg: 15, spd: 0.9 , wt: 1.8 }, desc: 'Puissant, mais il faut de la force pour le tendre.', rarity: 'rare' },
+  quiver: { name: 'Carquois', cat: 'bow', slot: 'quiver', color: '#5a3a22', icon: 'quiver', desc: 'Il en faut un pour porter les flèches.' },
+  arrow: { name: 'Flèche', cat: 'ammo', color: '#b8a888', icon: 'arrow', desc: 'Flèche simple, en lot.' },
+  arrow_fire: { name: 'Flèche de feu', cat: 'ammo', color: '#ff7a2a', icon: 'arrow', desc: 'Pointe enduite de résine. Enflamme la cible.' },
+  arrow_poison: { name: 'Flèche empoisonnée', cat: 'ammo', color: '#5a9a2a', icon: 'arrow', desc: 'Empoisonne la cible : perte de vie pendant 10 s.' },
 
   // La Rune d'Orvel
-  rune_fire: { name: 'Rune de feu', cat: 'rune', price: 80, color: '#ff6a20', icon: 'rune', rune: 'feu', desc: 'Gravée sur une lame, elle la fait brûler.' },
-  rune_ice: { name: 'Rune de glace', cat: 'rune', price: 80, color: '#8fd8ff', icon: 'rune', rune: 'glace', desc: 'Gravée sur une lame : l’ennemi ralentit à chaque coup.' },
-  rune_thunder: { name: 'Rune de foudre', cat: 'rune', price: 100, color: '#ffe066', icon: 'rune', rune: 'foudre', desc: 'Gravée sur une lame : un éclair frappe à chaque cinquième coup.' },
+  rune_fire: { name: 'Rune de feu', cat: 'rune', color: '#ff6a20', icon: 'rune', rune: 'feu', desc: 'Gravée sur une lame, elle la fait brûler.', rarity: 'rare' },
+  rune_ice: { name: 'Rune de glace', cat: 'rune', color: '#8fd8ff', icon: 'rune', rune: 'glace', desc: 'Gravée sur une lame : l’ennemi ralentit à chaque coup.', rarity: 'rare' },
+  rune_thunder: { name: 'Rune de foudre', cat: 'rune', color: '#ffe066', icon: 'rune', rune: 'foudre', desc: 'Gravée sur une lame : un éclair frappe à chaque cinquième coup.', rarity: 'epique' },
 
   // Le Repaire de Snik : objets rares
-  rare_map: { name: 'Carte au trésor', cat: 'rare', price: 35, color: '#cdb98e', icon: 'map', desc: 'Une croix marquée dans la forêt. L’utiliser révèle un coffre caché.', use: { reveal: true } },
-  rare_key: { name: 'Clé de coffre', cat: 'rare', price: 15, color: '#8a7a50', icon: 'key', desc: 'Ouvre un coffre fermé à clé. Se consume.' },
-  rare_lockpick: { name: 'Crochet de serrure', cat: 'rare', price: 20, color: '#9aa4ae', icon: 'pick', desc: 'Ouvre un coffre fermé, une fois sur deux. Se consume.' },
-  rare_bomb: { name: 'Bombe fumigène', cat: 'rare', price: 25, color: '#3a3a40', icon: 'bomb', desc: 'À lancer : un nuage épais. Réservée au combat.', throw: true },
-  rare_amulet_wolf: { name: 'Amulette du loup', cat: 'rare', price: 45, slot: 'amulet', color: '#8a8a9a', icon: 'amulet', desc: 'Portée : vitesse +12 %.' },
-  rare_amulet_blood: { name: 'Amulette de sang', cat: 'rare', price: 60, slot: 'amulet', color: '#a02030', icon: 'amulet', desc: 'Portée : récupère 1 point de vie par seconde.' },
+  rare_map: { name: 'Carte au trésor', cat: 'rare', color: '#cdb98e', icon: 'map', desc: 'Une croix marquée dans la forêt. L’utiliser révèle un coffre caché.', use: { reveal: true } },
+  rare_key: { name: 'Clé de coffre', cat: 'rare', color: '#8a7a50', icon: 'key', desc: 'Ouvre un coffre fermé à clé. Se consume.' },
+  rare_lockpick: { name: 'Crochet de serrure', cat: 'rare', color: '#9aa4ae', icon: 'pick', desc: 'Ouvre un coffre fermé, une fois sur deux. Se consume.' },
+  rare_bomb: { name: 'Bombe fumigène', cat: 'rare', color: '#3a3a40', icon: 'bomb', desc: 'À lancer : un nuage épais. Réservée au combat.', throw: true },
+  rare_amulet_wolf: { name: 'Amulette du loup', cat: 'rare', slot: 'amulet', color: '#8a8a9a', icon: 'amulet', desc: 'Portée : vitesse +12 %.', rarity: 'peu_commun' },
+  rare_amulet_blood: { name: 'Amulette de sang', cat: 'rare', slot: 'amulet', color: '#a02030', icon: 'amulet', desc: 'Portée : récupère 1 point de vie par seconde.', rarity: 'epique' },
 
   // Trésors à revendre chez Grubnik
-  gem_ruby: { name: 'Rubis', cat: 'loot', sell: 60, color: '#c0184a', icon: 'gem', desc: 'Pierre rouge, bien taillée.' },
-  gem_sapphire: { name: 'Saphir', cat: 'loot', sell: 80, color: '#2a5ad0', icon: 'gem', desc: 'Bleu profond, presque noir.' },
-  gem_emerald: { name: 'Émeraude', cat: 'loot', sell: 100, color: '#20a050', icon: 'gem', desc: 'Verte comme une feuille de lierre.' },
+  gem_ruby: { name: 'Rubis', cat: 'loot', sell: 60, color: '#c0184a', icon: 'gem', desc: 'Pierre rouge, bien taillée.', rarity: 'epique' },
+  gem_sapphire: { name: 'Saphir', cat: 'loot', sell: 80, color: '#2a5ad0', icon: 'gem', desc: 'Bleu profond, presque noir.', rarity: 'rare' },
+  gem_emerald: { name: 'Émeraude', cat: 'loot', sell: 100, color: '#20a050', icon: 'gem', desc: 'Verte comme une feuille de lierre.', rarity: 'rare' },
   gem_moon: { name: 'Pierre de lune', cat: 'loot', sell: 45, color: '#7fb8ff', icon: 'gem', desc: 'Une pierre qui luit faiblement.' },
   jewel_silver: { name: 'Bijou d’argent', cat: 'loot', sell: 40, color: '#c8ccd4', icon: 'ring', desc: 'Une bague à moitié fondue.' },
-  crown_chip: { name: 'Couronne ébréchée', cat: 'loot', sell: 150, color: '#c9a24a', icon: 'crown', desc: 'Il manque un fleuron. Personne ne demande lequel.' },
+  crown_chip: { name: 'Couronne ébréchée', cat: 'loot', sell: 150, color: '#c9a24a', icon: 'crown', desc: 'Il manque un fleuron. Personne ne demande lequel.', rarity: 'epique' },
   fang_wolf: { name: 'Croc de loup', cat: 'loot', sell: 12, color: '#e8e0c8', icon: 'fang', desc: 'Long et propre.' },
   skin_wolf: { name: 'Peau de loup', cat: 'loot', sell: 18, color: '#6a5a48', icon: 'skin', desc: 'Encore un peu humide.' },
   skin_bear: { name: 'Peau d’ours', cat: 'loot', sell: 35, color: '#4a3a2a', icon: 'skin', desc: 'Lourde, sent la forêt.' },
   bone_rare: { name: 'Os rare', cat: 'loot', sell: 30, color: '#d6ccb4', icon: 'bone', desc: 'Un os trop lisse pour être animal.' },
-  seal: { name: 'Sceau brisé', cat: 'loot', sell: 70, color: '#7a5a2e', icon: 'seal', desc: 'Objet ancien, gravé d’une rune effacée.' },
-  trophy_ogre: { name: 'Trophée d’ogre', cat: 'loot', sell: 120, color: '#8a7a5a', icon: 'horn', desc: 'Une corne énorme, polie par les mains.' },
+  seal: { name: 'Sceau brisé', cat: 'loot', sell: 70, color: '#7a5a2e', icon: 'seal', desc: 'Objet ancien, gravé d’une rune effacée.', rarity: 'epique' },
+  trophy_ogre: { name: 'Trophée d’ogre', cat: 'loot', sell: 120, color: '#8a7a5a', icon: 'horn', desc: 'Une corne énorme, polie par les mains.', rarity: 'legendaire' },
 };
 
 // Tarif d'échange de Grubnik : on lui donne A, il donne B
@@ -104,18 +116,28 @@ export const GRUB_DEALS = [
   deal({ trophy_ogre: 1 }, { mat_ingot: 3, mat_stone: 1 }),
 ];
 
-// Boutiques : liste des objets proposés à l'achat
-export const SHOPS = {
-  morvax: ['potion_heal', 'potion_heal_big', 'potion_force', 'potion_invis', 'potion_speed', 'potion_night', 'potion_stone', 'potion_chance', 'potion_weak', 'potion_fire', 'potion_mystery'],
-  odda: ['food_pain', 'food_ragout', 'food_champi'],
-  gorga: ['meat_brochette', 'meat_saucisse', 'meat_cote', 'meat_jambon', 'meat_cuisse', 'meat_crue'],
-  hobb: ['food_hydromel', 'drink_biere', 'drink_vin', 'drink_soupe'],
-  brakkar: ['weapon_rusty', 'weapon_long', 'weapon_bastard', 'weapon_axe', 'weapon_mace', 'weapon_dagger', 'weapon_spear', 'shield_wood', 'shield_iron', 'shield_crest', 'mat_ingot', 'mat_stone'],
-  vashka: ['armor_leather', 'armor_mail', 'armor_plate', 'armor_cape', 'armor_boots'],
-  snik: ['rare_map', 'rare_key', 'rare_lockpick', 'rare_bomb', 'rare_amulet_wolf', 'rare_amulet_blood'],
-  sylva: ['bow_short', 'bow_long', 'quiver', 'arrow', 'arrow_fire', 'arrow_poison'],
-  orvel: ['rune_fire', 'rune_ice', 'rune_thunder'],
-};
+// Boutiques : articles et prix sont dans data/shops.json (un bloc par marchand)
+import SHOP_JSON from '../data/shops.json';
+export const SHOP_TEXT = SHOP_JSON;
+export const RESALE = SHOP_JSON._commun.taux_revente;          // revente à 40 % du prix d'achat
+export const SHOPS = Object.fromEntries(Object.entries(SHOP_JSON).filter(([k]) => !k.startsWith('_'))
+  .map(([k, v]) => [k, v.articles.map((a) => a.id)]));
+// Prix d'achat chez un marchand donné (null si elle n'est pas en vente là-bas)
+export function priceOf(shopId, id) {
+  const a = SHOP_JSON[shopId]?.articles.find((x) => x.id === id);
+  return a ? a.prix : null;
+}
+// Prix de référence : le plus bas trouvé dans les boutiques (sert à la revente)
+export function basePrice(id) {
+  for (const [k, v] of Object.entries(SHOP_JSON)) {
+    if (k.startsWith('_')) continue;
+    const a = v.articles.find((x) => x.id === id);
+    if (a) return a.prix;
+  }
+  return 0;
+}
+// Rareté d'un objet : couleur de l'auréole dans la boutique
+export function rarityOf(id) { return ITEMS[id]?.rarity ?? 'commun'; }
 
 // Marchands nommés. side/k : emplacement sur l'allée ; pos : emplacement libre (la taverne).
 // services : shop (achat), sell (revente), upgrade (amélioration), runes (application), talk (parler).
@@ -230,6 +252,19 @@ export const MERCHANTS = [
     ],
     look: { tunic: '#5a3a22', apron: true, belly: true, beard: 'short', hair: '#5a4a3a' },
   },
+  {
+    id: 'borin', name: 'Borin', title: 'Tenancier du Sanglier Noir', race: 'human', pos: { x: 9.6, z: 54.45, ry: 0 }, idle: 'pour',
+    sign: ['Le Sanglier Noir', 'Bière, hydromel & soupe'], services: ['shop', 'talk'], shop: 'borin',
+    hail: 'Entrez, entrez ! Le feu est chaud, la bière aussi.',
+    talk: [
+      'La Tueuse ? Un verre et vous oubliez votre nom. Deux, et vous oubliez celui de votre mère.',
+      'Le sorcier de la Forêt Sombre a payé sa tournée en pièces de cuivre. On ne sait pas d’où elles sortent.',
+      'Le dragon de la Crête a vidé ma réserve de liqueur. Il a promis de payer. Il n’a jamais payé.',
+      'Le vampire du lac ne boit que le rouge. Il est venu une fois, il a demandé du vin noir. Je ne l’ai pas revu.',
+      'Au bras de fer, personne n’a encore gagné contre le forgeron. Moi non plus, je ne parie plus.',
+    ],
+    look: { tunic: '#3a2a1a', apron: true, belly: true, beard: 'short', moustache: true, hair: '#4a3a2a', scale: 1.1 },
+  },
 ];
 
 // Vendeurs anonymes : leurs étals sont décoratifs (pas de boutique), mais tout est posé dessus.
@@ -275,3 +310,20 @@ export const GROUP_DIALOGUE = {
   whisper: 'Les deux silhouettes se taisent quand vous approchez, puis chuchotent une phrase à voix basse.',
   stump: 'Un vieil homme sur sa souche vous regarde longuement. « Le Cœur d’Éternombre n’est pas perdu. Il est en morceaux. »',
 };
+
+// La taverne : bavardages des tables, blagues et rumeurs (bulles qui s'ouvrent au passage)
+export const TAVERN_TALK = [
+  'Le sorcier a envoyé un corbeau à la Forêt Sombre. Le corbeau est revenu avec une lettre. La lettre était vide.',
+  'Tu as vu le dragon ? Non ? Moi non plus. Mais mon oncle, lui, il sent encore la fumée.',
+  'Le vampire du lac a une tour sur une île. Il paraît qu’il invite les voyageurs. Pour le dîner.',
+  'Pourquoi le gobelin ne boit jamais ? Parce qu’il sait compter les pièces. Ah ah !',
+  'Trois tours de cartes, deux verres, un coup de poing. Voilà une bonne soirée.',
+  'Le forgeron dit qu’il a vu une lame qui chantait dans la nuit. Moi je dis qu’il était ivre.',
+  'Hé, toi ! Tu veux un conseil ? Ne parie jamais contre le bras de fer.',
+  'Les bandits de la Plaine ont volé le convoi de Snik. Snik le sait, il l’a vendu deux fois.',
+  'Le barde joue le même air depuis trois ans. Et la même fausse note, au même endroit.',
+  'Dans le Marché, on dit qu’un coffre est caché dans la forêt. Une carte, et on le trouve.',
+];
+// Quête secrète de la silhouette encapuchonnée : trois crocs de loup contre une amulette de sang
+export const QUEST_FANGS = { id: 'fangs', need: { fang_wolf: 3 }, reward: { rare_amulet_blood: 1 } };
+

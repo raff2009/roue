@@ -8,51 +8,10 @@ import { stallToWorld, stallSlots, CAMPFIRE } from '../config.js';
 import { MERCHANTS, FILLER_STALLS, RUMOURS, GROUP_DIALOGUE } from '../game/data.js';
 import { hasBuff } from '../game/state.js';
 import { makeCharacter, pose } from './characters.js';
+import { speechSprite } from './bubbles.js';
 
 const TUNICS = ['#4a3a2a', '#2e3a48', '#5a2a2a', '#3a4a30', '#5a4a28', '#3a3a46', '#6a4a2a'];
 const FILLER_IDLE = ['breathe', 'wipe', 'count', 'scratch', 'look', 'breathe'];
-
-// Bulle de dialogue : parchemin rond avec texte, dessinée sur un canevas
-function bubbleSprite(text) {
-  const c = document.createElement('canvas');
-  const g = c.getContext('2d');
-  const W = 512;
-  g.font = '26px Georgia, "Times New Roman", serif';
-  const words = text.split(' ');
-  const lines = [];
-  let cur = '';
-  for (const w of words) {
-    const test = cur ? cur + ' ' + w : w;
-    if (g.measureText(test).width > W - 60 && cur) { lines.push(cur); cur = w; } else cur = test;
-  }
-  if (cur) lines.push(cur);
-  const H = 36 + lines.length * 34 + 28;
-  c.width = W; c.height = H;
-  const r = 26;
-  g.fillStyle = '#f0e2b8';
-  g.strokeStyle = '#3a2716';
-  g.lineWidth = 6;
-  g.beginPath();
-  g.moveTo(r, 4); g.lineTo(W - r, 4); g.quadraticCurveTo(W - 4, 4, W - 4, r);
-  g.lineTo(W - 4, H - 36 - r); g.quadraticCurveTo(W - 4, H - 36, W - r, H - 36);
-  g.lineTo(W / 2 + 14, H - 36); g.lineTo(W / 2, H - 4); g.lineTo(W / 2 - 14, H - 36);
-  g.lineTo(r, H - 36); g.quadraticCurveTo(4, H - 36, 4, H - 36 - r);
-  g.lineTo(4, r); g.quadraticCurveTo(4, 4, r, 4);
-  g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#2a1a0e';
-  g.font = '26px Georgia, "Times New Roman", serif';
-  g.textBaseline = 'middle';
-  lines.forEach((l, i) => g.fillText(l, 30, 30 + i * 34 + 14));
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-  const sp = new THREE.Sprite(mat);
-  const worldW = 1.9;
-  sp.scale.set(worldW, worldW * H / W, 1);
-  sp.visible = false;
-  sp.renderOrder = 5;
-  return sp;
-}
 
 // Options d'apparence d'un marchand (données du fichier data.js)
 function lookOpts(m) {
@@ -101,7 +60,7 @@ export function buildNpcs(scene) {
       x = p.x; z = p.z; ry = slot.ry;
     }
     const ch = spawnHuman(group, lookOpts(m), x, z, ry);
-    const sp = bubbleSprite(m.hail);
+    const sp = speechSprite(m.hail);
     sp.position.set(0, ch.shoulderY + 1.05, 0);
     ch.root.add(sp);
     list.push({
@@ -179,7 +138,7 @@ export function buildNpcs(scene) {
 
   // Bulles de dialogue des groupes assis (une par groupe)
   for (const g of list.filter((n) => n.kind === 'seated')) {
-    const sp = bubbleSprite(g.lines[0]);
+    const sp = speechSprite(g.lines[0]);
     sp.position.set(g.x, 2.6, g.z);
     scene.add(sp);
     g.bubble = sp;
@@ -236,7 +195,7 @@ export function buildNpcs(scene) {
   }
 
   // Personnage le plus proche qu'on peut aborder (E)
-  function nearest(pos, maxD = 2.6) {
+  function nearest(pos, maxD = 3.0) {
     let best = null, bd = maxD;
     for (const n of list) {
       if (n.kind === 'wander') continue;

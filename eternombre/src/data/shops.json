@@ -1,0 +1,214 @@
+{
+  "_commun": {
+    "pauvre": "Reviens quand t'auras de l'or, l'étranger.",
+    "taux_revente": 0.4
+  },
+  "morvax": {
+    "articles": [
+      { "id": "potion_heal", "prix": 20 },
+      { "id": "potion_heal_big", "prix": 55 },
+      { "id": "potion_force", "prix": 40 },
+      { "id": "potion_invis", "prix": 60 },
+      { "id": "potion_speed", "prix": 35 },
+      { "id": "potion_night", "prix": 30 },
+      { "id": "potion_stone", "prix": 55 },
+      { "id": "potion_chance", "prix": 70 },
+      { "id": "potion_weak", "prix": 45 },
+      { "id": "potion_fire", "prix": 50 },
+      { "id": "potion_mystery", "prix": 12 }
+    ],
+    "accueil": [
+      "Entrez, entrez ! Mon alambic ne mord que les imprudents.",
+      "Ah, vous revoilà. La verte n'a pas tué le dernier client. Pas encore.",
+      "Un client ! Enfin quelqu'un qui ne demande pas ce que sent le chaudron."
+    ],
+    "intro": "Je suis Morvax, alchimiste. Ce qui pousse dans les marais et ce qui se cache dans les grimoires : c'est mon métier, et ça ne rend pas toujours gai.",
+    "achat": "Bien. Ne la mélangez pas avec la bière. Ça ne se fait pas, même au Sanglier.",
+    "vente": "Ça fera un bon ingrédient. Je ne demande pas d'où il vient.",
+    "ivre": "Vous avez bu quoi ? Non, ne me le dites pas. Je vais le noter."
+  },
+  "brakkar": {
+    "articles": [
+      { "id": "weapon_rusty", "prix": 30 },
+      { "id": "weapon_long", "prix": 80 },
+      { "id": "weapon_bastard", "prix": 120 },
+      { "id": "weapon_axe", "prix": 90 },
+      { "id": "weapon_mace", "prix": 70 },
+      { "id": "weapon_dagger", "prix": 40 },
+      { "id": "weapon_spear", "prix": 60 },
+      { "id": "shield_wood", "prix": 25 },
+      { "id": "shield_iron", "prix": 60 },
+      { "id": "shield_crest", "prix": 110 },
+      { "id": "mat_ingot", "prix": 15 },
+      { "id": "mat_stone", "prix": 30 }
+    ],
+    "accueil": [
+      "Une lame ? Une hache ? Tout est solide chez moi, même le prix !",
+      "Vous revenez. Votre arme a encore pris des coups, je le vois à votre sourire.",
+      "Posez-la sur l'enclume. Je ne fais pas de politesses avec le fer."
+    ],
+    "intro": "Brakkar, forgeron. J'ai fait ce marteau et cette enclume. Le reste, c'est la forge qui décide.",
+    "achat": "Bonne trempe. Elle vous servira plus longtemps que la dernière.",
+    "vente": "Du métal, je prends toujours.",
+    "ivre": "Vous tenez debout, au moins ? Posez l'épée avant qu'elle ne vous pose."
+  },
+  "odda": {
+    "articles": [
+      { "id": "food_pain", "prix": 5 },
+      { "id": "food_ragout", "prix": 15 },
+      { "id": "food_champi", "prix": 10 }
+    ],
+    "accueil": [
+      "Mon petit, tu as une mine de déterré. Viens manger quelque chose de chaud !",
+      "Te revoilà ! Le ragoût t'attendait, il n'a pas refroidi.",
+      "Assieds-toi. Mange d'abord, pose tes questions après."
+    ],
+    "intro": "Mère Odda, cuisinière. Je nourris tout le marché depuis trente ans, et personne ne m'a jamais dit merci sans reprendre une part.",
+    "achat": "Voilà. Ça tient au corps, et ça ne dit rien du reste.",
+    "vente": "Je ne prends pas les restes. Ou alors, je te donne un pain en échange.",
+    "ivre": "Oh, toi. Tu as mangé quelque chose au moins ? Non ? Viens, je te fais un bol."
+  },
+  "snik": {
+    "articles": [
+      { "id": "rare_map", "prix": 35 },
+      { "id": "rare_key", "prix": 15 },
+      { "id": "rare_lockpick", "prix": 20 },
+      { "id": "rare_bomb", "prix": 25 },
+      { "id": "rare_amulet_wolf", "prix": 45 },
+      { "id": "rare_amulet_blood", "prix": 60 }
+    ],
+    "accueil": [
+      "Psst... tu cherches quelque chose de pas très légal ? Non ? Tant mieux.",
+      "Tiens, le client qui pose les bonnes questions. Ou les mauvaises, c'est pareil ici.",
+      "Entre, je ne t'ai pas vu. Personne ne m'a vu depuis trois jours."
+    ],
+    "intro": "Snik. Gobelin voleur, marchand honnête, dans l'ordre que vous voulez. Je vends ce qui se perd, et je rends parfois ce qu'on m'a pris.",
+    "achat": "Chut. Ça n'a jamais été acheté ici, d'accord ?",
+    "vente": "Ça ? Je ne l'ai pas vu. Mais je vais le garder au chaud.",
+    "ivre": "Tu cries trop fort. Les bandits de la Plaine t'entendent d'ici."
+  },
+  "vashka": {
+    "articles": [
+      { "id": "armor_leather", "prix": 50 },
+      { "id": "armor_mail", "prix": 120 },
+      { "id": "armor_plate", "prix": 240 },
+      { "id": "armor_cape", "prix": 30 },
+      { "id": "armor_boots", "prix": 20 }
+    ],
+    "accueil": [
+      "Vous avez les épaules d'un guerrier. Des armures pour ça !",
+      "Vous revoilà. Votre cuir a tenu, mais je vois la marque du coup.",
+      "Entrez, le temps d'essayer une armure, et ça ira."
+    ],
+    "intro": "Vashka. J'habille les gens qui vont mourir, mais j'ai de la qualité. Pas de la chance : de la qualité.",
+    "achat": "Choisissez bien. Une armure, ça se porte tous les jours.",
+    "vente": "Je reprends à moitié prix. C'est le prix d'un bon conseil.",
+    "ivre": "Si vous posez votre cape dans la bière, je ne vous la reprendrai pas."
+  },
+  "grubnik": {
+    "articles": [],
+    "accueil": [
+      "Vous avez des pierres ? Des trophées ? Je change tout en or, bien sûr. Enfin... presque.",
+      "Ah, le client aux poches lourdes. Montrez-moi, mais vite, mes doigts glissent.",
+      "Je vous écoute. Mais mes mains restent sur le coffre."
+    ],
+    "intro": "Grubnik, changeur d'or. Je paie vos trésors à leur juste valeur. Enfin, à la valeur qui me convient.",
+    "achat": "Échange fait. Ne revenez pas pleurer si le rubis était faux.",
+    "vente": "Je l'ai mordu. C'est bon. Voilà votre or.",
+    "ivre": "Vous avez bu ? Alors je baisse le prix. Pas de négociation avec un homme ivre."
+  },
+  "gorga": {
+    "articles": [
+      { "id": "meat_brochette", "prix": 6 },
+      { "id": "meat_saucisse", "prix": 12 },
+      { "id": "meat_cote", "prix": 22 },
+      { "id": "meat_jambon", "prix": 35 },
+      { "id": "meat_cuisse", "prix": 60 },
+      { "id": "meat_crue", "prix": 3 }
+    ],
+    "accueil": [
+      "Hé ! De la viande fraîche, goûte-moi ça ! Pas la tienne, rassure-toi.",
+      "Tu reviens ? Ta viande crue t'a survécu. Bravo.",
+      "Le hachoir est propre. Pour l'instant."
+    ],
+    "intro": "Gorga, boucher. Je ne demande jamais le nom des bêtes que je découpe. Par respect, ou par flemme, ça dépend des jours.",
+    "achat": "Voilà, bien emballé. Cuisez-la, bon sang, cuisez-la.",
+    "vente": "Je ne prends pas les trophées. Ils ont trop de poils.",
+    "ivre": "Tu sens le sanglier, et pas le bon. Va dessaler ton ventre dehors."
+  },
+  "sylva": {
+    "articles": [
+      { "id": "bow_short", "prix": 45 },
+      { "id": "bow_long", "prix": 110 },
+      { "id": "quiver", "prix": 15 },
+      { "id": "arrow", "prix": 2 },
+      { "id": "arrow_fire", "prix": 6 },
+      { "id": "arrow_poison", "prix": 8 }
+    ],
+    "accueil": [
+      "Pas un pas de plus. Non... attendez. Vous avez l'air de savoir tenir un arc.",
+      "Encore vous. Votre arc a dû prendre l'humidité. Voyons ça.",
+      "Ne tirez pas dans l'étal. Ça porte malheur, et l'étal me coûte cher."
+    ],
+    "intro": "Sylva, rôdeuse elfe. J'ai tiré sur plus de cerfs que vous n'avez vu d'arbres, et j'ai toujours touché ce que je visais.",
+    "achat": "Une flèche bien tirée ne tremble pas. Cette fois, je vous fais confiance.",
+    "vente": "Je reprends les arcs, pas les tibias.",
+    "ivre": "Un arc et de l'alcool. Je vois. Ne tirez pas sur moi, je ne suis pas un cerf."
+  },
+  "orvel": {
+    "articles": [
+      { "id": "rune_fire", "prix": 80 },
+      { "id": "rune_ice", "prix": 80 },
+      { "id": "rune_thunder", "prix": 100 }
+    ],
+    "accueil": [
+      "Je ne vous vois pas, mais je vous entends marcher de travers. Approchez.",
+      "Une rune vous attend. Elle sait que vous êtes revenu.",
+      "Posez la main là. Non, pas là. Là."
+    ],
+    "intro": "Orvel. Je ne vois plus depuis longtemps. Mais les runes, elles, me voient, et elles aiment les lames qui ont soif.",
+    "achat": "Elle est éveillée. À vous de la nourrir.",
+    "vente": "Je ne reprends pas les runes. Elles ne reviennent jamais dans la même main.",
+    "ivre": "Vous sentez la bière. Les runes n'aiment pas ça. Dessoulez-vous avant de graver."
+  },
+  "hobb": {
+    "articles": [
+      { "id": "food_hydromel", "prix": 8 },
+      { "id": "drink_biere", "prix": 4 },
+      { "id": "drink_vin", "prix": 14 },
+      { "id": "drink_soupe", "prix": 10 }
+    ],
+    "accueil": [
+      "Entre, entre ! Premier verre offert. Enfin, premier verre... pas offert.",
+      "Tiens, le buveur fidèle. Il reste de la soupe, si tu veux.",
+      "Pas de bagarre ici. Dehors, c'est une autre affaire."
+    ],
+    "intro": "Hobb, tenancier du Gobelin Ivre. Ici on ne se bat pas, on se plaint. C'est meilleur pour les affaires.",
+    "achat": "Bois ça tant que c'est chaud. Ça ne reste pas bon longtemps.",
+    "vente": "Des bouteilles vides ? Ça aussi, je les reprends.",
+    "ivre": "Le premier verre était offert. Le suivant, c'est toi qui paies."
+  },
+  "borin": {
+    "articles": [
+      { "id": "drink_blonde", "prix": 3 },
+      { "id": "drink_brune_sanglier", "prix": 5 },
+      { "id": "drink_hydromel_dore", "prix": 8 },
+      { "id": "drink_vin_marais", "prix": 12 },
+      { "id": "drink_whisky_nain", "prix": 20 },
+      { "id": "drink_liqueur_dragon", "prix": 35 },
+      { "id": "drink_tueuse", "prix": 50 },
+      { "id": "drink_eau", "prix": 1 },
+      { "id": "food_soupe_pain", "prix": 6 },
+      { "id": "drink_cafe_sorcier", "prix": 10 }
+    ],
+    "accueil": [
+      "Entrez, entrez ! Le feu est chaud, la bière aussi. Borin ne fait pas de cadeau.",
+      "Ah, vous voilà ! La place près du feu vous attend. Fermez juste la bouche quand le barde joue.",
+      "Pas de bagarre dans mon Sanglier. Sauf si la table est mauvaise."
+    ],
+    "intro": "Borin, le patron du Sanglier Noir. Je sers la bière, j'écoute les mensonges et je compte la monnaie. Dans cet ordre, en général.",
+    "achat": "Tenez-la bien. Et ne vomissez pas sur la chaise du vieux.",
+    "vente": "Je reprends les bouteilles vides. Les pleines, je ne les rachète pas : c'est une question de principe.",
+    "ivre": "Vous êtes soûl comme un sanglier. Montez dormir à l'étage. Le lit est payé, lui."
+  }
+}

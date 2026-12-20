@@ -24,6 +24,9 @@ export const state = {
   chests: {},       // id de coffre -> true si déjà fouillé
   unlocked: {},     // id de coffre -> true si déverrouillé
   revealed: {},     // id de coffre caché -> true si révélé par une carte
+  ivresse: 0,       // 0 à 10 : se dissipe d'un point toutes les 30 s (voir game/drunk.js)
+  ivresseT: 0,      // temps écoulé depuis le dernier point dissipé
+  quests: {},       // id de quête -> 'ouverte' | 'finie' (quête secrète de Corbeval)
 };
 
 export function onChange(fn) { listeners.add(fn); }
@@ -36,6 +39,7 @@ function derive() {
   if (hasBuff('ragout')) hp += 10;
   if (hasBuff('jambon')) hp += 20;
   if (hasBuff('endu')) en = Math.round(en * 1.2);
+  if (hasBuff('gueule')) en = Math.round(en * 0.8);       // gueule de bois : moins d'endurance
   state.maxHp = hp;
   state.maxEnd = en;
   state.hp = Math.min(state.hp, hp);
@@ -117,7 +121,13 @@ export function weaponDamage() {
 }
 
 export function dmgMul() {
-  return (hasBuff('force') ? 1.5 : 1) * (hasBuff('force20') ? 1.2 : 1);
+  return (hasBuff('force') ? 1.5 : 1) * (hasBuff('force20') ? 1.2 : 1) * (hasBuff('force15') ? 1.15 : 1);
+}
+
+// Ivresse : de 0 à 10, bornée
+export function addIvresse(n) {
+  state.ivresse = Math.max(0, Math.min(10, state.ivresse + n));
+  emit();
 }
 
 // Défense totale de l'équipement (boucliers, armure)
@@ -169,7 +179,7 @@ export function save(pos) {
   const data = {
     gold: state.gold, inv: state.inv, hp: state.hp, end: state.end, saved: pos,
     gear: state.gear, lv: state.lv, runes: state.runes, chests: state.chests,
-    unlocked: state.unlocked, revealed: state.revealed,
+    unlocked: state.unlocked, revealed: state.revealed, quests: state.quests,
   };
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* stockage indisponible */ }
   state.hp = state.maxHp;
@@ -191,6 +201,7 @@ export function load() {
     state.chests = d.chests ?? {};
     state.unlocked = d.unlocked ?? {};
     state.revealed = d.revealed ?? {};
+    state.quests = d.quests ?? {};
     derive();
     state.hp = Math.min(d.hp ?? state.maxHp, state.maxHp);
     state.end = Math.min(d.end ?? state.maxEnd, state.maxEnd);

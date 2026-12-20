@@ -1,11 +1,11 @@
 // Le Marché des Chuchotements : vingt étals serrés, la taverne « Le Gobelin Ivre » autour d'un tronc,
-// la tente du réveil, le feu de camp, l'arbre à runes (sauvegarde), les charrettes, la barrière au sud,
+// la tente du réveil, le feu de camp, l'arbre à runes (sauvegarde), les charrettes, la route ouverte vers Corbeval,
 // et quatre coffres. Chaque étal est construit par stalls.js selon son marchand ou son vendeur anonyme.
 import * as THREE from 'three';
 import { Builder } from '../engine/geom.js';
 import { rng } from '../engine/noise.js';
 import { makeBanner, fenceRun, signBoard, barrel, crate, bench, table, chair, candle, fireplace, bed, lantern } from '../engine/props.js';
-import { TAVERN, TENT, CAMPFIRE, RUNE_TREE, BARRIER_Z, stallSlots } from '../config.js';
+import { TAVERN, TENT, CAMPFIRE, RUNE_TREE, stallSlots } from '../config.js';
 import { MERCHANTS, FILLER_STALLS, STALL_SIGNS, CHESTS } from '../game/data.js';
 import { SH } from './stallShapes.js';
 import { buildStall } from './stalls.js';
@@ -193,10 +193,7 @@ export function buildMarket(scene, ctx) {
   };
   cartBuild(10.2, -4.6, 0.0);
   cartBuild(-10.4, 20.0, Math.PI);
-  fenceRun(B, -5.4, BARRIER_Z, 5.4, BARRIER_Z, 0, { h: 1.2, key: 'woodDark', posts: 2.2 });
-  rects.push({ x0: -5.4, x1: 5.4, z0: BARRIER_Z - 0.6, z1: BARRIER_Z + 0.6 });
-  signBoard(scene, 0, 1.75, BARRIER_Z + 0.2, 0, [['', 'CHEMIN BARRÉ', 'Impasse pour le moment']], { w: 2.4, h: 0.8, title: 'Attention', post: true });
-
+  // Pas de barrière au sud : la route continue jusqu'à Corbeval (voir town.js)
   B.build(scene);
 
   // Bannières rouges à l'emblème d'arbre, sur des mâts le long de l'allée

@@ -88,8 +88,9 @@ Dans le Bois des Chuchotements, au centre-sud. Zone sûre principale.
 - **Tente** au fond du marché : le réveil du joueur.
 - Au bout de l'allée : une petite place avec un feu de camp et un grand arbre à runes (point de sauvegarde).
 - Recoins derrière les étals : une table de dés, deux silhouettes encapuchonnées qui chuchotent, un vieux sur une souche.
-- Sortie du marché : un chemin vers le reste du Bois, bloqué par une barrière pour l'instant.
+- Sortie du marché : un chemin de terre qui descend vers **Corbeval**, la petite ville voisine. La barrière a été retirée : la route est ouverte.
 - Ambiance sonore : murmures de la foule, chuchotements dans les arbres, vent, braseros, marchands qui interpellent.
+- **Forêt autour du marché** : chênes géants tordus aux racines à nu, pins sombres, bouleaux morts, troncs creux, arbres tombés, souches. Plusieurs couches de végétation (herbe qui ondule au vent, fougères, ronces, lierre, mousse), rochers couverts de mousse, menhir gravé de runes, cercle de pierres, champignons (dont lumineux), fleurs, toiles, nids, terriers, ossements, chariot abandonné, épée rouillée plantée dans une souche. Un ruisseau franchi sur des pas japonais, une petite cascade, des sentiers de terre qui partent de l'allée. Faune : oiseaux qui s'envolent à l'approche, corbeaux, papillons de nuit, lapins, un cerf au loin, lucioles la nuit. Brume et rayons de lumière. Le feuillage des grands arbres a deux niveaux de détail, et les répétitions sont instanciées.
 
 ### Les marchands (passe « stands pleins »)
 Dix commerces nommés. Chaque enseigne est sculptée (titre et sous-titre), éclairée, lisible de loin. Chaque étal est rempli : comptoir, étagères, objets suspendus, sol et côtés.
@@ -132,6 +133,7 @@ Chaque marchand a une animation de travail, une bulle de parole et sa propre ré
 | Région | Personnage | Rôle |
 | --- | --- | --- |
 | Bois des Chuchotements | Marché (Morvax, Brakkar, Odda, Snik, Vashka, Grubnik, Gorga, Sylva, Orvel, Hobb), taverne ; **le Rôdeur** | Zone de départ ; le Rôdeur guide le joueur vers la Forêt Sombre |
+| Corbeval (petite ville voisine) | **Borin**, tenancier du Sanglier Noir ; la silhouette encapuchonnée ; la serveuse, le barde, le chanteur et une vingtaine de clients | Taverne vivante, boutique de boissons, quête secondaire |
 | Ville Maudite | Habitants, taverne, forge | Deuxième ville vivante |
 | Forêt Sombre | **Le Sorcier**, dans sa tour au milieu des arbres | Donne la quête principale |
 | Plaine des Déchus | Bandits | Adversaires, vol de la marchandise de Snik |
@@ -165,14 +167,15 @@ Chaque marchand a une animation de travail, une bulle de parole et sa propre ré
 - Le chef Orc propose un duel pour une hache légendaire.
 - Arrêter le rituel des Cultistes dans les Ruines Ancestrales.
 - Le tavernier a perdu un tonneau d'hydromel rare dans la Cité en Ruines.
+- La silhouette encapuchonnée de la taverne de Corbeval demande trois crocs de loup. En échange, elle donne l'amulette de sang.
 
 ---
 
 ## 7. Systèmes
 
 - **Déplacements** : ZQSD (disposition AZERTY) et souris ; Maj pour courir ; Espace pour sauter (à confirmer, voir section 10).
-- **Interactions** : E près d'un PNJ, d'un coffre ou de l'arbre à runes. Dialogue en boîte parchemin : nom, texte qui s'écrit lettre par lettre (un clic le termine), puis choix « Acheter », « Vendre / Échanger », « Améliorer mon arme », « Appliquer une rune », « Parler », « Partir ». Point d'exclamation doré au-dessus des PNJ qui ont une quête.
-- **Boutiques** : icône 3D, nom, effet, prix, quantité (− / +), bouton d'achat. L'or affiché en haut diminue à chaque achat. Vente et négociation chez Grubnik.
+- **Interactions** : E à moins de 3 m d'un PNJ, d'un coffre ou de l'arbre à runes. On peut aussi cliquer un PNJ : la caméra se rapproche de lui et l'arrière-plan se floute. Dialogue en boîte parchemin à cadre de fer : médaillon avec le portrait du personnage (rendu 3D), nom, texte qui s'écrit lettre par lettre avec un bruit de plume (un clic le termine). Les choix réapparaissent après chaque réplique : « Montre-moi ta marchandise », « Je veux vendre », « Améliorer mon arme » (forgeron seulement), « Des rumeurs ? », « Qui es-tu ? », « Adieu » (Échap ou « Partir » ferme la boîte). Le message d'accueil change à chaque visite et selon l'or et l'ivresse. Point d'exclamation doré au-dessus des PNJ qui ont une quête.
+- **Boutiques** : un grimoire qui s'ouvre (cuir, coins de fer, parchemin, bougies qui vacillent). Grille d'objets sur bois sombre, halo de couleur selon la rareté (commun gris, peu commun vert, rare bleu, épique violet, légendaire or). Fiche de l'objet : grande icône qui tourne, nom, rareté, description en italique, effets chiffrés, comparaison avec l'arme équipée (vert en plus, rouge en moins), prix avec pièce. En bas : quantité (− / +) et bouton « Acheter » (rouge et grisé si l'or manque). Onglets Acheter / Vendre / Améliorer. Articles et prix dans src/data/shops.json. Vente à environ 40 % du prix de référence ; Grubnik paie mieux et négocie une fois par visite. L'or affiché en haut diminue à chaque achat.
 - **Inventaire** : I. Utiliser (potion, plat, carte), équiper, retirer. Barre d'objets rapides : touches 1 à 4.
 - **Coffres** : couvercle qui se lève, pièces visibles à l'intérieur. Un verrou à runes marque un coffre fermé à clé : une clé l'ouvre à coup sûr (usage unique), un crochet une fois sur deux. Quatre coffres au marché, un caché dans la forêt : la carte au trésor le révèle, avec un rayon de lumière dorée. L'état des coffres est sauvegardé.
 - **Journal de quêtes** : J. Objectifs en cours et terminés.
@@ -181,7 +184,8 @@ Chaque marchand a une animation de travail, une bulle de parole et sa propre ré
 - **Ennemis** : patrouille, repère (champ de vision), poursuit, attaque, recule quand blessé. Lâchent de l'or et parfois des objets. Aucun ennemi dans le Marché ni dans les villes.
 - **Boss** : barre de vie en bas de l'écran avec le nom. Attaques à apprendre et esquiver. Ogre, Nécromancien (invoque), Vampire (téléportation), Géant (onde de choc), Dragon (souffle, vol), Roi déchu, Démon (deux phases).
 - **Mort** : écran « VOUS ÊTES MORT » en rouge qui apparaît lentement, retour au dernier point de sauvegarde.
-- **Sauvegarde** : feux de camp et arbres à runes, dans le localStorage.
+- **Sauvegarde** : feux de camp, arbres à runes et lit de l'étage du Sanglier Noir (« Dormir jusqu'à l'aube »), dans le localStorage.
+- **Ivresse** (taverne de Corbeval) : jauge de 0 à 10 dans l'ATH. Paliers : Sobre (0), Joyeux (1–2), Pompette (3–4), Éméché (5–6), Bourré (7–8), Ivre mort (9–10). Elle baisse de 1 toutes les 30 secondes. À 10, l'écran s'éteint, le joueur se réveille dehors le lendemain matin, perd une partie de son or et reçoit « Gueule de bois » pendant 2 minutes. Les effets (flou, dérive, inversion des commandes à partir de 7, hoquets) sont en post-traitement et en son.
 
 ---
 
@@ -229,3 +233,5 @@ Chaque marchand a une animation de travail, une bulle de parole et sa propre ré
 5. **Légende de la carte** : capitale, cité, ruines, donjon, tour, lieu maudit, forêt, montagne, fleuve, frontière. Ces icônes serviront aux marqueurs de la grande carte.
 6. **Prompt 1, passe « stands pleins » (décisions à valider)** : Grizzle devient Morvax (alchimiste-sorcier humain) ; Krok devient Brakkar, forgeron humain à la barbe roussie, alors que le design disait gobelin ; Bolg devient Grubnik (gobelin). Gorga (boucher), Sylva (elfe archère), Orvel (mage aveugle) et Hobb (tenancier) sont ajoutés. Mère Odda est gardée : elle porte la quête principale.
 7. **Performances (à mesurer sur une vraie machine)** : les tests ont tourné sur SwiftShader, sans GPU, à environ 2 images par seconde : ce chiffre ne dit rien du 60 images par seconde. Mesure de la scène : environ 1 050 maillages, dont environ 590 pour les PNJ (à fusionner ou à instancier au prochain passage), environ 440 000 triangles, 12 lumières dont 10 ponctuelles.
+8. **Mesure de cette passe** : au centre du marché (0, 0), 1 592 maillages simples et 1 220 maillages instanciés sont marqués visibles, soit près de 2 800 objets avant le tri par le cadre de la caméra. C'est beaucoup : à regrouper au prochain passage. Le 60 images par seconde n'est pas vérifié (pas de GPU ici).
+9. **Décisions prises dans cette passe (à valider)** : (a) la petite ville voisine s'appelle **Corbeval** ; (b) la barrière de sortie du marché est retirée ; (c) la quête de la silhouette (trois crocs de loup contre l'amulette de sang) est un choix provisoire ; (d) les portraits de dialogue sont des rendus 3D du personnage, pas des dessins ; (e) la police gothique est remplacée par une police à empattements, faute de police hors ligne ; (f) l'image de référence du marché (quatre vues) guide l'ambiance, elle n'est pas copiée ; (g) la caméra ne traverse plus les murs de la taverne, reste sous les poutres et pivote contre un mur ; (h) la forêt est volontairement sombre : à éclaircir si besoin.

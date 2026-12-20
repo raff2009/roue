@@ -1,24 +1,26 @@
 // Règles du jeu : achats, reventes, échanges, effets des objets, amélioration des armes, runes et coffres.
 // Chaque action renvoie { ok, msg, ... } pour que l'interface affiche le résultat.
-import { ITEMS, HIDDEN_CHEST } from './data.js';
-import { state, addItem, removeItem, count, spend, gain, addBuff, heal, ping, upgradeCost, hasBuff } from './state.js';
+import { ITEMS, HIDDEN_CHEST, priceOf, basePrice, RESALE, QUEST_FANGS } from './data.js';
+import { state, addItem, removeItem, count, spend, gain, addBuff, heal, ping, upgradeCost, addIvresse } from './state.js';
 
 const ok = (msg, extra = {}) => ({ ok: true, msg, ...extra });
 const fail = (msg) => ({ ok: false, msg });
 
 // ---- Achats et reventes ---------------------------------------------------
-export function buy(id, n = 1) {
-  const total = ITEMS[id].price * n;
+// shopId : la boutique où l'on achète (son prix l'emporte sur le prix de référence)
+export function buy(id, n = 1, shopId = null) {
+  const unit = priceOf(shopId, id) ?? basePrice(id);
+  const total = unit * n;
   if (!spend(total)) return fail('Pas assez d’or.');
   addItem(id, n);
-  return ok(`${n > 1 ? n + ' × ' : ''}${ITEMS[id].name} acheté${n > 1 ? 's' : ''}.`);
+  return ok(`Acheté : ${n > 1 ? n + ' × ' : ''}${ITEMS[id].name}.`);
 }
 
 // Prix de revente : Grubnik paie les trésors à leur valeur ; les autres rachètent à moitié prix
 export function sellPrice(id, merchant) {
   const it = ITEMS[id];
   if (merchant.id === 'grubnik') return it.sell ?? 0;
-  return Math.max(1, Math.round(it.price * 0.5));
+  return Math.max(1, Math.round(basePrice(id) * RESALE));
 }
 
 export function sell(id, n, unit) {
@@ -69,6 +71,8 @@ export function useItem(id, env = {}) {
     const msg = MYSTERY[Math.floor(Math.random() * MYSTERY.length)]();
     return ok(msg);
   }
+  if (u.ivresseSet !== undefined) { state.ivresse = u.ivresseSet; ping(); }
+  if (u.ivresse) addIvresse(u.ivresse);
   if (u.pct) heal(state.maxHp * u.pct / 100);
   if (u.heal) heal(u.heal);
   if (u.buff) addBuff(...u.buff);
@@ -140,3 +144,18 @@ export function loot(c) {
   ping();
   return ok('Coffre fouillé.', { gold, items: c.items });
 }
+
+// ---- Quête secrète de Corbeval (la silhouette encapuchonnée du Sanglier Noir) ----------
+export function fangQuest() {
+  return state.quests[QUEST_FANGS.id] ?? 'ouverte';
+}
+export function turnInFangs() {
+  if (fangQuest() === 'finie') return fail('Vous avez déjà rendu ce service.');
+  for (const [id, n] of Object.entries(QUEST_FANGS.need)) if (count(id) < n) return fail(`Il vous faut ${n} crocs de loup.`);
+  for (const [id, n] of Object.entries(QUEST_FANGS.need)) removeItem(id, n);
+  for (const [id, n] of Object.entries(QUEST_FANGS.reward)) addItem(id, n);
+  state.quests[QUEST_FANGS.id] = 'finie';
+  ping();
+  return ok('Il prend les crocs sans un mot et vous tend une amulette tiède. « Elle saigne un peu, la nuit. Normal. »');
+}
+

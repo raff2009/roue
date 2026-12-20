@@ -19,6 +19,7 @@ function resolve(p, colliders) {
     }
   }
   for (const r of colliders.rects) {
+    if (r.y0 !== undefined && p.y < r.y0) continue;   // cloison ou meuble de l'étage : sans effet au rez-de-chaussée
     const x0 = r.x0 - RADIUS, x1 = r.x1 + RADIUS, z0 = r.z0 - RADIUS, z1 = r.z1 + RADIUS;
     if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) {
       const push = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z];
@@ -29,6 +30,28 @@ function resolve(p, colliders) {
       else p.z = z1;
     }
   }
+}
+
+// Un point de la caméra est-il dans un mur ? Un rectangle avec y0 ne compte qu'à partir de cette hauteur.
+function blockedAt(colliders, x, z, y) {
+  for (const r of colliders.rects) {
+    if (r.y0 !== undefined && y < r.y0) continue;
+    if (x > r.x0 - 0.3 && x < r.x1 + 0.3 && z > r.z0 - 0.3 && z < r.z1 + 0.3) return true;
+  }
+  return false;
+}
+
+// Angles d'essai pour dégager la caméra d'un mur, autour du joueur (radians)
+const SWING = [Math.PI / 2, -Math.PI / 2, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.5, -2.5, Math.PI];
+
+// Fraction de la distance cible→caméra qui reste libre (1 : rien ne bloque)
+function freeFraction(colliders, target, desired, y) {
+  for (let s = 0.05; s <= 1; s += 0.05) {
+    if (blockedAt(colliders, target.x + (desired.x - target.x) * s, target.z + (desired.z - target.z) * s, y)) {
+      return Math.max(0, s - 0.1);
+    }
+  }
+  return 1;
 }
 
 export function createPlayer(scene, { spawn, heightAt, colliders }) {
@@ -110,14 +133,24 @@ export function createPlayer(scene, { spawn, heightAt, colliders }) {
     );
     desired.y = Math.max(desired.y, heightAt(desired.x, desired.z) + 0.5);
     // La caméra ne traverse pas les murs : on la rapproche jusqu'au premier obstacle
-    let k = 1;
-    for (let s = 0.05; s <= 1; s += 0.05) {
-      const x = target.x + (desired.x - target.x) * s, z = target.z + (desired.z - target.z) * s;
-      if (colliders.rects.some((r) => x > r.x0 - 0.3 && x < r.x1 + 0.3 && z > r.z0 - 0.3 && z < r.z1 + 0.3)) {
-        k = Math.max(0.12, s - 0.1);
-        break;
+    let k = freeFraction(colliders, target, desired, p.y);
+    if (k < 0.3) {
+      // Collée à un mur (le joueur tourne le dos à une cloison) : l'orbite pivote vers le côté libre
+      const dx = desired.x - target.x, dz = desired.z - target.z;
+      for (const a of SWING) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const x = target.x + dx * ca + dz * sa, z = target.z - dx * sa + dz * ca;
+        const kc = freeFraction(colliders, target, { x, y: desired.y, z }, p.y);
+        if (kc > k) { k = kc; desired.x = x; desired.z = z; }
+        if (k >= 0.9) break;
       }
     }
+    // Plafonds (salle sous les poutres, étage sous le grenier) : appliqués à la position retenue
+    for (const c of colliders.ceilings ?? []) {
+      if (p.y < c.lo || p.y > c.hi) continue;
+      if (desired.x > c.x0 && desired.x < c.x1 && desired.z > c.z0 && desired.z < c.z1) desired.y = Math.min(desired.y, c.y);
+    }
+    k = Math.max(0.12, k);
     if (k < 1) {
       desired.x = target.x + (desired.x - target.x) * k;
       desired.y = target.y + (desired.y - target.y) * k;
