@@ -6,7 +6,8 @@ Ce dossier contient la géographie du royaume pour Unreal Engine 5. Il couvre le
 
 | Fichier | Pour quoi faire |
 | --- | --- |
-| `relief_1324.png` | Le relief. C'est le fichier à importer dans le paysage : PNG 16 bits, niveaux de gris, 1324 × 1324 px. |
+| `relief_1324.png` | Le relief, en PNG 16 bits, niveaux de gris, 1324 × 1324 px. |
+| `relief_1324.r16` | Le même relief, en format brut 16 bits (little-endian), 1324 × 1324. C'est le format de hauteur que Unreal lit par défaut : à prendre si le PNG n'apparaît pas dans la fenêtre d'import. |
 | `couleur_1324.png` | Les couleurs du royaume, cadrées comme le relief. Sert de texture au matériau du paysage. |
 | `mini-carte_600x400.png` | Le royaume seul, en couleurs, pour la mini-carte en haut à droite (prompt 2). |
 | `regions.json` | Les 17 régions : nom, position, couleur, symbole de la légende. |
@@ -18,7 +19,7 @@ Ce dossier contient la géographie du royaume pour Unreal Engine 5. Il couvre le
 
 1. Crée un projet Unreal Engine 5 (modèle « Blank » ou « Third Person »).
 2. Ouvre le mode Paysage (Landscape) dans la barre des modes, puis lance l'import depuis un fichier (Import from File, dans l'onglet Manage ou Gérer selon la version).
-3. Fichier de hauteur : `relief_1324.png`.
+3. Fichier de hauteur : `relief_1324.r16` (ou `relief_1324.png`). La fenêtre n'affiche que les fichiers `.r16` par défaut : pour voir le PNG, choisis « Tous les fichiers » dans la liste en bas à droite.
 4. Règle les champs ainsi :
    - Section Size : 63 × 63
    - Sections Per Component : 1 × 1

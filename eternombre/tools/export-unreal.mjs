@@ -48,6 +48,7 @@ const LIGNE_R = 1 + 2 * N;            // octet de filtre + 2 octets par pixel (1
 const LIGNE_C = 1 + 3 * N;            // octet de filtre + 3 octets par pixel (RVB)
 const brutR = Buffer.alloc(N * LIGNE_R);
 const brutC = Buffer.alloc(N * LIGNE_C);
+const brutR16 = Buffer.alloc(N * N * 2);   // même relief au format brut .r16 (16 bits, little-endian)
 let hMin = Infinity, hMax = -Infinity;
 for (let j = 0; j < N; j++) {
   const z = -DEMI + j * PAS;
@@ -58,6 +59,7 @@ for (let j = 0; j < N; j++) {
     const pr = j * LIGNE_R + 1 + 2 * i;
     brutR[pr] = v >> 8;
     brutR[pr + 1] = v & 255;
+    brutR16.writeUInt16LE(v, 2 * (j * N + i));
     const pc = j * LIGNE_C + 1 + 3 * i;
     brutC[pc] = to8(s.r);
     brutC[pc + 1] = to8(s.g);
@@ -118,6 +120,7 @@ function png(largeur, hauteur, profondeur, typeCouleur, lignes) {
 
 const ecrire = (nom, contenu) => writeFileSync(join(OUT, nom), contenu);
 ecrire(`relief_${N}.png`, png(N, N, 16, 0, brutR));
+ecrire(`relief_${N}.r16`, brutR16);
 ecrire(`couleur_${N}.png`, png(N, N, 8, 2, brutC));
 ecrire('mini-carte_600x400.png', png(MW, MH, 8, 2, brutM));
 
