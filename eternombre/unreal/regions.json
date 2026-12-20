@@ -1,0 +1,172 @@
+[
+  {
+    "id": "terres",
+    "nom": "Terres Gelées",
+    "x_m": -1980,
+    "z_m": -1720,
+    "couleur": "#6f7f88",
+    "symbole": "foret",
+    "altitude_base_m": 150,
+    "mer": false
+  },
+  {
+    "id": "citadelle",
+    "nom": "Citadelle des Glaces",
+    "x_m": -1680,
+    "z_m": -1280,
+    "couleur": "#4f6c7a",
+    "symbole": "donjon",
+    "altitude_base_m": 260,
+    "mer": false
+  },
+  {
+    "id": "monts",
+    "nom": "Monts du Néant",
+    "x_m": 0,
+    "z_m": -1840,
+    "couleur": "#2f2d35",
+    "symbole": "montagne",
+    "altitude_base_m": 400,
+    "mer": false
+  },
+  {
+    "id": "creteinf",
+    "nom": "Crête Infernale",
+    "x_m": -300,
+    "z_m": -1440,
+    "couleur": "#2c1b18",
+    "symbole": "montagne",
+    "altitude_base_m": 330,
+    "mer": false
+  },
+  {
+    "id": "desert",
+    "nom": "Désert Maudit",
+    "x_m": 1200,
+    "z_m": -1280,
+    "couleur": "#8a6f4f",
+    "symbole": "ruines",
+    "altitude_base_m": 50,
+    "mer": false
+  },
+  {
+    "id": "chateau",
+    "nom": "Château des Ombres",
+    "x_m": -480,
+    "z_m": -600,
+    "couleur": "#2d2a37",
+    "symbole": "capitale",
+    "altitude_base_m": 80,
+    "mer": false
+  },
+  {
+    "id": "foret",
+    "nom": "Forêt Sombre",
+    "x_m": -1800,
+    "z_m": -520,
+    "couleur": "#1c3224",
+    "symbole": "tour",
+    "altitude_base_m": 60,
+    "mer": false
+  },
+  {
+    "id": "marais",
+    "nom": "Marais Funèbres",
+    "x_m": 960,
+    "z_m": -320,
+    "couleur": "#3c4a2c",
+    "symbole": "maudit",
+    "altitude_base_m": 8,
+    "mer": false
+  },
+  {
+    "id": "ruinesanc",
+    "nom": "Ruines Ancestrales",
+    "x_m": 1800,
+    "z_m": -560,
+    "couleur": "#5c564d",
+    "symbole": "ruines",
+    "altitude_base_m": 45,
+    "mer": false
+  },
+  {
+    "id": "citeruines",
+    "nom": "Cité en Ruines",
+    "x_m": -1800,
+    "z_m": 240,
+    "couleur": "#4e463f",
+    "symbole": "cite",
+    "altitude_base_m": 34,
+    "mer": false
+  },
+  {
+    "id": "lac",
+    "nom": "Lac Maudit",
+    "x_m": -480,
+    "z_m": 400,
+    "couleur": "#2a3c3f",
+    "symbole": "tour",
+    "altitude_base_m": 30,
+    "mer": false
+  },
+  {
+    "id": "ville",
+    "nom": "Ville Maudite",
+    "x_m": 1200,
+    "z_m": 200,
+    "couleur": "#2e2a2b",
+    "symbole": "cite",
+    "altitude_base_m": 34,
+    "mer": false
+  },
+  {
+    "id": "demon",
+    "nom": "Royaume Démoniaque",
+    "x_m": 2400,
+    "z_m": 400,
+    "couleur": "#3a1512",
+    "symbole": "capitale",
+    "altitude_base_m": 160,
+    "mer": false
+  },
+  {
+    "id": "plaine",
+    "nom": "Plaine des Déchus",
+    "x_m": -1500,
+    "z_m": 920,
+    "couleur": "#5a2b27",
+    "symbole": "maudit",
+    "altitude_base_m": 28,
+    "mer": false
+  },
+  {
+    "id": "bois",
+    "nom": "Bois des Chuchotements",
+    "x_m": 300,
+    "z_m": 880,
+    "couleur": "#1c3826",
+    "symbole": "foret",
+    "altitude_base_m": 38,
+    "mer": false
+  },
+  {
+    "id": "necropole",
+    "nom": "Nécropole Oubliée",
+    "x_m": 1500,
+    "z_m": 1080,
+    "couleur": "#4a4f59",
+    "symbole": "ruines",
+    "altitude_base_m": 42,
+    "mer": false
+  },
+  {
+    "id": "mer",
+    "nom": "Mer des Larmes",
+    "x_m": -600,
+    "z_m": 1720,
+    "couleur": "#1a2a33",
+    "symbole": null,
+    "altitude_base_m": null,
+    "mer": true
+  }
+]

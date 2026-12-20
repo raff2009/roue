@@ -1,0 +1,44 @@
+[
+  {
+    "nom": "Marché des Chuchotements",
+    "type": "marche",
+    "x_m": 330,
+    "z_m": 992
+  },
+  {
+    "nom": "Corbeval",
+    "type": "village",
+    "x_m": 330,
+    "z_m": 1200
+  },
+  {
+    "nom": "Colline du Château des Ombres",
+    "type": "colline",
+    "x_m": -480,
+    "z_m": -600
+  },
+  {
+    "nom": "Volcan de la Crête Infernale",
+    "type": "volcan",
+    "x_m": -240,
+    "z_m": -1560
+  },
+  {
+    "nom": "Lac Maudit (île de la tour)",
+    "type": "lac",
+    "x_m": -480,
+    "z_m": 400
+  },
+  {
+    "nom": "Mare de lave",
+    "type": "lave",
+    "x_m": 2520,
+    "z_m": 480
+  },
+  {
+    "nom": "Mare de lave",
+    "type": "lave",
+    "x_m": 2220,
+    "z_m": 280
+  }
+]

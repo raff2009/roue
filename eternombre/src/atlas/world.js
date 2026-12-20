@@ -68,10 +68,10 @@ const SIG = 380;                                   // largeur d'une région (m) 
 const W_ = new Float64Array(NL);
 
 // Lieux précis
-const CAS = fracToWorld(0.42, 0.35);               // colline du Château des Ombres
-const VOLC = fracToWorld(0.46, 0.11);              // volcan de la Crête Infernale
-const LAKE = fracToWorld(0.42, 0.60);              // Lac Maudit : son île porte la tour
-const LAVA = [fracToWorld(0.92, 0.62), fracToWorld(0.87, 0.57)];   // mares de lave du Royaume Démoniaque
+export const CAS = fracToWorld(0.42, 0.35);               // colline du Château des Ombres
+export const VOLC = fracToWorld(0.46, 0.11);              // volcan de la Crête Infernale
+export const LAKE = fracToWorld(0.42, 0.60);              // Lac Maudit : son île porte la tour
+export const LAVA = [fracToWorld(0.92, 0.62), fracToWorld(0.87, 0.57)];   // mares de lave du Royaume Démoniaque
 export const MARCHE = fracToWorld(0.555, 0.748);   // Marché des Chuchotements, au cœur du Bois (départ du jeu)
 export const CORBEVAL = fracToWorld(0.555, 0.80);  // petite ville voisine, au sud du marché
 

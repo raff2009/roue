@@ -1,0 +1,37 @@
+{
+  "relief": {
+    "fichier": "relief_1324.png",
+    "pixels": 1324,
+    "format": "PNG 16 bits, niveaux de gris",
+    "pas_m": 6,
+    "etendue_m": 7938,
+    "echelle_unreal": {
+      "X": 600,
+      "Y": 600,
+      "Z": 500
+    },
+    "altitude_min_m": -26,
+    "altitude_max_m": 1139.4,
+    "altitude_mer_m": -26
+  },
+  "couleur": {
+    "fichier": "couleur_1324.png",
+    "pixels": 1324,
+    "format": "PNG 8 bits RVB"
+  },
+  "mini_carte": {
+    "fichier": "mini-carte_600x400.png",
+    "pixels": [
+      600,
+      400
+    ],
+    "pas_m": 10,
+    "format": "PNG 8 bits RVB"
+  },
+  "royaume_m": {
+    "largeur": 6000,
+    "hauteur": 4000
+  },
+  "repere": "x vers l’est, z vers le sud, en mètres ; origine au centre du royaume ; ligne 0 de l’image = nord",
+  "position_unreal_cm": "X = (x + 3969) × 100 ; Y = (z + 3969) × 100 ; Z = altitude × 100 (paysage sans rotation, échelle 600 / 600 / 500)"
+}
