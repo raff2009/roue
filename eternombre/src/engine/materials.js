@@ -90,6 +90,21 @@ const SPEC = {
   plank: { tex: 'wood', tile: 1.2, color: '#8a6446', rough: 0.85 },
   hay: { color: '#b8964e', rough: 1 },
   ember: { color: '#2a0a06', emissive: '#ff5a1a', ei: 2.2, rough: 0.6 },
+
+  // Étals (formes instanciées : la couleur de chaque instance teinte le matériau)
+  vialGlass: { color: '#ffffff', rough: 0.08, metal: 0, transparent: true, opacity: 0.6 },
+  gemShine: { color: '#ffffff', rough: 0.12, metal: 0.15 },
+  glassGreen: { color: '#2f5a34', rough: 0.12, transparent: true, opacity: 0.85 },
+  glassBrown: { color: '#6a3a14', rough: 0.2, transparent: true, opacity: 0.9 },
+  glassAmber: { color: '#c98a2a', rough: 0.15, transparent: true, opacity: 0.8 },
+  blade: { color: '#c8ced6', metal: 1, rough: 0.22 },
+  bladeDark: { color: '#6a7078', metal: 0.9, rough: 0.4 },
+  leatherDark: { color: '#2a1a10', rough: 0.8 },
+  feather: { color: '#d8d0c0', rough: 1 },
+  crystalWhite: { color: '#e8f4ff', emissive: '#9fe0ff', ei: 0.6, rough: 0.2, metal: 0.1 },
+  flesh: { color: '#b04a3a', rough: 0.55 },
+  fat: { color: '#e8c8a0', rough: 0.5 },
+  brass: { color: '#b08a3a', metal: 0.9, rough: 0.4 },
 };
 
 const cache = {};

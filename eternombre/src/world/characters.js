@@ -1,5 +1,6 @@
 // Personnages articulés : silhouettes en révolution (lathe) et membres effilés, tête avec nez, oreilles,
-// yeux qui clignent, gestes et idle décalés. Chaque personnage a ses propres matériaux (invisibilité).
+// yeux qui clignent, gestes et idle décalés, accessoires des marchands (chapeau, lunettes, bâton, arc...).
+// Chaque personnage a ses propres matériaux (invisibilité, lame du chevalier qui change avec la forge).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -23,6 +24,7 @@ const lathe = (pts, x, y, z, sz = 1) => {
   g.scale(1, 1, sz); g.translate(x, y, z);
   return P(g);
 };
+const box = (w, h, d, x, y, z) => P(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
 
 const bins = () => {
   const b = new Map();
@@ -39,7 +41,9 @@ function fill(pivot, bn, M) {
 
 const pivot = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
-// o : { race, scale, tunic, legs, skin, hair, hood, cape, scarf, apron, age, armor, robe, belt, eyes }
+// o : { race, scale, tunic, legs, skin, hair, hood, cape, scarf, apron, age, armor, robe, belt, eyes, carry, idle,
+//       hat, glasses, prop ('staff'|'cleaver'|'hammer'|'bow'), quiver, beard ('short'|'long'), blind, elf,
+//       tophat, teeth, vest, belly }
 export function makeCharacter(o = {}) {
   const gob = o.race === 'goblin';
   const s = o.scale ?? 1;
@@ -58,17 +62,25 @@ export function makeCharacter(o = {}) {
       color: o.skin ?? (gob ? '#6f8a4a' : '#c9a07a'), roughness: 0.6, sheen: 0.35,
       sheenColor: new THREE.Color(gob ? '#c8ff9a' : '#ffc8a8'), sheenRoughness: 0.5, transparent: true,
     }),
-    hair: new THREE.MeshStandardMaterial({ color: o.age ? '#9a968e' : (o.hair ?? '#2a1c12'), roughness: 0.95, transparent: true }),
+    hair: new THREE.MeshStandardMaterial({ color: o.hair ?? (o.age ? '#9a968e' : '#2a1c12'), roughness: 0.95, transparent: true }),
     hood: new THREE.MeshStandardMaterial({ color: o.hood ?? o.tunic ?? '#2a1c33', roughness: 0.95, side: THREE.DoubleSide, transparent: true }),
     scarf: new THREE.MeshStandardMaterial({ color: o.scarf ?? '#8a2a2a', roughness: 0.95, transparent: true }),
     apron: new THREE.MeshStandardMaterial({ color: '#cfc3a0', roughness: 0.95, side: THREE.DoubleSide, transparent: true }),
     leather: new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 0.7, transparent: true }),
     cape: new THREE.MeshStandardMaterial({ color: o.cape ?? '#5a1418', roughness: 0.95, side: THREE.DoubleSide, transparent: true }),
-    eye: new THREE.MeshStandardMaterial({ color: '#1a1a10', emissive: gob ? '#d8ff6a' : '#0a0a0a', emissiveIntensity: gob ? 0.9 : 0.2, transparent: true }),
+    eye: new THREE.MeshStandardMaterial({
+      color: o.blind ? '#d8d8e0' : '#1a1a10', emissive: o.blind ? '#000000' : gob ? '#d8ff6a' : '#0a0a0a',
+      emissiveIntensity: gob ? 0.9 : 0.2, transparent: true,
+    }),
     iron: new THREE.MeshStandardMaterial({ color: '#6a7078', metalness: 0.5, roughness: 0.5, transparent: true }),
-    steel: new THREE.MeshStandardMaterial({ color: '#aab2bb', metalness: 1, roughness: 0.3, transparent: true }),
+    blade: new THREE.MeshStandardMaterial({ color: '#aab2bb', metalness: 1, roughness: 0.3, transparent: true }),
+    bladeDark: new THREE.MeshStandardMaterial({ color: '#6a7078', metalness: 0.9, roughness: 0.4, transparent: true }),
     black: new THREE.MeshStandardMaterial({ color: '#0c0a0a', roughness: 0.9, transparent: true }),
     sack: new THREE.MeshStandardMaterial({ color: '#8a7450', roughness: 1, transparent: true }),
+    hat: new THREE.MeshStandardMaterial({ color: o.hat ?? '#2a2238', roughness: 0.9, side: THREE.DoubleSide, transparent: true }),
+    gold: new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 1, roughness: 0.3, transparent: true }),
+    wood: new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.85, transparent: true }),
+    glow: new THREE.MeshStandardMaterial({ color: '#48e6ff', emissive: '#48e6ff', emissiveIntensity: 1.4, transparent: true }),
   };
 
   const root = new THREE.Group();
@@ -88,7 +100,7 @@ export function makeCharacter(o = {}) {
   fill(hipR, bins().add('legs', limb(0.095 * s, 0.068 * s, legL - 0.08 * s, 0, 0, 0))
     .add('boots', sph(0.09 * s, 0, -legL + 0.05 * s, 0.03 * s, 0.85, 0.55, 1.55)), M);
 
-  // Tronc : révolution avec taille marquée, plus cuirasse ou robe selon le personnage
+  // Tronc : révolution avec taille marquée, plus cuirasse, robe, ventre ou gilet selon le personnage
   const torso = bins();
   torso.add('tunic', lathe([[0.12 * s, 0], [0.19 * s, 0.1 * s], [0.2 * s, 0.24 * s], [0.155 * s, 0.36 * s],
     [0.18 * s, 0.5 * s], [0.19 * s, torsoL - 0.04 * s], [0.12 * s, torsoL]], 0, 0, 0, 0.66));
@@ -97,6 +109,16 @@ export function makeCharacter(o = {}) {
   if (o.robe) torso.add('tunic', lathe([[0.19 * s, -0.02], [0.27 * s, 0.4 * s], [0.31 * s, legL * 0.62]], 0, 0, 0, 0.7));
   if (o.apron) torso.add('apron', lathe([[0.15 * s, 0.06], [0.2 * s, 0.45 * s]], 0, 0, 0.1 * s, 0.4));
   if (o.belt) torso.add('leather', cyl(0.205 * s, 0.205 * s, 0.05 * s, 0, 0.12 * s, 0));
+  if (o.belly) torso.add('tunic', sph(0.21 * s, 0, torsoL * 0.42, 0.07 * s, 1, 1.05, 0.85));
+  if (o.vest) {                                                                       // gilet à poches
+    torso.add('leather', box(0.05 * s, 0.05 * s, 0.02 * s, -0.1 * s, torsoL * 0.5, 0.2 * s));
+    torso.add('leather', box(0.05 * s, 0.05 * s, 0.02 * s, 0.1 * s, torsoL * 0.5, 0.2 * s));
+    torso.add('gold', cyl(0.004 * s, 0.004 * s, 0.14 * s, 0, torsoL * 0.62, 0.21 * s, 0, Math.PI / 2));   // chaîne de montre
+  }
+  if (o.quiver) {                                                                     // carquois dans le dos
+    torso.add('leather', cyl(0.045 * s, 0.05 * s, 0.42 * s, 0, torsoL * 0.62, -0.22 * s, 0.35, 0));
+    for (const dx of [-0.02, 0, 0.02]) torso.add('wood', cyl(0.007 * s, 0.007 * s, 0.34 * s, dx * s, torsoL * 0.95, -0.3 * s + dx * s * 2, 0.35, 0));
+  }
   if (o.armor) {
     torso.add('iron', lathe([[0.15 * s, 0.1 * s], [0.22 * s, 0.3 * s], [0.21 * s, torsoL * 0.88]], 0, 0, 0, 0.62));
     torso.add('iron', sph(0.12 * s, -0.25 * s, torsoL - 0.04 * s, 0, 1, 0.7, 1));
@@ -121,13 +143,35 @@ export function makeCharacter(o = {}) {
     hb.add('hair', sph(headR * 1.04, 0, headR * 1.12, -0.02 * s, 1, 0.74, 1.02));
     hb.add('skin', sph(0.03 * s, headR * 0.95, headR * 0.86, 0, 0.6, 1, 1));           // oreilles
     hb.add('skin', sph(0.03 * s, -headR * 0.95, headR * 0.86, 0, 0.6, 1, 1));
-    if (o.age) hb.add('hair', sph(headR * 0.5, 0, headR * 0.3, headR * 0.6, 1, 1.1, 0.5));  // barbe
+    if (o.elf) {                                                                        // oreilles pointues d'elfe
+      hb.add('skin', cone(0.035 * s, 0.2 * s, headR * 1.05, headR * 1.0, 0, 0, -Math.PI / 2));
+      hb.add('skin', cone(0.035 * s, 0.2 * s, -headR * 1.05, headR * 1.0, 0, 0, Math.PI / 2));
+    }
+    if (o.age) hb.add('hair', sph(headR * 0.5, 0, headR * 0.3, headR * 0.6, 1, 1.1, 0.5));  // barbe courte
   }
+  if (o.beard === 'short') hb.add('hair', sph(headR * 0.5, 0, headR * 0.3, headR * 0.6, 1, 1.1, 0.5));
+  if (o.beard === 'long') hb.add('hair', cone(headR * 0.42, headR * 1.5, 0, -headR * 0.72, headR * 0.3, Math.PI));
   if (o.hood) hb.add('hood', sph(headR * 1.16, 0, headR * 1.02, -headR * 0.45, 1, 1.05, 1.05));
   if (o.scarf) hb.add('scarf', cyl(headR * 0.95, headR * 1.05, 0.12 * s, 0, -0.02 * s, 0));
   if (o.armor) hb.add('iron', sph(headR * 1.12, 0, headR * 1.05, 0, 1, 1.06, 1));
+  if (o.hat) {                                                                          // chapeau pointu d'alchimiste
+    hb.add('hat', cyl(0.25 * s, 0.25 * s, 0.025 * s, 0, headR * 1.92, 0));
+    hb.add('hat', cone(0.22 * s, 0.62 * s, 0.02 * s, headR * 1.92 + 0.31 * s, 0, 0, 0.12));
+  }
+  if (o.tophat) {                                                                        // haut-de-forme, trop grand
+    hb.add('black', cyl(0.16 * s, 0.16 * s, 0.3 * s, 0, headR * 1.95 + 0.15 * s, 0));
+    hb.add('black', cyl(0.25 * s, 0.25 * s, 0.025 * s, 0, headR * 1.95 + 0.02 * s, 0));
+  }
   fill(head, hb, M);
   if (o.armor) head.add(new THREE.Mesh(P(new THREE.BoxGeometry(0.16 * s, 0.03 * s, 0.05 * s).translate(0, headR * 1.05, headR * 0.95)), M.black));
+  if (o.glasses) {                                                                       // lunettes rondes, cerclées d'or
+    const ring = (x) => P(new THREE.TorusGeometry(0.045 * s, 0.008 * s, 4, 10).translate(x, headR * 1.02, headR * 0.96));
+    fill(head, bins().add('gold', ring(-0.075 * s)).add('gold', ring(0.075 * s)), M);
+  }
+  if (o.teeth) {                                                                         // dents en or
+    fill(head, bins().add('gold', box(0.03 * s, 0.025 * s, 0.012 * s, -0.025 * s, headR * 0.36, headR * 0.98))
+      .add('gold', box(0.03 * s, 0.025 * s, 0.012 * s, 0.025 * s, headR * 0.36, headR * 0.98)), M);
+  }
 
   // Yeux : maillages à part, pour pouvoir les fermer (clignement)
   const eyes = [];
@@ -154,6 +198,38 @@ export function makeCharacter(o = {}) {
   };
   const shL = arm(-1), shR = arm(1);
 
+  // Accessoires tenus en main : bâton, couperet, marteau, arc
+  if (o.prop === 'staff') {
+    const pb = bins();
+    pb.add('wood', cyl(0.02 * s, 0.025 * s, 2.0 * s, 0, -0.6 * s, 0.03 * s));
+    pb.add('glow', sph(0.07 * s, 0, 0.45 * s, 0.03 * s));
+    fill(shR, pb, M);
+  }
+  if (o.prop === 'cleaver') {
+    const pb = bins();
+    pb.add('bladeDark', box(0.04 * s, 0.22 * s, 0.02 * s, 0, -0.84 * s, 0.03 * s));
+    pb.add('wood', box(0.04 * s, 0.12 * s, 0.04 * s, 0, -0.68 * s, 0));
+    fill(shR, pb, M);
+  }
+  if (o.prop === 'hammer') {
+    const pb = bins();
+    pb.add('iron', box(0.14 * s, 0.08 * s, 0.08 * s, 0, -0.8 * s, 0));
+    pb.add('wood', cyl(0.018 * s, 0.018 * s, 0.32 * s, 0, -0.6 * s, 0));
+    fill(shR, pb, M);
+  }
+  if (o.prop === 'bow') {
+    const pb = bins();
+    pb.add('wood', P(new THREE.TorusGeometry(0.42 * s, 0.014 * s, 4, 14, Math.PI).rotateZ(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0, -0.75 * s, 0.05 * s)));
+    pb.add('gold', box(0.006 * s, 0.84 * s, 0.006 * s, 0, -0.75 * s, 0));
+    fill(shL, pb, M);
+  }
+
+  // Sac (porteurs de paniers) : posé sur la main gauche
+  const sack = sph(0.11 * s, 0, -0.78 * s, 0.1 * s, 1, 1.1, 0.9);
+  const sackMesh = new THREE.Mesh(sack, M.sack);
+  sackMesh.visible = !!o.carry;
+  shL.add(sackMesh);
+
   // Cape (pivot dans le dos, pendante)
   const cape = pivot(0, torsoL - 0.04 * s, -0.16 * s);
   lw.add(cape);
@@ -163,25 +239,27 @@ export function makeCharacter(o = {}) {
     fill(cape, cb, M);
   }
 
-  // Épée du chevalier (main droite)
+  // Épée du chevalier (main droite) : sa lame change avec la forge (voir player.setBlade)
+  let bladeGlow = null;
   if (o.armor) {
     const sw = bins();
-    sw.add('steel', P(new THREE.BoxGeometry(0.045 * s, 0.82 * s, 0.02 * s).translate(0, -0.9 * s, 0.1 * s)));
+    sw.add('blade', P(new THREE.BoxGeometry(0.045 * s, 0.82 * s, 0.02 * s).translate(0, -0.9 * s, 0.1 * s)));
     sw.add('leather', P(new THREE.BoxGeometry(0.06 * s, 0.16 * s, 0.06 * s).translate(0, -0.5 * s, 0.1 * s)));
     fill(shR, sw, M);
+    // Gravure : fine bande lumineuse sur la lame, visible à partir du niveau +3 ou avec une rune
+    bladeGlow = new THREE.Mesh(P(new THREE.BoxGeometry(0.012 * s, 0.7 * s, 0.006 * s).translate(0, -0.92 * s, 0.112 * s)),
+      new THREE.MeshStandardMaterial({ color: '#ff8a2a', emissive: '#ff8a2a', emissiveIntensity: 0, transparent: true }));
+    bladeGlow.visible = false;
+    shR.add(bladeGlow);
   }
 
-  // Sac (porteurs de paniers) : posé sur la main gauche
-  const sack = sph(0.11 * s, 0, -0.78 * s, 0.1 * s, 1, 1.1, 0.9);
-  const sackMesh = new THREE.Mesh(sack, M.sack);
-  sackMesh.visible = !!o.carry;
-  shL.add(sackMesh);
-
+  // Animation et regard : les marchands gardent les yeux ouverts
   const ch = {
     root, bob, lean: lw, head, eyes, hipL, hipR, shL, shR, cape, mats: Object.values(M),
     phase: Math.random() * 6.28, off: Math.random() * 10, legL, torsoL, shoulderY, seated: false,
     idle: o.idle ?? 'breathe', act: 0, wave: false, point: false,
     blinkT: 1 + Math.random() * 3, blinkDur: 0,
+    blade: M.blade, bladeGlow,
   };
   root.userData.character = ch;
   return ch;
@@ -214,6 +292,11 @@ export function pose(ch, t, speed = 0, dt = 0) {
         const on = Math.sin(t * 0.37 + k) > 0.55;
         rx = on ? -2.4 + Math.sin(t * 9 + k) * 0.25 : 0.05;
       }
+      else if (ch.idle === 'brew') { rx = -0.9 + Math.sin(t * 1.6 + k) * 0.25; lx = -0.3; }          // bâton qui remue le chaudron
+      else if (ch.idle === 'chop') { rx = -1.9 + Math.max(0, Math.sin(t * 3.2 + k)) * 1.5; lx = -0.2; } // coups de couperet
+      else if (ch.idle === 'string') { rx = -0.9 + Math.sin(t * 0.9 + k) * 0.2; lx = -1.2 + Math.sin(t * 0.5 + k) * 0.05; }
+      else if (ch.idle === 'rune') { lx = -1.4 + Math.sin(t * 0.8) * 0.15; rx = -1.4 + Math.sin(t * 0.8 + 1.5) * 0.15; }
+      else if (ch.idle === 'pour') { rx = -0.9 + Math.sin(t * 0.7 + k) * 0.15; rz = -0.1; lx = -0.5 + Math.sin(t * 2.4 + k) * 0.3; }
       else { lx = Math.sin(t * 1.3 + k) * 0.04; rx = Math.sin(t * 1.1 + k) * 0.04; }
     }
     if (ch.wave) { rx = -2.25; rz = 0.35 + Math.sin(t * 9 + k) * 0.35; }
@@ -221,6 +304,8 @@ export function pose(ch, t, speed = 0, dt = 0) {
     ch.shL.rotation.x = lx; ch.shL.rotation.z = lz;
     ch.shR.rotation.x = rx; ch.shR.rotation.z = rz;
     if (ch.idle === 'look' && speed < 0.05) ch.head.rotation.y = Math.sin(t * 0.45 + k) * 0.55;
+    else if (ch.idle === 'brew' && speed < 0.05) ch.head.rotation.y = -0.45 + Math.sin(t * 0.7 + k) * 0.12;
+    else if (ch.idle === 'rune' && speed < 0.05) ch.head.rotation.y = Math.sin(t * 0.4 + k) * 0.2;
     else ch.head.rotation.y = Math.sin(t * 0.7 + k) * 0.08;
   } else {
     ch.bob.position.y = Math.sin(t * 2.1 + k) * 0.008;

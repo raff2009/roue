@@ -76,6 +76,17 @@ export class Builder {
     return this.add(new THREE.SphereGeometry(r, ws, hs).applyMatrix4(xf(x, y, z, 0, 0, 0, sx, sy, sz)), key);
   }
 
+  // Instanciation : une même forme répétée (fioles, pièces, épées, flèches) devient un seul
+  // InstancedMesh par matériau, pour toute la zone. makeGeo est appelée une seule fois par forme.
+  inst(name, makeGeo, key, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, color = null) {
+    const bk = `#i:${name}|${key}`;
+    if (!this.bins.has(bk)) this.bins.set(bk, { geo: makeGeo(), key, items: [] });
+    const M = xf(x, y, z, rx, ry, rz, s, s, s);
+    if (this.m) M.premultiply(this.m);
+    this.bins.get(bk).items.push({ m: M, c: color });
+    return this;
+  }
+
   // Révolution : profil [[rayon, hauteur], ...]
   lathe(profile, seg, x, y, z, key, rx = 0, ry = 0, rz = 0) {
     const pts = profile.map(([r, h]) => new THREE.Vector2(r, h));
@@ -115,6 +126,23 @@ export class Builder {
     const group = new THREE.Group();
     group.name = this.name;
     for (const [key, list] of this.bins) {
+      if (key.startsWith('#i:')) {
+        const { geo, key: mkey, items } = list;
+        if (!items.length) continue;
+        const im = new THREE.InstancedMesh(geo, getMat(mkey), items.length);
+        items.forEach((it, i) => {
+          im.setMatrixAt(i, it.m);
+          if (it.c) im.setColorAt(i, new THREE.Color(it.c));
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere();
+        im.castShadow = cast;
+        im.receiveShadow = receive;
+        im.name = `${this.name}:${key}`;
+        group.add(im);
+        continue;
+      }
       if (!list.length) continue;
       const merged = mergeGeometries(list, false);
       for (const g of list) g.dispose();

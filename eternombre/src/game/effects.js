@@ -28,6 +28,7 @@ export function createEffects(scene) {
 
   // Vision nocturne : on le met sur le document, le CSS fait le reste
   let night = false;
+  const screen = {};     // classes d'écran : stone (peau de pierre), flou, malade
 
   function update(dt, t, player) {
     const p = player.p;
@@ -63,6 +64,10 @@ export function createEffects(scene) {
       document.body.classList.toggle('night', night);
     }
     state.nightOn = night;
+    for (const id of ['stone', 'flou', 'malade']) {
+      const on = hasBuff(id);
+      if (screen[id] !== on) { screen[id] = on; document.body.classList.toggle(id, on); }
+    }
   }
 
   return { update };

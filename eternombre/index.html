@@ -83,6 +83,33 @@
     .empty-note { opacity: .7; font-style: italic; }
     #shopGold { color: var(--gold); font-size: 15px; margin-bottom: 6px; }
 
+    /* Parchemin : boîte de dialogue, boutiques, lignes d'objets */
+    #dialog.panel-dialog { background: radial-gradient(ellipse at 30% 20%, #f4e7c4 0%, #e2cc9c 70%, #cfb07a 100%); color: #2a1a0e; border: 2px solid #6a4422; box-shadow: 0 12px 40px #000b, inset 0 0 40px rgba(90,60,20,.35); }
+    #dialog.panel-dialog #dn { color: #6a2a10; font-weight: bold; }
+    #dialog.panel-dialog #dtitle, #dialog.panel-dialog #dhint { color: #4a3018; }
+    #dialog.panel-dialog button { background: #e8d6a8; color: #2a1a0e; border-color: #6a4422; }
+    #dialog.panel-dialog button:hover { background: #f4e6c0; }
+    .panel.wide { width: min(780px, 95vw); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab.on { background: #4a2e14; color: #f5e6b8; }
+    .foot { min-height: 20px; font-size: 14px; font-style: italic; color: #e8d8a8; margin: 8px 0 2px; }
+    .sec { margin: 12px 0 4px; color: var(--gold); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
+    .row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid #3a2a18; }
+    .row .ico { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 6px; background: radial-gradient(#2a1e10, #0e0a06); border: 1px solid #4a3a20; }
+    .row .meta { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .row .meta b { font-weight: normal; font-size: 16px; }
+    .row .meta small { opacity: .75; font-size: 12px; line-height: 1.3; }
+    .row .meta em { font-size: 11px; color: var(--gold); font-style: normal; opacity: .85; }
+    .qty { display: flex; align-items: center; gap: 4px; }
+    .qty button { padding: 2px 8px; }
+    .qty span { min-width: 22px; text-align: center; }
+    .row .price { min-width: 72px; text-align: right; color: var(--gold); white-space: nowrap; }
+    .badge { font-size: 11px; color: #c9b58a; border: 1px dashed #6a5028; padding: 4px 6px; border-radius: 3px; white-space: nowrap; }
+    button:disabled { opacity: .45; cursor: default; }
+    body.stone #scene { filter: grayscale(.4) contrast(1.12) brightness(1.04); }
+    body.flou #scene { filter: blur(1.6px); }
+    body.malade #scene { filter: hue-rotate(70deg) saturate(.6); }
+
     /* Chargement / démarrage */
     #hint { position: fixed; right: 18px; bottom: 18px; font-size: 12px; opacity: .55; text-align: right; line-height: 1.5; pointer-events: none; }
   </style>
@@ -113,10 +140,12 @@
     <div id="dc"></div>
   </div>
 
-  <div id="shop" class="panel">
+  <div id="shop" class="panel wide">
     <h3><span id="shopTitle">Boutique</span><button id="shopClose">Fermer</button></h3>
     <div id="shopGold"></div>
+    <div id="shopTabs" class="tabs"></div>
     <div id="shopList"></div>
+    <div id="shopFoot" class="foot"></div>
   </div>
 
   <div id="inv" class="panel">

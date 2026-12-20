@@ -91,21 +91,35 @@ Dans le Bois des Chuchotements, au centre-sud. Zone sûre principale.
 - Sortie du marché : un chemin vers le reste du Bois, bloqué par une barrière pour l'instant.
 - Ambiance sonore : murmures de la foule, chuchotements dans les arbres, vent, braseros, marchands qui interpellent.
 
-### Les marchands
-1. **Grizzle**, gobelin alchimiste : potions, fioles lumineuses, chaudron.
-2. **Krok**, gobelin forgeron : armes et boucliers, enclume, étincelles.
-3. **Mère Odda**, vieille cuisinière humaine : plats, marmite, pains, viandes sur la braise.
-4. **Snik**, gobelin voleur : objets rares et louches, cartes, clés, capuche.
-5. **Vashka**, marchande d'armures : armures, capes, bottes.
-6. **Bolg**, gobelin changeur d'or : pierres précieuses et trophées contre de l'or.
+### Les marchands (passe « stands pleins »)
+Dix commerces nommés. Chaque enseigne est sculptée (titre et sous-titre), éclairée, lisible de loin. Chaque étal est rempli : comptoir, étagères, objets suspendus, sol et côtés.
 
-Chaque marchand a une animation d'idle et interpelle le joueur : « Hé toi, l'étranger ! Approche ! »
+1. **Morvax**, alchimiste-sorcier humain, « L'Alambic de Morvax : Potions & élixirs ». Étal ouest n° 1. Chaudron à vapeurs colorées, fioles sur étagères et en paniers, grimoires aux pages qui tournent, bocaux, hibou sur son perchoir.
+2. **Brakkar**, forgeron humain à la barbe roussie (le design disait gobelin : voir section 10), « La Forge de Brakkar : Armes & améliorations ». Étal est n° 2. Armes et boucliers, enclume, étincelles. Il améliore l'arme équipée de +1 à +5 (or et lingots de fer ; pierres de forge au-delà de +3).
+3. **Mère Odda**, vieille cuisinière humaine, « Cuisine de Mère Odda : Plats & pains ». Étal ouest n° 4. Personnage de la quête principale : elle n'est pas modifiée.
+4. **Snik**, gobelin voleur, « Le Repaire de Snik : Objets rares & cartes ». Étal est n° 5. Cartes au trésor, clés, crochets, bombes, amulettes.
+5. **Vashka**, marchande d'armures, « L'Étoffe de Vashka : Armures & capes ». Étal ouest n° 7. Armures sur mannequins, cotte de mailles, capes, bottes.
+6. **Grubnik**, gobelin changeur d'or, « Le Coffre de Grubnik : Échange & or ». Étal est n° 8. Il achète gemmes, bijoux, crocs, peaux, os rares et trophées. « Vendre / Échanger » affiche le prix offert. « Négocier », une fois par visite : soit il monte son prix, soit il se vexe et le baisse. Trois échanges fixes, par exemple 3 crocs de loup contre une potion de soin.
+7. **Gorga**, gobelin boucher, « La Boucherie de Gorga : Viandes & grillades ». Étal est n° 7. Viandes suspendues, guirlandes de saucisses, broche qui goutte, billot et hachoir.
+8. **Sylva**, elfe archère, « L'Arc de Sylva : Arcs & flèches ». Étal est n° 0. Arcs, carquois, cible de paille.
+9. **Orvel**, vieux mage aveugle, « La Rune d'Orvel : Runes & enchantements ». Étal ouest n° 9. Runes de feu, de glace et de foudre, appliquées à la lame de l'arme équipée.
+10. **Hobb**, tenancier de la taverne, « Le Gobelin Ivre : Bière, hydromel & soupe ». Derrière le comptoir de la taverne, pas d'étal.
+
+Les 11 autres étals sont tenus par des vendeurs anonymes (herbes et fioles, cuisine, ferraille, tissus) : décor et bavardage, sans boutique.
+
+Chaque marchand a une animation de travail, une bulle de parole et sa propre réplique. Le dialogue propose « Acheter », « Vendre / Échanger », « Parler » (une réplique différente à chaque visite, une rumeur sur deux) et « Partir ».
 
 ### Objets (effets en jeu)
-- **Potions (Grizzle)** : soin rouge, 20 or, 50 % de vie. Force orange, 40 or, dégâts ×1,5 pendant 60 s. Invisibilité bleu pâle, 60 or, semi-transparent pendant 30 s, PNJ qui ne le voient plus. Vitesse verte, 35 or, course plus rapide pendant 45 s. Vision nocturne violette, 30 or, deux minutes.
-- **Plats (Mère Odda)** : ragoût de sanglier, 15 or, vie max +10 pendant 5 min. Pain noir et fromage, 5 or, petit soin. Brochette de champignons lumineux, 10 or, vision nocturne légère. Hydromel, 8 or, endurance +20 %, vision légèrement floue.
-- **Armes (Krok)** : épée rouillée, épée longue, hache, dague, bouclier en bois, bouclier en fer.
-- **Armures (Vashka)** : armure de cuir, cotte de mailles, cape à capuche, bottes.
+- **Potions (Morvax)** : soin rouge, 20 or, 50 % de vie. Grande soin rouge sombre, 55 or, 100 %. Invisibilité bleu pâle, 60 or, 30 s : les PNJ ne vous voient plus. Vision nocturne violette, 30 or, 2 min. Force orange, 40 or, dégâts ×1,5 pendant 60 s, aura orange. Faiblesse vert sombre, à lancer : dégâts ennemis réduits de moitié pendant 30 s. Vitesse vert clair, 35 or, 45 s. Peau de pierre grise, 55 or, dégâts reçus −40 % pendant 45 s. Feu rouge vif, à lancer. Chance dorée, 70 or, 5 min : coffres et ennemis donnent plus d'or. Fiole mystère noire, 12 or, effet bon ou mauvais au hasard.
+- **Plats (Odda et Gorga)** : pain noir et fromage (5 or, +10). Ragoût de sanglier (15 or, +25, vie max +10 pendant 5 min). Brochette de champignons (10 or, vision légère). Petite brochette (6 or, +15). Saucisses grillées (12 or, +30). Côtes de sanglier (22 or, +30, endurance +20 % pendant 3 min). Gros jambon rôti (35 or, +20, vie max +20 pendant 5 min). Cuisse de bête géante (60 or, +60, force +20 % pendant 5 min).
+- **Viande crue (Gorga, 3 or)** : mangée loin du feu, elle rend malade. Cuite au feu de camp, elle soigne de 20.
+- **Boissons (Hobb)** : hydromel (8 or, endurance +20 %, vision floue), bière brune (4 or, +12), vin noir (14 or, chaleur pendant 3 min), soupe chaude (10 or, +35).
+- **Armes (Brakkar)** : épée rouillée, épée longue, épée bâtarde, hache de guerre, masse, dague, lance ; boucliers en bois, en fer et à blason.
+- **Armures (Vashka)** : armure de cuir, cotte de mailles, armure de plaques, cape à capuche, bottes.
+- **Objets rares (Snik)** : carte au trésor (révèle un coffre caché dans la forêt), clé de coffre (usage unique), crochet de serrure (réussit une fois sur deux), bombe fumigène (combat), amulette du loup (vitesse +12 %), amulette de sang (1 point de vie par seconde).
+- **Arcs (Sylva)** : arc court, arc long, carquois, flèches, flèches de feu, flèches empoisonnées.
+- **Runes (Orvel)** : rune de feu, rune de glace, rune de foudre.
+- **Or et trésors (Grubnik)** : rubis, saphir, émeraude, pierre de lune, bijou d'argent, couronne ébréchée, crocs et peaux de bêtes, os rare, sceau brisé, trophée d'ogre.
 
 ### Recoins et promeneurs
 - PNJ promeneurs qui vont d'étal en étal, s'arrêtent, regardent, repartent, évitent le joueur.
@@ -117,7 +131,7 @@ Chaque marchand a une animation d'idle et interpelle le joueur : « Hé toi, l'�
 
 | Région | Personnage | Rôle |
 | --- | --- | --- |
-| Bois des Chuchotements | Marché (Grizzle, Krok, Odda, Snik, Vashka, Bolg), cuisinière, forgeron, taverne ; **le Rôdeur** | Zone de départ ; le Rôdeur guide le joueur vers la Forêt Sombre |
+| Bois des Chuchotements | Marché (Morvax, Brakkar, Odda, Snik, Vashka, Grubnik, Gorga, Sylva, Orvel, Hobb), taverne ; **le Rôdeur** | Zone de départ ; le Rôdeur guide le joueur vers la Forêt Sombre |
 | Ville Maudite | Habitants, taverne, forge | Deuxième ville vivante |
 | Forêt Sombre | **Le Sorcier**, dans sa tour au milieu des arbres | Donne la quête principale |
 | Plaine des Déchus | Bandits | Adversaires, vol de la marchandise de Snik |
@@ -157,9 +171,10 @@ Chaque marchand a une animation d'idle et interpelle le joueur : « Hé toi, l'�
 ## 7. Systèmes
 
 - **Déplacements** : ZQSD (disposition AZERTY) et souris ; Maj pour courir ; Espace pour sauter (à confirmer, voir section 10).
-- **Interactions** : E près d'un PNJ ou d'un objet. Dialogue en boîte style parchemin : nom, portrait, texte qui s'écrit lettre par lettre, choix (« Voir la marchandise », « Parler », « Partir »). Point d'exclamation doré au-dessus des PNJ qui ont une quête.
-- **Boutiques** : icône, nom, prix, description, bouton acheter. L'or diminue.
-- **Inventaire** : I. Barre d'objets rapides : touches 1 à 4.
+- **Interactions** : E près d'un PNJ, d'un coffre ou de l'arbre à runes. Dialogue en boîte parchemin : nom, texte qui s'écrit lettre par lettre (un clic le termine), puis choix « Acheter », « Vendre / Échanger », « Améliorer mon arme », « Appliquer une rune », « Parler », « Partir ». Point d'exclamation doré au-dessus des PNJ qui ont une quête.
+- **Boutiques** : icône 3D, nom, effet, prix, quantité (− / +), bouton d'achat. L'or affiché en haut diminue à chaque achat. Vente et négociation chez Grubnik.
+- **Inventaire** : I. Utiliser (potion, plat, carte), équiper, retirer. Barre d'objets rapides : touches 1 à 4.
+- **Coffres** : couvercle qui se lève, pièces visibles à l'intérieur. Un verrou à runes marque un coffre fermé à clé : une clé l'ouvre à coup sûr (usage unique), un crochet une fois sur deux. Quatre coffres au marché, un caché dans la forêt : la carte au trésor le révèle, avec un rayon de lumière dorée. L'état des coffres est sauvegardé.
 - **Journal de quêtes** : J. Objectifs en cours et terminés.
 - **Cartes** : mini-carte en haut à droite, grande carte avec M (style Atlas). Marqueur de quête sur les deux, flèche à l'écran.
 - **Combat** (étape 5) : clic gauche, combo de 3 coups ; clic droit maintenu, attaque lourde ; roulade d'esquive ; Maj + clic droit, parade au bouclier ; Tab, verrouillage de cible. Barres de vie (rouge) et d'endurance (verte). Hit-stop, secousse de caméra, étincelles.
@@ -212,3 +227,5 @@ Chaque marchand a une animation d'idle et interpelle le joueur : « Hé toi, l'�
 3. **Ancien prototype** : tout ce que j'ai fait (Grand Marché, château de Valmorne, village, grotte) doit-il être repris dans le Bois des Chuchotements en remplacement du décor actuel, ou seulement le marché ? Dans le second cas, les autres zones sont retirées du Royaume.
 4. **personnages.png** : non fourni. L'apparence du Chevalier et des PNJ sera à confirmer.
 5. **Légende de la carte** : capitale, cité, ruines, donjon, tour, lieu maudit, forêt, montagne, fleuve, frontière. Ces icônes serviront aux marqueurs de la grande carte.
+6. **Prompt 1, passe « stands pleins » (décisions à valider)** : Grizzle devient Morvax (alchimiste-sorcier humain) ; Krok devient Brakkar, forgeron humain à la barbe roussie, alors que le design disait gobelin ; Bolg devient Grubnik (gobelin). Gorga (boucher), Sylva (elfe archère), Orvel (mage aveugle) et Hobb (tenancier) sont ajoutés. Mère Odda est gardée : elle porte la quête principale.
+7. **Performances (à mesurer sur une vraie machine)** : les tests ont tourné sur SwiftShader, sans GPU, à environ 2 images par seconde : ce chiffre ne dit rien du 60 images par seconde. Mesure de la scène : environ 1 050 maillages, dont environ 590 pour les PNJ (à fusionner ou à instancier au prochain passage), environ 440 000 triangles, 12 lumières dont 10 ponctuelles.

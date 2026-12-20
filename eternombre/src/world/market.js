@@ -1,12 +1,15 @@
 // Le Marché des Chuchotements : vingt étals serrés, la taverne « Le Gobelin Ivre » autour d'un tronc,
-// la tente du réveil, le feu de camp, l'arbre à runes (sauvegarde), les charrettes et la barrière au sud.
+// la tente du réveil, le feu de camp, l'arbre à runes (sauvegarde), les charrettes, la barrière au sud,
+// et quatre coffres. Chaque étal est construit par stalls.js selon son marchand ou son vendeur anonyme.
 import * as THREE from 'three';
 import { Builder } from '../engine/geom.js';
 import { rng } from '../engine/noise.js';
 import { makeBanner, fenceRun, signBoard, barrel, crate, bench, table, chair, candle, fireplace, bed, lantern } from '../engine/props.js';
 import { TAVERN, TENT, CAMPFIRE, RUNE_TREE, BARRIER_Z, stallSlots } from '../config.js';
-import { MERCHANTS, FILLER_STALLS } from '../game/data.js';
+import { MERCHANTS, FILLER_STALLS, STALL_SIGNS, CHESTS } from '../game/data.js';
+import { SH } from './stallShapes.js';
 import { buildStall } from './stalls.js';
+import { buildChest } from './chests.js';
 
 export function buildMarket(scene, ctx) {
   const r = rng(77031);
@@ -16,27 +19,34 @@ export function buildMarket(scene, ctx) {
   const flames = [];     // sources de lumière à allumer
   const slots = stallSlots();
 
-  // 1. Étals : type donné par le marchand nommé, sinon par le vendeur anonyme
-  const kindAt = new Map();
-  for (const m of MERCHANTS) kindAt.set(`${m.side}${m.k}`, m.stall);
-  for (const f of FILLER_STALLS) kindAt.set(`${f.side}${f.k}`, f.stall);
+  // Qui tient quel étal : marchands nommés (leur enseigne) et vendeurs anonymes
+  const info = new Map();
+  for (const m of MERCHANTS) if (m.side) info.set(`${m.side}${m.k}`, { stall: m.stall, sign: m.sign, merchant: true });
+  for (const f of FILLER_STALLS) info.set(`${f.side}${f.k}`, { stall: f.stall, sign: STALL_SIGNS[f.stall] ?? ['', ''], merchant: false });
+  // Près d'un coffre, ni tonneau ni sac : le coffre doit rester accessible
+  const nearChest = (x, z) => CHESTS.some((c) => Math.hypot(c.x - x, c.z - z) < 1.6);
+
+  // 1. Étals : contenu, enseigne et auvent. Le coup de marteau vient de l'étal de Brakkar.
+  let strike = null;
   for (const slot of slots) {
-    const kind = kindAt.get(`${slot.side}${slot.k}`) || 'cloth';
-    const st = buildStall(B, scene, slot, kind, r);
+    const d = info.get(`${slot.side}${slot.k}`) ?? { stall: 'cloth', sign: STALL_SIGNS.cloth, merchant: false };
+    const st = buildStall(B, scene, slot, d.stall, r, d.sign);
     flames.push(...st.flames);
     for (const fn of st.anims) ctx.animate(fn);
+    if (d.merchant && st.strike) strike = st.strike;
     const sx = slot.side === 'W' ? -1 : 1;
     rects.push({ x0: Math.min(sx * 4.7, sx * 7.3), x1: Math.max(sx * 4.7, sx * 7.3), z0: slot.z - 1.25, z1: slot.z + 1.25 });
+
     // Entre deux étals : tonneaux, caisses et sacs
     const gz = slot.z + 2.9;
-    if (gz < 40 && gz > -50 && r() < 0.75) {
+    if (gz < 40 && gz > -50 && r() < 0.75 && !nearChest(sx * 8.6, gz)) {
       const gx = sx * 8.6;
       if (r() < 0.5) barrel(B, gx, 0, gz, 'wood');
       else crate(B, gx, 0, gz, 0.9, r() * 0.5, 'wood');
       circles.push({ x: gx, z: gz, r: 0.6 });
     }
-    if (r() < 0.4) {
-      const bx = sx * 8.2, bz = slot.z - 2.5;
+    const bx = sx * 8.2, bz = slot.z - 2.5;
+    if (r() < 0.4 && !nearChest(bx, bz)) {
       B.sph(0.42, bx, 0.36, bz, 'sack', 1, 0.8, 1, 8, 6);
       circles.push({ x: bx, z: bz, r: 0.45 });
     }
@@ -81,6 +91,23 @@ export function buildMarket(scene, ctx) {
   B.box(1.0, 1.1, 5.5, 17.4, 0.55, -25, 'woodDark');
   B.box(1.2, 0.08, 5.8, 17.4, 1.14, -25, 'plank');
   rects.push({ x0: 16.8, x1: 18.0, z0: -27.75, z1: -22.25 });
+  // Chopes pleines sur le comptoir : bois et bière ambrée
+  for (const [mx, mz] of [[17.2, -26.2], [17.6, -25.6], [17.2, -25.0], [17.6, -24.4], [17.2, -23.8]]) {
+    B.lathe([[0.001, 0], [0.07, 0], [0.075, 0.13], [0.078, 0.14]], 10, mx, 1.18, mz, 'woodDark');
+    B.cyl(0.065, 0.065, 0.02, 10, mx, 1.3, mz, 'glassAmber');
+  }
+  // Étagères de bouteilles le long du mur nord, entre les fenêtres (planches collées au mur)
+  const zShelf = T.z0 + 0.3;
+  for (const [a, b] of [[12.7, 14.2], [15.7, 18.8], [20.2, 23.2]]) {
+    for (const y of [1.5, 2.1]) {
+      B.box(b - a, 0.04, 0.3, (a + b) / 2, y, zShelf, 'woodDark');
+      const n = Math.floor((b - a) / 0.3);
+      for (let k = 0; k < n; k++) {
+        const x = a + 0.15 + k * ((b - a - 0.3) / Math.max(1, n - 1));
+        B.inst('bottle', SH.bottle, ['glassBrown', 'glassGreen', 'glassAmber'][(k + Math.round(y * 10)) % 3], x, y + 0.02, zShelf);
+      }
+    }
+  }
   for (const [bx, bz] of [[13.4, -21.4], [13.4, -22.6]]) { barrel(B, bx, 0, bz, 'wood'); circles.push({ x: bx, z: bz, r: 0.55 }); }
   for (const [tx, tz] of [[21.0, -27.0], [14.6, -27.0]]) {
     table(B, tx, 0, tz, 1.6, 0.9, 0, 'wood');
@@ -106,16 +133,23 @@ export function buildMarket(scene, ctx) {
   flames.push({ x: 25.1, y: 0.9, z: -25.0, size: 2.6, intensity: 1.4, range: 15 });
   flames.push({ x: 21.0, y: 1.2, z: -27.0, size: 0.9, intensity: 0.4, range: 6 });
 
-  // 4. Tente du réveil (ouverte vers l'allée)
+  // 4. Coffres du marché : couvercle qui se lève, verrou à runes quand ils sont fermés à clé
+  const chestMeshes = new Map();
+  for (const c of CHESTS) {
+    chestMeshes.set(c.id, buildChest(scene, ctx, c));
+    circles.push({ x: c.x, z: c.z, r: 0.5 });
+  }
+
+  // 5. Tente du réveil (ouverte vers l'allée)
   const tent = B.with(TENT.x, 0, TENT.z);
   tent.add(new THREE.ConeGeometry(2.6, 3.2, 12, 1, true, (3 * Math.PI) / 4, (3 * Math.PI) / 2).translate(0, 1.6, 0), 'awnRed');
   tent.cyl(0.05, 0.05, 3.3, 5, 0, 1.65, 0, 'iron');
   bed(tent, -0.2, 0, 0.1, Math.PI / 2);
-  B.box(0.7, 0.5, 0.5, 0.9, 0.25, -0.2, 'woodDark', 0, 0.3, 0);
+  tent.box(0.7, 0.5, 0.5, 0.9, 0.25, -0.2, 'woodDark', 0, 0.3, 0);
   flames.push({ x: TENT.x + 0.9, y: 1.1, z: TENT.z - 0.2, size: 0.9, intensity: 0.45, range: 7 });
   circles.push({ x: TENT.x + 0.9, z: TENT.z - 0.2, r: 0.4 });
 
-  // 5. Feu de camp au pied de l'arbre à runes
+  // 6. Feu de camp au pied de l'arbre à runes
   const C = CAMPFIRE;
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
@@ -125,7 +159,7 @@ export function buildMarket(scene, ctx) {
   circles.push({ x: C.x, z: C.z, r: 0.9 });
   flames.push({ x: C.x, y: 0.9, z: C.z, size: 2.6, intensity: 1.5, range: 16, color: '#ff8a2a' });
 
-  // 6. Arbre à runes : tronc massif, racines, runes luminescentes, feuillage sombre
+  // 7. Arbre à runes : tronc massif, racines, runes luminescentes, feuillage sombre
   const R = RUNE_TREE;
   const RT = B.with(R.x, 0, R.z);
   RT.cyl(1.1, 1.5, 11, 14, 0, 5.5, 0, 'bark');
@@ -135,7 +169,8 @@ export function buildMarket(scene, ctx) {
   }
   for (let i = 0; i < 9; i++) {
     const a = r() * Math.PI * 2, y = 2.2 + r() * 5;
-    RT.box(0.05, 0.28, 0.02, Math.cos(a) * 1.22, y, Math.sin(a) * 1.22, 'crystal', 0, -a, 0);
+    const rad = 1.5 - 0.4 * (y / 11) + 0.035; // juste au-dessus de l'écorce (rayon du tronc à cette hauteur)
+    RT.box(0.05, 0.28, 0.02, Math.cos(a) * rad, y, Math.sin(a) * rad, 'crystal', 0, Math.PI / 2 - a, 0);
   }
   RT.sph(3.6, 0, 12.4, 0, 'leaf', 1, 0.75, 1, 12, 8);
   RT.sph(2.8, 2.2, 11.0, 1.0, 'leafDark', 1, 0.7, 1, 10, 7);
@@ -143,7 +178,7 @@ export function buildMarket(scene, ctx) {
   circles.push({ x: R.x, z: R.z, r: 1.6 });
   flames.push({ x: R.x, y: 2.2, z: R.z, size: 2.2, intensity: 0.8, range: 14, color: '#6fe6ff' });
 
-  // 7. Charrettes et barrière
+  // 8. Charrettes et barrière
   const cartBuild = (x, z, ry) => {
     const K = B.with(x, 0, z, ry);
     K.box(1.7, 0.16, 2.8, 0, 0.82, 0, 'plank');
@@ -186,5 +221,12 @@ export function buildMarket(scene, ctx) {
   ctx.lights.anchor(RUNE_TREE.x, 6, RUNE_TREE.z, '#6fe6ff', 0.35, 20);
   ctx.lights.anchor(TAVERN.x0 + 4, 1.8, TAVERN.doorZ, '#ffb060', 0.5, 14);
 
-  return { rects, circles, slots };
+  return {
+    rects,
+    circles,
+    slots,
+    chests: chestMeshes,
+    // Hooks de l'interface : le marteau de la forge frappe quand Brakkar améliore une arme
+    hooks: { forge: () => strike?.() },
+  };
 }

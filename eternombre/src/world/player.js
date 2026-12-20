@@ -1,7 +1,7 @@
 // Le chevalier : déplacements ZQSD relatifs à la caméra, saut, collisions, caméra à la troisième personne.
 import * as THREE from 'three';
 import { makeCharacter, pose, setOpacity } from './characters.js';
-import { hasBuff } from '../game/state.js';
+import { hasBuff, speedMul } from '../game/state.js';
 import { BOUNDS } from '../config.js';
 
 const GRAVITY = 16;
@@ -74,7 +74,7 @@ export function createPlayer(scene, { spawn, heightAt, colliders }) {
     if (p.moving) {
       mx /= len; mz /= len;
       const base = p.running ? 7.2 : 4.2;
-      const speed = base * (hasBuff('speed') ? 1.45 : 1);
+      const speed = base * speedMul();
       p.x += mx * speed * dt;
       p.z += mz * speed * dt;
       const want = Math.atan2(mx, mz);
@@ -127,8 +127,25 @@ export function createPlayer(scene, { spawn, heightAt, colliders }) {
     camera.lookAt(target);
   }
 
+  // Lame selon la forge : plus claire dès +3, lueur orange à +5, couleur de la rune quand elle est gravée
+  const RUNE_COLOR = { feu: '#ff6a20', glace: '#8fd8ff', foudre: '#ffe066' };
+  function setBlade(lv = 1, rune = null) {
+    const m = ch.blade;
+    m.color.set(lv >= 3 ? '#e4eaf2' : '#aab2bb');
+    const glow = rune ? RUNE_COLOR[rune] : lv >= 5 ? '#ff8a2a' : null;
+    m.emissive.set(glow ?? '#000000');
+    m.emissiveIntensity = glow ? (rune ? 0.5 : 0.22) : 0;
+    const g = ch.bladeGlow;
+    if (g) {
+      g.visible = lv >= 3 || !!rune;
+      g.material.color.set(glow ?? '#ff8a2a');
+      g.material.emissive.set(glow ?? '#ff8a2a');
+      g.material.emissiveIntensity = rune ? 1.2 : 0.8;
+    }
+  }
+
   return {
-    p, ch, cam, update,
+    p, ch, cam, update, setBlade,
     get pos() { return p; },
     // Téléportation (point de sauvegarde, réapparition)
     teleport(x, z, yaw) {

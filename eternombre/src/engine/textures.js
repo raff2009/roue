@@ -355,8 +355,19 @@ export function glowTexture() {
   return t;
 }
 
-// Enseigne en bois peinte : lignes [[icône, texte, détail?], ...]
-export function signTexture(lines, { title = '', bg = '#5a3b22', fg = '#e8d2a0', w = 512, h = 256, border = '#2a1a0e' } = {}) {
+// Texte gravé : ombre creuse décalée sous la lettre claire
+function carved(g, text, x, y, alpha = 1) {
+  const fill = g.fillStyle;
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(14,7,2,0.9)';
+  g.fillText(text, x + 3, y + 3);
+  g.fillStyle = fill;
+  g.fillText(text, x, y);
+  g.globalAlpha = 1;
+}
+
+// Enseigne en bois peinte et gravée : titre, sous-titre optionnel, puis lignes [[icône, texte, détail?], ...]
+export function signTexture(lines, { title = '', subtitle = '', bg = '#5a3b22', fg = '#e8d2a0', w = 512, h = 256, border = '#2a1a0e' } = {}) {
   const [c, g] = canvas(w, h);
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 180; i++) {                              // grain du bois
@@ -366,12 +377,23 @@ export function signTexture(lines, { title = '', bg = '#5a3b22', fg = '#e8d2a0',
   g.strokeStyle = border; g.lineWidth = 14; g.strokeRect(7, 7, w - 14, h - 14);
   g.fillStyle = fg;
   g.textAlign = 'left'; g.textBaseline = 'middle';
-  let y = title ? h * 0.24 : h * 0.22;
+  let y = title ? (subtitle ? h * 0.36 : h * 0.24) : h * 0.22;
   if (title) {
-    g.font = `bold ${Math.round(h * 0.13)}px Georgia, "Times New Roman", serif`;
+    // Titre aussi grand que possible sans déborder de l'enseigne : il doit se lire de loin
+    let px = Math.round(h * (subtitle ? 0.27 : 0.16));
+    g.font = `bold ${px}px Georgia, "Times New Roman", serif`;
+    while (g.measureText(title).width > w * 0.86 && px > 18) {
+      px -= 2;
+      g.font = `bold ${px}px Georgia, "Times New Roman", serif`;
+    }
     g.textAlign = 'center';
-    g.fillText(title, w / 2, y);
+    carved(g, title, w / 2, y);
     y = h * 0.52;
+  }
+  if (subtitle) {
+    g.font = `italic ${Math.round(h * 0.125)}px Georgia, "Times New Roman", serif`;
+    g.textAlign = 'center';
+    carved(g, subtitle, w / 2, h * 0.74, 0.92);
   }
   const step = title ? h * 0.26 : (h * 0.7) / Math.max(1, lines.length);
   for (const line of lines) {

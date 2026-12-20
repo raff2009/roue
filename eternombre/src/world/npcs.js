@@ -1,16 +1,15 @@
-// Habitants du marché : marchands derrière leurs étals, vendeurs anonymes, passants qui flânent
+// Habitants du marché : marchands derrière leurs étals (ou à la taverne), vendeurs anonymes, passants qui flânent
 // dans l'allée (ils s'écartent du joueur) et groupes assis avec leurs rumeurs.
 import * as THREE from 'three';
 import { Builder } from '../engine/geom.js';
 import { rng } from '../engine/noise.js';
 import { table, bench } from '../engine/props.js';
-import { stallSlots, stallToWorld, CAMPFIRE } from '../config.js';
+import { stallToWorld, stallSlots, CAMPFIRE } from '../config.js';
 import { MERCHANTS, FILLER_STALLS, RUMOURS, GROUP_DIALOGUE } from '../game/data.js';
+import { hasBuff } from '../game/state.js';
 import { makeCharacter, pose } from './characters.js';
 
 const TUNICS = ['#4a3a2a', '#2e3a48', '#5a2a2a', '#3a4a30', '#5a4a28', '#3a3a46', '#6a4a2a'];
-// Chaque marchand a son geste : Grizzle remue son chaudron, Krok frappe l'enclume, etc.
-const IDLE_OF = { grizzle: 'stir', krok: 'hammer', odda: 'stir', snik: 'scratch', vashka: 'wipe', bolg: 'count' };
 const FILLER_IDLE = ['breathe', 'wipe', 'count', 'scratch', 'look', 'breathe'];
 
 // Bulle de dialogue : parchemin rond avec texte, dessinée sur un canevas
@@ -55,6 +54,18 @@ function bubbleSprite(text) {
   return sp;
 }
 
+// Options d'apparence d'un marchand (données du fichier data.js)
+function lookOpts(m) {
+  const L = m.look ?? {};
+  return {
+    race: m.race, idle: m.idle, scale: L.scale ?? 1,
+    tunic: L.tunic, hood: L.hood ? (L.hoodColor ?? L.tunic) : null, cape: L.cape,
+    scarf: L.headscarf, apron: L.apron, age: L.age, hair: L.hair, robe: L.robe,
+    hat: L.hat, glasses: L.glasses, prop: L.prop, beard: L.beard, blind: L.blind,
+    tophat: L.tophat, teeth: L.teeth, vest: L.vest, belly: L.belly, quiver: L.quiver, elf: L.elf,
+  };
+}
+
 function spawnHuman(parent, o, x, z, yaw, opts = {}) {
   const ch = makeCharacter(o);
   ch.root.position.set(x, 0, z);
@@ -79,33 +90,40 @@ export function buildNpcs(scene) {
   const slots = stallSlots();
   const findSlot = (side, k) => slots.find((s) => s.side === side && s.k === k);
 
-  // 1. Marchands nommés : derrière le comptoir, face à l'allée
+  // 1. Marchands nommés : derrière le comptoir de leur étal, ou à leur place à la taverne (pos)
   for (const m of MERCHANTS) {
-    const slot = findSlot(m.side, m.k);
-    const p = stallToWorld(slot, 0, -0.35);
-    const o = {
-      race: m.race, tunic: m.look.tunic, hood: m.look.hood ? (m.look.hoodColor ?? m.look.tunic) : null,
-      scarf: m.look.headscarf, apron: m.look.apron, age: m.look.age, armor: false,
-      idle: IDLE_OF[m.id] ?? 'breathe',
-    };
-    const ch = spawnHuman(group, o, p.x, p.z, slot.ry);
+    let x, z, ry;
+    if (m.pos) {
+      ({ x, z, ry } = m.pos);
+    } else {
+      const slot = findSlot(m.side, m.k);
+      const p = stallToWorld(slot, 0, -0.35);
+      x = p.x; z = p.z; ry = slot.ry;
+    }
+    const ch = spawnHuman(group, lookOpts(m), x, z, ry);
     const sp = bubbleSprite(m.hail);
     sp.position.set(0, ch.shoulderY + 1.05, 0);
     ch.root.add(sp);
-    list.push({ kind: 'merchant', name: m.name, title: m.title, shop: m.shop, lines: [m.talk], hail: m.hail,
-      x: p.x, z: p.z, ch, bubble: sp, bubbleRange: 4.2 });
+    list.push({
+      kind: 'merchant', id: m.id, name: m.name, title: m.title, shop: m.shop, services: m.services,
+      sign: m.sign, lines: m.talk, hail: m.hail, x, z, ch, bubble: sp, bubbleRange: 4.2,
+    });
   }
 
-  // 2. Vendeurs anonymes
+  // 2. Vendeurs anonymes : ils n'ont pas de boutique, mais ils bavardent
   for (const f of FILLER_STALLS) {
     const slot = findSlot(f.side, f.k);
     const p = stallToWorld(slot, (r() - 0.5) * 0.8, -0.35);
-    const o = { race: f.race, tunic: TUNICS[Math.floor(r() * TUNICS.length)], apron: r() < 0.4, hood: r() < 0.3 ? '#2a1c33' : null,
-      idle: FILLER_IDLE[Math.floor(r() * FILLER_IDLE.length)], scarf: r() < 0.25 ? '#8a2a2a' : null };
+    const o = {
+      race: f.race, tunic: TUNICS[Math.floor(r() * TUNICS.length)], apron: r() < 0.4, hood: r() < 0.3 ? '#2a1c33' : null,
+      idle: FILLER_IDLE[Math.floor(r() * FILLER_IDLE.length)], scarf: r() < 0.25 ? '#8a2a2a' : null,
+    };
     const ch = spawnHuman(group, o, p.x, p.z, slot.ry);
     const rumour = RUMOURS[Math.floor(r() * RUMOURS.length)];
-    list.push({ kind: 'filler', name: f.race === 'goblin' ? 'Gobelin marchand' : 'Vendeur', title: 'Vendeur',
-      shop: null, lines: ['Rien à vendre aujourd’hui, ou presque.', rumour], x: p.x, z: p.z, ch });
+    list.push({
+      kind: 'filler', name: f.race === 'goblin' ? 'Gobelin marchand' : 'Vendeur', title: 'Vendeur',
+      services: ['talk'], shop: null, lines: ['Rien à vendre aujourd’hui, ou presque.', rumour], x: p.x, z: p.z, ch,
+    });
   }
 
   // 3. Passants : ils flânent dans l'allée et s'écartent du joueur
@@ -115,7 +133,7 @@ export function buildNpcs(scene) {
       hood: r() < 0.35 ? '#2a1c33' : null, cape: r() < 0.25 ? '#2a3a5a' : null, carry: r() < 0.3 };
     const x = (r() - 0.5) * 5.2, z = -40 + r() * 70;
     const ch = spawnHuman(group, o, x, z, 0);
-    const w = { kind: 'wander', name: 'Passant', title: 'Passant', shop: null, lines: [RUMOURS[Math.floor(r() * RUMOURS.length)]],
+    const w = { kind: 'wander', name: 'Passant', title: 'Passant', shop: null, services: [], lines: [RUMOURS[Math.floor(r() * RUMOURS.length)]],
       x, z, ch, speed: 0.9 + r() * 0.5, tx: x, tz: z, wait: r() * 3, bubble: null };
     walkers.push(w);
     list.push(w);
@@ -137,7 +155,7 @@ export function buildNpcs(scene) {
     props.with(x, 0, z).cyl(0.3, 0.32, 0.45, 8, 0, 0.22, 0, 'wood');
     return seat(x, z, yaw, diceOpts[i]);
   });
-  list.push({ kind: 'seated', name: 'Joueurs de dés', title: 'Joueurs de dés', shop: null, lines: [GROUP_DIALOGUE.dice],
+  list.push({ kind: 'seated', name: 'Joueurs de dés', title: 'Joueurs de dés', shop: null, services: [], lines: [GROUP_DIALOGUE.dice],
     x: diceC.x, z: diceC.z, ch: diceChars[0], extras: diceChars, bubble: null, bubbleRange: 5.5 });
 
   const bench0 = { x: 9.8, z: -36 };
@@ -147,14 +165,14 @@ export function buildNpcs(scene) {
     seat(bench0.x, bench0.z - 0.45, Math.PI / 2, { race: 'human', tunic: '#4a2e5a', hood: '#2a1c33' }),
     seat(bench0.x, bench0.z + 0.45, Math.PI / 2, { race: 'goblin', tunic: '#2a2a30', hood: '#18181c' }),
   ];
-  list.push({ kind: 'seated', name: 'Chuchoteurs', title: 'Chuchoteurs', shop: null, lines: [GROUP_DIALOGUE.whisper],
+  list.push({ kind: 'seated', name: 'Chuchoteurs', title: 'Chuchoteurs', shop: null, services: [], lines: [GROUP_DIALOGUE.whisper],
     x: bench0.x, z: bench0.z, ch: whisperChars[0], extras: whisperChars, bubble: null, bubbleRange: 5.0 });
 
   const stump = { x: 4.7, z: -61.2 };
   props.with(stump.x, 0, stump.z).cyl(0.34, 0.36, 0.45, 8, 0, 0.22, 0, 'wood');
   obstacles.push({ x: stump.x, z: stump.z, r: 0.45 });
   const oldMan = seat(stump.x, stump.z, -Math.PI / 2, { race: 'human', age: true, tunic: '#5a4a3a', hood: '#3a3028', scale: 1 });
-  list.push({ kind: 'seated', name: 'Vieil homme', title: 'Vieil homme', shop: null, lines: [GROUP_DIALOGUE.stump],
+  list.push({ kind: 'seated', name: 'Vieil homme', title: 'Vieil homme', shop: null, services: [], lines: [GROUP_DIALOGUE.stump],
     x: stump.x, z: stump.z, ch: oldMan, extras: [oldMan], bubble: null, bubbleRange: 5.0 });
 
   props.build(scene);
@@ -169,6 +187,8 @@ export function buildNpcs(scene) {
 
   const tmp = new THREE.Vector3();
   function update(t, dt, player) {
+    // Sous la potion d'invisibilité, les PNJ ne vous voient plus : ni salut, ni regard, ni bulle
+    const seen = !hasBuff('invis');
     for (const n of list) {
       // Hors de portée de la vue : on ne dessine plus le personnage (économie d'appels de dessin)
       n.ch.root.visible = Math.hypot(n.x - player.x, n.z - player.z) < 48;
@@ -176,7 +196,7 @@ export function buildNpcs(scene) {
         const dxp = n.x - player.x, dzp = n.z - player.z;
         const dp = Math.hypot(dxp, dzp);
         let speed = n.speed;
-        if (dp < 2.4) {                                       // s'écarte du joueur
+        if (dp < 2.4 && seen) {                                // s'écarte du joueur
           const k = 2.4 / Math.max(dp, 0.01);
           n.tx = THREE.MathUtils.clamp(n.x + dxp * k * 0.9, -3.3, 3.3);
           n.tz = n.z + dzp * k * 0.9;
@@ -205,20 +225,13 @@ export function buildNpcs(scene) {
       // Personnages à l'arrêt : idle propre, salut du marchand quand on approche, regard vers le joueur
       const dx = player.x - n.x, dz = player.z - n.z;
       const dist0 = Math.hypot(dx, dz);
-      if (n.kind === 'merchant') n.ch.wave = dist0 < 4.2;
+      if (n.kind === 'merchant') n.ch.wave = seen && dist0 < 4.2;
       pose(n.ch, t, 0, dt);
-      if (dist0 < 6 && n.kind !== 'seated') {
+      if (seen && dist0 < 6 && n.kind !== 'seated') {
         const ang = Math.atan2(dx, dz) - n.ch.root.rotation.y;
         n.ch.head.rotation.y = THREE.MathUtils.clamp(Math.atan2(Math.sin(ang), Math.cos(ang)), -0.8, 0.8);
       }
-      if (n.bubble) {
-        const dist = Math.hypot(dx, dz);
-        if (n.kind === 'merchant') {
-          n.bubble.visible = dist < n.bubbleRange;
-        } else if (n.kind === 'seated') {
-          n.bubble.visible = dist < n.bubbleRange;
-        }
-      }
+      if (n.bubble) n.bubble.visible = seen && dist0 < n.bubbleRange;
     }
   }
 
@@ -234,6 +247,5 @@ export function buildNpcs(scene) {
     return best;
   }
 
-  // Obstacles circulaires des passants (ils ne bloquent pas le joueur, sauf les étals déjà posés)
   return { list, obstacles, update, nearest, walkers, campfire: CAMPFIRE };
 }
