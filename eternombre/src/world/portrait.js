@@ -1,7 +1,10 @@
 // Portrait de dialogue : la tête du personnage est rendue dans une cible hors écran, puis convertie en image PNG
 // mise en cache. Le médaillon du dialogue l'affiche. Le rendu est fait à la demande (ouverture d'un dialogue).
 // Pas de clone du personnage : Object3D.clone recopie les userData en JSON, qui sont circulaires ici.
+// Un PNJ de la foule n'a pas de maillage dans sa racine : on fabrique une figure à part, avec les mêmes options
+// et les mêmes teintes. Les autres personnages (joueur, Mère Odda) sont déplacés dans la scène de portrait.
 import * as THREE from 'three';
+import { Crowd } from './crowd.js';
 
 const W = 192, H = 192;
 const cache = new WeakMap();
@@ -21,13 +24,24 @@ function setup() {
   pCam = new THREE.PerspectiveCamera(20, 1, 0.05, 20);
 }
 
+// Figure temporaire d'un PNJ de la foule : mêmes options, mêmes teintes, tête orientée comme dans la scène
+function crowdFigure(npc) {
+  const fig = new Crowd();
+  const { o, tints } = npc.ch.spec;
+  const rig = fig.spawn(o, 0, 0, 0, { tints });
+  rig.head.rotation.copy(npc.ch.head.rotation);
+  fig.update();                                   // construit les pièces et place les articulations
+  return { fig, group: fig.group, root: rig.root, head: rig.head };
+}
+
 // Renvoie une URL d'image du visage (ou '' si le personnage n'a pas de modèle)
 export function portraitURL(renderer, npc) {
   if (!renderer || !npc?.ch?.root) return '';
   if (cache.has(npc)) return cache.get(npc);
   setup();
-  const root = npc.ch.root;
-  const head = npc.ch.head ?? root;
+  const fig = npc.ch.spec ? crowdFigure(npc) : null;
+  const root = fig ? fig.root : npc.ch.root;
+  const head = fig ? fig.head : (npc.ch.head ?? root);
   root.updateMatrixWorld(true);
   const hp = new THREE.Vector3();
   const bp = new THREE.Vector3();
@@ -36,11 +50,15 @@ export function portraitURL(renderer, npc) {
   const hy = hp.y - bp.y;                       // hauteur de la tête au-dessus des pieds
 
   // Le personnage est posé à l'origine le temps du rendu (il regarde vers +z, la caméra est devant lui)
-  const parent = root.parent;
+  const parent = fig ? null : root.parent;
   const pos = root.position.clone();
   const quat = root.quaternion.clone();
-  if (parent) parent.remove(root);
-  pScene.add(root);
+  if (fig) {
+    pScene.add(fig.group);
+  } else {
+    if (parent) parent.remove(root);
+    pScene.add(root);
+  }
   root.position.set(0, 0, 0);
   root.quaternion.identity();
   pCam.position.set(0, hy + 0.02, 1.15);
@@ -59,11 +77,16 @@ export function portraitURL(renderer, npc) {
   } finally {
     renderer.setRenderTarget(prevTarget);
     renderer.setClearColor(prevColor, prevAlpha);
-    pScene.remove(root);
-    if (parent) parent.add(root);
-    root.position.copy(pos);
-    root.quaternion.copy(quat);
-    root.updateMatrixWorld(true);
+    if (fig) {
+      pScene.remove(fig.group);
+      fig.fig.dispose();
+    } else {
+      pScene.remove(root);
+      if (parent) parent.add(root);
+      root.position.copy(pos);
+      root.quaternion.copy(quat);
+      root.updateMatrixWorld(true);
+    }
   }
 
   // Lecture : la première ligne lue est en bas de la cible ; sortie en sRGB (la cible est linéaire)

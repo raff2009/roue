@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { Builder } from '../engine/geom.js';
 import { rng } from '../engine/noise.js';
 import { table, chair, bench, barrel, shelf, fireplace, candle, bed } from '../engine/props.js';
-import { makeCharacter, pose } from './characters.js';
+import { pose } from './characters.js';
+import { crowd } from './crowd.js';
 import { speechSprite, setSpeech } from './bubbles.js';
 import { INN } from '../config.js';
 import { TAVERN_TALK } from '../game/data.js';
@@ -356,21 +357,8 @@ export function buildTavern(scene, ctx) {
     ...o,
   });
   // Pose le personnage : assis (hanches sur l'assise, à 0,58 m) ou debout
-  const spawn = (o, x, z, yaw, { seat = false, feetY = 0, idle = 'breathe' } = {}) => {
-    const ch = makeCharacter({ ...o, idle });
-    ch.root.position.set(x, 0, z);
-    ch.root.rotation.y = yaw;
-    if (seat) {
-      ch.seated = true;
-      ch.root.position.y = 0.58 - ch.legL;
-      ch.hipL.rotation.x = -Math.PI / 2;
-      ch.hipR.rotation.x = -Math.PI / 2;
-    } else {
-      ch.root.position.y = feetY;
-    }
-    group.add(ch.root);
-    return ch;
-  };
+  const spawn = (o, x, z, yaw, { seat = false, feetY = 0, idle = 'breathe' } = {}) =>
+    crowd.spawn({ ...o, idle }, x, z, yaw, seat ? { seatY: 0.58 } : { feetY });
   const nameOf = () => pick(NAMES);
   const talkLines = () => [pick(TAVERN_TALK), pick(TAVERN_TALK)];
   const faceYaw = (sx, sz, tx, tz) => Math.atan2(tx - sx, tz - sz);

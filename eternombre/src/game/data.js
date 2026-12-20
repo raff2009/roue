@@ -165,7 +165,7 @@ export const MERCHANTS = [
     look: { tunic: '#2e2a26', apron: true, beard: 'short', hair: '#2a1a12', scale: 1.08, prop: 'hammer' },
   },
   {
-    id: 'odda', name: 'Mère Odda', title: 'Cuisinière', race: 'human', side: 'W', k: 4, stall: 'food', idle: 'stir',
+    id: 'odda', name: 'Mère Odda', title: 'Cuisinière', race: 'human', side: 'W', k: 4, stall: 'food', idle: 'stir', classic: true,
     sign: ['Cuisine de Mère Odda', 'Plats & pains'], services: ['shop', 'talk'], shop: 'odda',
     hail: 'Mon petit, tu as une mine de déterré. Viens manger quelque chose de chaud !',
     talk: [

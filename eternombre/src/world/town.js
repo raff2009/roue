@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Builder } from '../engine/geom.js';
 import { rng } from '../engine/noise.js';
 import { lantern, signBoard } from '../engine/props.js';
-import { makeCharacter, pose } from './characters.js';
+import { pose } from './characters.js';
+import { crowd } from './crowd.js';
 import { ROAD, TOWN } from '../config.js';
 import { RUMOURS } from '../game/data.js';
 
@@ -92,10 +93,8 @@ export function buildTown(scene, ctx) {
       race: r() < 0.3 ? 'goblin' : 'human', tunic: pick(TUNICS), hood: r() < 0.3 ? '#2a1c33' : null,
       cape: r() < 0.2 ? '#2a3a5a' : null, carry: r() < 0.3, apron: r() < 0.15,
     };
-    const ch = makeCharacter(o);
     const x = (r() - 0.5) * 4, z = 56 + r() * 40;
-    ch.root.position.set(x, 0, z);
-    group.add(ch.root);
+    const ch = crowd.spawn(o, x, z, 0);
     const w = {
       kind: 'townsfolk', name: 'Villageois', title: 'Habitant de Corbeval', services: ['talk'],
       lines: [pick(RUMOURS), pick(RUMOURS)], x, z, ch, tx: x, tz: z, wait: r() * 3, speed: 0.8 + r() * 0.5,

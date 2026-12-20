@@ -12,6 +12,7 @@ import { buildAmbient } from './world/ambient.js';
 import { buildNpcs } from './world/npcs.js';
 import { buildTavern } from './world/tavern.js';
 import { buildTown } from './world/town.js';
+import { crowd } from './world/crowd.js';
 import { createPlayer } from './world/player.js';
 import { buildChest, setChestOpen, setChestLocked } from './world/chests.js';
 import { portraitURL } from './world/portrait.js';
@@ -69,6 +70,7 @@ const forest = buildForest(scene, ctx);
 const market = buildMarket(scene, ctx);
 buildAmbient(scene, ctx);
 const npcs = buildNpcs(scene);
+scene.add(crowd.group);
 const tavern = buildTavern(scene, ctx);
 const town = buildTown(scene, ctx);
 
@@ -418,6 +420,7 @@ function frame() {
   forest.update(t, dt, player.p);
   const tm = tavern.update(t, dt, player.p);
   town.update(t, dt, player.p);
+  crowd.update();
   audio.setMix({ tavern: tm.tavern, fire: tm.fire, wind: 0.6 * (1 - 0.5 * tm.tavern), lute: tm.lute });
   audio.updateFire(dt, tm.fire);
   audio.luteUpdate(dt, tm.lute > 0.3);

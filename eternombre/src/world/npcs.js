@@ -8,6 +8,7 @@ import { stallToWorld, stallSlots, CAMPFIRE } from '../config.js';
 import { MERCHANTS, FILLER_STALLS, RUMOURS, GROUP_DIALOGUE } from '../game/data.js';
 import { hasBuff } from '../game/state.js';
 import { makeCharacter, pose } from './characters.js';
+import { crowd } from './crowd.js';
 import { speechSprite } from './bubbles.js';
 
 const TUNICS = ['#4a3a2a', '#2e3a48', '#5a2a2a', '#3a4a30', '#5a4a28', '#3a3a46', '#6a4a2a'];
@@ -25,16 +26,11 @@ function lookOpts(m) {
   };
 }
 
-function spawnHuman(parent, o, x, z, yaw, opts = {}) {
+// Modèle d'origine, pour Mère Odda (personnage de quête : son apparence ne change pas)
+function spawnClassic(parent, o, x, z, yaw) {
   const ch = makeCharacter(o);
   ch.root.position.set(x, 0, z);
   ch.root.rotation.y = yaw;
-  if (opts.seatY !== undefined) {
-    ch.seated = true;
-    ch.root.position.y = opts.seatY - ch.legL;
-    ch.hipL.rotation.x = -Math.PI / 2;
-    ch.hipR.rotation.x = -Math.PI / 2;
-  }
   parent.add(ch.root);
   return ch;
 }
@@ -59,7 +55,7 @@ export function buildNpcs(scene) {
       const p = stallToWorld(slot, 0, -0.35);
       x = p.x; z = p.z; ry = slot.ry;
     }
-    const ch = spawnHuman(group, lookOpts(m), x, z, ry);
+    const ch = m.classic ? spawnClassic(group, lookOpts(m), x, z, ry) : crowd.spawn(lookOpts(m), x, z, ry);
     const sp = speechSprite(m.hail);
     sp.position.set(0, ch.shoulderY + 1.05, 0);
     ch.root.add(sp);
@@ -77,7 +73,7 @@ export function buildNpcs(scene) {
       race: f.race, tunic: TUNICS[Math.floor(r() * TUNICS.length)], apron: r() < 0.4, hood: r() < 0.3 ? '#2a1c33' : null,
       idle: FILLER_IDLE[Math.floor(r() * FILLER_IDLE.length)], scarf: r() < 0.25 ? '#8a2a2a' : null,
     };
-    const ch = spawnHuman(group, o, p.x, p.z, slot.ry);
+    const ch = crowd.spawn(o, p.x, p.z, slot.ry);
     const rumour = RUMOURS[Math.floor(r() * RUMOURS.length)];
     list.push({
       kind: 'filler', name: f.race === 'goblin' ? 'Gobelin marchand' : 'Vendeur', title: 'Vendeur',
@@ -91,7 +87,7 @@ export function buildNpcs(scene) {
     const o = { race: r() < 0.4 ? 'goblin' : 'human', tunic: TUNICS[Math.floor(r() * TUNICS.length)],
       hood: r() < 0.35 ? '#2a1c33' : null, cape: r() < 0.25 ? '#2a3a5a' : null, carry: r() < 0.3 };
     const x = (r() - 0.5) * 5.2, z = -40 + r() * 70;
-    const ch = spawnHuman(group, o, x, z, 0);
+    const ch = crowd.spawn(o, x, z, 0);
     const w = { kind: 'wander', name: 'Passant', title: 'Passant', shop: null, services: [], lines: [RUMOURS[Math.floor(r() * RUMOURS.length)]],
       x, z, ch, speed: 0.9 + r() * 0.5, tx: x, tz: z, wait: r() * 3, bubble: null };
     walkers.push(w);
@@ -99,7 +95,7 @@ export function buildNpcs(scene) {
   }
 
   // 4. Groupes assis : jeu de dés (ouest), murmures (près de la taverne), vieil homme (près du feu)
-  const seat = (x, z, yaw, o) => spawnHuman(group, o, x, z, yaw, { seatY: 0.5 });
+  const seat = (x, z, yaw, o) => crowd.spawn(o, x, z, yaw, { seatY: 0.5 });
   const props = new Builder('npc-props');
   const diceC = { x: -11.4, z: -28 };
   table(props, diceC.x, 0, diceC.z, 1.6, 0.9, 0, 'wood');
