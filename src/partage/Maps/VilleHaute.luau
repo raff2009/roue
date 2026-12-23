@@ -32,7 +32,7 @@ return Cite.creer({
 		for i = 0, 7 do
 			k:cyl(g, CFrame.new(-28 + i * 8, 27, -230), 4, 40, M.Marble, c)
 		end
-		k:bloc(g, CFrame.new(0, 49, -240), V(68, 5, 28), M.Limestone, c2)
+		k:bloc(g, CFrame.new(0, 49, -240), V(68, 5, 27.6), M.Limestone, c2)
 		for _, s in { -1, 1 } do
 			k:coin(g, CFrame.new(s * 17, 57, -240) * CFrame.Angles(0, -s * math.pi / 2, 0), V(28, 12, 34), M.Limestone, c)
 		end

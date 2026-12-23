@@ -204,16 +204,38 @@ function Effets.eclair(bas: Vector3, haut: Vector3, couleur: Color3, epaisseur: 
 	end)
 end
 
--- Trait de coupe : une lame de lumière très brève.
-function Effets.coupe(position: Vector3, dir: Vector3, longueur: number, couleur: Color3?)
+-- Trait de coupe : contact (point blanc), pic (lame de lumière qui file), fondu. fort : pour une nuque.
+function Effets.coupe(position: Vector3, dir: Vector3, longueur: number, couleur: Color3?, fort: boolean?)
 	local d = if dir.Magnitude > 0.01 then dir.Unit else V(1, 0, 0)
-	local cam = workspace.CurrentCamera
-	local p = piece(V(longueur * 0.05, longueur * 0.05, longueur * 0.3), CFrame.lookAt(position, position + d), couleur or rgb(255, 255, 255), Enum.Material.Neon, 0)
-	TweenService:Create(p, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = V(0.05, 0.05, longueur), Transparency = 1 }):Play()
-	task.delay(0.2, function()
-		p:Destroy()
-	end)
-	local _ = cam
+	local c = couleur or rgb(255, 255, 255)
+	local function trait(cf: CFrame, l: number, epais: number, duree: number)
+		-- Très court au départ, il s'étire en gardant une pointe de chaque côté.
+		local p = piece(V(epais, epais, l * 0.18), cf, c, Enum.Material.Neon, 0)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+		TweenService:Create(p, TweenInfo.new(duree * 0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = V(epais * 0.7, epais * 0.7, l) }):Play()
+		TweenService:Create(p, TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+		task.delay(duree + 0.03, function()
+			p:Destroy()
+		end)
+	end
+	local cf = CFrame.lookAt(position, position + d)
+	trait(cf, longueur, longueur * 0.045, if fort then 0.24 else 0.15)
+	if fort then
+		-- Un second trait, plus fin, juste derrière : la deuxième lame.
+		trait(cf * CFrame.new(0, longueur * 0.07, 0) * CFrame.Angles(0.09, 0.05, 0), longueur * 0.8, longueur * 0.022, 0.3)
+		if Contexte.options.flashs ~= true then
+			local l = Instance.new("PointLight")
+			local p = piece(V(0.2, 0.2, 0.2), cf, c, Enum.Material.SmoothPlastic, 1)
+			l.Range, l.Brightness, l.Color = 34, 2.4, rgb(255, 232, 200)
+			l.Parent = p
+			TweenService:Create(l, TweenInfo.new(0.22), { Brightness = 0 }):Play()
+			task.delay(0.25, function()
+				p:Destroy()
+			end)
+		end
+	end
 end
 
 -- Nombre de dégâts qui monte et disparaît.

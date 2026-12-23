@@ -38,7 +38,6 @@ function Tactile.demarrer()
 		if i.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
-		local x = i.Position.X / math.max(1, racine.AbsoluteSize.X * Kit.e * Kit.e)
 		if not manche and i.Position.X < regard.AbsoluteSize.X * 0.4 then
 			-- Le manche vient sous le pouce, où qu'il se pose.
 			manche = i
@@ -48,7 +47,6 @@ function Tactile.demarrer()
 		elseif not vue then
 			vue, dernier = i, i.Position
 		end
-		local _ = x
 	end)
 	UserInputService.InputChanged:Connect(function(i: InputObject)
 		if i == manche then

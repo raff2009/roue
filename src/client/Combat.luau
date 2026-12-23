@@ -23,6 +23,10 @@ local ZONES: { [string]: number } = { nuque = 0.1, yeux = 0.09, jambeG = 0.13, j
 local PRIORITE: { [string]: number } = { nuque = 3, yeux = 1.6, jambeG = 1, jambeD = 1, brasG = 1, brasD = 1 }
 
 local dernier, voulu, sens = -9, -9, 1
+local nomCoup = "fauche" -- le coup en cours
+local suiteCoups = 0 -- combien de coups se sont enchaînés
+-- D'où part l'éclat de coupe, vu du joueur, pour chaque coup.
+local TRAIT: { [string]: Vector3 } = { fauche = V(1, 0.1, 0), remontee = V(1, -0.75, 0), croix = V(0.35, 1, 0), vrille = V(1, 0, 0), marteau = V(0.08, 1, 0) }
 local fin, touche = 0, true
 local avant: Vector3? = nil
 local pointe = 0 -- vitesse la plus haute des derniers instants
@@ -32,15 +36,35 @@ local function avis(texte: string)
 	Contexte.dire("avis", texte)
 end
 
+-- Le coup suivant dépend de l'élan : on tombe -> marteau, on file -> vrille au troisième coup.
+local function choisir(): (string, number)
+	local n = if os.clock() - dernier > 1.3 then 0 else suiteCoups
+	local v = Vol.moteur.vitesse
+	if Vol.mode == "air" and v.Y < -58 and Maths.plat(v).Magnitude < -v.Y * 1.5 then
+		return "marteau", 1
+	end
+	local k = n % 3
+	if k == 0 then
+		return "fauche", 1
+	elseif k == 1 then
+		return "remontee", 1
+	end
+	return if Vol.mode == "air" and v.Magnitude > 95 then "vrille" else "croix", if n % 2 == 0 then 1 else -1
+end
+
 local function partir()
 	local r = Contexte.racine :: BasePart
+	if os.clock() - dernier > 1.3 then
+		suiteCoups = 0
+	end
+	nomCoup, sens = choisir()
+	suiteCoups += 1
 	dernier = os.clock()
 	voulu = -9
-	sens = -sens
 	fin = dernier + C.FenetreCoup
 	touche = false
 	avant = r.Position
-	Poses.frapper(Contexte.perso, sens, Vol.mode == "air" and Vol.moteur.vitesse.Magnitude > 85)
+	Poses.frapper(Contexte.perso, nomCoup, sens)
 	Sons.jouer("lame", r, 1, 0.92 + math.random() * 0.16)
 end
 
@@ -99,12 +123,39 @@ local function chercher(r: BasePart)
 	-- Effet immédiat : arrêt visuel très court, trait de coupe, éclats.
 	Vol.ralenti = if mz == "nuque" then C.ArretNuque else C.ArretCoup
 	mt.corps.anim:figer(Vol.ralenti)
-	local dir = r.CFrame.RightVector * -sens + V(0, 0.15, 0)
-	Effets.coupe(mp, dir, if mz == "nuque" then 26 else 15)
+	local trait = TRAIT[nomCoup]
+	local dir = r.CFrame.RightVector * (-sens * trait.X) - V(0, trait.Y, 0)
+	Effets.coupe(mp, dir, if mz == "nuque" then 30 else 15, nil, mz == "nuque")
 	Effets.souffle("eclat", mp, if mz == "nuque" then 18 else 9, 1)
 	Camera.recul = if mz == "nuque" then -9 else -4
 	Camera.secouer(if mz == "nuque" then 0.45 else 0.25)
 	Sons.jouer("lame_touche", mp, 1)
+end
+
+-- À l'approche d'une nuque, le corps s'arme déjà : on voit venir le coup, et il part sans délai.
+local prochaineMenace = 0
+local function armer(r: BasePart)
+	local t = os.clock()
+	if t < prochaineMenace then
+		return
+	end
+	prochaineMenace = t + 0.06
+	local v = Vol.moteur.vitesse
+	local proche = 0
+	if Vol.mode == "air" and v.Magnitude > 45 and Contexte.armes.lame > 0 then
+		for _, x in RenduTitans.liste do
+			if not x.mort and (x.pos - r.Position).Magnitude < 90 + x.taille then
+				local d = x.corps:point("nuque") - r.Position
+				-- Temps avant d'y être, seulement si on va vraiment vers elle.
+				local avance = v:Dot(d) / math.max(1, d.Magnitude)
+				if avance > 35 then
+					proche = math.max(proche, Maths.plage(d.Magnitude / avance, 0.75, 0.32))
+				end
+			end
+		end
+	end
+	Poses.arme = proche
+	Poses.prochain, Poses.sens = choisir()
 end
 
 local prochaineCaisse = 0
@@ -134,6 +185,7 @@ function Combat.avancer(dt: number)
 	local t = os.clock()
 	if not Contexte.enJeu() or not r or Contexte.forme or Contexte.enScene then
 		voulu, touche = -9, true
+		Poses.arme = 0
 		return
 	end
 	local vite = (if Vol.mode == "sol" then r.AssemblyLinearVelocity else Vol.moteur.vitesse).Magnitude
@@ -161,6 +213,7 @@ function Combat.avancer(dt: number)
 	if not touche and t < fin then
 		chercher(r)
 	end
+	armer(r)
 	caisses(r)
 end
 
@@ -216,7 +269,7 @@ local MESSAGES: { [string]: (...any) -> () } = {
 		Sons.jouer(if effet == "mort" then "nuque_tranchee" else "lame_touche", point, 0.5)
 		local j = userId and Players:GetPlayerByUserId(userId)
 		if j then
-			Poses.frapper(j.Character, if math.random() < 0.5 then 1 else -1, true)
+			Poses.frapper(j.Character, ({ "fauche", "remontee", "vrille" })[math.random(1, 3)], if math.random() < 0.5 then 1 else -1)
 		end
 		local _, _ = id, zone
 	end,

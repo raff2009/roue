@@ -22,16 +22,23 @@ sourdine.Parent = groupes.effets
 local MAX = 40 -- sons joués en même temps, au maximum
 local actifs = 0
 
+-- Un son glissé dans ReplicatedStorage > Sons, avec le bon nom, remplace celui de Config/Sons.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local function preparer(nom: string): Sound?
 	local d = Liste[nom]
-	if not d or d.id == "" then
+	local range = ReplicatedStorage:FindFirstChild("Sons")
+	local mien = range and range:FindFirstChild(nom)
+	local id = if mien and mien:IsA("Sound") then mien.SoundId elseif d then d.id else ""
+	if not d or id == "" then
 		return nil
 	end
 	local s = Instance.new("Sound")
 	s.Name = nom
-	s.SoundId = d.id
+	s.SoundId = id
 	s.Volume = d.volume
-	s.PlaybackSpeed = d.vitesse or 1
+	-- Les vitesses de Config/Sons servent à déguiser les sons de remplacement de Roblox.
+	s.PlaybackSpeed = if mien then 1 else d.vitesse or 1
 	s.Looped = d.boucle == true
 	s.SoundGroup = groupes[d.groupe or "effets"]
 	s.RollOffMode = Enum.RollOffMode.InverseTapered

@@ -80,7 +80,7 @@ function Map.construire(Kit: any): Model
 				local ecart = math.abs(Maths.ecartAngle(a, 0.7))
 				if ecart > breche then
 					local vide = e % 4 == 2 and i % 5 == 1 -- meurtrières
-					k:bloc(t, CFrame.new(math.cos(a) * r, y, math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0), V(2 * math.pi * r / parAnneau + 0.8, if vide then 7 else 12.6, 8 + Maths.tirer(h, -0.6, 0.8)), M.Limestone, Maths.choisir(h, P), { nom = "Bloc" })
+					k:bloc(t, CFrame.new(math.cos(a) * r, y + (i % 2) * 0.09 + (i % 3) * 0.04, math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0), V(2 * math.pi * r / parAnneau + 0.8, if vide then 7 else 12.6, 8 + Maths.tirer(h, -0.6, 0.8)), M.Limestone, Maths.choisir(h, P), { nom = "Bloc" })
 				end
 			end
 		end

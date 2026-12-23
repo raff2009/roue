@@ -3,7 +3,6 @@
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
 local Butin = require(Vertige.Config.Butin)
-local Formes = require(Vertige.Config.Formes)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
@@ -45,7 +44,7 @@ local function carte(ordre: number, titre: string, sous: string, couleur: Color3
 	local place = Kit.cadre(vues.lots, nil, D2(136, 178), { LayoutOrder = ordre })
 	local c = Kit.fond(place, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), C.FondClair, 0, { AnchorPoint = V2(0.5, 0.5) })
 	Kit.coins(c, 8)
-	local bord = Kit.bord(c, couleur, 2, 0.1)
+	Kit.bord(c, couleur, 2, 0.1)
 	local lueur = Kit.fond(c, nil, UDim2.fromScale(1, 0.7), couleur, 0)
 	Kit.coins(lueur, 8)
 	Kit.fondu(lueur, 90, 0.72 - 0.08 * force, 1)
@@ -71,7 +70,6 @@ local function carte(ordre: number, titre: string, sous: string, couleur: Color3
 	if force >= 4 then
 		Sons.jouer("ui_victoire", nil, 0.7)
 	end
-	local _ = bord
 end
 
 local ICONES: { [string]: string } = { lames = "lames", reservoir = "reservoir", bobine = "bobine", cape = "cape" }
@@ -166,7 +164,6 @@ local function reveler(d: any)
 	vues.rejouer.activer(true)
 	vues.passer.o.Visible = false
 	Kit.viser(vues.rejouer.o)
-	local _ = Formes
 end
 
 function Resultats.demarrer()

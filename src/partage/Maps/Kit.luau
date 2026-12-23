@@ -124,9 +124,11 @@ function Kit.maison(k: any, parent: Instance?, cf: CFrame, l: number, p: number,
 	Kit.bloc(k, m, cf * CFrame.new(0, rez + etage * etages / 2, 0), Vector3.new(l + debord - 0.1, etage * etages, p + debord), if s.riche then M.Limestone else M.Plaster, enduit, { nom = "Murs" })
 	-- Toit à deux pentes, faîtage et cheminée
 	local pente = Maths.tirer(h, s.pente[1], s.pente[2])
-	local lt, pt = l + (if s.riche then 1.6 else 2.6), p + 5
+	-- Un cheveu d'écart d'une maison à l'autre : deux toits voisins ne clignotent jamais.
+	local cheveu = (math.abs(cf.X * 7.31 + cf.Z * 3.17) % 1) * 0.36
+	local lt, pt = l + (if s.riche then 1.6 else 2.6), p + 5 + cheveu
 	for _, q in { 0, 180 } do
-		Kit.coin(k, m, cf * CFrame.Angles(0, rad(q), 0) * CFrame.new(0, corps + pente / 2, -pt / 4), Vector3.new(lt, pente, pt / 2), s.couverture, tuile, { nom = "Toit" })
+		Kit.coin(k, m, cf * CFrame.Angles(0, rad(q), 0) * CFrame.new(0, corps + pente / 2 - cheveu, -pt / 4), Vector3.new(lt, pente, pt / 2), s.couverture, tuile, { nom = "Toit" })
 	end
 	Kit.bloc(k, m, cf * CFrame.new(0, corps + pente, 0), Vector3.new(lt + 0.4, 0.9, 1.3), s.couverture, tuile:Lerp(rgb(40, 24, 20), 0.25), NU)
 	local cx = l * Maths.tirer(h, 0.22, 0.36) * (if Maths.tirer(h) < 0.5 then 1 else -1)
@@ -147,7 +149,7 @@ function Kit.maison(k: any, parent: Instance?, cf: CFrame, l: number, p: number,
 			Kit.bloc(k, m, cf * CFrame.new(-l / 2 + l * i / n, rez + etage * etages / 2, z), Vector3.new(0.9, etage * etages, 0.6), M.Wood, s.bois, NU)
 		end
 	elseif s.riche then
-		Kit.bloc(k, m, cf * CFrame.new(0, corps - 0.4, z), Vector3.new(l + 1.6, 1.6, 2), M.Limestone, s.bois, NU)
+		Kit.bloc(k, m, cf * CFrame.new(0, corps - 0.4, z), Vector3.new(l + 2, 1.6, 2), M.Limestone, s.bois, NU)
 		for _, c in { -1, 1 } do
 			Kit.bloc(k, m, cf * CFrame.new(c * (l / 2 - 0.8), corps / 2, z), Vector3.new(1.8, corps, 1), M.Limestone, s.bois, NU)
 		end

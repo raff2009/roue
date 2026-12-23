@@ -8,7 +8,7 @@ local process = require("@lune/process")
 local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
-local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", hud = "Quartiers", titan = "Essai" }
+local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
 Monde.monter({ MAPS[partie] })
 local tactile = process.args[3] == "tactile" -- essaie comme sur un téléphone
 if tactile then local p = Faux.jeu:GetService("UserInputService").__p; p.TouchEnabled, p.KeyboardEnabled, p.MouseEnabled, p.PreferredInput = true, false, false, "Touch" end
@@ -208,6 +208,44 @@ if partie == "titan" then
 		ok("éjecté vers le haut puis de nouveau en vol", Contexte.perso.Head.LocalTransparencyModifier == 0, Vol.etat)
 		Titans.vider(); Faux.avancer(4)
 	end
+end
+if partie == "coups" then
+	-- Planche des coups de lame : une ligne par coup, vue de dos et de côté.
+	demande("essai"); Faux.avancer(6)
+	Etat.joueurs[a].protege = 1e12; Titans.vider(); Partie.active.prochain = 1e12
+	local r = Contexte.racine
+	local function image()
+		local l = {}
+		local base = CF.new(r.Position) * (r.CFrame - r.CFrame.Position)
+		for _, d in Contexte.perso:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 0.97 and d ~= r then
+				local cf, t = base:Inverse() * d.CFrame, d.Size
+				local forme = if d.ClassName == "WedgePart" then "coin" else "bloc"
+				if d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Cylinder then forme = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z) elseif d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Ball then forme = "boule" end
+				table.insert(l, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
+			end
+		end
+		return l
+	end
+	local planche = {}
+	for _, nom in { "fauche", "remontee", "croix", "vrille", "marteau" } do
+		Vol.reprendre(V3.new(0, 0, 0)); Vol.passer("air")
+		r.CFrame = CF.new(0, 260, 0); Vol.moteur.position = r.Position; Vol.moteur.vitesse = V3.new(0, 30, -110)
+		Faux.avancer(0.15)
+		Poses.arme, Poses.prochain, Poses.sens = 1, nom, 1
+		local ligne = { nom = nom, images = {} }
+		for _ = 1, 12 do Poses.prochaineArme = 1; Poses.arme, Poses.prochain = 1, nom; Vol.moteur.vitesse = V3.new(0, 6, -110); Faux.image(1 / 60) end
+		table.insert(ligne.images, { t = -1, p = image() })
+		Poses.frapper(Contexte.perso, nom, 1); Poses.arme = 0
+		for i = 1, 32 do
+			Vol.moteur.vitesse = V3.new(0, 6, -110)
+			Faux.image(1 / 60)
+			if table.find({ 3, 5, 6, 7, 9, 13, 18, 28 }, i) then table.insert(ligne.images, { t = i / 60, p = image() }) end
+		end
+		table.insert(planche, ligne)
+	end
+	ok("cinq coups différents", #planche == 5)
+	if dessins then fs.writeFile(dessins .. "/coups.json", serde.encode("json", planche)) end
 end
 if partie == "decor" then
 	Faux.avancer(3)

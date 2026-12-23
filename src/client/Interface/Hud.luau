@@ -9,7 +9,6 @@ local Noms = require(Vertige.Config.Noms)
 local CC = require(Vertige.Config.Combat)
 local CF = require(Vertige.Config.Formes)
 local CR = require(Vertige.Config.Raids)
-local Butin = require(Vertige.Config.Butin)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Entrees = require(script.Parent.Parent.Entrees)
@@ -467,12 +466,12 @@ local function peindreArmes()
 	for i, r in reserves do
 		r.BackgroundTransparency = if i <= a.paires then 0 else 0.8
 	end
-	local porte = Contexte.profil and Contexte.profil.serum
-	blocSerum.Visible = porte ~= nil
-	if porte then
+	local serum = Contexte.profil and Contexte.profil.serum
+	blocSerum.Visible = serum ~= nil
+	if serum then
 		jauge.mettre(a.jauge)
 		local pret = a.jauge >= 0.999
-		jauge.teinter(CF.Formes[porte].couleur:Lerp(C.Rouge, 0.35))
+		jauge.teinter(CF.Formes[serum].couleur:Lerp(C.Rouge, 0.35))
 		Kit.colorer(iconeSerum, if pret then BLANC else C.TexteDoux)
 		toucheF.Visible = pret and not Hud.tactile
 		ecrire(texteSerum, if pret then "PRÊT" else `{math.floor(a.jauge * CF.JaugeNuques + 0.01)}/{CF.JaugeNuques} nuques`)
@@ -484,8 +483,6 @@ local function peindreArmes()
 end
 
 local function disposer()
-	local haut = Kit.haut
-	local _ = haut
 	Hud.tactile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	if Hud.tactile then
 		-- Sur téléphone, les coins du bas sont pour les pouces : on monte la vie et les lames.
@@ -608,7 +605,6 @@ function Hud.demarrer()
 		ecrire(texteRythme, if n == 0 then "FRAPPE EN RYTHME" elseif final then "PARFAIT !" elseif bon then `{n} — BIEN` else "RATÉ")
 		texteRythme.TextColor3 = if bon then BLANC else C.RougeClair
 	end)
-	local _ = Butin
 end
 
 return Hud

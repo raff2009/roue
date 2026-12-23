@@ -58,6 +58,24 @@ for _, nom in { "Rempart", "Foret", "Quartiers", "VilleHaute", "Chateau", "Essai
 	end
 end
 if not apercu then
+	-- Les modèles et images fournis, déjà réduits : rangés en morceaux de texte que le jeu relit au démarrage.
+	local base = jeu:GetService("ReplicatedStorage").Modeles
+	local integres = roblox.Instance.new("Folder"); integres.Name = "Integres"; integres.Parent = base
+	local octets = 0
+	for _, f in fs.readDir("assets/integres") do
+		local nom = string.match(f, "^(.+)%.txt$")
+		if not nom then continue end
+		local texte = fs.readFile("assets/integres/" .. f)
+		texte = string.gsub(texte, "%s+$", "")
+		octets += #texte
+		local d = roblox.Instance.new("Folder"); d.Name = nom; d.Parent = integres
+		for i = 1, math.ceil(#texte / 180000) do
+			local m = roblox.Instance.new("ModuleScript"); m.Name = "P" .. i
+			m.Source = 'return "' .. string.sub(texte, (i - 1) * 180000 + 1, i * 180000) .. '"'
+			m.Parent = d
+		end
+	end
+	print(string.format("modèles et images : %.1f Mo", octets / 1e6))
 	fs.writeFile("VERTIGE.rbxl", roblox.serializePlace(jeu))
 	fs.removeFile("_base.rbxl")
 	print("VERTIGE.rbxl écrit")

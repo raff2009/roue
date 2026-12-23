@@ -39,7 +39,7 @@ function Map.construire(Kit: any): Model
 	k:bloc(m, CFrame.new(0, 163, 440), V(768, 4, 48), M.Limestone, P[3])
 	for x = -360, 360, 60 do
 		k:bloc(m, CFrame.new(x, 66, 416), V(16, 176, 14), M.Limestone, P[2])
-		k:bloc(m, CFrame.new(x + 30, 168, 462), V(14, 8, 4), M.Limestone, P[2])
+		k:bloc(m, CFrame.new(x + 30, 168, 462.2), V(14, 8, 4), M.Limestone, P[2])
 	end
 	k:bloc(m, CFrame.new(0, 163.4, 404), V(20, 3, 36), M.WoodPlanks, rgb(160, 120, 80))
 	for _, s in { -1, 1 } do

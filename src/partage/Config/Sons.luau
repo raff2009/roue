@@ -1,7 +1,7 @@
 --!strict
 -- Un emplacement par son. Les « rbxasset:// » sont des remplaçants fournis par Roblox.
--- Pour mettre un des sons de assets/sons : importe le fichier, puis colle son identifiant
--- ici sous la forme "rbxassetid://123456789".
+-- Pour mettre les sons du jeu (dossier assets/sons) : importe-les, puis glisse les objets Sound dans
+-- ReplicatedStorage > Sons en gardant leur nom (« lame », « gaz »...). Ils remplacent ceux d'ici tout seuls.
 type Son = { id: string, volume: number, vitesse: number?, boucle: boolean?, portee: number?, groupe: string? }
 local S = "rbxasset://sounds/"
 return {
@@ -41,7 +41,7 @@ return {
 	ui_clic = { id = S .. "switch.wav", volume = 0.35, vitesse = 1.2, groupe = "interface" }, -- clic
 	ui_recompense = { id = S .. "electronicpingshort.wav", volume = 0.4, groupe = "interface" }, -- récompense dévoilée
 	ui_victoire = { id = S .. "victory.wav", volume = 0.5, groupe = "interface" }, -- victoire
-	musique_accueil = { id = "", volume = 0.5, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_accueil.ogg
-	musique_calme = { id = "", volume = 0.4, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_calme.ogg
-	musique_combat = { id = "", volume = 0.45, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_combat.ogg
+	musique_accueil = { id = "", volume = 0.5, boucle = true, groupe = "musique" }, -- à importer : assets/sons/musique_accueil.ogg
+	musique_calme = { id = "", volume = 0.4, boucle = true, groupe = "musique" }, -- à importer : assets/sons/musique_calme.ogg
+	musique_combat = { id = "", volume = 0.45, boucle = true, groupe = "musique" }, -- à importer : assets/sons/musique_combat.ogg
 } :: { [string]: Son }

@@ -2,7 +2,7 @@
   "name": "VERTIGE",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Vertige": { "$path": "src/partage" }, "Modeles": { "$className": "Folder" } },
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Vertige": { "$path": "src/partage" }, "Modeles": { "$className": "Folder" }, "Sons": { "$className": "Folder" } },
     "ServerScriptService": { "$className": "ServerScriptService", "Vertige": { "$path": "src/serveur" } },
     "ServerStorage": { "$className": "ServerStorage", "Maps": { "$className": "Folder" } },
     "StarterPlayer": {
