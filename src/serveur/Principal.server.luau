@@ -229,9 +229,15 @@ if RunService:IsStudio() then
 		end
 		local m = Vertige.Config:FindFirstChild(module)
 		if m and m:IsA("ModuleScript") then
+			-- « Pouvoirs.Jet.duree » descend dans les sous-tables ; seul un nombre existant se change.
 			local c = require(m) :: any
-			if type(c[cle]) == "number" then
-				c[cle] = valeur
+			local chemin = string.split(cle, ".")
+			for i = 1, #chemin - 1 do
+				c = if type(c) == "table" then c[chemin[i]] else nil
+			end
+			local fin = chemin[#chemin]
+			if type(c) == "table" and type(c[fin]) == "number" and not table.isfrozen(c) then
+				c[fin] = valeur
 			end
 		end
 	end)

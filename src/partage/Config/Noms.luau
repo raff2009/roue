@@ -20,10 +20,10 @@ return {
 	OrdreMaps = { "rempart", "foret", "quartiers", "villehaute", "chateau" }, -- ordre d'affichage
 
 	Objectifs = {
-		elimination = { nom = "Élimination", texte = "Abattez tous les titans" }, -- tuer tout le monde
-		defense = { nom = "Défense", texte = "Empêchez les titans d'atteindre la porte" }, -- protéger la porte
-		entrainement = { nom = "Entraînement", texte = "Volez librement" }, -- zone d'essai
-		raid = { nom = "Raid", texte = "Abattez le boss" }, -- combat de boss
+		elimination = { nom = "Élimination", texte = "Abats tous les titans" }, -- tuer tout le monde
+		defense = { nom = "Défense", texte = "Empêche les titans d'atteindre la porte" }, -- protéger la porte
+		entrainement = { nom = "Entraînement", texte = "Vole librement" }, -- zone d'essai
+		raid = { nom = "Raid", texte = "Abats le boss" }, -- combat de boss
 	},
 
 	Types = { normal = "Titan", deviant = "Déviant", boss = "Boss" }, -- familles de titans
@@ -38,10 +38,10 @@ return {
 	} :: { [string]: { nom: string, pouvoir1: string, pouvoir2: string } },
 
 	Raids = {
-		assaillant = "Il enchaîne les coups de poing. Sous 30 % de vie, il enrage : tournez autour de lui.", -- conseil affiché
-		cuirasse = "Vos lames rebondissent. Cassez les articulations pour ouvrir sa nuque.", -- conseil affiché
-		feminin = "Elle protège sa nuque et attrape les câbles : décrochez à temps.", -- conseil affiché
-		colossal = "Il dépasse le mur. Sa vapeur vous repousse : frappez entre deux jets.", -- conseil affiché
+		assaillant = "Il enchaîne les coups de poing. Sous 30 % de vie, il enrage : tourne autour de lui.", -- conseil affiché
+		cuirasse = "Tes lames rebondissent. Casse les articulations pour ouvrir sa nuque.", -- conseil affiché
+		feminin = "Elle protège sa nuque et attrape les câbles : décroche à temps.", -- conseil affiché
+		colossal = "Il dépasse le mur. Sa vapeur te repousse : frappe entre deux jets.", -- conseil affiché
 	} :: { [string]: string },
 
 	Raretes = {

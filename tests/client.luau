@@ -8,13 +8,15 @@ local process = require("@lune/process")
 local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
-local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", titan = "Essai" }
+local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", hud = "Quartiers", titan = "Essai" }
 Monde.monter({ MAPS[partie] })
+local tactile = process.args[3] == "tactile" -- essaie comme sur un téléphone
+if tactile then local p = Faux.jeu:GetService("UserInputService").__p; p.TouchEnabled, p.KeyboardEnabled, p.MouseEnabled, p.PreferredInput = true, false, false, "Touch" end
 local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus")
+local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -235,6 +237,11 @@ end
 if partie == "menus" then
 	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser })
 	if not bien then ok("essai des menus", false, erreur) end
+end
+if partie == "hud" then
+	local function objet(rarete) for id, x in Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Butin, "serveur").Objets do if x.rarete == rarete then return id end end end
+	local bien, erreur = pcall(require("./hud"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, V3 = V3, objet = objet, tactile = tactile })
+	if not bien then ok("essai de l'affichage", false, erreur) end
 end
 print(string.format("temps de calcul : %.1f s", os.clock() - T0))
 local e = Faux.bilan()
