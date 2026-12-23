@@ -43,41 +43,6 @@ local function poser(cf: CFrame, taille: Vector3, valeur: boolean)
 	end
 end
 
-function Navigation.preparer(rayon: number, h: (number, number) -> number, obstacles: { BasePart })
-	N = math.ceil(rayon * 2 / CASE)
-	origine = -N * CASE / 2
-	hauteur = h
-	champs = {}
-	murs = { table.create(N * N, false), table.create(N * N, false) }
-	for _, p in obstacles do
-		local t, cf = p.Size, p.CFrame
-		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
-			if math.abs(cf.RightVector.Y) > 0.7 then -- cylindre debout
-				cf = CFrame.new(cf.Position)
-				t = Vector3.new(t.Y * 0.86, t.X, t.Y * 0.86)
-			end
-		end
-		local bas = cf.Position.Y - t.Y / 2
-		if bas < h(cf.Position.X, cf.Position.Z) + 45 then
-			poser(cf, t, true)
-		end
-	end
-	-- Les pentes trop raides arrêtent les petits titans.
-	for j = 0, N - 1 do
-		for i = 0, N - 1 do
-			local x, z = origine + (i + 0.5) * CASE, origine + (j + 0.5) * CASE
-			local y = h(x, z)
-			local ecart = math.max(math.abs(h(x + CASE, z) - y), math.abs(h(x, z + CASE) - y))
-			if ecart > 14 then
-				murs[1][index(i, j)] = true
-				if ecart > 26 then
-					murs[2][index(i, j)] = true
-				end
-			end
-		end
-	end
-end
-
 -- Une maison vient de tomber : ses cases redeviennent libres.
 function Navigation.liberer(cf: CFrame, taille: Vector3)
 	poser(cf, taille, false)
@@ -120,6 +85,69 @@ function Navigation.proche(x: number, z: number, couche: number): (number, numbe
 		end
 	end
 	return i, j
+end
+
+-- Ferme tout ce qu'on ne peut pas atteindre à pied depuis le cœur de la map (dehors, cours fermées).
+local function isoler(centre: Vector3, couche: number)
+	local m = murs[couche]
+	local i, j = Navigation.proche(centre.X, centre.Z, couche)
+	local vu = table.create(N * N, false)
+	local file = { index(i, j) }
+	vu[file[1]] = true
+	local tete = 1
+	while tete <= #file do
+		local q = file[tete]
+		tete += 1
+		local x = (q - 1) % N
+		for _, r in { if x > 0 then q - 1 else 0, if x < N - 1 then q + 1 else 0, q - N, q + N } do
+			if r >= 1 and r <= N * N and not vu[r] and not m[r] then
+				vu[r] = true
+				table.insert(file, r)
+			end
+		end
+	end
+	for q = 1, N * N do
+		if not vu[q] then
+			m[q] = true
+		end
+	end
+end
+
+function Navigation.preparer(rayon: number, h: (number, number) -> number, obstacles: { BasePart }, centre: Vector3)
+	N = math.ceil(rayon * 2 / CASE)
+	origine = -N * CASE / 2
+	hauteur = h
+	champs = {}
+	murs = { table.create(N * N, false), table.create(N * N, false) }
+	for _, p in obstacles do
+		local t, cf = p.Size, p.CFrame
+		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
+			if math.abs(cf.RightVector.Y) > 0.7 then -- cylindre debout
+				cf = CFrame.new(cf.Position)
+				t = Vector3.new(t.Y * 0.86, t.X, t.Y * 0.86)
+			end
+		end
+		local bas = cf.Position.Y - t.Y / 2
+		if bas < h(cf.Position.X, cf.Position.Z) + 45 then
+			poser(cf, t, true)
+		end
+	end
+	-- Les pentes trop raides arrêtent les petits titans.
+	for j = 0, N - 1 do
+		for i = 0, N - 1 do
+			local x, z = origine + (i + 0.5) * CASE, origine + (j + 0.5) * CASE
+			local y = h(x, z)
+			local ecart = math.max(math.abs(h(x + CASE, z) - y), math.abs(h(x, z + CASE) - y))
+			if ecart > 14 then
+				murs[1][index(i, j)] = true
+				if ecart > 26 then
+					murs[2][index(i, j)] = true
+				end
+			end
+		end
+	end
+	isoler(centre, 1)
+	isoler(centre, 2)
 end
 
 function Navigation.pointLibre(p: Vector3, couche: number): Vector3

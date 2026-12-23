@@ -96,7 +96,7 @@ function Carte.poser(id: string): any
 			table.insert(obstacles, p)
 		end
 	end
-	Navigation.preparer(700, map.hauteur, obstacles)
+	Navigation.preparer(700, map.hauteur, obstacles, map.objectif)
 	Carte.maisons = {}
 	for _, m in CollectionService:GetTagged("Maison") do
 		if m:IsA("Model") and m:IsDescendantOf(copie) then

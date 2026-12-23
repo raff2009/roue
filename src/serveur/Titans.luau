@@ -610,6 +610,9 @@ local function penser(t: any, dt: number)
 			t.but = Navigation.pointLibre(Vector3.new(math.clamp(centre.X + math.cos(a) * d, -480, 480), 0, math.clamp(centre.Z + math.sin(a) * d, -480, 480)), t.couche)
 		end
 		Titans.marcher(t, t.but, t.marche, dt)
+		if t.vitesse < 0.2 and not t.detour then
+			t.but = nil -- chemin impossible : il change d'idée
+		end
 	end
 end
 
