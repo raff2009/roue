@@ -199,13 +199,24 @@ if partie == "refus" then
 		cote(function() M("Interface/Accueil").ouvrir("jouer") end); Faux.avancer(1)
 		fs.writeFile(dessins .. "/sansimages_1280.json", serde.encode("json", { Faux.arbre(pg.Accueil) }))
 	end
+	-- Aucune boule nulle part, et la partie attend les vrais titans.
+	local boules = 0
+	for _, x in Faux.workspace:GetDescendants() do if x.Name == "bassin" and x:IsA("Part") and x.Transparency < 1 then boules += 1 end end
+	for _, id in { "assaillant", "feminin", "colossal" } do
+		cote(function() local v = Modeles.creer(id, 54); boules += #v.visibles; for _, x in v.modele:GetDescendants() do if x:IsA("SpecialMesh") or (x:IsA("BasePart") and x.Transparency < 1) then boules += 1 end end; v.modele:Destroy() end)
+	end
+	ok("aucune boule à la place des titans", boules == 0, boules)
+	a.PlayerGui.Avis.Enabled = false
+	cote(function() ok("la partie ne se lance pas sans titans", Contexte.titansPrets() == false) end)
+	Faux.avancer(0.2)
+	ok("et l'avis revient", a.PlayerGui.Avis.Enabled == true)
 	demande("essai"); Faux.avancer(6)
 	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
 	ok("titan importé reconnu à sa forme et rangé", Modeles.source("cuirasse") == "importé", Modeles.source("cuirasse"))
 	ok("plus rien d'importé dans le monde", Faux.workspace:FindFirstChild("Sans titre 1") == nil and Faux.workspace:FindFirstChild("Serum_femal") == nil and Faux.workspace:FindFirstChild("titan_colosal") == nil)
 	ok("sérum importé rangé", Monde.modeles:FindFirstChild("serum_feminin") ~= nil)
 	ok("titan sans squelette signalé", Monde.modeles:GetAttribute("SansOs") == true)
-	for _, id in { "assaillant", "feminin", "colossal" } do ok(id .. " : mannequin en attendant", Modeles.source(id) == "mannequin", Modeles.source(id)) end
+	for _, id in { "assaillant", "feminin", "colossal" } do ok(id .. " : manquant, sans rien à sa place", Modeles.source(id) == "manquant", Modeles.source(id)) end
 	local avis = a.PlayerGui:FindFirstChild("Avis")
 	ok("l'avis s'affiche dans Studio", avis ~= nil and avis.Enabled == true)
 	local textes = ""
@@ -217,7 +228,7 @@ if partie == "refus" then
 	cote(function() c = Corps.nouveau("cuirasse", 54, 1, CF.new(0, 0, 0)) end)
 	Faux.avancer(0.2)
 	cote(function() for t = 1, 50 do c:avancer(1 / 60, CF.new(0, 0, -t * 0.4), V3.new(0, 0, -24), {}) end end)
-	ok("le titan importé s'anime avec ses os", not c.v.mannequin and #c.v.os > 20, #c.v.os)
+	ok("le titan importé s'anime avec ses os", not c.v.vide and #c.v.os > 20, #c.v.os)
 	cote(function() c:detruire() end)
 end
 if partie == "titan" then

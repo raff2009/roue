@@ -129,10 +129,18 @@ end
 -- Plie un membre de deux os pour que son bout touche `cible`.
 -- `pole` : côté vers lequel pointe le coude ou le genou. `avant` : vrai pour un genou.
 -- Renvoie l'orientation monde de l'os du haut et de l'os du bas.
-function Squelette.plier(origine: Vector3, cible: Vector3, l1: number, l2: number, pole: Vector3, avant: boolean): (CFrame, CFrame, Vector3)
+function Squelette.plier(origine: Vector3, cible: Vector3, l1: number, l2: number, pole: Vector3, avant: boolean, souple: number?): (CFrame, CFrame, Vector3)
 	local vers = cible - origine
 	local dist = vers.Magnitude
 	local dir = if dist > 1e-4 then vers / dist else Vector3.new(0, -1, 0)
+	-- Membre souple : il ralentit avant d'être tendu, au lieu de claquer d'un coup.
+	if souple then
+		local m = souple * (l1 + l2)
+		local debut = (l1 + l2) * 0.999 - m
+		if dist > debut then
+			dist = debut + m * (1 - math.exp(-(dist - debut) / m))
+		end
+	end
 	dist = math.clamp(dist, math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.999)
 	local perp = pole - dir * pole:Dot(dir)
 	if perp.Magnitude < 1e-3 then

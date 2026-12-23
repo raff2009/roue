@@ -13,7 +13,7 @@
 
 ## 2. Enregistrer tes titans sur ton compte (une seule fois)
 
-À faire **avant de publier**, ou tout de suite si tu vois des **bonshommes en boules** à la place des titans. Roblox n'affiche un modèle dans un jeu publié que s'il est enregistré sur ton compte. Une ligne le fait pour toi :
+À faire **avant de publier**, ou tout de suite si l'accueil affiche « **TES TITANS NE SONT PAS ENCORE CHARGÉS** ». Roblox n'affiche un modèle dans un jeu publié que s'il est enregistré sur ton compte. Une ligne le fait pour toi :
 
 1. Arrête l'essai avec **Stop**.
 2. Ouvre **Window > Script > Command Bar**.

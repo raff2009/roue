@@ -7,9 +7,9 @@ local Sq, An, Rigs = Charge.module("Commun/Squelette"), Charge.module("Commun/An
 local sortie = {}
 for _, demande in string.split(process.args[1], ";") do -- titan:geste:temps1,temps2 ou titan:marche@vitesse:...
 	local q = string.split(demande, ":")
-	local s = Sq.creer(1, Rigs[q[1]])
+	local s = Sq.creer(54, Rigs[q[1]])
 	local mode = string.split(q[2], "@")
-	local vit = tonumber(mode[2] or "0")
+	local vit = tonumber(mode[2] or "0") * 54 -- vitesse demandée en tailles par seconde
 	local a = An.nouveau(s)
 	local z, dt = 0, 1 / 120
 	local marche = mode[1] == "marche"
@@ -26,7 +26,7 @@ for _, demande in string.split(process.args[1], ";") do -- titan:geste:temps1,te
 		local os = {}
 		for i, o in s.os do local _, _, _, a1, a2, a3, b1, b2, b3, c1, c2, c3 = T[i]:GetComponents(); os[o.nom] = { a1, a2, a3, b1, b2, b3, c1, c2, c3 } end
 		local b = a.monde[1].Position
-		table.insert(sortie, { titan = q[1], nom = q[2] .. " " .. ts, os = os, bassin = { b.X, b.Y, b.Z - z } })
+		table.insert(sortie, { titan = q[1], nom = q[2] .. " " .. ts, os = os, bassin = { b.X / 54, b.Y / 54, (b.Z - z) / 54 } })
 	end
 end
 fs.writeFile(process.args[2], serde.encode("json", sortie))

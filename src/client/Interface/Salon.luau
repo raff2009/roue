@@ -40,7 +40,9 @@ function Salon.construire(parent: Frame, modifier: () -> ()): any
 	end })
 	local modif = Kit.bouton(d, { nom = "Modifier", texte = "MODIFIER", taille = 17, pos = D(0, 130, 1, 0), ancre = V2(0, 1), dim = D2(130, 50), action = modifier })
 	local go = Kit.bouton(d, { nom = "Lancer", texte = "LANCER", style = "rouge", taille = 24, pos = D(1, 0, 1, 0), ancre = V2(1, 1), dim = D(1, -272, 0, 50), action = function()
-		if chef then
+		if not Contexte.titansPrets() then
+			return
+		elseif chef then
 			Reseau.Demande:FireServer("lancer")
 		else
 			Reseau.Demande:FireServer("pret", not pret)

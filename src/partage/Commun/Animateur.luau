@@ -61,6 +61,7 @@ function Animateur.nouveau(s: any, graine: number?): any
 	self.balance = Maths.ressort(0, 1.6)
 	self.roulis = Maths.ressort(0, 1.2)
 	self.lacet = nil :: number?
+	self.allure = nil :: number? -- vitesse lissée, pour les bras et le buste
 	self.arret = 0
 	self.pas = 0 -- compteur de pas : augmente quand un pied se pose
 	self.dernierPied = Vector3.new(0, 0, 0)
@@ -119,8 +120,10 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	self.lacet = lacet
 	local vit = Maths.plat(e.vitesse)
 	local v = vit.Magnitude
-	local ampleur = Maths.borne01(v / (H * 0.55))
-	local course = Maths.plage(v, H * 0.5, H * 1.1)
+	-- Le corps change d'allure en douceur : sinon les bras sautent quand il démarre, court ou s'arrête.
+	self.allure = Maths.versNombre(self.allure or v, v, 5, dt)
+	local ampleur = Maths.borne01(self.allure / (H * 0.55))
+	local course = Maths.doux(Maths.plage(self.allure, H * 0.5, H * 1.1))
 
 	local g = geste and Gestes.Liste[geste]
 	local libre = g and g.libre or false
@@ -302,7 +305,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			local oriente = CFrame.Angles(0, p.lacet, 0) * CFrame.Angles(pente, 0, 0)
 			local signe = if c == "D" then 1 else -1
 			local pole = CFrame.Angles(0, p.lacet - signe * 0.12, 0).LookVector
-			local mh, mg = Squelette.plier(hanche, cheville, L.cuisse, L.tibia, pole, true)
+			local mh, mg = Squelette.plier(hanche, cheville, L.cuisse, L.tibia, pole, true, 0.03)
 			-- Jambe prise par un geste : on passe de la marche au geste en douceur.
 			local cible = if jambe == c and geste then 0 else 1
 			p.poids = Maths.versNombre(p.poids, cible, 16 * rythme, dt)

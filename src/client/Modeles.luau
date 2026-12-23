@@ -3,14 +3,13 @@
 --   A. « importé » : enregistrés sur ton compte par ServerStorage > INSTALLER, ou importés avec File > Import (voir Imports).
 --   B. « intégré » : les mêmes modèles, rangés dans le fichier de jeu et reconstruits au démarrage.
 --      Roblox le refuse dans un jeu enregistré ou publié tant que « Allow Mesh / Image APIs » n'est pas activé.
---   C. un mannequin, si ni A ni B ne marchent : dans Studio, l'accueil explique alors quoi faire.
+-- Si aucune ne marche, rien ne remplace le titan : la partie ne se lance pas et, dans Studio, l'accueil dit quoi faire.
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Rigs = require(Vertige.Commun.Rigs) :: any
 local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
-local CT = require(Vertige.Config.Titans)
 local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
@@ -20,7 +19,7 @@ local TAILLE = 54 -- taille des gabarits
 
 export type Visuel = {
 	modele: Model, pieces: { BasePart }, os: { Bone }, repos: { CFrame }, relatif: CFrame, bassin: Vector3, appuis: { CFrame },
-	mannequin: boolean, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
+	vide: boolean, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
 }
 type Gabarit = { modele: Model?, source: string }
 local gabarits: { [string]: Gabarit } = {}
@@ -186,11 +185,10 @@ local function construireTitan(id: string): Model
 	return Modeles.monter(id, p, centre)
 end
 
--- Mannequin : une capsule par os. Sert seulement si le vrai modèle manque.
-local function construireMannequin(id: string): Model
+-- Titan absent : un squelette invisible, pour que le reste du jeu ne plante pas. Aucune forme ne le remplace à l'écran.
+local function construireVide(id: string): Model
 	local m = Instance.new("Model")
 	m.Name = id
-	local modele = CT.Modeles[id]
 	local s = Squelette.creer(TAILLE, Rigs[id])
 	for i, o in s.os do
 		local bout: Vector3? = nil
@@ -205,13 +203,10 @@ local function construireMannequin(id: string): Model
 		local p = Instance.new("Part")
 		p.Name = o.nom
 		p.Size = V(r * 1.7, math.max(r * 1.6, v.Magnitude + r * 0.9), r * 1.7)
-		p.Color = modele.matiere
-		p.Material = Enum.Material.SmoothPlastic
+		p.Transparency = 1
+		p.CastShadow = false
 		p.Anchored = true
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-		local forme_ = Instance.new("SpecialMesh")
-		forme_.MeshType = Enum.MeshType.Sphere
-		forme_.Parent = p
 		p:SetAttribute("Appui", CFrame.new(v / 2) * Squelette.tourner(V(0, 1, 0), v))
 		p.Parent = m
 	end
@@ -280,7 +275,7 @@ function Modeles.preparer(id: string): Gabarit
 	end
 	Modeles.raison = tostring(m)
 	warn(`VERTIGE : ton titan « {id} » n'est pas chargé ({m}). Arrête l'essai, puis colle dans la barre de commande : require(game.ServerStorage.INSTALLER)()`)
-	g.modele, g.source = construireMannequin(id), "mannequin"
+	g.modele, g.source = construireVide(id), "manquant"
 	return g
 end
 
@@ -297,14 +292,14 @@ end
 function Modeles.creer(id: string, taille: number): Visuel
 	local g = Modeles.preparer(id)
 	local m = (g.modele :: Model):Clone()
-	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, mannequin = g.source == "mannequin", visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
+	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, vide = g.source == "manquant", visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
 	-- Les pièces cachées que Studio ajoute à l'import doivent le rester.
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 1 then
 			table.insert(v.visibles, d)
 		end
 	end
-	if v.mannequin then
+	if v.vide then
 		m:ScaleTo(taille / TAILLE)
 		for i, nom in Modeles.Noms do
 			local p = m:FindFirstChild(nom) :: BasePart
@@ -356,7 +351,7 @@ end
 
 -- Donne au modèle la pose calculée. `monde` vient de l'Animateur.
 function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame })
-	if v.mannequin then
+	if v.vide then
 		for i, p in v.pieces do
 			p.CFrame = monde[i] * v.appuis[i]
 		end
@@ -381,11 +376,6 @@ end
 function Modeles.teinter(v: Visuel, c: Color3)
 	for _, a in v.apparences do
 		a.Color = c
-	end
-	if v.mannequin then
-		for _, p in v.pieces do
-			p.Color = c
-		end
 	end
 end
 
@@ -440,10 +430,11 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 	end
 	local manquants: { string } = {}
 	for _, id in ids do
-		if Modeles.source(id) == "mannequin" then
+		if Modeles.source(id) == "manquant" then
 			table.insert(manquants, id)
 		end
 	end
+	Contexte.sansTitans = #manquants > 0
 	Contexte.dire("modeles", manquants, Modeles.raison)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do
 		Modeles.serum(id, 1):Destroy()

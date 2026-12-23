@@ -73,7 +73,9 @@ local function selection(parent: Frame, raid: boolean): any
 	end
 	if not raid then
 		vignette(liste, 9, "essai", Noms.Maps.essai.nom, "", 58, function()
-			Reseau.Demande:FireServer("essai")
+			if Contexte.titansPrets() then
+				Reseau.Demande:FireServer("essai")
+			end
 		end)
 	end
 
@@ -153,6 +155,9 @@ local function selection(parent: Frame, raid: boolean): any
 			change = false
 			Reseau.Demande:FireServer("regler", reglages())
 			Jouer.rafraichir()
+			return
+		end
+		if not Contexte.titansPrets() then
 			return
 		end
 		Reseau.Demande:FireServer("creer", reglages(), false)

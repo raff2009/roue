@@ -18,6 +18,9 @@ local ETAPES = {
 
 function Avis.demarrer()
 	if not RunService:IsStudio() then
+		Contexte.sur("sansTitans", function()
+			Contexte.dire("avis", "Les titans ne sont pas encore disponibles. Réessaie plus tard.")
+		end)
 		return
 	end
 	local page, racine = Kit.page("Avis", 60, false)
@@ -51,6 +54,9 @@ function Avis.demarrer()
 			then "Tu as importé tes fichiers d'origine : ils n'ont pas de squelette, donc ils ne peuvent pas bouger. Efface-les : les mêmes, avec leur squelette, sont déjà dans ce jeu."
 			else "Tes modèles sont bien dans ce fichier, mais Roblox refuse de les afficher tant qu'ils ne sont pas enregistrés sur ton compte. Une ligne à coller suffit."
 		detail.Text = `Manque : {table.concat(manquants, ", ")}. Motif : {(string.gsub(raison, "^.-:%d+: ", ""))}`
+		page.Enabled = true
+	end)
+	Contexte.sur("sansTitans", function()
 		page.Enabled = true
 	end)
 end

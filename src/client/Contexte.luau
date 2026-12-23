@@ -25,6 +25,7 @@ Contexte.vivant = false
 Contexte.pris = nil :: any -- { id, cote, clics, reste, fin } quand un titan nous tient
 Contexte.enScene = false -- pendant la transformation
 Contexte.forme = nil :: any -- { id, fin, vie, p1, p2 } quand on est en titan
+Contexte.sansTitans = false -- vrai si Roblox a refusé tes modèles : la partie ne se lance pas sans eux
 Contexte.bloque = false -- vrai quand un menu est ouvert en jeu
 
 local ecoutes: { [string]: { (...any) -> () } } = {}
@@ -44,6 +45,15 @@ end
 
 function Contexte.enJeu(): boolean
 	return Contexte.ecran == "jeu" and Contexte.vivant and Contexte.racine ~= nil and (Contexte.racine :: BasePart).Parent ~= nil
+end
+
+-- À appeler avant de lancer une partie : faux, avec une explication à l'écran, si les titans ne sont pas chargés.
+function Contexte.titansPrets(): boolean
+	if Contexte.sansTitans then
+		Contexte.dire("sansTitans")
+		return false
+	end
+	return true
 end
 
 -- Force des secousses et des flashs selon les options.
