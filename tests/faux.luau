@@ -256,6 +256,12 @@ end
 Faux.cf = cfDe
 local function classeDe(self, c) return table.find(lignee(rawget(self, "__c")), c) ~= nil end
 
+-- Place d'un point d'attache ou d'un os dans le monde, os par os.
+local function monde(a)
+	local q, ici = rawget(a, "__parent"), a.__p.CFrame or CF.new()
+	if not q then return ici end
+	return if classeDe(q, "BasePart") then cfDe(q) * ici elseif classeDe(q, "Attachment") then monde(q) * ici else ici
+end
 local LECTURES = {
 	BasePart = {
 		CFrame = cfDe, Position = function(p) return cfDe(p).Position end,
@@ -264,8 +270,8 @@ local LECTURES = {
 		AssemblyRootPart = function(p) return p end,
 	},
 	Attachment = {
-		WorldPosition = function(a) local q = rawget(a, "__parent"); return if q and classeDe(q, "BasePart") then (cfDe(q) * (a.__p.CFrame or CF.new())).Position else (a.__p.CFrame or CF.new()).Position end,
-		WorldCFrame = function(a) local q = rawget(a, "__parent"); return if q and classeDe(q, "BasePart") then cfDe(q) * (a.__p.CFrame or CF.new()) else (a.__p.CFrame or CF.new()) end,
+		WorldPosition = function(a) return monde(a).Position end,
+		WorldCFrame = function(a) return monde(a) end,
 		Position = function(a) return (a.__p.CFrame or CF.new()).Position end,
 		Orientation = function(a) local x, y, z = (a.__p.CFrame or CF.new()):ToOrientation(); return V3.new(math.deg(x), math.deg(y), math.deg(z)) end,
 	},
@@ -651,11 +657,12 @@ METHODES.MarketplaceService = {}
 METHODES.TextChatService = {}
 
 -- Images et modèles construits par le code
+-- Faux.refus = true : comme Roblox quand « Allow Mesh / Image APIs » n'est pas activé.
 METHODES.AssetService = {
-	CreateEditableMesh = function() local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
-	CreateEditableImage = function(_, o) if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
-	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end return "Enum.CreateContentResult.Success", c end,
-	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m = getmetatable(c).__o; p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; return p end,
+	CreateEditableMesh = function() if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
+	CreateEditableImage = function(_, o) if Faux.refus then vraiErreur("EditableImage APIs are not enabled for this experience", 3) end if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
+	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end local n = table.clone(getmetatable(c) or {}); n.__fige = true; return Enum.CreateContentResult.Success, setmetatable({}, n) end,
+	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m = getmetatable(c).__o; p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not getmetatable(c).__fige; return p end,
 	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end return Faux.nouvelle("SurfaceAppearance") end,
 }
 METHODES.EditableMesh = {

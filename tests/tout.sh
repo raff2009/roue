@@ -4,7 +4,7 @@ L=${1:-lune}; cd "$(dirname "$0")/.."; D=$(mktemp -d); n=0
 lancer() { ( timeout 280 "$L" run "tests/$1" $2 > "$D/$1_$2.txt" 2>&1; echo "code $?" >> "$D/$1_$2.txt" ) & }
 for p in mission defense assaillant feminin cuirasse colossal serums; do lancer serveur $p; done
 lancer vol
-for p in vol mission raid menus titan hud coups decor; do [ -f tests/client.luau ] && lancer client $p; done
+for p in vol mission raid menus titan hud coups decor refus; do [ -f tests/client.luau ] && lancer client $p; done
 wait
 for f in "$D"/*.txt; do if grep -q "RATÉ\|ERREUR\|Stack\|code [^0]" "$f"; then echo "== $(basename "$f")"; grep -v "  ok " "$f" | cut -c1-400 | head -${2:-40}; n=1; else echo "== $(basename "$f") : $(grep -ciE '^ +ok ' "$f") réussis"; fi; done
 exit $n

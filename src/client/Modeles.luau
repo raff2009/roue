@@ -1,8 +1,9 @@
 --!strict
--- Charge les modèles 3D des titans et des sérums. Trois sources, dans cet ordre :
---   A. ReplicatedStorage > Modeles > assaillant (ou feminin, cuirasse, colossal) : ton GLB importé dans Studio.
---   B. le même modèle, rangé dans le fichier de jeu et reconstruit au démarrage (rien à importer).
---   C. un mannequin neutre, si ni A ni B ne marchent : un message l'explique alors dans la console.
+-- Charge tes modèles 3D de titans et de sérums. Trois sources, dans cet ordre :
+--   A. « importé » : tes fichiers GLB importés dans Studio (File > Import). Le serveur les range tout seul, voir Imports.
+--   B. « intégré » : les mêmes modèles, rangés dans le fichier de jeu et reconstruits au démarrage.
+--      Roblox le refuse dans un jeu enregistré ou publié tant que « Allow Mesh / Image APIs » n'est pas activé.
+--   C. un mannequin, si ni A ni B ne marchent : dans Studio, l'accueil explique alors quoi faire.
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
@@ -19,11 +20,11 @@ local TAILLE = 54 -- taille des gabarits
 
 export type Visuel = {
 	modele: Model, pieces: { BasePart }, os: { Bone }, repos: { CFrame }, relatif: CFrame, bassin: Vector3, appuis: { CFrame },
-	mannequin: boolean, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
+	mannequin: boolean, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
 }
 type Gabarit = { modele: Model?, source: string }
 local gabarits: { [string]: Gabarit } = {}
-Modeles.message = "" -- ce qui a manqué, pour l'écran d'accueil de Studio
+Modeles.raison = "" -- pourquoi un modèle manque (affiché à l'accueil, dans Studio)
 
 local souffler, lireDonnees = Images.souffler, Images.lire
 
@@ -96,37 +97,64 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 end
 
 -- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
-local function figer(objet: any): Content
+-- Un maillage avec des os ne doit pas passer par ici : figé, il ne se déforme plus.
+local function figer(objet: any): (Content, boolean)
 	local ok, resultat, contenu = pcall(function(): (any, any)
 		return (AssetService :: any):CreateDataModelContentAsync(Content.fromObject(objet))
 	end)
 	if ok and resultat == Enum.CreateContentResult.Success and contenu then
-		objet:Destroy()
-		return contenu
+		return contenu, true
 	end
-	return Content.fromObject(objet)
+	return Content.fromObject(objet), false
 end
 
+local function piece(contenu: Content): MeshPart
+	return AssetService:CreateMeshPartAsync(contenu, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
+end
 local function maillage(nom: string, hauteur: number, os_: string?): (MeshPart, Vector3)
 	local bf, bi = lireDonnees(nom .. "_forme"), lireDonnees(nom .. "_image")
 	if not bf or not bi then
 		error("données absentes")
 	end
 	local mesh, centre = forme(bf, hauteur, os_)
-	local img = Images.construire(bi)
-	local p = AssetService:CreateMeshPartAsync(figer(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
-	local peau = figer(img)
-	local ok, apparence = pcall(function()
-		return AssetService:CreateSurfaceAppearanceAsync({ ColorMap = peau })
-	end)
-	if ok and apparence then
-		apparence.Parent = p
+	local p: MeshPart
+	if os_ then
+		p = piece(Content.fromObject(mesh))
+		if not (p :: any).HasSkinnedMesh then
+			warn(`VERTIGE : « {nom} » est affiché, mais Roblox n'a pas gardé ses os : il ne pliera pas. Importe-le avec File > Import.`)
+		end
 	else
-		p.TextureContent = peau
+		local contenu, fige = figer(mesh)
+		local ok, q = pcall(piece, contenu)
+		p = if ok then q else piece(Content.fromObject(mesh))
+		if ok and fige then
+			mesh:Destroy()
+		end
+	end
+	-- L'image : d'abord figée, sinon directe.
+	local img = Images.construire(bi)
+	local peau, fige = figer(img)
+	local pose = false
+	for _, essai in { peau, Content.fromObject(img) } do
+		local ok, apparence = pcall(function()
+			return AssetService:CreateSurfaceAppearanceAsync({ ColorMap = essai })
+		end)
+		if ok and apparence then
+			apparence.Parent = p
+			pose = true
+			if fige and essai == peau then
+				img:Destroy()
+			end
+			break
+		end
+	end
+	if not pose then
+		p.TextureContent = Content.fromObject(img)
 	end
 	p.Anchored = true
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 	p.Material = Enum.Material.SmoothPlastic
+	p.DoubleSided = true -- comme dans tes fichiers
 	return p, centre
 end
 
@@ -190,14 +218,23 @@ for _, paire in Squelette.Ordre do
 	table.insert(Modeles.Noms, paire[1])
 end
 
+-- Les os du modèle, dans l'ordre du squelette. L'importateur de Studio peut retirer un petit os (doigt, orteil) :
+-- on en remet alors un vide à sa place. Les grands os, eux, sont obligatoires.
+local PETITS = { doigts = true, phalange = true, pouce = true, orteil = true, poignet = true, cheville = true }
 local function trouverOs(m: Model): { Bone }?
 	local liste: { Bone } = {}
 	for i, nom in Modeles.Noms do
 		local b = m:FindFirstChild(nom, true)
-		if not b or not b:IsA("Bone") then
+		if b and b:IsA("Bone") then
+			liste[i] = b
+		elseif PETITS[string.sub(nom, 1, -2)] then
+			local vide = Instance.new("Bone")
+			vide.Name = nom
+			vide.Parent = liste[table.find(Modeles.Noms, Squelette.Ordre[i][2] :: string) :: number]
+			liste[i] = vide
+		else
 			return nil
 		end
-		liste[i] = b
 	end
 	return liste
 end
@@ -213,6 +250,11 @@ function Modeles.preparer(id: string): Gabarit
 	end
 	local g: Gabarit = { modele = nil, source = "en cours" }
 	gabarits[id] = g
+	-- Le serveur range d'abord les modèles importés à leur place.
+	local limite = os.clock() + 8
+	while not dossier:GetAttribute("Pret") and os.clock() < limite do
+		task.wait()
+	end
 	local importe = dossier:FindFirstChild(id)
 	if importe and importe:IsA("Model") and trouverOs(importe) then
 		local copie = importe:Clone()
@@ -230,8 +272,8 @@ function Modeles.preparer(id: string): Gabarit
 		g.modele, g.source = m, "intégré"
 		return g
 	end
-	warn(`VERTIGE : le titan « {id} » est affiché en mannequin ({m}). Active « Allow Mesh / Image APIs » dans File > Experience Settings > Security, ou importe assets/titans/{id}.glb dans ReplicatedStorage > Modeles.`)
-	Modeles.message = "Certains titans sont affichés en mannequin : regarde le guide, étape « modèles 3D »."
+	Modeles.raison = tostring(m)
+	warn(`VERTIGE : ton titan « {id} » n'est pas chargé ({m}). Dans Studio : File > Import, puis choisis {id}.glb.`)
 	g.modele, g.source = construireMannequin(id), "mannequin"
 	return g
 end
@@ -249,7 +291,13 @@ end
 function Modeles.creer(id: string, taille: number): Visuel
 	local g = Modeles.preparer(id)
 	local m = (g.modele :: Model):Clone()
-	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, mannequin = g.source == "mannequin", transforme = {}, apparences = {}, echelle = taille / TAILLE }
+	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, mannequin = g.source == "mannequin", visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
+	-- Les pièces cachées que Studio ajoute à l'import doivent le rester.
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(v.visibles, d)
+		end
+	end
 	if v.mannequin then
 		m:ScaleTo(taille / TAILLE)
 		for i, nom in Modeles.Noms do
@@ -320,7 +368,7 @@ function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame })
 end
 
 function Modeles.transparence(v: Visuel, t: number)
-	for _, p in v.pieces do
+	for _, p in v.visibles do
 		p.Transparency = t
 	end
 end
@@ -384,7 +432,13 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 			suivi(i, #ids)
 		end
 	end
-	Contexte.dire("modeles")
+	local manquants: { string } = {}
+	for _, id in ids do
+		if Modeles.source(id) == "mannequin" then
+			table.insert(manquants, id)
+		end
+	end
+	Contexte.dire("modeles", manquants, Modeles.raison)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do
 		Modeles.serum(id, 1):Destroy()
 		task.wait()

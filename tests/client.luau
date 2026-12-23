@@ -9,6 +9,25 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
+MAPS.refus = "Essai"
+if partie == "refus" then
+	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
+	Faux.refus = true
+	local rig = require("./charge").module("Commun/Rigs").cuirasse.repos
+	local parents = require("./charge").module("Commun/Squelette").Ordre
+	local m = Faux.nouvelle("Model", Faux.workspace); m.__nom = "Sans titre 1"
+	local interne = Faux.nouvelle("Model", m); interne.__nom = "Racine"
+	local p = Faux.nouvelle("MeshPart", interne); p.__nom = "Corps"; p.CFrame = CF.new(40, 9, -12) * CF.Angles(0, 1.1, 0)
+	local os_ = {}
+	for _, x in parents do
+		local b = Faux.nouvelle("Bone", if x[2] then os_[x[2]] else p); b.__nom = x[1]
+		b.CFrame = CF.new((rig[x[1]] - (if x[2] then rig[x[2]] else V3.new())) * 7); os_[x[1]] = b
+	end
+	local s = Faux.nouvelle("Model", Faux.workspace); s.__nom = "Serum_femal"
+	Faux.nouvelle("MeshPart", s).__nom = "Fiole"
+	local o = Faux.nouvelle("Model", Faux.workspace); o.__nom = "titan_colosal"
+	Faux.nouvelle("MeshPart", o).__nom = "Corps"
+end
 Monde.monter({ MAPS[partie] })
 local tactile = process.args[3] == "tactile" -- essaie comme sur un téléphone
 if tactile then local p = Faux.jeu:GetService("UserInputService").__p; p.TouchEnabled, p.KeyboardEnabled, p.MouseEnabled, p.PreferredInput = true, false, false, "Touch" end
@@ -16,7 +35,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud")
+local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -170,6 +189,36 @@ if partie == "raid" then
 	ok("toujours cohérent", Contexte.racine.Position.Magnitude < 3000)
 	Partie.terminer(false, "essai"); Faux.avancer(4)
 	ok("résultats", Contexte.ecran == "resultats", Contexte.ecran)
+end
+if partie == "refus" then
+	local Modeles, Corps = M("Modeles"), M("Corps")
+	Faux.ecran("joueur1", 1280, 720); Faux.avancer(6)
+	if dessins then
+		local pg = a.PlayerGui
+		fs.writeFile(dessins .. "/avis_1280.json", serde.encode("json", { Faux.arbre(pg.Accueil), Faux.arbre(pg.Avis) }))
+		cote(function() M("Interface/Accueil").ouvrir("jouer") end); Faux.avancer(1)
+		fs.writeFile(dessins .. "/sansimages_1280.json", serde.encode("json", { Faux.arbre(pg.Accueil) }))
+	end
+	demande("essai"); Faux.avancer(6)
+	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
+	ok("titan importé reconnu à sa forme et rangé", Modeles.source("cuirasse") == "importé", Modeles.source("cuirasse"))
+	ok("plus rien d'importé dans le monde", Faux.workspace:FindFirstChild("Sans titre 1") == nil and Faux.workspace:FindFirstChild("Serum_femal") == nil and Faux.workspace:FindFirstChild("titan_colosal") == nil)
+	ok("sérum importé rangé", Monde.modeles:FindFirstChild("serum_feminin") ~= nil)
+	ok("titan sans squelette signalé", Monde.modeles:GetAttribute("SansOs") == true)
+	for _, id in { "assaillant", "feminin", "colossal" } do ok(id .. " : mannequin en attendant", Modeles.source(id) == "mannequin", Modeles.source(id)) end
+	local avis = a.PlayerGui:FindFirstChild("Avis")
+	ok("l'avis s'affiche dans Studio", avis ~= nil and avis.Enabled == true)
+	local textes = ""
+	for _, x in avis:GetDescendants() do if x:IsA("TextLabel") then textes ..= x.Text .. "\n" end end
+	ok("l'avis nomme ce qui manque", string.find(textes, "assaillant, feminin, colossal", 1, true) ~= nil and not string.find(textes, "cuirasse", 1, true), textes)
+	Partie.active.prochain = 1e12; Titans.vider()
+	Etat.joueurs[a].protege = 1e12
+	local c
+	cote(function() c = Corps.nouveau("cuirasse", 54, 1, CF.new(0, 0, 0)) end)
+	Faux.avancer(0.2)
+	cote(function() for t = 1, 50 do c:avancer(1 / 60, CF.new(0, 0, -t * 0.4), V3.new(0, 0, -24), {}) end end)
+	ok("le titan importé s'anime avec ses os", not c.v.mannequin and #c.v.os > 20, #c.v.os)
+	cote(function() c:detruire() end)
 end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)

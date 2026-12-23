@@ -12,5 +12,6 @@ Ils se lancent depuis un dossier de travail qui les contient tous, avec les GLB 
 | 5 | `lever.py` | relève l'Assaillant, accroupi dans son fichier d'origine |
 | 6 | `export.py` | écrit `assets/titans/*.glb` et `src/partage/Commun/Rigs.luau` |
 | 7 | `integre.py` | écrit `assets/integres/*.txt`, les modèles rangés dans le fichier de jeu |
+| 8 | `textures.py modele.glb couleur.png mr.png normale.png` | remet dans les GLB à importer les textures d'origine |
 
 `glb.py` lit et écrit les fichiers GLB, `pose.py` déforme la peau selon les os.

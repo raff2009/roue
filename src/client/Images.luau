@@ -65,14 +65,46 @@ function Images.construire(b: buffer): any
 	return img
 end
 
--- Met une image des menus dans un ImageLabel. Sans l'autorisation « Allow Mesh / Image APIs »,
--- le fond uni du label reste visible.
+-- Sans l'autorisation « Allow Mesh / Image APIs », un ciel aux couleurs du lieu remplace l'image.
+local FONDS: { [string]: { Color3 } } = {
+	rempart = { Color3.fromRGB(176, 120, 78), Color3.fromRGB(52, 40, 38) },
+	foret = { Color3.fromRGB(112, 146, 104), Color3.fromRGB(24, 40, 30) },
+	quartiers = { Color3.fromRGB(132, 148, 170), Color3.fromRGB(44, 46, 56) },
+	villehaute = { Color3.fromRGB(214, 176, 112), Color3.fromRGB(78, 58, 44) },
+	chateau = { Color3.fromRGB(120, 116, 150), Color3.fromRGB(32, 30, 44) },
+	essai = { Color3.fromRGB(150, 160, 166), Color3.fromRGB(50, 56, 60) },
+}
+local BOSS = { Color3.fromRGB(150, 34, 30), Color3.fromRGB(26, 12, 14) }
+local function fond(label: ImageLabel, nom: string)
+	if label.BackgroundTransparency == 1 then
+		return
+	end
+	local c = FONDS[nom] or BOSS
+	local g = label:FindFirstChild("Ciel") :: UIGradient?
+	local ciel: UIGradient = g or Instance.new("UIGradient")
+	ciel.Name = "Ciel"
+	ciel.Rotation = 90
+	ciel.Color = ColorSequence.new(c[1], c[2])
+	ciel.Enabled = true
+	ciel.Parent = label
+	label.BackgroundColor3 = Color3.new(1, 1, 1)
+end
+-- L'image est là : elle garde ses propres couleurs.
+local function sansFond(label: ImageLabel)
+	local g = label:FindFirstChild("Ciel") :: UIGradient?
+	if g then
+		g.Enabled = false
+	end
+end
+
+-- Met une image des menus dans un ImageLabel.
 local pretes: { [string]: any } = {}
 -- « prete » est appelé quand l'image est vraiment affichée.
 function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 	label:SetAttribute("Image", nom)
 	local fini = pretes[nom]
 	if fini then
+		sansFond(label)
 		label.ImageContent = fini
 		label.ImageTransparency = 0
 		if prete then
@@ -81,6 +113,7 @@ function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 		return
 	end
 	label.ImageTransparency = 1
+	fond(label, nom)
 	task.spawn(function()
 		if fini == nil then
 			pretes[nom] = false
@@ -96,6 +129,7 @@ function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 			task.wait()
 		end
 		if pretes[nom] and label:GetAttribute("Image") == nom then
+			sansFond(label)
 			label.ImageContent = pretes[nom]
 			label.ImageTransparency = 0
 			if prete then

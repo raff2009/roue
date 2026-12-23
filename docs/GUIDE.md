@@ -8,17 +8,22 @@ Tu as reçu trois fichiers :
 
 ---
 
-## 1. Ouvrir et essayer (5 minutes)
+## 1. Ouvrir, mettre tes titans, essayer (10 minutes)
 
-1. Lance **Roblox Studio** et connecte-toi.
-2. **File > Open from File**, puis choisis `VERTIGE.rbxl`.
-3. Appuie sur **F5** (bouton **Play**).
-4. L'accueil s'affiche. Tes titans et tes sérums apparaissent en quelques secondes : ils sont déjà dans le fichier.
-5. Clique sur **JOUER**, puis sur **Terrain d'entraînement** pour apprendre à voler.
+1. Dézippe `VERTIGE_a_importer.zip`.
+2. Lance **Roblox Studio** et connecte-toi. **File > Open from File**, puis choisis `VERTIGE.rbxl`.
+3. **File > Import**. Va dans le dossier `titans` du zip, sélectionne **les 4 fichiers** (Ctrl + A), ouvre-les, garde les réglages proposés et clique sur **Import**.
+4. Recommence avec **les 5 fichiers** du dossier `serums`.
+5. Ne déplace rien et ne renomme rien : le jeu range tes modèles tout seul et les met à la bonne taille.
+6. **Ctrl + S** pour enregistrer. C'est fait une fois pour toutes.
+7. Appuie sur **F5** (bouton **Play**). L'accueil s'affiche avec tes vrais titans.
+8. Clique sur **JOUER**, puis sur **Terrain d'entraînement** pour apprendre à voler.
 
 Dans Studio, tous les sérums sont débloqués et la jauge est pleine, exprès pour tester. Une fois le jeu publié, il faut les gagner.
 
-**Si quelque chose ne va pas** : ouvre **Window > Output**. Les messages du jeu commencent par `VERTIGE` et disent quoi faire. Copie-moi les lignes rouges si tu en as.
+**Si tu vois des bonshommes en boules à la place des titans** : l'étape 3 n'a pas été faite ou n'a pas marché. Un avis s'ouvre à l'accueil et dit lesquels manquent. Prends bien les fichiers **du zip**, pas tes originaux : c'est la même forme et les mêmes textures, plus le squelette qui leur permet de bouger (et l'Assaillant, accroupi dans ton fichier, y est debout).
+
+**Si quelque chose d'autre ne va pas** : ouvre **Window > Output**. Les messages du jeu commencent par `VERTIGE` et disent quoi faire. Copie-moi les lignes rouges si tu en as.
 
 ## 2. Les touches (clavier AZERTY)
 
@@ -49,9 +54,10 @@ La manette et le téléphone marchent aussi : les boutons apparaissent tout seul
 
 1. **File > Publish**. Donne le nom, la description, puis l'icône et la vignette (`publication/icone.png` et `publication/vignette.png` dans le zip). Clique sur **Save**.
 2. **File > Experience Settings > Security**, active :
-   - **Allow Mesh / Image APIs** : obligatoire. Sans ça, dans le jeu publié, tes titans sont remplacés par des mannequins et les images du menu ne s'affichent pas.
+   - **Allow Mesh / Image APIs** : pour les images des menus (cartes des maps, logo, portraits). Roblox peut demander de vérifier ton compte. Sans ça le jeu marche quand même, avec des couleurs unies à la place des images.
    - **Enable Studio Access to API Services** : pour que la sauvegarde marche aussi dans Studio.
 3. Clique sur **Save**, puis refais **File > Publish**.
+   Si un titan disparaît après la publication, ouvre **Window > Output** : clique sur le message d'autorisation du modèle et accepte. Roblox protège les modèles importés, il faut donner ton accord au jeu.
 4. Va sur roblox.com et lance ton jeu : pour l'instant toi seul peux y entrer. Fais une mission et vérifie que ton or est encore là après être sorti puis revenu.
 5. Pour l'ouvrir aux autres : **File > Publish > Continue**. Roblox demande une vérification d'âge et pose une question sur le contenu du jeu. Réponds honnêtement : il y a des combats, mais ni sang ni blessure.
 
@@ -61,36 +67,21 @@ La manette et le téléphone marchent aussi : les boutons apparaissent tout seul
 
 Au départ, le jeu utilise des bruits fournis avec Roblox et **aucune musique**. Les 36 bruitages et 3 musiques créés pour lui sont dans le zip, dossier `sons`.
 
-1. Dézippe `VERTIGE_a_importer.zip`.
-2. Dans Studio : **File > Import**. Va dans le dossier `sons`, sélectionne **tous** les fichiers (Ctrl + A), puis importe-les.
-3. Attends que Roblox les valide (quelques minutes en général).
-4. Dans l'**Explorer**, ouvre **ReplicatedStorage** et clique sur le dossier **Sons** pour le sélectionner.
-5. Ouvre **Window > Asset Manager**, sélectionne tous les sons, clic droit, **Insert**.
-6. Vérifie que chaque son garde son nom (`lame`, `gaz`, `musique_combat`…) et qu'il est bien **dans** le dossier `Sons`. Sinon, glisse-le dedans.
+1. Dans Studio : **File > Import**. Va dans le dossier `sons`, sélectionne **tous** les fichiers (Ctrl + A), puis importe-les.
+2. Attends que Roblox les valide (quelques minutes en général).
+3. Dans l'**Explorer**, ouvre **ReplicatedStorage** et clique sur le dossier **Sons** pour le sélectionner.
+4. Ouvre **Window > Asset Manager**, sélectionne tous les sons, clic droit, **Insert**.
+5. Vérifie que chaque son garde son nom (`lame`, `gaz`, `musique_combat`…) et qu'il est bien **dans** le dossier `Sons`. Sinon, glisse-le dedans.
 
 C'est tout : chaque son remplace le provisoire du même nom. Tu peux aussi mettre **ta** musique : il suffit qu'elle s'appelle `musique_accueil`, `musique_calme` ou `musique_combat`, et que tu aies le droit de l'utiliser.
 
-## 5. Importer tes modèles 3D (conseillé, pas obligatoire)
-
-Tes titans marchent déjà sans rien importer. Les importer rend le démarrage plus rapide, et ils marchent alors même sans l'option « Allow Mesh / Image APIs ».
-
-1. **File > Import**, puis choisis les 4 fichiers du dossier `titans`. Garde les réglages proposés.
-2. Glisse chaque titan de **Workspace** vers **ReplicatedStorage > Modeles**.
-3. Vérifie les noms : `assaillant`, `feminin`, `cuirasse`, `colossal`.
-4. Même chose avec les 5 fichiers du dossier `serums` : `serum_assaillant`, `serum_feminin`, `serum_cuirasse`, `serum_colossal`, `serum_bestial`.
-5. Teste avec **F5**. Si les titans sont bien là, tu peux supprimer dans **ReplicatedStorage > Modeles > Integres** les dossiers qui commencent par `titan_` et `serum_` : le jeu devient plus léger à télécharger. Garde ceux qui commencent par `image_` (ce sont les images des menus).
-
-Le jeu les prend en priorité. Leur taille à l'import n'a pas d'importance, il les met à la bonne échelle.
-
-Prends bien les fichiers **du zip**, pas tes originaux : j'y ai ajouté le squelette qui permet aux titans de bouger.
-
-## 6. Régler le jeu à ton goût
+## 5. Régler le jeu à ton goût
 
 - **En jouant dans Studio, appuie sur P** : un panneau s'ouvre avec un curseur par réglage (vitesse, câbles, caméra, combat, transformation…). Tu vois l'effet tout de suite.
 - Pour garder un réglage : arrête le jeu, ouvre **ReplicatedStorage > Vertige > Config**, puis le fichier du même nom, et recopie la valeur. Chaque ligne est expliquée en français.
 - **Changer un nom** (le jeu, une map, un titan) : fichier `Config > Noms`.
 
-## 7. Ce qu'il manque encore
+## 6. Ce qu'il manque encore
 
 | Quoi | Aujourd'hui | Ce qu'il faut |
 |---|---|---|
@@ -98,7 +89,7 @@ Prends bien les fichiers **du zip**, pas tes originaux : j'y ai ajouté le squel
 | Sons et musiques | bruits provisoires, pas de musique | les importer, étape 4 |
 | Boutique, Quêtes, Passe de combat | « Bientôt disponible » | à décider pour une prochaine version |
 
-## 8. À savoir avant de rendre le jeu public
+## 7. À savoir avant de rendre le jeu public
 
 - **Droits d'auteur.** Tes 4 titans et plusieurs étiquettes de sérums ressemblent beaucoup à une licence connue. Roblox peut refuser les modèles ou retirer le jeu si le propriétaire le demande. Tout le reste (nom, logo, maps, interface, sons, musiques, code) est original. Pour tester entre amis, le risque est faible ; pour un jeu public, le plus sûr est de changer ces modèles.
 - **Un détail sur tes sérums** : celui du Colossal porte l'étiquette « ARMORED TITAN SERUM ». Elle est dessinée dans ton fichier, je n'y ai pas touché.
