@@ -1,0 +1,46 @@
+--!strict
+-- Un emplacement par son. Les « rbxasset:// » sont des remplaçants fournis par Roblox.
+-- Pour mettre un des sons de assets/sons : importe le fichier, puis colle son identifiant
+-- ici sous la forme "rbxassetid://123456789".
+type Son = { id: string, volume: number, vitesse: number?, boucle: boolean?, portee: number?, groupe: string? }
+local S = "rbxasset://sounds/"
+return {
+	cable_part = { id = S .. "Rocket whoosh 01.wav", volume = 0.35, vitesse = 1.9 }, -- le grappin part
+	cable_accroche = { id = S .. "snap.mp3", volume = 0.6, vitesse = 0.9 }, -- le grappin se plante
+	cable_retour = { id = S .. "swoosh.wav", volume = 0.3, vitesse = 1.4 }, -- le câble revient
+	decrochage_parfait = { id = S .. "electronicpingshort.wav", volume = 0.35, vitesse = 1.6 }, -- bonus de décrochage
+	gaz = { id = S .. "action_falling.ogg", volume = 0.7, vitesse = 1.7, boucle = true }, -- souffle du gaz
+	vent = { id = S .. "action_falling.ogg", volume = 0.5, vitesse = 0.8, boucle = true }, -- vent de la vitesse
+	saut = { id = S .. "action_jump.mp3", volume = 0.4 }, -- saut
+	double_saut = { id = S .. "Rocket whoosh 01.wav", volume = 0.4, vitesse = 1.4 }, -- double saut et bond
+	reception = { id = S .. "action_jump_land.mp3", volume = 0.6 }, -- atterrissage
+	glissade = { id = S .. "action_get_up.mp3", volume = 0.5, vitesse = 0.8 }, -- glissade et roulade
+	lame = { id = S .. "swordslash.wav", volume = 0.5 }, -- coup dans le vide
+	lame_touche = { id = S .. "swordlunge.wav", volume = 0.7, vitesse = 0.85 }, -- coup réussi
+	lame_rebond = { id = S .. "collide.wav", volume = 0.6, vitesse = 1.5 }, -- la lame rebondit
+	lame_change = { id = S .. "unsheath.wav", volume = 0.6 }, -- nouvelles lames
+	noyau_brise = { id = S .. "glassbreak.wav", volume = 0.9, vitesse = 0.75, portee = 500 }, -- noyau brisé
+	pas_colosse = { id = S .. "bass.wav", volume = 0.9, vitesse = 0.55, portee = 380 }, -- pas d'un colosse
+	coup_colosse = { id = S .. "collide.wav", volume = 1, vitesse = 0.45, portee = 420 }, -- impact d'un colosse
+	cri_colosse = { id = S .. "bass.wav", volume = 1, vitesse = 0.3, portee = 600 }, -- grondement
+	effondrement = { id = S .. "impact_explosion_03.mp3", volume = 0.8, vitesse = 0.7, portee = 500 }, -- un colosse s'effondre
+	maison_brisee = { id = S .. "impact_explosion_03.mp3", volume = 0.7, vitesse = 1, portee = 400 }, -- une maison s'écroule
+	caisse = { id = S .. "switch.wav", volume = 0.6 }, -- ravitaillement
+	degats = { id = S .. "hit.wav", volume = 0.6, vitesse = 0.8 }, -- le joueur est touché
+	cloche = { id = S .. "electronicpingshort.wav", volume = 0.8, vitesse = 0.35, portee = 600 }, -- cloche du clocher
+	serum_souffle = { id = S .. "action_falling.ogg", volume = 0.4, vitesse = 0.5 }, -- respiration
+	serum_declic = { id = S .. "switch.wav", volume = 0.8, vitesse = 0.8 }, -- cartouche dans la valve
+	serum_coeur = { id = S .. "bass.wav", volume = 0.8, vitesse = 0.8 }, -- battement
+	serum_sceau = { id = S .. "glassbreak.wav", volume = 0.7, vitesse = 1.4 }, -- le sceau se brise
+	serum_eclair = { id = S .. "impact_explosion_03.mp3", volume = 1, vitesse = 0.8, portee = 900 }, -- éclair
+	serum_gronde = { id = S .. "bass.wav", volume = 1, vitesse = 0.35, portee = 700 }, -- le colosse s'assemble
+	quartz = { id = S .. "glassbreak.wav", volume = 0.5, vitesse = 1.9 }, -- cristaux de quartz
+	lueur = { id = S .. "impact_explosion_03.mp3", volume = 1, vitesse = 0.5, portee = 1200 }, -- grande lueur
+	ui_survol = { id = S .. "clickfast.wav", volume = 0.15, vitesse = 1.5, groupe = "interface" }, -- survol d'un bouton
+	ui_clic = { id = S .. "switch.wav", volume = 0.35, vitesse = 1.2, groupe = "interface" }, -- clic
+	ui_recompense = { id = S .. "electronicpingshort.wav", volume = 0.4, groupe = "interface" }, -- récompense dévoilée
+	ui_victoire = { id = S .. "victory.wav", volume = 0.5, groupe = "interface" }, -- victoire
+	musique_accueil = { id = "", volume = 0.5, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_accueil.ogg
+	musique_calme = { id = "", volume = 0.4, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_calme.ogg
+	musique_combat = { id = "", volume = 0.45, boucle = true, groupe = "musique" }, -- à fournir : assets/sons/musique_combat.ogg
+} :: { [string]: Son }

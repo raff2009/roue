@@ -1,0 +1,24 @@
+{
+  "name": "VERTIGE",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Vertige": { "$path": "src/partage" }, "Modeles": { "$className": "Folder" } },
+    "ServerScriptService": { "$className": "ServerScriptService", "Vertige": { "$path": "src/serveur" } },
+    "ServerStorage": { "$className": "ServerStorage", "Maps": { "$className": "Folder" } },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": { "CharacterWalkSpeed": 26, "CharacterUseJumpPower": false, "CharacterJumpHeight": 0, "AutoJumpEnabled": false, "EnableMouseLockOption": false, "HealthDisplayDistance": 0, "NameDisplayDistance": 80, "CharacterMaxSlopeAngle": 60 },
+      "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Vertige": { "$path": "src/client" } }
+    },
+    "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": { "StreamingEnabled": true, "StreamingMinRadius": 512, "StreamingTargetRadius": 1536, "Gravity": 196.2, "FallenPartsDestroyHeight": -900, "GlobalWind": [14, 0, 6] }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": { "ClockTime": 17.6, "GeographicLatitude": 30, "Brightness": 2.6, "Ambient": [0.27, 0.25, 0.32], "OutdoorAmbient": [0.42, 0.38, 0.42], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.25, "Technology": "Future" }
+    },
+    "SoundService": { "$className": "SoundService", "$properties": { "RespectFilteringEnabled": true } }
+  }
+}
