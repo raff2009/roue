@@ -210,7 +210,7 @@ local function avancerSol(f: any, delta: Vector3, vite: number): Vector3
 		if not x or x.Distance > l + 0.8 then
 			break
 		end
-		if maison(x.Instance) and vite > C.SeuilMaisons then
+		if maison(x.Instance) and vite > C.SeuilMaisons * math.min(1, 48 / f.taille) then
 			break
 		end
 		local n = Maths.plat(x.Normal)

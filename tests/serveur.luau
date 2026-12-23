@@ -82,13 +82,15 @@ poser(ea, V3.new(60, sol(60, -100) + 3, -100)); poser(eb, V3.new(-60, sol(-60, 6
 local bouge = {}
 for _, t in Titans.liste do bouge[t.id] = t.pos end
 Faux.avancer(22)
+local function touche() return dernier(a, "Combat", "degats") or dernier(b, "Combat", "degats") or dernier(a, "Combat", "pris") or dernier(b, "Combat", "pris") end
+for _ = 1, 20 do if not touche() then Faux.avancer(1) end end
 local n, vus = 0, 0
 for _, t in Titans.liste do
 	if bouge[t.id] and (t.pos - bouge[t.id]).Magnitude > 20 then n += 1 end
 	if t.cible then vus += 1 end
 end
 ok("les titans marchent", n >= 4, n .. " ont bougé, " .. vus .. " ont une cible")
-ok("un joueur a pris des coups ou a été attrapé", dernier(a, "Combat", "degats") or dernier(b, "Combat", "degats") or dernier(a, "Combat", "pris") or dernier(b, "Combat", "pris"))
+ok("un joueur a pris des coups ou a été attrapé", touche())
 -- Combat : triche refusée, vrai coup accepté
 local function vivant() for _, t in Titans.liste do if not t.mort then return t end end end
 ea.protege, eb.protege = os.clock() + 1e9, 1e12

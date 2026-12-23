@@ -2,6 +2,7 @@
 -- Tous les sons : effets dans le monde, interface, musiques qui se fondent, et le monde qui s'étouffe.
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local ContentProvider = game:GetService("ContentProvider")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Liste = require(Vertige.Config.Sons)
 local Contexte = require(script.Parent.Contexte)
@@ -45,6 +46,23 @@ local function preparer(nom: string): Sound?
 	s.RollOffMinDistance = (d.portee or 160) * 0.12
 	s.RollOffMaxDistance = d.portee or 160
 	return s
+end
+
+-- Charge tous les sons d'avance : sans ça, le premier coup de lame s'entendrait en retard.
+function Sons.precharger()
+	local liste: { Instance } = {}
+	for nom in Liste do
+		local s = preparer(nom)
+		if s then
+			table.insert(liste, s)
+		end
+	end
+	pcall(function()
+		ContentProvider:PreloadAsync(liste)
+	end)
+	for _, s in liste do
+		s:Destroy()
+	end
 end
 
 -- Joue un son. `ou` : une position, une pièce, ou rien pour un son dans les oreilles.

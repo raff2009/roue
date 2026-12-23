@@ -9,8 +9,8 @@ local M = Enum.Material
 
 local Map = {
 	id = "chateau", taille = 1500, graine = 43, rayonJeu = 620,
-	depart = CFrame.new(0, 246, 6),
-	departRaid = CFrame.new(0, 246, 6),
+	depart = CFrame.new(-16, 152.4, 316),
+	departRaid = CFrame.new(-16, 152.4, 316),
 	apparitions = { V(-300, 0, -120), V(300, 0, -90), V(0, 0, -330), V(0, 0, 330), V(-250, 0, 280), V(260, 0, 300), V(-180, 0, -380) },
 	arrivees = { V(-500, 0, -100), V(500, 0, -100), V(-120, 0, -500), V(120, 0, 500), V(-400, 0, 360), V(400, 0, -380) },
 	objectif = V(0, 0, 96), porte = V(0, 0, 138),
@@ -126,6 +126,34 @@ function Map.construire(Kit: any): Model
 				k:bloc(e, CFrame.new(x, H(x, z) + ht + 2, z) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.new(Maths.tirer(h, -10, 10), 0, 0), V(9, 7, 7), M.Limestone, P[2])
 			end
 		end
+	end
+
+	local NU = Kit.NU
+	-- Tour de guet du départ : toute la ruine est en face
+	do
+		local g = k:dossier("TourDeGuet", nil, true)
+		local cx, cz, y = -16, 325, 150
+		local bois, sombre = rgb(150, 112, 74), rgb(98, 70, 50)
+		k:bloc(g, CFrame.new(cx, y, cz), V(20, 1.6, 26), M.WoodPlanks, bois, { nom = "Plancher" })
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local x, z = cx + sx * 8.4, cz + sz * 11
+				local bas = H(x, z) - 6
+				k:bloc(g, CFrame.new(x, (y + bas) / 2, z), V(2.4, y - bas, 2.4), M.Wood, sombre, { tag = "Obstacle" })
+			end
+			local x, bas = cx + sx * 8.4, H(cx, cz)
+			for i = 0, 2 do -- croisillons
+				local y0, y1 = bas + 6 + (y - bas - 12) * i / 3, bas + 6 + (y - bas - 12) * (i + 1) / 3
+				local sens = if i % 2 == 0 then 1 else -1
+				k:barre(g, V(x, y0, cz - 11 * sens), V(x, y1, cz + 11 * sens), 1.2, M.Wood, bois, NU)
+				k:barre(g, V(cx - 8.4 * sens * sx, y0, cz + 11 * sx), V(cx + 8.4 * sens * sx, y1, cz + 11 * sx), 1.2, M.Wood, bois, NU)
+			end
+			k:bloc(g, CFrame.new(cx + sx * 9.4, y + 3, cz + 4), V(0.6, 0.6, 16), M.Wood, sombre, NU)
+			k:bloc(g, CFrame.new(cx + sx * 9.4, y + 2, cz - 3.6), V(0.8, 3, 0.8), M.Wood, sombre, NU)
+		end
+		k:bloc(g, CFrame.new(cx, y + 3, cz + 12.4), V(19, 0.6, 0.6), M.Wood, sombre, NU)
+		k:banniere(g, CFrame.new(cx, y - 4, cz + 13.4) * CFrame.Angles(0, math.pi, 0), 12, 34)
+		k:caisse(g, V(cx + 6, y + 0.8, cz + 8))
 	end
 
 	-- La porte voûtée de l'enceinte, face au chemin

@@ -970,6 +970,7 @@ METHODES.DataModel = { GetService = function(s, n)
 	return Faux.nouvelle(n, s)
 end, BindToClose = function(_, f) Faux.fermeture = { f = f, cote = Faux.cote } end, IsLoaded = function() return true end }
 METHODES.ServiceProvider = METHODES.DataModel
+METHODES.ContentProvider = { PreloadAsync = function(_, l) Faux.precharges = l; for _, x in l do if not estInstance(x) then vraiErreur("PreloadAsync attend des objets", 3) end end end }
 
 jeu = Faux.nouvelle("DataModel")
 jeu.__nom = "game"
@@ -1025,6 +1026,9 @@ env.time = function() return Faux.temps end
 env.os = { clock = function() return Faux.temps end, time = function() return 1.7e9 + math.floor(Faux.temps) end, date = os.date }
 env.shared, env._G = {}, {}
 for _, k in { "string", "table", "math", "coroutine", "buffer", "bit32", "utf8", "debug", "pairs", "ipairs", "next", "select", "type", "tostring", "tonumber", "pcall", "xpcall", "error", "assert", "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "rawlen", "unpack", "vector" } do env[k] = getfenv()[k] end
+-- Étiquettes du MicroProfiler : absentes de Lune, vérifiées ici (chaque ouverture doit être refermée).
+local ouvertes = 0
+env.debug = { profilebegin = function(n) if type(n) ~= "string" then error("profilebegin attend un nom", 2) end ouvertes += 1 end, profileend = function() ouvertes -= 1; if ouvertes < 0 then ouvertes = 0; error("profileend sans profilebegin", 2) end end, traceback = debug.traceback, info = debug.info, setmemorycategory = function() end }
 -- Un appel protégé rend le côté d'origine
 env.coroutine = table.clone(coroutine)
 env.coroutine.create = function(f) return fil(f) end

@@ -134,7 +134,7 @@ function Donnees.charger(j: Player): Profil?
 			end
 			resultat = nil
 			if not ok and RunService:IsStudio() then
-				warn("VERTIGE : la sauvegarde est coupée dans Studio. Active-la dans Paramètres du jeu > Sécurité > Activer l'accès de Studio aux services API. (" .. tostring(erreur) .. ")")
+				warn("VERTIGE : la sauvegarde est coupée dans Studio. Active-la dans File > Experience Settings > Security > Enable Studio Access to API Services. (" .. tostring(erreur) .. ")")
 				memoire = true
 				break
 			end

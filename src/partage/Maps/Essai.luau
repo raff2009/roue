@@ -8,7 +8,7 @@ local M = Enum.Material
 
 local Map = {
 	id = "essai", taille = 1500, graine = 5,
-	depart = CFrame.new(0, 166, 420), departRaid = CFrame.new(0, 166, 420),
+	depart = CFrame.new(0, 165.4, 389), departRaid = CFrame.new(0, 165.4, 389),
 	apparitions = { V(-60, 0, -60), V(60, 0, -200), V(0, 0, -340), V(-240, 0, -120), V(240, 0, -120) },
 	arrivees = { V(-60, 0, -60), V(60, 0, -200), V(0, 0, -340) },
 	objectif = V(0, 0, 300), porte = V(0, 0, 400), boss = V(0, 0, -200), rayonJeu = 620,
@@ -41,7 +41,7 @@ function Map.construire(Kit: any): Model
 		k:bloc(m, CFrame.new(x, 66, 416), V(16, 176, 14), M.Limestone, P[2])
 		k:bloc(m, CFrame.new(x + 30, 168, 462.2), V(14, 8, 4), M.Limestone, P[2])
 	end
-	k:bloc(m, CFrame.new(0, 163.4, 404), V(20, 3, 36), M.WoodPlanks, rgb(160, 120, 80))
+	k:bloc(m, CFrame.new(0, 163.4, 403), V(18, 3, 38), M.WoodPlanks, rgb(160, 120, 80))
 	for _, s in { -1, 1 } do
 		k:banniere(m, CFrame.new(s * 34, 158, 408), 16, 44)
 	end

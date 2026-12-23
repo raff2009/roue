@@ -230,7 +230,7 @@ function Modeles.preparer(id: string): Gabarit
 		g.modele, g.source = m, "intégré"
 		return g
 	end
-	warn(`VERTIGE : le titan « {id} » est affiché en mannequin ({m}). Active « Allow Mesh / Image APIs » dans Game Settings > Security, ou importe assets/titans/{id}.glb dans ReplicatedStorage > Modeles.`)
+	warn(`VERTIGE : le titan « {id} » est affiché en mannequin ({m}). Active « Allow Mesh / Image APIs » dans File > Experience Settings > Security, ou importe assets/titans/{id}.glb dans ReplicatedStorage > Modeles.`)
 	Modeles.message = "Certains titans sont affichés en mannequin : regarde le guide, étape « modèles 3D »."
 	g.modele, g.source = construireMannequin(id), "mannequin"
 	return g

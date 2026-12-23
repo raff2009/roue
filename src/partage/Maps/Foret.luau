@@ -8,7 +8,7 @@ local M = Enum.Material
 
 local Map = {
 	id = "foret", taille = 1500, graine = 27, rayonJeu = 620,
-	depart = CFrame.new(-150, 98, 452), departRaid = CFrame.new(-150, 98, 452),
+	depart = CFrame.new(-150, 95.6, 416), departRaid = CFrame.new(-150, 95.6, 416),
 	apparitions = { V(-300, 0, -260), V(300, 0, -300), V(0, 0, -420), V(-420, 0, 40), V(430, 0, 60), V(-150, 0, -90), V(110, 0, 90), V(-60, 0, 210) },
 	arrivees = { V(-500, 0, -200), V(500, 0, -220), V(-200, 0, -520), V(180, 0, -520), V(-530, 0, 160), V(520, 0, 200) },
 	objectif = V(-40, 0, 330), porte = V(-40, 0, 372),
@@ -220,7 +220,7 @@ function Map.construire(Kit: any): Model
 	do
 		local m = k:dossier("Promontoire", nil, true)
 		k:bloc(m, CFrame.new(-150, 93.4, 452), V(44, 3, 36), M.WoodPlanks, rgb(150, 112, 74))
-		k:bloc(m, CFrame.new(-150, 94.4, 424), V(14, 1.4, 26), M.WoodPlanks, rgb(160, 120, 80))
+		k:bloc(m, CFrame.new(-150, 94.4, 424), V(18, 1.4, 26), M.WoodPlanks, rgb(160, 120, 80))
 		for _, s in { -1, 1 } do
 			k:banniere(m, CFrame.new(-150 + s * 24, 128, 452), 12, 34)
 			k:bloc(m, CFrame.new(-150 + s * 24, 112, 452.6), V(1.6, 40, 1.6), M.Wood, Kit.BOIS)

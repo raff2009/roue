@@ -45,7 +45,7 @@ if partie == "vol" then
 	Faux.avancer(1)
 	ok("posé au sol", Vol.etat == "Sol", Vol.etat .. " " .. tostring(Contexte.racine.Position))
 	local p0 = Contexte.racine.Position
-	Faux.touche("W", true); Faux.avancer(1); Faux.touche("W", false)
+	Faux.touche("S", true); Faux.avancer(1); Faux.touche("S", false) -- en arrière : devant, c'est le vide
 	local d = (Contexte.racine.Position - p0)
 	ok("marche", d.Magnitude > 18 and d.Magnitude < 34, d.Magnitude)
 	presser("Space"); Faux.avancer(0.12)
@@ -191,6 +191,7 @@ if partie == "titan" then
 		if not Contexte.forme then continue end
 		ok("corps caché", Contexte.perso.Head.LocalTransparencyModifier == 1)
 		local p = Contexte.forme.pos
+		Camera.placer(math.atan2(p.X, p.Z), -0.1) -- vers le centre : le bord de la map arrête tout le monde
 		Faux.touche("W", true); Faux.touche("LeftShift", true); Faux.avancer(2); Faux.touche("LeftShift", false); Faux.touche("W", false)
 		ok("il court", (Contexte.forme.pos - p).Magnitude > 20, (Contexte.forme.pos - p).Magnitude)
 		local f = Contexte.forme
@@ -245,6 +246,15 @@ if partie == "coups" then
 		table.insert(planche, ligne)
 	end
 	ok("cinq coups différents", #planche == 5)
+	-- Un son importé et glissé dans ReplicatedStorage > Sons remplace le son provisoire, à sa vraie vitesse.
+	ok("sons chargés d'avance", Faux.precharges and #Faux.precharges >= 30, Faux.precharges and #Faux.precharges)
+	local mien = Faux.nouvelle("Sound"); mien.Name = "nuque_tranchee"; mien.SoundId = "rbxassetid://123"; mien.Parent = Faux.jeu:GetService("ReplicatedStorage").Sons
+	local mus = Faux.nouvelle("Sound"); mus.Name = "musique_combat"; mus.SoundId = "rbxassetid://456"; mus.Parent = mien.Parent
+	M("Sons").jouer("nuque_tranchee"); M("Sons").musique("musique_combat")
+	local un, deux
+	for _, d in Faux.jeu:GetService("SoundService"):GetDescendants() do if d:IsA("Sound") then if d.SoundId == "rbxassetid://123" then un = d elseif d.SoundId == "rbxassetid://456" then deux = d end end end
+	ok("son importé utilisé", un and math.abs(un.PlaybackSpeed - 1) < 0.06, un and un.PlaybackSpeed)
+	ok("musique importée en boucle", deux and deux.Looped)
 	if dessins then fs.writeFile(dessins .. "/coups.json", serde.encode("json", planche)) end
 end
 if partie == "decor" then
@@ -257,7 +267,7 @@ if partie == "decor" then
 			local cf, t = M("Decor").origine:Inverse() * d.CFrame, d.Size
 			local forme = if d.ClassName == "WedgePart" then "coin" else "bloc"
 			if d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Cylinder then forme = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z) elseif d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Ball then forme = "boule" end
-			table.insert(pieces, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
+			table.insert(pieces, { n = d.Name, f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
 		end
 	end
 	local lampes = {}

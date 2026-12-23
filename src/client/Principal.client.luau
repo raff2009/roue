@@ -1,5 +1,9 @@
 --!strict
 -- Point de départ du jeu côté joueur : il branche tous les fichiers et passe d'un écran à l'autre.
+-- On attend que tout le jeu soit arrivé avant de lire les modèles, les images et les sons.
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -71,7 +75,7 @@ local function venu(d: any)
 	Contexte.vies = d.vies or 4
 	Contexte.pris, Contexte.enScene, Contexte.forme = nil, false, nil
 	Vol.preparer(perso, racine, humanoide, Contexte.gazMax, d.regard or 0)
-	Camera.placer(d.regard or 0, -0.06)
+	Camera.placer(d.regard or 0, -0.16) -- un peu vers le bas : on voit toute la map
 	Camera.libre, Camera.suivi = nil, nil
 	Contexte.vivant = true
 	Contexte.dire("vivant")
@@ -191,26 +195,34 @@ Forme.demarrer()
 Interface.demarrer()
 Camera.demarrer()
 
+-- Chaque étape tourne à part : si l'une échoue, les autres continuent et l'erreur s'affiche dans Output.
+-- Les noms se retrouvent dans le MicroProfiler (Ctrl+F6) pour voir ce qui coûte du temps.
+local function etape(nom: string, f: (number) -> (), dt: number)
+	debug.profilebegin("VERTIGE " .. nom)
+	task.spawn(f, dt)
+	debug.profileend()
+end
 -- Avant la physique : les forces et les poses. Avant l'image : les titans, la caméra, puis les câbles.
 RunService.PreSimulation:Connect(function(dt: number)
 	dt = math.min(dt, 0.1)
-	Combat.avancer(dt)
-	Vol.avancer(dt)
-	Transformation.avancer(dt)
-	Forme.simuler(dt)
-	Poses.avancer(dt)
+	etape("Combat", Combat.avancer, dt)
+	etape("Vol", Vol.avancer, dt)
+	etape("Transformation", Transformation.avancer, dt)
+	etape("Forme simulation", Forme.simuler, dt)
+	etape("Poses", Poses.avancer, dt)
 end)
 RunService:BindToRenderStep("VertigeTitans", Enum.RenderPriority.Camera.Value - 5, function(dt: number)
 	dt = math.min(dt, 0.1)
-	RenduTitans.avancer(dt)
-	Forme.avancer(dt)
+	etape("Titans", RenduTitans.avancer, dt)
+	etape("Forme", Forme.avancer, dt)
 end)
 RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
-	Cables.avancer(dt)
-	Ambiance.avancer(dt)
-	Decor.avancer(dt)
+	etape("Cables", Cables.avancer, dt)
+	etape("Ambiance", Ambiance.avancer, dt)
+	etape("Decor", Decor.avancer, dt)
 end)
 
+task.spawn(Sons.precharger)
 task.spawn(function()
 	Modeles.precharger(function(i: number, n: number)
 		Contexte.dire("chargeModeles", i, n)

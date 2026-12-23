@@ -483,7 +483,7 @@ function Serums.avancer(dt: number)
 		if f and r then
 			if t > f.fin then
 				Serums.finir(e, "temps")
-			elseif Maths.plat(r.AssemblyLinearVelocity).Magnitude > C.SeuilMaisons then
+			elseif Maths.plat(r.AssemblyLinearVelocity).Magnitude > C.SeuilMaisons * math.min(1, 48 / f.taille) then
 				Carte.ecrouler(r.Position, f.taille * 0.13)
 			end
 		end

@@ -414,8 +414,12 @@ local function choisir(t: any)
 			end
 		end
 	end
-	if Titans.porte and meilleur and mieux > Titans.porte.interet then
-		meilleur = nil
+	if Titans.porte and meilleur then
+		-- En défense, seul un joueur vraiment à sa portée le détourne de la porte (la hauteur compte).
+		local yeux = t.pos + Vector3.new(0, t.taille * 0.8, 0)
+		if (Etat.corps(meilleur) - yeux).Magnitude > Titans.porte.interet then
+			meilleur = nil
+		end
 	end
 	if meilleur and t.cible ~= meilleur and not t.cible and not t.boss and Maths.tirer(h) < 0.35 and not t.attaque then
 		t.cible = meilleur

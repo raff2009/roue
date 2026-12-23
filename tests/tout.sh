@@ -6,5 +6,5 @@ for p in mission defense assaillant feminin cuirasse colossal serums; do lancer 
 lancer vol
 for p in vol mission raid menus titan hud coups decor; do [ -f tests/client.luau ] && lancer client $p; done
 wait
-for f in "$D"/*.txt; do if grep -q "RATÉ\|ERREUR\|Stack\|code [^0]" "$f"; then echo "== $(basename "$f")"; grep -v "  ok " "$f" | cut -c1-400 | head -${2:-40}; n=1; else echo "== $(basename "$f") : $(grep -c '  ok ' "$f") réussis"; fi; done
+for f in "$D"/*.txt; do if grep -q "RATÉ\|ERREUR\|Stack\|code [^0]" "$f"; then echo "== $(basename "$f")"; grep -v "  ok " "$f" | cut -c1-400 | head -${2:-40}; n=1; else echo "== $(basename "$f") : $(grep -ciE '^ +ok ' "$f") réussis"; fi; done
 exit $n

@@ -21,8 +21,8 @@ function Cite.creer(q: any): any
 
 	local Map = {
 		id = q.id, taille = 1700, graine = q.graine,
-		depart = CFrame.new(0, HAUT + 4, R - 2),
-		departRaid = CFrame.new(0, HAUT + 4, R - 2),
+		depart = CFrame.new(0, HAUT + 8, R - 50),
+		departRaid = CFrame.new(0, HAUT + 8, R - 50),
 		apparitions = q.apparitions, arrivees = q.arrivees,
 		objectif = V(0, 0, R - 40), porte = V(0, 0, R),
 		boss = q.boss, reperes = q.reperes, ambiance = q.ambiance, nuit = nil,
@@ -250,6 +250,27 @@ function Cite.creer(q: any): any
 			end
 			k:bloc(g, CFrame.new(0, 0.2, R + 40), V(70, 1.4, 60), M.Cobblestone, P[2])
 			k:bloc(g, CFrame.new(0, 0.1, R - 52), V(110, 1, 76), M.Cobblestone, P[2])
+		end
+
+		-- Belvédère de départ : une avancée de bois au-dessus de la porte, face à toute la ville
+		do
+			local g = k:dossier("Belvedere", nil, true)
+			local bois, sombre = rgb(150, 112, 74), rgb(98, 70, 50)
+			local y, z0, z1 = HAUT + 6.4, R - 17, R - 34
+			local pointe = R - 54
+			k:bloc(g, CFrame.new(0, y, (z0 + z1) / 2), V(44, 1.6, z0 - z1), M.WoodPlanks, bois, { nom = "Plancher" })
+			k:bloc(g, CFrame.new(0, y, (z1 + pointe) / 2), V(17, 1.6, z1 - pointe), M.WoodPlanks, rgb(160, 120, 80), { nom = "Pointe" })
+			k:bloc(g, CFrame.new(0, y - 1.7, z1 + 1.2), V(44.6, 2, 2), M.Wood, sombre)
+			k:bloc(g, CFrame.new(0, y - 1.7, pointe + 1.4), V(17.6, 2, 2), M.Wood, sombre)
+			k:bloc(g, CFrame.new(0, HAUT + 4.4, R - 12) * CFrame.Angles(math.rad(20), 0, 0), V(18, 0.8, 12), M.WoodPlanks, rgb(160, 120, 80), { nom = "Rampe" })
+			for _, c in { -1, 1 } do
+				k:barre(g, V(c * 18, y - 1.4, z1 + 4), V(c * 18, HAUT - 26, R - EP / 2 - 2), 2.2, M.Wood, sombre)
+				k:barre(g, V(c * 7, y - 1.4, pointe + 3), V(c * 7, HAUT - 34, R - EP / 2 - 2), 1.8, M.Wood, sombre)
+				for i = 0, 1 do
+					k:bloc(g, CFrame.new(c * 21.2, y + 2.6, z1 + 1.5 + i * 13), V(1, 5, 1), M.Wood, sombre)
+				end
+				k:bloc(g, CFrame.new(c * 21.2, y + 4.4, (z0 + z1) / 2), V(0.4, 0.4, z0 - z1 - 2), M.Fabric, rgb(176, 158, 124), NU)
+			end
 		end
 
 		-- 3. Le canal, ses quais, ses ponts et le port

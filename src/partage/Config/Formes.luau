@@ -19,7 +19,7 @@ return {
 	Degats = 1.1, -- multiplicateur des dégâts reçus en titan
 	RayonCoup = 0.3, -- largeur d'un coup, en part de la taille
 	PousseeCoup = 26, -- recul donné aux titans touchés
-	SeuilMaisons = 40, -- vitesse à laquelle le titan traverse les maisons
+	SeuilMaisons = 40, -- vitesse à laquelle un titan de 15 m traverse les maisons (un plus grand y arrive en marchant)
 	Rythme = { assaillant = 1.08, feminin = 1.3, cuirasse = 0.9, colossal = 0.6, bestial = 1 }, -- vitesse des gestes : le Féminin 30 % plus vite, le Colossal 40 % plus lent
 	Serie = { "direct", "coude", "genou", "pied_retourne", "balayage_jambe" }, -- l'enchaînement du Titan Féminin
 	Formes = {
