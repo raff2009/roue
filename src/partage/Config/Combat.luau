@@ -13,7 +13,7 @@ return {
 	ToleranceReseau = 0.28, -- secondes de retard acceptées par le serveur
 	MargeServeur = 7, -- studs de marge pour la vérification du serveur
 
-	VieJoueur = 100, -- vie d'un voltigeur
+	VieJoueur = 100, -- vie d'un soldat
 	Vies = 4, -- nombre de vies par mission
 	TempsRetour = 4, -- secondes avant de réapparaître
 	Regeneration = 3, -- vie rendue par seconde hors combat
@@ -27,15 +27,16 @@ return {
 
 	ResistanceJambe = 90, -- dégâts pour trancher une jambe
 	ResistanceBras = 80, -- dégâts pour trancher un bras
-	TempsGenoux = 8, -- secondes à genoux
-	TempsBras = 15, -- secondes sans pouvoir attraper
+	ResistanceArticulation = 160, -- dégâts pour casser une articulation du cuirassé
+	MultiJambe = 1, -- multiplicateur sur les jambes
+	MultiCorps = 0.25, -- multiplicateur sur le reste du corps des boss
 
 	ClicsLiberation = 9, -- clics pour se libérer d'une main
 	TempsPrise = 4.5, -- secondes avant d'être broyé
 	DegatsPrise = 55, -- dégâts si on ne se libère pas
 
 	ArretCoup = 0.06, -- arrêt visuel sur un coup
-	ArretNoyau = 0.12, -- arrêt visuel sur un noyau brisé
+	ArretNuque = 0.12, -- arrêt visuel sur une nuque tranchée
 	RayonCaisse = 14, -- distance pour se ravitailler à une caisse
 	DelaiCaisse = 6, -- secondes entre deux ravitaillements
 }

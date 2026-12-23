@@ -1,18 +1,19 @@
 --!strict
--- Couleurs et textes de l'interface.
+-- Couleurs et textes de l'interface, d'après la maquette : noir, gris acier et rouge.
 return {
-	Nuit = Color3.fromHex("141A24"), -- fond des panneaux
-	NuitClair = Color3.fromHex("222B39"), -- fond des boutons
-	NuitSombre = Color3.fromHex("0C1018"), -- fond le plus sombre
-	Cuivre = Color3.fromHex("C7834A"), -- couleur d'accent
-	CuivreClair = Color3.fromHex("E9B07C"), -- accent éclairé
-	CuivreSombre = Color3.fromHex("7A4C28"), -- accent dans l'ombre
-	Ivoire = Color3.fromHex("EFE6D6"), -- textes
-	IvoireDoux = Color3.fromHex("A9A396"), -- textes secondaires
-	VertDeGris = Color3.fromHex("4FA08B"), -- succès, câble prêt
-	Alerte = Color3.fromHex("D0563F"), -- danger
-	Cristal = Color3.fromHex("8E7BE0"), -- cristaux
-	Or = Color3.fromHex("E3B34C"), -- or
+	Noir = Color3.fromHex("08090B"), -- fond le plus sombre
+	Fond = Color3.fromHex("0F1114"), -- fond des panneaux
+	FondClair = Color3.fromHex("1A1D22"), -- fond des boutons
+	Bord = Color3.fromHex("4A4E56"), -- bord gris acier
+	Rouge = Color3.fromHex("C4161C"), -- couleur d'accent
+	RougeClair = Color3.fromHex("FF3B3B"), -- accent éclairé
+	RougeSombre = Color3.fromHex("4A0A0D"), -- accent dans l'ombre
+	Texte = Color3.fromHex("ECECEC"), -- textes
+	TexteDoux = Color3.fromHex("9A9DA5"), -- textes secondaires
+	Bon = Color3.fromHex("3FBF5B"), -- succès, serveur en ligne
+	Cristal = Color3.fromHex("9B5CFF"), -- cristaux
+	Or = Color3.fromHex("E3A63B"), -- or
+	Transparence = 0.12, -- transparence des panneaux
 	Survol = 0.12, -- durée d'une animation de survol, en secondes
 	Ouverture = 0.2, -- durée d'ouverture d'une fenêtre
 }

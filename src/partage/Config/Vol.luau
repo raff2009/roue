@@ -22,7 +22,7 @@ return {
 	GazPoussee = 12, -- gaz dépensé par seconde de poussée
 	GazDoubleSaut = 8, -- gaz dépensé par un double saut
 	GazBond = 8, -- gaz dépensé par un bond en arrière
-	GazNoyau = 15, -- gaz rendu quand on brise un noyau
+	GazNuque = 15, -- gaz rendu quand on tranche une nuque
 	GazSol = 6, -- gaz rendu par seconde au sol, pour ne jamais rester bloqué
 
 	Saut = 62, -- vitesse vers le haut d'un saut
@@ -50,6 +50,6 @@ return {
 
 	TauxCalcul = 240, -- pas de calcul par seconde, pour la même sensation à 30 ou 144 images
 
-	LimiteBord = 640, -- distance du centre où la Brume commence à repousser
+	LimiteBord = 640, -- distance du centre où le vent commence à repousser
 	ForceBord = 1.6, -- force de ce retour en douceur
 }

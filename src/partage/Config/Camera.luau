@@ -16,7 +16,7 @@ return {
 	AngleBas = -78, -- regard le plus bas, en degrés
 	AngleHaut = 80, -- regard le plus haut, en degrés
 	RayonMur = 0.8, -- marge pour ne jamais traverser un mur
-	DistanceColosse = 90, -- recul en colosse
-	ChampColosse = 80, -- champ de vision en colosse
+	DistanceTitan = 90, -- recul en titan
+	ChampTitan = 80, -- champ de vision en titan
 	Secousse = 1, -- force des secousses (0 = aucune)
 }

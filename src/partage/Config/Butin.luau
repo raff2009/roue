@@ -18,13 +18,13 @@ return {
 		lames_bleuies = { nom = "Lames bleuies", type = "lames", rarete = "rare", effet = 0.12 }, -- +12 % de solidité
 		reservoir_laiton = { nom = "Réservoir de laiton", type = "reservoir", rarete = "rare", effet = 0.08 }, -- +8 % de gaz
 		bobine_acier = { nom = "Bobine d'acier", type = "bobine", rarete = "rare", effet = 0.04 }, -- +4 % de portée
-		cape_ecluse = { nom = "Cape des écluses", type = "cape", rarete = "rare", couleur = Color3.fromRGB(44, 92, 120) }, -- couleur
-		lames_ambre = { nom = "Lames d'ambre", type = "lames", rarete = "epique", effet = 0.20 }, -- +20 % de solidité
+		cape_canal = { nom = "Cape du canal", type = "cape", rarete = "rare", couleur = Color3.fromRGB(44, 92, 120) }, -- couleur
+		lames_trempees = { nom = "Lames trempées", type = "lames", rarete = "epique", effet = 0.20 }, -- +20 % de solidité
 		reservoir_double = { nom = "Réservoir jumelé", type = "reservoir", rarete = "epique", effet = 0.13 }, -- +13 % de gaz
-		cape_resine = { nom = "Cape de résine", type = "cape", rarete = "epique", couleur = Color3.fromRGB(122, 56, 104) }, -- couleur
-		lames_martinet = { nom = "Lames du Martinet", type = "lames", rarete = "legendaire", effet = 0.32 }, -- +32 % de solidité
+		cape_pourpre = { nom = "Cape pourpre", type = "cape", rarete = "epique", couleur = Color3.fromRGB(122, 56, 104) }, -- couleur
+		lames_vigie = { nom = "Lames de la Vigie", type = "lames", rarete = "legendaire", effet = 0.32 }, -- +32 % de solidité
 		reservoir_souffle = { nom = "Réservoir Grand Souffle", type = "reservoir", rarete = "legendaire", effet = 0.20 }, -- +20 % de gaz
-		bobine_soie = { nom = "Bobine de soie pâle", type = "bobine", rarete = "legendaire", effet = 0.08 }, -- +8 % de portée
+		bobine_fine = { nom = "Bobine de fil d'acier fin", type = "bobine", rarete = "legendaire", effet = 0.08 }, -- +8 % de portée
 		cape_doree = { nom = "Cape du couchant", type = "cape", rarete = "legendaire", couleur = Color3.fromRGB(196, 126, 48) }, -- couleur
 		lames_vertige = { nom = "Lames du Vertige", type = "lames", rarete = "mythique", effet = 0.45 }, -- +45 % de solidité
 		cape_braise = { nom = "Cape de braise", type = "cape", rarete = "mythique", couleur = Color3.fromRGB(176, 44, 36) }, -- couleur

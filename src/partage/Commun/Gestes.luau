@@ -108,10 +108,10 @@ L.morsure = coup(
 L.saut = {
 	duree = 1.9, libre = true, impacts = { 1.35 }, main = "buste", fenetre = 0.35,
 	cles = {
-		{ t = 0.5, f = "doux", bas = 0.17, os = { bassin = { -20, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -12, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { -50, 0, -16 }, epauleD = { -50, 0, 16 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 } } },
+		{ t = 0.5, f = "doux", bas = 0.17, os = { bassin = { -20, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -12, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { -50, 0, -16 }, epauleD = { -50, 0, 16 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { 71, 0, -4 }, hancheD = { 71, 0, 4 }, genouG = { -102, 0, 0 }, genouD = { -102, 0, 0 }, chevilleG = { 51, 0, 0 }, chevilleD = { 51, 0, 0 } } },
 		{ t = 0.72, f = "accelere", bas = -0.02, os = { bassin = { -26, 0, 0 }, colonne = { 4, 0, 0 }, buste = { 10, 0, 0 }, cou = { 18, 0, 0 }, epauleG = { 140, 0, -14 }, epauleD = { 140, 0, 14 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { -24, 0, 0 }, genouG = { -16, 0, 0 }, hancheD = { -10, 0, 0 }, genouD = { -36, 0, 0 } } },
 		{ t = 1.2, f = "doux", bas = 0, os = { bassin = { -30, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -8, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { 96, 0, 4 }, epauleD = { 96, 0, -4 }, coudeG = { 14, 0, 0 }, coudeD = { 14, 0, 0 }, hancheG = { 46, 0, 0 }, genouG = { -60, 0, 0 }, hancheD = { 60, 0, 0 }, genouD = { -70, 0, 0 } } },
-		{ t = 1.45, f = "accelere", bas = 0.18, os = { bassin = { -24, 0, 0 }, colonne = { -20, 0, 0 }, buste = { -16, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { 50, 0, -20 }, epauleD = { 50, 0, 20 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 } } },
+		{ t = 1.45, f = "accelere", bas = 0.18, os = { bassin = { -24, 0, 0 }, colonne = { -20, 0, 0 }, buste = { -16, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { 50, 0, -20 }, epauleD = { 50, 0, 20 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { 76, 0, -4 }, hancheD = { 76, 0, 4 }, genouG = { -104, 0, 0 }, genouD = { -104, 0, 0 }, chevilleG = { 52, 0, 0 }, chevilleD = { 52, 0, 0 } } },
 		{ t = 1.9, f = "doux", bas = 0, os = {} },
 	},
 }
@@ -123,8 +123,8 @@ L.repere = coup(
 )
 L.rugir = coup(
 	poing(poing({ bassin = { -8, 0, 0 }, colonne = { -16, 0, 0 }, buste = { -20, 0, 0 }, cou = { -10, 0, 0 }, epauleG = { 50, 0, 8 }, epauleD = { 50, 0, -8 }, coudeG = { 96, 0, 0 }, coudeD = { 96, 0, 0 } }, "D"), "G"),
-	main(main({ bassin = { 4, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 18, 0, 0 }, cou = { 10, 0, 0 }, tete = { 16, 0, 0 }, epauleG = { -20, 0, -58 }, epauleD = { -20, 0, 58 }, coudeG = { 52, 0, 0 }, coudeD = { 52, 0, 0 } }, "D"), "G"),
-	main(main({ bassin = { 4, 0, 0 }, colonne = { 11, 0, 0 }, buste = { 20, 0, 0 }, cou = { 12, 0, 0 }, tete = { 18, 0, 0 }, epauleG = { -24, 0, -62 }, epauleD = { -24, 0, 62 }, coudeG = { 56, 0, 0 }, coudeD = { 56, 0, 0 } }, "D"), "G"),
+	main(main({ bassin = { 4, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 18, 0, 0 }, cou = { 10, 0, 0 }, tete = { 9, 0, 0 }, epauleG = { -20, 0, -58 }, epauleD = { -20, 0, 58 }, coudeG = { 52, 0, 0 }, coudeD = { 52, 0, 0 } }, "D"), "G"),
+	main(main({ bassin = { 4, 0, 0 }, colonne = { 11, 0, 0 }, buste = { 20, 0, 0 }, cou = { 12, 0, 0 }, tete = { 10, 0, 0 }, epauleG = { -24, 0, -62 }, epauleD = { -24, 0, 62 }, coudeG = { 56, 0, 0 }, coudeD = { 56, 0, 0 } }, "D"), "G"),
 	{ elan = 0.55, frappe = 0.2, suite = 0.9, retour = 1.5, basElan = 0.06, main = "tete" }
 )
 L.durcir = coup(
@@ -172,8 +172,8 @@ L.explosion = {
 	cles = {
 		{ t = 1.1, f = "doux", bas = 0.05, os = poing(poing({ bassin = { -6, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -18, 0, 0 }, cou = { -14, 0, 0 }, epauleG = { 56, 0, 26 }, epauleD = { 56, 0, -26 }, coudeG = { 100, 0, 0 }, coudeD = { 100, 0, 0 } }, "D"), "G") },
 		{ t = 2.85, f = "doux", bas = 0.07, os = poing(poing({ bassin = { -8, 0, 0 }, colonne = { -18, 0, 0 }, buste = { -22, 0, 0 }, cou = { -18, 0, 0 }, epauleG = { 60, 0, 30 }, epauleD = { 60, 0, -30 }, coudeG = { 108, 0, 0 }, coudeD = { 108, 0, 0 } }, "D"), "G") },
-		{ t = 3.05, f = "accelere", bas = -0.01, os = main(main({ bassin = { 6, 0, 0 }, colonne = { 12, 0, 0 }, buste = { 20, 0, 0 }, cou = { 14, 0, 0 }, tete = { 16, 0, 0 }, epauleG = { 0, 0, -92 }, epauleD = { 0, 0, 92 }, coudeG = { 14, 0, 0 }, coudeD = { 14, 0, 0 } }, "D"), "G") },
-		{ t = 3.5, f = "freine", bas = -0.01, os = main(main({ bassin = { 6, 0, 0 }, colonne = { 12, 0, 0 }, buste = { 22, 0, 0 }, cou = { 14, 0, 0 }, tete = { 16, 0, 0 }, epauleG = { 0, 0, -98 }, epauleD = { 0, 0, 98 }, coudeG = { 10, 0, 0 }, coudeD = { 10, 0, 0 } }, "D"), "G") },
+		{ t = 3.05, f = "accelere", bas = -0.01, os = main(main({ bassin = { 6, 0, 0 }, colonne = { 12, 0, 0 }, buste = { 20, 0, 0 }, cou = { 14, 0, 0 }, tete = { 9, 0, 0 }, epauleG = { 0, 0, -92 }, epauleD = { 0, 0, 92 }, coudeG = { 14, 0, 0 }, coudeD = { 14, 0, 0 } }, "D"), "G") },
+		{ t = 3.5, f = "freine", bas = -0.01, os = main(main({ bassin = { 6, 0, 0 }, colonne = { 12, 0, 0 }, buste = { 22, 0, 0 }, cou = { 14, 0, 0 }, tete = { 9, 0, 0 }, epauleG = { 0, 0, -98 }, epauleD = { 0, 0, 98 }, coudeG = { 10, 0, 0 }, coudeD = { 10, 0, 0 } }, "D"), "G") },
 		{ t = 4, f = "doux", os = {}, bas = 0 },
 	},
 }
@@ -208,7 +208,7 @@ L.reception = coup(
 -- États tenus
 L.genoux = {
 	duree = 1, tenu = true, libre = true, impacts = {}, main = "buste",
-	cles = { { t = 0.7, f = "accelere", bas = -1, os = main({ bassin = { -8, 0, 0 }, colonne = { -20, 0, 0 }, buste = { -22, 0, 0 }, cou = { -10, 0, 0 }, tete = { -8, 0, 0 }, hancheG = { 16, 0, -4 }, hancheD = { 16, 0, 4 }, genouG = { -106, 0, 0 }, genouD = { -106, 0, 0 }, chevilleG = { -50, 0, 0 }, chevilleD = { -50, 0, 0 }, epauleG = { 54, 0, -14 }, coudeG = { 8, 0, 0 }, epauleD = { 48, 0, 14 }, coudeD = { 14, 0, 0 } }, "D") } },
+	cles = { { t = 0.32, f = "accelere", bas = -0.5, os = { bassin = { -4, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -10, 0, 0 }, epauleG = { 30, 0, -14 }, epauleD = { 30, 0, 14 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { 50, 0, -4 }, hancheD = { 50, 0, 4 }, genouG = { -92, 0, 0 }, genouD = { -92, 0, 0 }, chevilleG = { 40, 0, 0 }, chevilleD = { 40, 0, 0 } } }, { t = 0.7, f = "freine", bas = -1, os = main({ bassin = { -8, 0, 0 }, colonne = { -20, 0, 0 }, buste = { -22, 0, 0 }, cou = { -10, 0, 0 }, tete = { -8, 0, 0 }, hancheG = { 16, 0, -4 }, hancheD = { 16, 0, 4 }, genouG = { -106, 0, 0 }, genouD = { -106, 0, 0 }, chevilleG = { -50, 0, 0 }, chevilleD = { -50, 0, 0 }, epauleG = { 54, 0, -14 }, coudeG = { 8, 0, 0 }, epauleD = { 48, 0, 14 }, coudeD = { 14, 0, 0 } }, "D") } },
 }
 L.aveugle = {
 	duree = 1, tenu = true, impacts = {}, main = "buste",
@@ -217,7 +217,8 @@ L.aveugle = {
 L.mort = {
 	duree = 2.2, libre = true, tenu = true, impacts = { 1.75 }, main = "buste",
 	cles = {
-		{ t = 0.35, f = "freine", bas = 0.02, os = { bassin = { 6, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 14, 0, 0 }, cou = { 20, 0, 0 }, tete = { 16, 0, 0 }, epauleG = { -20, 0, -30 }, epauleD = { -20, 0, 30 }, coudeG = { 30, 0, 0 }, coudeD = { 30, 0, 0 } } },
+		{ t = 0.35, f = "freine", bas = 0.02, os = { bassin = { 6, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 14, 0, 0 }, cou = { 12, 0, 0 }, tete = { 8, 0, 0 }, epauleG = { -20, 0, -30 }, epauleD = { -20, 0, 30 }, coudeG = { 30, 0, 0 }, coudeD = { 30, 0, 0 } } },
+		{ t = 0.72, f = "accelere", bas = -0.5, os = { bassin = { -4, 0, 0 }, colonne = { -2, 0, 0 }, epauleG = { -10, 0, -20 }, epauleD = { -10, 0, 20 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { 50, 0, -4 }, hancheD = { 50, 0, 4 }, genouG = { -92, 0, 0 }, genouD = { -92, 0, 0 }, chevilleG = { 40, 0, 0 }, chevilleD = { 40, 0, 0 } } },
 		{ t = 1.05, f = "doux", bas = -1, os = { bassin = { -10, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -10, 0, 0 }, cou = { -14, 0, 0 }, tete = { -14, 0, 0 }, epauleG = { 0, 0, -12 }, epauleD = { 0, 0, 12 }, coudeG = { 12, 0, 0 }, coudeD = { 12, 0, 0 }, hancheG = { 12, 0, 0 }, hancheD = { 12, 0, 0 }, genouG = { -102, 0, 0 }, genouD = { -102, 0, 0 }, chevilleG = { -50, 0, 0 }, chevilleD = { -50, 0, 0 } } },
 		{ t = 1.8, f = "accelere", bas = -2, os = { bassin = { -84, 0, 0 }, colonne = { -4, 0, 0 }, buste = { 2, 0, 0 }, cou = { 4, 20, 0 }, tete = { 4, 30, 0 }, epauleG = { 128, 0, -36 }, epauleD = { 60, 0, 40 }, coudeG = { 40, 0, 0 }, coudeD = { 50, 0, 0 }, hancheG = { 4, 0, -4 }, hancheD = { 8, 0, 4 }, genouG = { -12, 0, 0 }, genouD = { -22, 0, 0 }, chevilleG = { -40, 0, 0 }, chevilleD = { -40, 0, 0 } } },
 	},

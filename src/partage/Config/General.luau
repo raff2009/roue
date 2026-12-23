@@ -11,8 +11,8 @@ return {
 	BailSession = 600, -- secondes avant qu'un autre serveur puisse reprendre une sauvegarde bloquée
 	EcartMax = 25, -- écart en studs avant une correction de position
 	VitesseServeurMax = 330, -- vitesse maximale crédible vue du serveur
-	EnvoisColosses = 15, -- positions de colosses envoyées par seconde
-	DistanceSimple = 420, -- distance à partir de laquelle un colosse est animé moins souvent
+	EnvoisTitans = 15, -- positions de titans envoyées par seconde
+	DistanceSimple = 420, -- distance à partir de laquelle un titan est animé moins souvent
 	XpBase = 120, -- XP pour passer du niveau 1 au niveau 2
 	XpParNiveau = 45, -- XP demandé en plus à chaque niveau
 }

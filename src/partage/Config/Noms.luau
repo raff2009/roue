@@ -2,50 +2,47 @@
 -- Tous les noms affichés dans le jeu. Change un texte ici, il change partout.
 return {
 	Jeu = "VERTIGE", -- nom du jeu, affiché en logo
-	SousTitre = "Chasseurs de Colosses", -- ligne sous le logo
-	Joueurs = "Voltigeurs", -- nom des soldats
+	SousTitre = "CHASSEURS DE TITANS", -- ligne sous le logo
+	Joueurs = "Soldats", -- nom des joueurs
 	Escouade = "Escouade", -- nom d'un groupe de joueurs
 	Or = "Or", -- monnaie gagnée en jouant
 	Cristaux = "Cristaux", -- monnaie rare
-	Brume = "la Brume", -- d'où viennent les colosses
+	Region = "EUROPE", -- texte affiché en bas de l'accueil
 
 	Maps = {
-		hautecorde = { nom = "Hautecorde", texte = "La cité en terrasses" }, -- map 1
-		piliers = { nom = "Les Piliers", texte = "La forêt suspendue" }, -- map 2
-		tourfendue = { nom = "La Tour Fendue", texte = "Les ruines dorées" }, -- map 3
-		essai = { nom = "Le Perchoir", texte = "Terrain d'entraînement" }, -- zone d'essai
+		rempart = { nom = "Cité du Rempart", texte = "Canal, église et caserne derrière le mur" }, -- map 1
+		foret = { nom = "Forêt Géante", texte = "Des troncs immenses au-dessus du torrent" }, -- map 2
+		quartiers = { nom = "Bas-Quartiers", texte = "Rues serrées et toits de toutes les tailles" }, -- map 3
+		villehaute = { nom = "Ville-Haute", texte = "Larges avenues et grand palais" }, -- map 4
+		chateau = { nom = "Château en Ruine", texte = "Une tour brisée, la lune et des torches" }, -- map 5
+		essai = { nom = "Terrain d'entraînement", texte = "Pour apprendre à voler" }, -- zone d'essai
 	},
+	OrdreMaps = { "rempart", "foret", "quartiers", "villehaute", "chateau" }, -- ordre d'affichage
 
 	Objectifs = {
-		elimination = { nom = "Élimination", texte = "Brisez tous les noyaux" }, -- tuer tout le monde
-		defense = { nom = "Défense", texte = "Tenez la grande écluse" }, -- protéger un point
-		escorte = { nom = "Escorte", texte = "Protégez la nacelle" }, -- accompagner la nacelle
+		elimination = { nom = "Élimination", texte = "Abattez tous les titans" }, -- tuer tout le monde
+		defense = { nom = "Défense", texte = "Empêchez les titans d'atteindre la porte" }, -- protéger la porte
 		entrainement = { nom = "Entraînement", texte = "Volez librement" }, -- zone d'essai
 		raid = { nom = "Raid", texte = "Abattez le boss" }, -- combat de boss
 	},
 
-	Colosses = {
-		marcheur = "Marcheur d'argile", -- lent et lourd
-		rodeur = "Rôdeur de racines", -- quatre pattes, rapide
-		veilleur = "Veilleur de sel", -- bras croisés
-		mannequin = "Mannequin", -- cible d'entraînement
-	},
+	Types = { normal = "Titan", deviant = "Déviant", boss = "Boss" }, -- familles de titans
 
-	Formes = {
-		belier = { nom = "Le Bélier", matiere = "Granit", pouvoir1 = "Poing de quartz", pouvoir2 = "Charge" }, -- forme et boss
-		tisseuse = { nom = "La Tisseuse", matiere = "Soie et racines", pouvoir1 = "Enchaînement", pouvoir2 = "Fil tendu" }, -- forme et boss
-		fondeur = { nom = "Le Fondeur", matiere = "Fonte en fusion", pouvoir1 = "Blindage", pouvoir2 = "Souffle de forge" }, -- forme et boss
-		phare = { nom = "Le Phare", matiere = "Sel et verre", pouvoir1 = "Grande Lueur", pouvoir2 = "Rayon" }, -- forme et boss
-		carrier = { nom = "Le Carrier", matiere = "Blocs et chaînes", pouvoir1 = "Arrachage", pouvoir2 = "Fronde" }, -- forme et boss
-	},
+	-- Un titan par modèle 3D fourni. pouvoir1 et pouvoir2 : quand un joueur se transforme.
+	Titans = {
+		assaillant = { nom = "Titan Assaillant", pouvoir1 = "Poing durci", pouvoir2 = "Charge" }, -- rapide au corps à corps
+		feminin = { nom = "Titan Féminin", pouvoir1 = "Enchaînement", pouvoir2 = "Bond-coup de pied" }, -- souple
+		cuirasse = { nom = "Titan Cuirassé", pouvoir1 = "Blindage", pouvoir2 = "Rugissement" }, -- protégé
+		colossal = { nom = "Titan Colossal", pouvoir1 = "Grande explosion", pouvoir2 = "Jet de vapeur" }, -- immense
+		bestial = { nom = "Titan Bestial", pouvoir1 = "Arrachage", pouvoir2 = "Fronde" }, -- modèle à fournir
+	} :: { [string]: { nom: string, pouvoir1: string, pouvoir2: string } },
 
 	Raids = {
-		belier = "Attirez-le contre un mur : ses cornes se plantent et le noyau du dos s'ouvre.", -- conseil affiché
-		fondeur = "Faites sauter les quatre rivets pour ouvrir la plaque du ventre. Un câble accroché 3 s fond.", -- conseil affiché
-		tisseuse = "Elle attrape les câbles : décrochez vite. Son noyau change de place trois fois.", -- conseil affiché
-		phare = "Restez à l'abri du rayon et brisez trois noyaux à trois hauteurs.", -- conseil affiché
-		carrier = "Tranchez ses trois chaînes pendant qu'il lance ses blocs, puis visez le noyau.", -- conseil affiché
-	},
+		assaillant = "Il enchaîne les coups de poing. Sous 30 % de vie, il enrage : tournez autour de lui.", -- conseil affiché
+		cuirasse = "Vos lames rebondissent. Cassez les articulations pour ouvrir sa nuque.", -- conseil affiché
+		feminin = "Elle protège sa nuque et attrape les câbles : décrochez à temps.", -- conseil affiché
+		colossal = "Il dépasse le mur. Sa vapeur vous repousse : frappez entre deux jets.", -- conseil affiché
+	} :: { [string]: string },
 
 	Raretes = {
 		commun = "Commun", -- gris
@@ -53,7 +50,7 @@ return {
 		epique = "Épique", -- violet
 		legendaire = "Légendaire", -- or
 		mythique = "Mythique", -- rouge
-	},
+	} :: { [string]: string },
 
-	Rangs = { C = "Rang C", B = "Rang B", A = "Rang A" }, -- difficultés
+	Rangs = { C = "Rang C", B = "Rang B", A = "Rang A" } :: { [string]: string }, -- difficultés
 }
