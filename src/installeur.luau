@@ -1,0 +1,278 @@
+--!strict
+-- INSTALLATION DE TES MODÈLES, à lancer une seule fois dans Studio, essai arrêté.
+-- Ouvre Window > Script > Command Bar, colle cette ligne, puis Entrée :
+--
+--     require(game.ServerStorage.INSTALLER)()
+--
+-- Elle enregistre tes 4 titans, tes 5 sérums et les images des menus sur ton compte Roblox, puis les range dans le jeu.
+-- Suis l'avancement dans Window > Output. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
+local AssetService: any = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+local TITANS = { "assaillant", "feminin", "cuirasse", "colossal" }
+local SERUMS = { "assaillant", "feminin", "cuirasse", "colossal", "bestial" }
+local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
+
+local function dire(texte: string)
+	print("VERTIGE : " .. texte)
+end
+
+-- Envoie un maillage ou une image sur le compte connecté à Studio, et renvoie son adresse.
+-- L'adresse est notée ici : une deuxième tentative ne renvoie pas deux fois la même chose.
+local function envoyer(construire: () -> any, nom: string, sorte: Enum.AssetType): string
+	local deja = script:GetAttribute(nom)
+	if type(deja) == "string" then
+		return deja
+	end
+	local objet = construire()
+	local dernier = "réponse vide"
+	for essai = 1, 6 do
+		local adresse: string? = nil
+		local attente = 5
+		local ok, r = pcall(function(): any
+			return AssetService:CreatePlatformContentAsync(objet, sorte, { Name = "VERTIGE " .. nom })
+		end)
+		if ok and r then
+			adresse = string.match(tostring(r.Uri), "^rbxassetid://%d+")
+		elseif type(r) == "table" then
+			dernier = `{r.Code} : {r.Message}`
+			if r.Code == "RateLimited" then
+				attente = (r.RetryAfter or 60) + 1
+				dire(`Roblox demande une pause de {math.ceil(attente)} secondes, je reprends après.`)
+			elseif r.Code ~= "UploadFailed" or not r.Retryable then
+				break
+			end
+		else
+			-- Ancienne version de Studio : la même chose sous son ancien nom.
+			dernier = tostring(r)
+			local bien, resultat, id = pcall(function(): (any, any)
+				return AssetService:CreateAssetAsync(objet, sorte, { Name = "VERTIGE " .. nom })
+			end)
+			if bien and resultat == Enum.CreateAssetResult.Success and id then
+				adresse = "rbxassetid://" .. tostring(id)
+			else
+				dernier ..= " / " .. tostring(if bien then id or resultat else resultat)
+			end
+		end
+		if adresse then
+			script:SetAttribute(nom, adresse)
+			objet:Destroy()
+			return adresse
+		end
+		if essai < 6 then
+			task.wait(attente)
+		end
+	end
+	objet:Destroy()
+	error(dernier, 0)
+end
+
+-- Relit une texture complète : couches sur 7 bits, chacune prédite par ses voisines.
+local function couches(b: buffer, souffler: () -> ()): (number, { buffer })
+	local cote, n = buffer.readu16(b, 0), buffer.readu8(b, 2)
+	local liste: { buffer } = {}
+	local o = 4
+	for k = 1, n do
+		local c = buffer.create(cote * cote)
+		for y = 0, cote - 1 do
+			local gauche, coin = 0, 0
+			for x = 0, cote - 1 do
+				local i = y * cote + x
+				local haut = if y > 0 then buffer.readu8(c, i - cote) else 0
+				local p = gauche + haut - coin
+				local pa, pb, pc = math.abs(p - gauche), math.abs(p - haut), math.abs(p - coin)
+				local devine = if pa <= pb and pa <= pc then gauche elseif pb <= pc then haut else coin
+				gauche = bit32.band(buffer.readu8(b, o + i) + devine, 255)
+				coin = haut
+				buffer.writeu8(c, i, gauche)
+			end
+			souffler()
+		end
+		o += cote * cote
+		liste[k] = c
+	end
+	return cote, liste
+end
+
+local function image(cote: number, couleur: (number) -> number, souffler: () -> ()): any
+	local img = AssetService:CreateEditableImage({ Size = Vector2.new(cote, cote) })
+	local bande = 32
+	for y = 0, cote - 1, bande do
+		local px = buffer.create(cote * bande * 4)
+		for i = 0, cote * bande - 1 do
+			buffer.writeu32(px, i * 4, bit32.bor(couleur(y * cote + i), 0xFF000000))
+		end
+		img:WritePixelsBuffer(Vector2.new(0, y), Vector2.new(cote, bande), px)
+		souffler()
+	end
+	return img
+end
+local function plein(v: number): number -- 7 bits vers 8
+	return bit32.bor(v * 2, bit32.rshift(v, 6))
+end
+local function gris(c: buffer): (number) -> number
+	return function(i: number): number
+		return plein(buffer.readu8(c, i)) * 0x010101
+	end
+end
+
+return function()
+	if RunService:IsRunning() then
+		warn("VERTIGE : arrête d'abord l'essai (bouton Stop), puis recolle la ligne.")
+		return
+	end
+	local client = StarterPlayer.StarterPlayerScripts.Vertige
+	local Modeles = require(client.Modeles) :: any
+	local Images = require(client.Images) :: any
+	local dossier = ReplicatedStorage.Modeles
+	local textures = (script :: any).Textures
+	local permis, refus = pcall(function(): any
+		AssetService:CreateEditableMesh():Destroy()
+		AssetService:CreateEditableImage({ Size = Vector2.new(1, 1) }):Destroy()
+		return nil
+	end)
+	if not permis then
+		warn(`VERTIGE : Roblox refuse ici ({(string.gsub(tostring(refus), "^.-:%d+: ", ""))}). Ferme cette fenêtre, rouvre VERTIGE.rbxl depuis ton ordinateur (File > Open from File), et recolle la ligne.`)
+		return
+	end
+
+	local rates: { string } = {}
+	local fait, total = 0, #TITANS + #SERUMS + #MENUS
+	local function etape(nom: string, f: () -> ())
+		local ok, e = pcall(function(): any
+			f()
+			return nil
+		end)
+		fait += 1
+		if ok then
+			dire(`{fait} / {total} : {nom}`)
+		else
+			table.insert(rates, nom)
+			warn(`VERTIGE : {nom} n'est pas passé ({e})`)
+		end
+	end
+
+	-- Un modèle complet : la forme, la couleur, le relief et la matière.
+	local function piece(donnees: string, taille: number, id: string?): (MeshPart, Vector3)
+		local b = Images.lire(donnees .. "_forme")
+		if not b then
+			error("données absentes", 0)
+		end
+		local centre = Vector3.new(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * taille
+		local forme = envoyer(function(): any
+			return (Modeles.forme(b, taille, id))
+		end, donnees .. "_forme", Enum.AssetType.Mesh)
+		local carte: { [string]: Content } = {}
+		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any)
+			local range = textures:FindFirstChild(donnees .. "_" .. suffixe)
+			if range then
+				carte[cle] = Content.fromUri(envoyer(function(): any
+					return faire(couches(Images.recoller(range), Images.souffler))
+				end, donnees .. "_" .. string.lower(cle), Enum.AssetType.Image))
+			end
+		end
+		ajouter("ColorMap", "couleur", function(cote, c)
+			return image(cote, function(i)
+				return plein(buffer.readu8(c[1], i)) + plein(buffer.readu8(c[2], i)) * 256 + plein(buffer.readu8(c[3], i)) * 65536
+			end, Images.souffler)
+		end)
+		ajouter("NormalMap", "relief", function(cote, c)
+			return image(cote, function(i)
+				local r, g = plein(buffer.readu8(c[1], i)), plein(buffer.readu8(c[2], i))
+				local x, y = r / 127.5 - 1, g / 127.5 - 1
+				local z = math.sqrt(math.max(0, 1 - x * x - y * y))
+				return r + g * 256 + math.round((z + 1) * 127.5) * 65536
+			end, Images.souffler)
+		end)
+		ajouter("RoughnessMap", "matiere", function(cote, c)
+			return image(cote, gris(c[1]), Images.souffler)
+		end)
+		ajouter("MetalnessMap", "matiere", function(cote, c)
+			return image(cote, gris(c[2]), Images.souffler)
+		end)
+		-- Roblox met parfois quelques secondes à rendre un nouveau modèle disponible.
+		local p: MeshPart? = nil
+		local raison: any = nil
+		for _ = 1, 10 do
+			local ok, r = pcall(function(): MeshPart
+				return AssetService:CreateMeshPartAsync(Content.fromUri(forme), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
+			end)
+			if ok then
+				p = r
+				break
+			end
+			raison = r
+			task.wait(3)
+		end
+		if not p then
+			error(raison, 0)
+		end
+		if id then
+			local fin = os.clock() + 6
+			while not (p :: any).HasSkinnedMesh and os.clock() < fin do
+				task.wait(0.5)
+			end
+			if not (p :: any).HasSkinnedMesh then
+				error(`Roblox n'a pas gardé son squelette : il faut importer {id}.glb avec File > Import`, 0)
+			end
+		end
+		AssetService:CreateSurfaceAppearanceAsync(carte).Parent = p
+		p.Anchored = true
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		p.DoubleSided = true
+		return p, centre
+	end
+
+	dire("je commence, ça prend quelques minutes. Laisse Studio ouvert.")
+	for _, id in TITANS do
+		etape("titan " .. id, function()
+			if not dossier:FindFirstChild(id) then
+				local p, centre = piece("titan_" .. id, Modeles.TAILLE, id)
+				Modeles.monter(id, p, centre).Parent = dossier
+			end
+		end)
+	end
+	for _, id in SERUMS do
+		etape("sérum " .. id, function()
+			if not dossier:FindFirstChild("serum_" .. id) then
+				local p = piece("serum_" .. id, 4)
+				p.Name = "Seringue"
+				local m = Instance.new("Model")
+				m.Name = "serum_" .. id
+				p.Parent = m
+				m.PrimaryPart = p
+				m.Parent = dossier
+			end
+		end)
+	end
+	local menus = dossier:FindFirstChild("Menus") or Instance.new("Folder")
+	menus.Name = "Menus"
+	menus.Parent = dossier
+	for _, nom in MENUS do
+		etape("image " .. nom, function()
+			if not menus:FindFirstChild(nom) then
+				local v = Instance.new("StringValue")
+				v.Name = nom
+				v.Value = envoyer(function(): any
+					return Images.construire(Images.lire("image_" .. nom))
+				end, "image_" .. nom, Enum.AssetType.Image)
+				v.Parent = menus
+			end
+		end)
+	end
+
+	if #rates > 0 then
+		warn(`VERTIGE : il manque {table.concat(rates, ", ")}. Recolle la même ligne pour réessayer ce qui manque.`)
+		return
+	end
+	-- Tout est sur ton compte : les copies de secours quittent ce que les joueurs téléchargent, mais restent dans ton fichier.
+	local integres = dossier:FindFirstChild("Integres")
+	if integres then
+		integres.Name = "Reserve"
+		integres.Parent = ServerStorage
+	end
+	dire("C'EST PRÊT. Fais Ctrl + S, puis F5 : ce sont tes vrais titans.")
+end

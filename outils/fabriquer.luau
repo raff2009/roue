@@ -62,19 +62,22 @@ if not apercu then
 	local base = jeu:GetService("ReplicatedStorage").Modeles
 	local integres = roblox.Instance.new("Folder"); integres.Name = "Integres"; integres.Parent = base
 	local octets = 0
-	for _, f in fs.readDir("assets/integres") do
+	local textures = roblox.Instance.new("Folder"); textures.Name = "Textures"; textures.Parent = jeu:GetService("ServerStorage").INSTALLER
+	local guide = roblox.Instance.new("ModuleScript"); guide.Name = "LISEZ_MOI"
+	guide.Source = "--[==[\n" .. fs.readFile("docs/GUIDE.md") .. "\n]==]\nreturn nil\n"; guide.Parent = jeu:GetService("ServerStorage")
+	for _, lieu in { { "assets/integres/", integres }, { "assets/reserve/", textures } } do for _, f in fs.readDir(lieu[1]) do
 		local nom = string.match(f, "^(.+)%.txt$")
 		if not nom then continue end
-		local texte = fs.readFile("assets/integres/" .. f)
+		local texte = fs.readFile(lieu[1] .. f)
 		texte = string.gsub(texte, "%s+$", "")
 		octets += #texte
-		local d = roblox.Instance.new("Folder"); d.Name = nom; d.Parent = integres
+		local d = roblox.Instance.new("Folder"); d.Name = nom; d.Parent = lieu[2]
 		for i = 1, math.ceil(#texte / 180000) do
 			local m = roblox.Instance.new("ModuleScript"); m.Name = "P" .. i
 			m.Source = 'return "' .. string.sub(texte, (i - 1) * 180000 + 1, i * 180000) .. '"'
 			m.Parent = d
 		end
-	end
+	end end
 	print(string.format("modèles et images : %.1f Mo", octets / 1e6))
 	fs.writeFile("VERTIGE.rbxl", roblox.serializePlace(jeu))
 	fs.removeFile("_base.rbxl")

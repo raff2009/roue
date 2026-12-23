@@ -658,12 +658,38 @@ METHODES.TextChatService = {}
 
 -- Images et modèles construits par le code
 -- Faux.refus = true : comme Roblox quand « Allow Mesh / Image APIs » n'est pas activé.
+-- Le compte Roblox : ce que l'installation y enregistre. Faux.panne(nom, essai) peut renvoyer une erreur.
+Faux.compte = {}
+local TYPES = { EditableMesh = "Mesh", EditableImage = "Image" }
+local function publier(o, sorte, d)
+	if not Faux.edition then error({ Code = "UnsupportedContext", Message = "play test" }, 0) end
+	if not estInstance(o) or TYPES[o.ClassName] ~= sorte.Name then error({ Code = "InvalidArgument", Message = "object" }, 0) end
+	if type(d.Name) ~= "string" then error({ Code = "InvalidArgument", Message = "Name" }, 0) end
+	if sorte.Name == "Mesh" and o.__p.__t == 0 then error({ Code = "InvalidArgument", Message = "maillage vide" }, 0) end
+	if sorte.Name == "Image" and (o.__p.__ecrits or 0) ~= o.__p.Size.X * o.__p.Size.Y then error({ Code = "InvalidArgument", Message = "image incomplète" }, 0) end
+	Faux.envois = (Faux.envois or 0) + 1
+	local panne = Faux.panne and Faux.panne(d.Name, Faux.envois)
+	if panne then error(panne, 0) end
+	Faux.env.task.wait(0.2)
+	table.insert(Faux.compte, { nom = d.Name, sorte = sorte.Name, os = o.__p.__os, px = o.__p.__px })
+	return #Faux.compte
+end
+local function adresse(c) -- objet ou adresse derrière un Content
+	local t = getmetatable(c)
+	if type(t) == "table" and t.__o then return t.__o, t.__fige end
+	local n = tonumber(string.match(tostring(c.Uri or ""), "^rbxassetid://(%d+)$"))
+	local x = n and Faux.compte[n]
+	if not x then vraiErreur("contenu introuvable : " .. tostring(c.Uri), 3) end
+	return { __p = { __os = x.os } }, false, x.sorte
+end
 METHODES.AssetService = {
+	CreatePlatformContentAsync = function(_, o, s, d) if Faux.ancien then vraiErreur("CreatePlatformContentAsync is not a valid member of AssetService", 3) end return { Uri = "rbxassetid://" .. publier(o, s, d) .. "&version=1" } end,
+	CreateAssetAsync = function(_, o, s, d) return Enum.CreateAssetResult.Success, publier(o, s, d) end,
 	CreateEditableMesh = function() if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
 	CreateEditableImage = function(_, o) if Faux.refus then vraiErreur("EditableImage APIs are not enabled for this experience", 3) end if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
 	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end local n = table.clone(getmetatable(c) or {}); n.__fige = true; return Enum.CreateContentResult.Success, setmetatable({}, n) end,
-	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m = getmetatable(c).__o; p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not getmetatable(c).__fige; return p end,
-	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end return Faux.nouvelle("SurfaceAppearance") end,
+	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m, fige, sorte = adresse(c); if sorte and sorte ~= "Mesh" then vraiErreur("CreateMeshPartAsync : ce n'est pas un maillage", 3) end p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not fige and not Faux.sansOs; return p end,
+	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end local a = Faux.nouvelle("SurfaceAppearance"); a.__p.__cartes = d; return a end,
 }
 METHODES.EditableMesh = {
 	AddVertex = function(m, v) if typeDe(v) ~= "Vector3" then vraiErreur("AddVertex attend un Vector3", 3) end m.__p.__v += 1; return m.__p.__v end,
@@ -675,7 +701,7 @@ METHODES.EditableMesh = {
 	SetVertexBoneWeights = function(m, v, l) local s = 0; for _, w in l do s += w end; if math.abs(s - 1) > 0.02 or #l ~= m.__p.__n then vraiErreur("SetVertexBoneWeights : somme " .. s, 3) end m.__p.__po += 1 end,
 	GetCenter = function() return V3.new() end, GetSize = function() return V3.new(1, 1, 1) end,
 }
-METHODES.EditableImage = { WritePixelsBuffer = function(i, p, t, b) if buffer.len(b) ~= t.X * t.Y * 4 then vraiErreur("WritePixelsBuffer : taille du buffer", 3) end end }
+METHODES.EditableImage = { WritePixelsBuffer = function(i, p, t, b) if buffer.len(b) ~= t.X * t.Y * 4 then vraiErreur("WritePixelsBuffer : taille du buffer", 3) end i.__p.__ecrits = (i.__p.__ecrits or 0) + t.X * t.Y; i.__p.__px = i.__p.__px or {}; i.__p.__px[p.Y] = b end }
 
 -- Réseau
 local function copie(x, prof)
@@ -737,7 +763,7 @@ METHODES.RemoteEvent, METHODES.UnreliableRemoteEvent, METHODES.BaseRemoteEvent =
 
 METHODES.RunService = {
 	IsServer = function() return Faux.cote == "serveur" end, IsClient = function() return Faux.cote ~= "serveur" end,
-	IsStudio = function() return Faux.studio ~= false end, IsRunning = function() return true end, IsEdit = function() return false end, IsRunMode = function() return false end,
+	IsStudio = function() return Faux.studio ~= false end, IsRunning = function() return not Faux.edition end, IsEdit = function() return false end, IsRunMode = function() return false end,
 	BindToRenderStep = function(_, n, p, f)
 		if type(p) ~= "number" or type(f) ~= "function" then vraiErreur("BindToRenderStep : mauvais arguments", 3) end
 		Faux.rendus[Faux.cote] = Faux.rendus[Faux.cote] or {}

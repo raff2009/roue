@@ -16,18 +16,18 @@ function Images.souffler()
 end
 
 -- Remet bout à bout un fichier rangé en plusieurs morceaux, puis le décompresse.
-function Images.lire(nom: string): buffer?
-	local integres = dossier:FindFirstChild("Integres")
-	local range = integres and integres:FindFirstChild(nom)
-	if not range then
-		return nil
-	end
+function Images.recoller(range: Instance): buffer
 	local morceaux: { string } = {}
 	for i = 1, #range:GetChildren() do
 		table.insert(morceaux, require(range:FindFirstChild("P" .. i) :: any) :: any)
 	end
 	local texte = buffer.fromstring(table.concat(morceaux))
 	return EncodingService:DecompressBuffer(EncodingService:Base64Decode(texte), Enum.CompressionAlgorithm.Zstd)
+end
+function Images.lire(nom: string): buffer?
+	local integres = dossier:FindFirstChild("Integres")
+	local range = integres and integres:FindFirstChild(nom)
+	return if range then Images.recoller(range) else nil
 end
 
 -- Fichier : largeur, hauteur, 256 couleurs, puis une couleur par point.
@@ -102,6 +102,12 @@ local pretes: { [string]: any } = {}
 -- « prete » est appelé quand l'image est vraiment affichée.
 function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 	label:SetAttribute("Image", nom)
+	-- Image enregistrée sur ton compte par l'installation : rien à reconstruire.
+	local menus = dossier:FindFirstChild("Menus")
+	local adresse = menus and menus:FindFirstChild(nom)
+	if adresse and adresse:IsA("StringValue") then
+		pretes[nom] = Content.fromUri(adresse.Value)
+	end
 	local fini = pretes[nom]
 	if fini then
 		sansFond(label)

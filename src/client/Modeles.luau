@@ -1,6 +1,6 @@
 --!strict
 -- Charge tes modèles 3D de titans et de sérums. Trois sources, dans cet ordre :
---   A. « importé » : tes fichiers GLB importés dans Studio (File > Import). Le serveur les range tout seul, voir Imports.
+--   A. « importé » : enregistrés sur ton compte par ServerStorage > INSTALLER, ou importés avec File > Import (voir Imports).
 --   B. « intégré » : les mêmes modèles, rangés dans le fichier de jeu et reconstruits au démarrage.
 --      Roblox le refuse dans un jeu enregistré ou publié tant que « Allow Mesh / Image APIs » n'est pas activé.
 --   C. un mannequin, si ni A ni B ne marchent : dans Studio, l'accueil explique alors quoi faire.
@@ -95,6 +95,7 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 	end
 	return mesh, centre
 end
+Modeles.forme, Modeles.TAILLE = forme, TAILLE -- servent aussi à l'installation dans Studio
 
 -- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
 -- Un maillage avec des os ne doit pas passer par ici : figé, il ne se déforme plus.
@@ -121,7 +122,7 @@ local function maillage(nom: string, hauteur: number, os_: string?): (MeshPart, 
 	if os_ then
 		p = piece(Content.fromObject(mesh))
 		if not (p :: any).HasSkinnedMesh then
-			warn(`VERTIGE : « {nom} » est affiché, mais Roblox n'a pas gardé ses os : il ne pliera pas. Importe-le avec File > Import.`)
+			warn(`VERTIGE : « {nom} » est affiché, mais Roblox n'a pas gardé ses os : il ne pliera pas. Lance l'installation : ServerStorage > INSTALLER.`)
 		end
 	else
 		local contenu, fige = figer(mesh)
@@ -158,8 +159,8 @@ local function maillage(nom: string, hauteur: number, os_: string?): (MeshPart, 
 	return p, centre
 end
 
-local function construireTitan(id: string): Model
-	local p, centre = maillage("titan_" .. id, TAILLE, id)
+-- Ajoute le squelette à la pièce d'un titan.
+function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 	p.Name = "Corps"
 	local rig = Rigs[id]
 	local os_: { [string]: Bone } = {}
@@ -178,6 +179,11 @@ local function construireTitan(id: string): Model
 	p.Parent = m
 	m.PrimaryPart = p
 	return m
+end
+
+local function construireTitan(id: string): Model
+	local p, centre = maillage("titan_" .. id, TAILLE, id)
+	return Modeles.monter(id, p, centre)
 end
 
 -- Mannequin : une capsule par os. Sert seulement si le vrai modèle manque.
@@ -273,7 +279,7 @@ function Modeles.preparer(id: string): Gabarit
 		return g
 	end
 	Modeles.raison = tostring(m)
-	warn(`VERTIGE : ton titan « {id} » n'est pas chargé ({m}). Dans Studio : File > Import, puis choisis {id}.glb.`)
+	warn(`VERTIGE : ton titan « {id} » n'est pas chargé ({m}). Arrête l'essai, puis colle dans la barre de commande : require(game.ServerStorage.INSTALLER)()`)
 	g.modele, g.source = construireMannequin(id), "mannequin"
 	return g
 end

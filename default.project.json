@@ -4,7 +4,7 @@
     "$className": "DataModel",
     "ReplicatedStorage": { "$className": "ReplicatedStorage", "Vertige": { "$path": "src/partage" }, "Modeles": { "$className": "Folder" }, "Sons": { "$className": "Folder" } },
     "ServerScriptService": { "$className": "ServerScriptService", "Vertige": { "$path": "src/serveur" } },
-    "ServerStorage": { "$className": "ServerStorage", "Maps": { "$className": "Folder" } },
+    "ServerStorage": { "$className": "ServerStorage", "Maps": { "$className": "Folder" }, "INSTALLER": { "$path": "src/installeur.luau" } },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": { "CharacterWalkSpeed": 26, "CharacterUseJumpPower": false, "CharacterJumpHeight": 0, "AutoJumpEnabled": false, "EnableMouseLockOption": false, "HealthDisplayDistance": 0, "NameDisplayDistance": 80, "CharacterMaxSlopeAngle": 60 },

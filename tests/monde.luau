@@ -19,25 +19,43 @@ function Monde.monter(maps, client)
 		local m = map.construire(Kit)
 		m.Parent = M
 	end
+	if not Faux.edition then Monde.demarrer() end
+end
+function Monde.demarrer()
 	Faux.lancerScripts(Monde.serveur, "Script", "serveur")
 	Faux.avancer(0.2)
 end
 -- Le jeu côté joueur, avec les vrais modèles si « integres » est vrai.
+local function ranger(dossier, vers, taille)
+	local fs = require("@lune/fs")
+	for _, n in fs.readDir(dossier) do
+		local x = Faux.nouvelle("Folder", vers); x.__nom = string.gsub(n, "%.txt$", "")
+		local t = fs.readFile(dossier .. n)
+		for i = 1, math.ceil(#t / taille) do
+			local m = Faux.nouvelle("ModuleScript", x); m.__nom = "P" .. i
+			rawset(m, "__source", 'return "' .. string.sub(t, (i - 1) * taille + 1, i * taille) .. '"')
+		end
+	end
+end
+-- Comme dans le fichier ouvert dans Studio, essai arrêté.
+function Monde.edition()
+	local function dossier(n, p, c) local d = Faux.nouvelle(c or "Folder", p); d.__nom = n; return d end
+	local SP = J:GetService("StarterPlayer")
+	local SPS = SP:FindFirstChild("StarterPlayerScripts") or dossier("StarterPlayerScripts", SP)
+	Faux.dossier("src/client", dossier("Vertige", SPS))
+	ranger("assets/integres/", dossier("Integres", Monde.modeles), 180000)
+	local i = dossier("INSTALLER", J:GetService("ServerStorage"), "ModuleScript")
+	rawset(i, "__source", require("@lune/fs").readFile("src/installeur.luau"))
+	ranger("assets/reserve/", dossier("Textures", i), 180000)
+	return i
+end
 function Monde.client(j, integres)
 	local cote = j.__p.__cote
 	local d = Faux.nouvelle("Folder", j:FindFirstChild("PlayerScripts")); d.__nom = "Vertige"
 	Faux.dossier("src/client", d)
 	if integres and not Monde.modeles:FindFirstChild("Integres") then
-		local fs = require("@lune/fs")
 		local I = Faux.nouvelle("Folder", Monde.modeles); I.__nom = "Integres"
-		for _, n in fs.readDir("assets/integres") do
-			local x = Faux.nouvelle("Folder", I); x.__nom = string.gsub(n, "%.txt$", "")
-			local t = fs.readFile("assets/integres/" .. n)
-			for i = 1, math.ceil(#t / 190000) do
-				local m = Faux.nouvelle("ModuleScript", x); m.__nom = "P" .. i
-				rawset(m, "__source", 'return "' .. string.sub(t, (i - 1) * 190000 + 1, i * 190000) .. '"')
-			end
-		end
+		ranger("assets/integres/", I, 180000)
 	end
 	Faux.lancerScripts(d, "LocalScript", cote)
 	return d
