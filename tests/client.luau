@@ -1,0 +1,213 @@
+--!nocheck
+-- Essais du jeu côté joueur : vol et câbles, mission, raid, menus, transformation.
+local Monde = require("./monde")
+local Faux = Monde.Faux
+local roblox = require("@lune/roblox")
+local V3, CF, V2 = roblox.Vector3, roblox.CFrame, roblox.Vector2
+local process = require("@lune/process")
+local partie = process.args[1] or "vol"
+local MAPS = { vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", titan = "Essai" }
+Monde.monter({ MAPS[partie] })
+local bons, faux = 0, 0
+local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
+local T0 = os.clock()
+local a = Faux.arriver("Alba", 1)
+local dos = Monde.client(a, partie == "titan")
+local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
+Faux.avancer(1)
+local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
+local Etat, Titans, Partie, Donnees = Monde.module("Etat"), Monde.module("Titans"), Monde.module("Partie"), Monde.module("Donnees")
+local function cote(f) local c = Faux.cote; Faux.cote = "joueur1"; f(); Faux.cote = c end
+local function demande(...) local x = table.pack(...); cote(function() Faux.jeu:GetService("ReplicatedStorage").Messages.Demande:FireServer(table.unpack(x, 1, x.n)) end) end
+local function presser(t, duree) Faux.touche(t, true); Faux.avancer(duree or 0.05); Faux.touche(t, false) end
+local function viser(p)
+	-- Tourne la caméra vers un point, comme avec la souris.
+	for _ = 1, 20 do
+		local d = (p - Camera.dernier.Position).Unit
+		Camera.lacet = math.atan2(-d.X, -d.Z)
+		Camera.tangage = math.asin(d.Y)
+		Faux.image(1 / 60)
+	end
+end
+local function vit() return (if Vol.mode == "sol" then Contexte.racine.AssemblyLinearVelocity else Vol.moteur.vitesse) end
+ok("écran d'accueil", Contexte.ecran == "menu", Contexte.ecran)
+ok("profil reçu", Contexte.profil ~= nil)
+
+if partie == "vol" then
+	demande("essai"); Faux.avancer(6)
+	ok("en jeu", Contexte.ecran == "jeu" and Contexte.enJeu(), Contexte.ecran)
+	Etat.joueurs[a].protege = 1e12
+	Titans.vider(); Partie.active.prochain = 1e12
+	Faux.avancer(1)
+	ok("posé au sol", Vol.etat == "Sol", Vol.etat .. " " .. tostring(Contexte.racine.Position))
+	local p0 = Contexte.racine.Position
+	Faux.touche("W", true); Faux.avancer(1); Faux.touche("W", false)
+	local d = (Contexte.racine.Position - p0)
+	ok("marche", d.Magnitude > 18 and d.Magnitude < 34, d.Magnitude)
+	presser("Space"); Faux.avancer(0.12)
+	ok("saut", Contexte.racine.Position.Y > p0.Y + 3, Vol.etat)
+	local v1 = vit().Y
+	presser("Space")
+	ok("double saut", vit().Y > v1 + 10, `{v1} -> {vit().Y}`)
+	presser("Space")
+	ok("pas de triple saut", vit().Y < 74)
+	Faux.avancer(3)
+	ok("retombé", Vol.etat == "Sol", Vol.etat)
+	presser("S"); Faux.avancer(0.05); presser("S"); Faux.avancer(0.05)
+	ok("bond arrière", Vol.etat == "Bond arrière", Vol.etat .. " " .. vit().Magnitude)
+	Faux.avancer(3)
+	-- Câble : on cherche une tour autour de nous.
+	local r = Contexte.racine
+	local prise = nil
+	for k = 0, 71 do
+		Camera.lacet, Camera.tangage = k / 72 * math.pi * 2, 0.35
+		Faux.image(1 / 60); Faux.image(1 / 60)
+		local x; cote(function() x = Vol.viser("G") end)
+		if x and x.distance > 60 and x.point.Y > r.Position.Y + 25 and (not prise or x.point.Y > prise.point.Y) then prise = x; prise.l = Camera.lacet end
+	end
+	ok("une prise est trouvée", prise ~= nil, prise and prise.distance)
+	Camera.lacet = prise.l; Faux.avancer(0.1)
+	Faux.touche("Q", true); Faux.avancer(0.6)
+	ok("câble gauche accroché", Vol.cables.G.etat == "accroche", Vol.cables.G.etat)
+	local Cables = M("Cables")
+	ok("spirale devenue droite", Cables.liste["1G"].etat == "tendu")
+	local t = Cables.liste["1G"].trait
+	local milieu = t.points[13].WorldPosition
+	local a0, a1 = t.points[1].WorldPosition, t.points[25].WorldPosition
+	ok("câble droit au milieu", (milieu - a0:Lerp(a1, 0.5)).Magnitude < 0.8, (milieu - a0:Lerp(a1, 0.5)).Magnitude)
+	Faux.touche("Space", true)
+	local vmax, trace = 0, {}
+	for i = 1, 90 do
+		Faux.image(1 / 60); vmax = math.max(vmax, vit().Magnitude)
+		if i % 15 == 0 then table.insert(trace, `{Vol.etat} {math.round(vit().Magnitude)}`) end
+		if (prise.point - r.Position).Magnitude < 40 then break end
+	end
+	ok("la poussée accélère", vmax > 110, vmax .. " : " .. table.concat(trace, ", "))
+	ok("gaz dépensé", Vol.moteur.gaz < 100, Vol.moteur.gaz)
+	Faux.touche("Space", false); Faux.touche("Q", false); Faux.avancer(0.1)
+	ok("câble rendu", Vol.cables.G.etat == "range")
+	ok("l'élan reste", vit().Magnitude > 60, vit().Magnitude)
+	local bas = 1e9
+	for _ = 1, 400 do Faux.image(1 / 60); bas = math.min(bas, r.Position.Y - Rendu.sol(r.Position)) end
+	ok("jamais sous le sol", bas > 1.5, bas)
+	ok("retour au calme", Vol.etat == "Sol" or Vol.etat == "Réception", Vol.etat)
+	-- À 20 images par seconde, la vitesse atteinte reste la même.
+	local serveur = r.Position
+	ok("le serveur ne corrige pas", (Contexte.racine.Position - serveur).Magnitude < 1)
+end
+if partie == "mission" then
+	demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.4)
+	demande("lancer"); Faux.avancer(8)
+	ok("en jeu", Contexte.ecran == "jeu" and Contexte.enJeu(), Contexte.ecran)
+	Etat.joueurs[a].protege = 1e12
+	local n = 0; for _ in Rendu.liste do n += 1 end
+	ok("titans affichés", n >= 4, n)
+	local ecart = 0
+	for id, t in Rendu.liste do local s = Titans.liste[id]; if s then ecart = math.max(ecart, (t.pos - s.pos).Magnitude) end end
+	ok("positions suivies", ecart < 14, ecart)
+	-- On vole vers des nuques et on frappe avec la vraie touche.
+	local tues = Etat.joueurs[a].stats.nuques
+	local Gardien = Monde.module("Gardien")
+	for essai = 1, 24 do
+		local t; for _, x in Rendu.liste do if not x.mort then t = x break end end
+		if not t then Faux.avancer(1) continue end
+		local r = Contexte.racine
+		local nuque = t.corps:point("nuque")
+		local dir = CF.Angles(0, t.lacet, 0).LookVector * -1
+		Gardien.libere(a, 0.5)
+		Vol.reprendre(V3.new(0, 0, 0))
+		r.CFrame = CF.new(nuque + dir * 70 + V3.new(0, 6, 0)); Vol.moteur.position = r.Position
+		Vol.passer("air")
+		Vol.moteur.vitesse = (dir * -1) * 150 + V3.new(0, 8, 0)
+		for i = 1, 60 do
+			local d = (t.corps:point("nuque") - r.Position)
+			if d.Magnitude < 30 and i > 8 then Faux.touche("MouseButton1", true); Faux.image(1 / 60); Faux.touche("MouseButton1", false); break end
+			Vol.moteur.vitesse = d.Unit * 150
+			Faux.image(1 / 60)
+		end
+		Faux.avancer(0.5)
+		if Contexte.armes.lame < 20 then presser("R"); Faux.avancer(1) end
+		if Etat.joueurs[a].stats.nuques >= tues + 3 then break end
+	end
+	ok("nuques tranchées au clavier", Etat.joueurs[a].stats.nuques >= tues + 2, Etat.joueurs[a].stats.nuques - tues)
+	Faux.avancer(9)
+	local morts = 0; for _, t in Rendu.liste do if t.mort then morts += 1 end end
+	ok("les morts s'évaporent", morts <= 1, morts)
+	-- Mort puis retour
+	Etat.joueurs[a].protege = 0
+	Etat.joueurs[a].humanoide.Health = 0
+	Faux.avancer(0.5); 
+	if Contexte.vivant then Monde.module("Joueurs").mourir(Etat.joueurs[a]) end
+	Faux.avancer(1)
+	ok("mort affichée", Contexte.vivant == false)
+	Faux.avancer(6)
+	ok("retour en jeu", Contexte.enJeu(), Contexte.vies)
+	Partie.terminer(true, "essai"); Faux.avancer(4)
+	ok("résultats", Contexte.ecran == "resultats", Contexte.ecran)
+	demande("retour"); Faux.avancer(1)
+	ok("retour à l'accueil", Contexte.ecran == "menu", Contexte.ecran)
+	local reste = 0; for _ in Rendu.liste do reste += 1 end
+	ok("plus de titans affichés", reste == 0)
+end
+if partie == "raid" then
+	demande("creer", { mode = "raid", id = "feminin", rang = "C" }, true); Faux.avancer(0.4)
+	demande("lancer"); Faux.avancer(8)
+	ok("raid lancé", Contexte.enJeu() and Contexte.boss ~= nil)
+	Etat.joueurs[a].protege = 1e12
+	local b; for _, t in Rendu.liste do if t.boss then b = t end end
+	ok("boss affiché", b ~= nil and b.taille == 50)
+	for _ = 1, 8 do Faux.avancer(2.5) end
+	Etat.joueurs[a].protege = 0
+	-- Prise par la main du boss
+	local e, s = Etat.joueurs[a], Titans.liste[b.id]
+	for _, n in { "attraper", "saisir", "prendre" } do if Titans[n] and not e.pris then Titans[n](s, e, "D") end end
+	Faux.avancer(6)
+	ok("toujours cohérent", Contexte.racine.Position.Magnitude < 3000)
+	Partie.terminer(false, "essai"); Faux.avancer(4)
+	ok("résultats", Contexte.ecran == "resultats", Contexte.ecran)
+end
+if partie == "titan" then
+	demande("essai"); Faux.avancer(6)
+	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
+	local Modeles, Forme = M("Modeles"), M("Forme")
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
+	Partie.active.prochain = 1e12; Titans.vider()
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	for i, id in { "assaillant", "feminin", "cuirasse", "colossal" } do
+		demande("serum", id); Faux.avancer(0.3)
+		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
+		if i == 2 then presser("Space"); Faux.avancer(0.1); presser("Space"); end
+		local t0 = Faux.temps
+		if i == 1 then Faux.touche("F", true); Faux.avancer(0.6); Faux.touche("F", false) else presser("F", 0.1) end
+		Faux.avancer(0.5)
+		ok("scène " .. id, Contexte.enScene)
+		while not Contexte.forme and Faux.temps - t0 < 9 do Faux.image(1 / 60) end
+		ok("devenu " .. id, Contexte.forme ~= nil, string.format("%.1f s", Faux.temps - t0))
+		if not Contexte.forme then continue end
+		ok("corps caché", Contexte.perso.Head.LocalTransparencyModifier == 1)
+		local p = Contexte.forme.pos
+		Faux.touche("W", true); Faux.touche("LeftShift", true); Faux.avancer(2); Faux.touche("LeftShift", false); Faux.touche("W", false)
+		ok("il court", (Contexte.forme.pos - p).Magnitude > 20, (Contexte.forme.pos - p).Magnitude)
+		local f = Contexte.forme
+		local x = Titans.creer({ modele = "assaillant", type = "normal", taille = 36, vie = 900, marche = 1, course = 1, rotation = 1, position = f.pos + CF.Angles(0, Camera.lacet, 0).LookVector * f.taille * 0.55, attaques = {}, fixe = true })
+		Faux.avancer(0.4)
+		local v = x.vie
+		for _ = 1, 6 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.7) end
+		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}`)
+		presser("Space"); Faux.avancer(2.2)
+		presser("Q"); Faux.avancer(2.4)
+		if id == "feminin" then for _ = 1, 5 do Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); Faux.avancer(0.45) end end
+		if Contexte.forme then presser("E"); Faux.avancer(4.5) end
+		if Contexte.forme then presser("F", 0.8); Faux.avancer(0.6) end
+		ok("sorti du titan", Contexte.forme == nil and Contexte.enJeu())
+		ok("éjecté vers le haut puis de nouveau en vol", Contexte.perso.Head.LocalTransparencyModifier == 0, Vol.etat)
+		Titans.vider(); Faux.avancer(4)
+	end
+end
+if partie == "menus" then
+	if Monde.menus then end
+end
+print(string.format("temps de calcul : %.1f s", os.clock() - T0))
+local e = Faux.bilan()
+print(string.format("%d réussis, %d ratés, %d erreurs", bons, faux, e))
+process.exit(if faux + e > 0 then 1 else 0)

@@ -21,12 +21,10 @@ local Combat = require(script.Parent.Combat)
 local Carte = require(script.Parent.Carte)
 local Serums = {}
 local P = C.Pouvoirs
-local SERIE = { "direct", "coude", "genou", "pied_retourne", "balayage_jambe" } -- l'enchaînement du Titan Féminin
+local SERIE = C.Serie
 local HAUT = Vector3.new(0, 1, 0)
 
--- Rythme des gestes d'une forme : le Féminin 30 % plus vite, le Colossal 40 % plus lent.
-local RYTHME: { [string]: number } = { assaillant = 1.08, feminin = 1.3, cuirasse = 0.9, colossal = 0.6, bestial = 1 }
-Serums.Rythme = RYTHME
+local RYTHME: { [string]: number } = C.Rythme
 
 local function avertir(e: Etat.Joueur, texte: string)
 	Reseau.Combat:FireClient(e.joueur, "avis", texte)

@@ -20,6 +20,8 @@ return {
 	RayonCoup = 0.3, -- largeur d'un coup, en part de la taille
 	PousseeCoup = 26, -- recul donné aux titans touchés
 	SeuilMaisons = 40, -- vitesse à laquelle le titan traverse les maisons
+	Rythme = { assaillant = 1.08, feminin = 1.3, cuirasse = 0.9, colossal = 0.6, bestial = 1 }, -- vitesse des gestes : le Féminin 30 % plus vite, le Colossal 40 % plus lent
+	Serie = { "direct", "coude", "genou", "pied_retourne", "balayage_jambe" }, -- l'enchaînement du Titan Féminin
 	Formes = {
 		assaillant = { modele = "assaillant", taille = 54, vitesse = 34, course = 62, rarete = "epique", couleur = Color3.fromRGB(255, 190, 92), coups = { "direct", "direct_g", "crochet", "uppercut" } }, -- enchaîne les poings
 		feminin = { modele = "feminin", taille = 50, vitesse = 44, course = 81, rarete = "epique", couleur = Color3.fromRGB(255, 214, 150), coups = { "coude", "genou", "crochet_g", "pied_retourne" } }, -- 30 % plus vite

@@ -1,0 +1,295 @@
+--!strict
+-- Particules, éclats, ondes de choc, éclairs, gravats. Tout est local et recyclé.
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Maths = require(Vertige.Commun.Maths)
+local Contexte = require(script.Parent.Contexte)
+local Effets = {}
+local V = Vector3.new
+local rgb = Color3.fromRGB
+local FUMEE = "rbxasset://textures/particles/smoke_main.dds"
+local ETINCELLE = "rbxasset://textures/particles/sparkles_main.dds"
+local FEU = "rbxasset://textures/particles/fire_main.dds"
+
+local dossier = Instance.new("Folder")
+dossier.Name = "Effets"
+dossier.Parent = workspace
+Effets.dossier = dossier
+
+local function suite(...: number): NumberSequence
+	local p = { ... }
+	local cles = {}
+	for i = 1, #p, 2 do
+		table.insert(cles, NumberSequenceKeypoint.new(p[i], p[i + 1]))
+	end
+	return NumberSequence.new(cles)
+end
+local function degrade(a: Color3, b: Color3): ColorSequence
+	return ColorSequence.new(a, b)
+end
+
+-- Chaque sorte de particule, pour une échelle de 1.
+type Sorte = { texture: string, taille: NumberSequence, transparence: NumberSequence, couleur: ColorSequence, vie: NumberRange, vitesse: NumberRange, angle: number, accel: Vector3?, frein: number?, lumiere: number?, eclat: number? }
+local SORTES: { [string]: Sorte } = {
+	poussiere = { texture = FUMEE, taille = suite(0, 2, 0.3, 6, 1, 11), transparence = suite(0, 0.75, 0.15, 0.55, 1, 1), couleur = degrade(rgb(178, 160, 134), rgb(150, 138, 122)), vie = NumberRange.new(1, 2.2), vitesse = NumberRange.new(8, 22), angle = 75, accel = V(0, 3, 0), frein = 2.4 },
+	vapeur = { texture = FUMEE, taille = suite(0, 1.5, 0.4, 5, 1, 9), transparence = suite(0, 0.8, 0.2, 0.62, 1, 1), couleur = degrade(rgb(250, 246, 240), rgb(222, 220, 220)), vie = NumberRange.new(1.2, 2.6), vitesse = NumberRange.new(4, 14), angle = 40, accel = V(0, 12, 0), frein = 1.4, lumiere = 0.2 },
+	gaz = { texture = FUMEE, taille = suite(0, 0.4, 0.3, 1.6, 1, 3.4), transparence = suite(0, 0.55, 0.3, 0.72, 1, 1), couleur = degrade(rgb(255, 255, 255), rgb(226, 232, 240)), vie = NumberRange.new(0.35, 0.7), vitesse = NumberRange.new(26, 44), angle = 9, frein = 3, lumiere = 0.5 },
+	etincelle = { texture = ETINCELLE, taille = suite(0, 0.5, 1, 0), transparence = suite(0, 0, 0.7, 0.2, 1, 1), couleur = degrade(rgb(255, 236, 180), rgb(255, 150, 60)), vie = NumberRange.new(0.15, 0.45), vitesse = NumberRange.new(20, 60), angle = 60, accel = V(0, -90, 0), lumiere = 1, eclat = 4 },
+	eclat = { texture = ETINCELLE, taille = suite(0, 1.4, 0.4, 0.8, 1, 0), transparence = suite(0, 0, 1, 1), couleur = degrade(rgb(255, 255, 255), rgb(255, 214, 160)), vie = NumberRange.new(0.12, 0.32), vitesse = NumberRange.new(30, 90), angle = 180, lumiere = 1, eclat = 5 },
+	cristal = { texture = ETINCELLE, taille = suite(0, 0.9, 1, 0), transparence = suite(0, 0, 1, 1), couleur = degrade(rgb(210, 246, 255), rgb(110, 200, 240)), vie = NumberRange.new(0.3, 0.8), vitesse = NumberRange.new(14, 46), angle = 180, accel = V(0, -60, 0), lumiere = 0.9, eclat = 3 },
+	braise = { texture = ETINCELLE, taille = suite(0, 0.35, 0.8, 0.25, 1, 0), transparence = suite(0, 0.1, 1, 1), couleur = degrade(rgb(255, 150, 70), rgb(220, 50, 30)), vie = NumberRange.new(1.6, 3.6), vitesse = NumberRange.new(3, 9), angle = 60, accel = V(2, 5, 0), lumiere = 1, eclat = 3 },
+	flamme = { texture = FEU, taille = suite(0, 1.4, 0.5, 2.2, 1, 0.2), transparence = suite(0, 0.4, 0.3, 0.2, 1, 1), couleur = degrade(rgb(255, 206, 120), rgb(230, 90, 40)), vie = NumberRange.new(0.4, 0.8), vitesse = NumberRange.new(3, 7), angle = 14, accel = V(0, 7, 0), lumiere = 1, eclat = 3 },
+	fumeeNoire = { texture = FUMEE, taille = suite(0, 3, 1, 14), transparence = suite(0, 0.7, 0.3, 0.6, 1, 1), couleur = degrade(rgb(70, 66, 64), rgb(110, 106, 104)), vie = NumberRange.new(3, 6), vitesse = NumberRange.new(6, 11), angle = 10, accel = V(3, 2, 1) },
+	eau = { texture = FUMEE, taille = suite(0, 1.4, 1, 4), transparence = suite(0, 0.5, 1, 1), couleur = degrade(rgb(236, 246, 250), rgb(210, 230, 238)), vie = NumberRange.new(0.6, 1.2), vitesse = NumberRange.new(4, 10), angle = 50, accel = V(0, -8, 0) },
+}
+Effets.Sortes = SORTES
+
+local function echelle(n: NumberSequence, k: number): NumberSequence
+	local r = {}
+	for _, c in n.Keypoints do
+		table.insert(r, NumberSequenceKeypoint.new(c.Time, math.min(40, c.Value * k), c.Envelope * k))
+	end
+	return NumberSequence.new(r)
+end
+
+-- Fabrique un émetteur prêt à l'emploi, éteint.
+function Effets.emetteur(sorte: string, k: number, parent: Instance): ParticleEmitter
+	local s = SORTES[sorte]
+	local e = Instance.new("ParticleEmitter")
+	e.Name = sorte
+	e.Texture = s.texture
+	e.Size = if k == 1 then s.taille else echelle(s.taille, k)
+	e.Transparency = s.transparence
+	e.Color = s.couleur
+	e.Lifetime = s.vie
+	local kv = math.sqrt(k)
+	e.Speed = NumberRange.new(s.vitesse.Min * kv, s.vitesse.Max * kv)
+	e.SpreadAngle = Vector2.new(s.angle, s.angle)
+	e.Acceleration = s.accel or Vector3.zero
+	e.Drag = s.frein or 0
+	e.LightEmission = s.lumiere or 0
+	e.LightInfluence = if s.lumiere and s.lumiere > 0.6 then 0 else 1
+	e.Brightness = s.eclat or 1
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-30, 30)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Enabled = false
+	e.Rate = 0
+	e.Parent = parent
+	return e
+end
+
+-- Nuages d'un seul coup : on garde quelques points d'émission par sorte et par taille.
+local reserves: { [string]: { n: number, liste: { { a: Attachment, e: ParticleEmitter } } } } = {}
+local function qualite(): number
+	local q = Contexte.options.qualite
+	return if q == "basse" then 0.35 elseif q == "moyenne" then 0.65 else 1
+end
+function Effets.souffle(sorte: string, position: Vector3, nombre: number, k: number?, dir: Vector3?, couleur: Color3?)
+	local cam = workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - position).Magnitude > 1100 then
+		return
+	end
+	local kk = math.max(0.25, math.round((k or 1) * 2) / 2)
+	local cle = sorte .. kk .. (if couleur then couleur:ToHex() else "")
+	local r = reserves[cle]
+	if not r then
+		r = { n = 0, liste = {} }
+		reserves[cle] = r
+	end
+	r.n = r.n % 6 + 1
+	local x = r.liste[r.n]
+	if not x then
+		local a = Instance.new("Attachment")
+		a.Name = "Souffle"
+		a.Parent = workspace.Terrain
+		local e = Effets.emetteur(sorte, kk, a)
+		if couleur then
+			e.Color = ColorSequence.new(couleur)
+		end
+		x = { a = a, e = e }
+		r.liste[r.n] = x
+	end
+	local d = if dir and dir.Magnitude > 0.01 then dir.Unit else V(0, 1, 0)
+	local cote = d:Cross(if math.abs(d.X) > 0.9 then V(0, 0, 1) else V(1, 0, 0)).Unit
+	x.a.WorldCFrame = CFrame.fromMatrix(position, cote, d)
+	x.e:Emit(math.max(1, math.round(nombre * qualite())))
+end
+
+local function piece(t: Vector3, cf: CFrame, c: Color3, m: Enum.Material, a: number?): Part
+	local p = Instance.new("Part")
+	p.Size = t
+	p.CFrame = cf
+	p.Color = c
+	p.Material = m
+	p.Transparency = a or 0
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Parent = dossier
+	return p
+end
+Effets.piece = piece
+
+-- Anneau de poussière et cercle qui s'étend au sol.
+function Effets.onde(centre: Vector3, rayon: number, couleur: Color3?, duree: number?)
+	local d = duree or 0.55
+	local p = piece(V(0.6, 2, 2), CFrame.new(centre + V(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), couleur or rgb(236, 228, 214), Enum.Material.Neon, 0.55)
+	p.Shape = Enum.PartType.Cylinder
+	TweenService:Create(p, TweenInfo.new(d, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = V(0.2, rayon * 2, rayon * 2), Transparency = 1 }):Play()
+	task.delay(d + 0.05, function()
+		p:Destroy()
+	end)
+	local n = math.clamp(math.floor(rayon / 5), 6, 18)
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		local dir = V(math.cos(a), 0.25, math.sin(a))
+		Effets.souffle("poussiere", centre + V(dir.X, 0, dir.Z) * rayon * 0.35, 2, math.clamp(rayon / 26, 1, 4), dir)
+	end
+end
+
+-- Morceaux qui volent puis retombent. Calculés à la main, sans la physique du moteur.
+type Gravat = { p: Part, v: Vector3, r: Vector3, fin: number, sol: number, aspire: Vector3? }
+local gravats: { Gravat } = {}
+function Effets.gravats(centre: Vector3, nombre: number, taille: number, force: number, couleur: Color3, matiere: Enum.Material?, aspire: Vector3?)
+	for _ = 1, math.round(nombre * qualite()) do
+		if #gravats > 110 then
+			return
+		end
+		local t = taille * (0.4 + math.random() * 0.9)
+		local a = math.random() * math.pi * 2
+		local p = piece(V(t, t * (0.5 + math.random() * 0.6), t * (0.6 + math.random() * 0.5)), CFrame.new(centre + V(math.cos(a), math.random(), math.sin(a)) * taille * 1.4) * CFrame.Angles(a, a * 2, 0), couleur:Lerp(rgb(0, 0, 0), math.random() * 0.25), matiere or Enum.Material.Slate)
+		table.insert(gravats, {
+			p = p, v = V(math.cos(a) * force * (0.3 + math.random()), force * (0.6 + math.random() * 0.9), math.sin(a) * force * (0.3 + math.random())),
+			r = V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, fin = os.clock() + 1.6 + math.random() * 1.4, sol = centre.Y - taille, aspire = aspire,
+		})
+	end
+end
+
+-- Éclair fait de segments lumineux qui zigzaguent du sol vers le ciel.
+function Effets.eclair(bas: Vector3, haut: Vector3, couleur: Color3, epaisseur: number, duree: number)
+	local n = 14
+	local avant = bas
+	local pieces = {}
+	local axe = (haut - bas)
+	for i = 1, n do
+		local q = bas + axe * (i / n)
+		if i < n then
+			local e = axe.Magnitude * 0.035
+			q += V((math.random() - 0.5) * 2 * e, 0, (math.random() - 0.5) * 2 * e)
+		end
+		local d = (q - avant).Magnitude
+		local cf = CFrame.lookAt(avant:Lerp(q, 0.5), q)
+		local k = 1 - i / n * 0.55
+		table.insert(pieces, piece(V(epaisseur * k, epaisseur * k, d + epaisseur * 0.4), cf, rgb(255, 252, 244), Enum.Material.Neon, 0))
+		table.insert(pieces, piece(V(epaisseur * 2.6 * k, epaisseur * 2.6 * k, d + epaisseur), cf, couleur, Enum.Material.Neon, 0.72))
+		if i % 3 == 0 and i < n - 1 then -- branche
+			local b = q + V((math.random() - 0.5), 0.35, (math.random() - 0.5)) * axe.Magnitude * 0.16
+			table.insert(pieces, piece(V(epaisseur * 0.4, epaisseur * 0.4, (b - q).Magnitude), CFrame.lookAt(q:Lerp(b, 0.5), b), couleur, Enum.Material.Neon, 0.2))
+		end
+		avant = q
+	end
+	local lumiere = Instance.new("PointLight")
+	lumiere.Color, lumiere.Brightness, lumiere.Range, lumiere.Shadows = couleur, 12, 60, false
+	lumiere.Parent = pieces[1]
+	for _, p in pieces do
+		TweenService:Create(p, TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+	end
+	TweenService:Create(lumiere, TweenInfo.new(duree), { Brightness = 0 }):Play()
+	task.delay(duree + 0.05, function()
+		for _, p in pieces do
+			p:Destroy()
+		end
+	end)
+end
+
+-- Trait de coupe : une lame de lumière très brève.
+function Effets.coupe(position: Vector3, dir: Vector3, longueur: number, couleur: Color3?)
+	local d = if dir.Magnitude > 0.01 then dir.Unit else V(1, 0, 0)
+	local cam = workspace.CurrentCamera
+	local p = piece(V(longueur * 0.05, longueur * 0.05, longueur * 0.3), CFrame.lookAt(position, position + d), couleur or rgb(255, 255, 255), Enum.Material.Neon, 0)
+	TweenService:Create(p, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = V(0.05, 0.05, longueur), Transparency = 1 }):Play()
+	task.delay(0.2, function()
+		p:Destroy()
+	end)
+	local _ = cam
+end
+
+-- Nombre de dégâts qui monte et disparaît.
+function Effets.nombre(position: Vector3, texte: string, couleur: Color3, taille: number)
+	local a = Instance.new("Attachment")
+	a.Position = position
+	a.Parent = workspace.Terrain
+	local g = Instance.new("BillboardGui")
+	g.Size = UDim2.fromOffset(220, 70)
+	g.AlwaysOnTop = true
+	g.LightInfluence = 0
+	g.MaxDistance = 900
+	g.StudsOffsetWorldSpace = V(0, 0, 0)
+	g.Adornee = a
+	g.Parent = a
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
+	t.Text = texte
+	t.TextSize = taille
+	t.TextColor3 = couleur
+	t.Parent = g
+	local trait = Instance.new("UIStroke")
+	trait.Thickness = 2.5
+	trait.Color = rgb(12, 10, 10)
+	trait.Parent = t
+	local e = Instance.new("UIScale")
+	e.Scale = 1.7
+	e.Parent = t
+	TweenService:Create(e, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(g, TweenInfo.new(0.95, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = V(0, 7, 0) }):Play()
+	TweenService:Create(t, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0.55), { TextTransparency = 1 }):Play()
+	TweenService:Create(trait, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0.55), { Transparency = 1 }):Play()
+	task.delay(1, function()
+		a:Destroy()
+	end)
+end
+
+-- Un seul flash, très court, réglable dans les options.
+local flash = Instance.new("ColorCorrectionEffect")
+flash.Name = "Flash"
+flash.Brightness = 0
+flash.Parent = Lighting
+function Effets.flash(force: number, duree: number, teinte: Color3?)
+	flash.TintColor = teinte or rgb(255, 255, 255)
+	flash.Brightness = force
+	TweenService:Create(flash, TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0, TintColor = rgb(255, 255, 255) }):Play()
+end
+
+RunService.PreRender:Connect(function(dt: number)
+	local t = os.clock()
+	for i = #gravats, 1, -1 do
+		local g = gravats[i]
+		if g.aspire then
+			-- Matière aspirée vers le corps qui s'assemble.
+			local vers = g.aspire - g.p.Position
+			g.v = g.v:Lerp(Maths.unite(vers) * 70, Maths.lissage(3.4, dt))
+			if vers.Magnitude < 9 then
+				g.fin = 0
+			end
+		else
+			g.v -= V(0, 120 * dt, 0)
+		end
+		local pos = g.p.Position + g.v * dt
+		if not g.aspire and pos.Y < g.sol + g.p.Size.Y * 0.5 then
+			pos = V(pos.X, g.sol + g.p.Size.Y * 0.5, pos.Z)
+			g.v = V(g.v.X * 0.5, math.abs(g.v.Y) * 0.25, g.v.Z * 0.5)
+			g.r *= 0.5
+		end
+		g.p.CFrame = CFrame.new(pos) * CFrame.Angles(g.r.X * dt, g.r.Y * dt, g.r.Z * dt) * g.p.CFrame.Rotation
+		if t > g.fin then
+			g.p:Destroy()
+			table.remove(gravats, i)
+		end
+	end
+end)
+
+return Effets

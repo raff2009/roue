@@ -639,7 +639,7 @@ METHODES.ContentProvider = { PreloadAsync = function() end }
 METHODES.HttpService = { GenerateGUID = function() Faux.guid = (Faux.guid or 0) + 1; return "guid-" .. Faux.guid end, JSONEncode = function(_, x) return serde.encode("json", x) end, JSONDecode = function(_, x) return serde.decode("json", x) end }
 METHODES.EncodingService = {
 	Base64Decode = function(_, b) return Faux.base64(b) end,
-	DecompressBuffer = function(_, b, a) return buffer.fromstring(serde.decompress(if a == Enum.CompressionAlgorithm.Zstd then "zstd" else "zlib", buffer.tostring(b))) end,
+	DecompressBuffer = function(_, b, a) return buffer.fromstring(serde.decompress(if a == "Enum.CompressionAlgorithm.Zstd" then "zstd" else "zlib", buffer.tostring(b))) end,
 }
 METHODES.TextService = { GetTextSize = function(_, t, s) return roblox.Vector2.new(#t * s * 0.5, s) end }
 METHODES.MarketplaceService = {}
@@ -649,7 +649,7 @@ METHODES.TextChatService = {}
 METHODES.AssetService = {
 	CreateEditableMesh = function() local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
 	CreateEditableImage = function(_, o) if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
-	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end return Enum.CreateContentResult and Enum.CreateContentResult.Success or true, c end,
+	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end return "Enum.CreateContentResult.Success", c end,
 	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m = getmetatable(c).__o; p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; return p end,
 	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end return Faux.nouvelle("SurfaceAppearance") end,
 }
@@ -980,6 +980,9 @@ local function outil(nom, t) return setmetatable(t, { __type = nom }) end
 local env = {}
 for _, k in { "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "NumberRange", "Font", "PhysicalProperties", "Rect", "BrickColor", "Region3", "Ray" } do env[k] = roblox[k] end
 env.CFrame = CFrameJuste
+-- Énumérations trop récentes pour Lune
+local RECENTES = { CompressionAlgorithm = { Zstd = "Enum.CompressionAlgorithm.Zstd" }, CreateContentResult = { Success = "Enum.CreateContentResult.Success" } }
+env.Enum = setmetatable({}, { __index = function(_, k) return RECENTES[k] or Enum[k] end })
 env.Content = { none = roblox.Content.none, fromUri = roblox.Content.fromUri, fromObject = function(o) if not estInstance(o) then vraiErreur("Content.fromObject attend un objet", 2) end return setmetatable({}, { __type = "FauxContent", __o = o }) end, fromAssetId = function() return roblox.Content.none end }
 env.Instance = { new = function(c, p)
 	local a = API[c]
@@ -1055,10 +1058,13 @@ function Faux.dossier(chemin, parent)
 	for _, n in fs.readDir(chemin) do
 		local c = chemin .. "/" .. n
 		if fs.isDir(c) then
-			local d = Faux.nouvelle("Folder", parent)
+			-- Un dossier qui contient init.luau devient un module, comme avec Rojo.
+			local init = fs.isFile(c .. "/init.luau")
+			local d = Faux.nouvelle(if init then "ModuleScript" else "Folder", parent)
 			d.__nom = n
+			if init then rawset(d, "__source", fs.readFile(c .. "/init.luau")) end
 			Faux.dossier(c, d)
-		else
+		elseif n ~= "init.luau" then
 			local base, genre = string.match(n, "^(.-)%.(%a+)%.luau$")
 			local classe = "ModuleScript"
 			if genre == "server" then classe = "Script" elseif genre == "client" then classe = "LocalScript" else base = string.gsub(n, "%.luau$", "") end

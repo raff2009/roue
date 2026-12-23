@@ -1,0 +1,384 @@
+--!strict
+-- Affiche les titans du serveur : positions lissées, gestes à l'heure, pas lourds, mort en fumée.
+local Players = game:GetService("Players")
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Reseau = require(Vertige.Commun.Reseau)
+local Paquet = require(Vertige.Commun.Paquet)
+local Gestes = require(Vertige.Commun.Gestes)
+local Maths = require(Vertige.Commun.Maths)
+local General = require(Vertige.Config.General)
+local CT = require(Vertige.Config.Titans)
+local Contexte = require(script.Parent.Contexte)
+local Corps = require(script.Parent.Corps)
+local Effets = require(script.Parent.Effets)
+local Sons = require(script.Parent.Sons)
+local RenduTitans = {}
+local V = Vector3.new
+local RETARD = 0.13 -- on affiche les titans avec ce petit retard, pour lisser le réseau
+
+RenduTitans.liste = {} :: { [number]: any }
+
+local function sol(p: Vector3): number
+	local c = Contexte.carte
+	return if c then c.hauteur(p.X, p.Z) else 0
+end
+RenduTitans.sol = sol
+
+-- Tremblement selon la distance : la caméra écoute ce signal.
+local function trembler(p: Vector3, force: number, portee: number)
+	Contexte.dire("tremble", p, force, portee)
+end
+
+function RenduTitans.naitre(f: any)
+	local ancien = RenduTitans.liste[f.id]
+	if ancien then
+		ancien.corps:detruire()
+	end
+	local racine = CFrame.new(f.position) * CFrame.Angles(0, f.lacet, 0)
+	local t: any = {
+		id = f.id, modele = f.modele, type = f.type, taille = f.taille, boss = f.type == "boss",
+		corps = Corps.nouveau(f.modele, f.taille, f.id, racine),
+		tampon = { { t = workspace:GetServerTimeNow() - 1, p = f.position, l = f.lacet, r = 0 } },
+		pos = f.position, lacet = f.lacet, vit = Vector3.zero, regard = 0,
+		rythme = f.rythme or 1, visee = f.visee or 0, mort = false, tMort = 0, retard = 0, vapeur = 0, bras = {} :: { [string]: number },
+		rage = false, durci = 0, ouvert = 0, souffle = nil :: any, garde = false, charge = 0,
+	}
+	t.corps.surPas = function(p: Vector3)
+		local k = t.taille / 40
+		Effets.souffle("poussiere", p, if t.taille > 60 then 5 else 2, math.clamp(k * 1.1, 0.5, 5))
+		Sons.jouer("pas_titan", p, math.clamp(0.25 + k * 0.45, 0.2, 1), math.clamp(1.25 - k * 0.25, 0.5, 1.4))
+		trembler(p, 0.1 + 0.28 * k, t.taille * 4 + 40)
+	end
+	RenduTitans.liste[f.id] = t
+	if f.geste and f.geste > 0 then
+		RenduTitans.geste(f.id, f.geste, f.t0, f.rythme, f.visee)
+	end
+	if f.mort then
+		RenduTitans.mourir(f.id, 0)
+	end
+	Contexte.dire("titanNe", t)
+end
+
+function RenduTitans.geste(id: number, numero: number, t0: number, rythme: number, visee: number)
+	local t = RenduTitans.liste[id]
+	if not t or t.mort then
+		return
+	end
+	local nom = Gestes.Noms[numero]
+	t.rythme, t.visee = rythme or 1, visee or 0
+	local retard = math.clamp((workspace:GetServerTimeNow() - (t0 or 0)) * t.rythme, 0, 1.2)
+	t.corps.anim:jouer(nom, retard)
+	t.gesteNom = nom
+	if nom == "rugir" then
+		Sons.jouer("cri_titan", t.corps:os("tete").Position, 1, math.clamp(54 / t.taille, 0.5, 1.4))
+		trembler(t.pos, 0.9, 260 + t.taille * 2)
+	elseif nom and Gestes.Liste[nom].impacts[1] and Gestes.Liste[nom].main then
+		-- Souffle du bras juste avant l'impact : le coup s'entend venir.
+		task.delay(math.max(0, Gestes.Liste[nom].impacts[1] - 0.16 - retard) / t.rythme, function()
+			if t.gesteNom == nom and not t.mort then
+				Sons.jouer("coup_titan", t.corps:os("buste").Position, 0.35 + t.taille * 0.004, 0.7)
+			end
+		end)
+	end
+end
+
+function RenduTitans.mourir(id: number, _userId: number)
+	local t = RenduTitans.liste[id]
+	if not t or t.mort then
+		return
+	end
+	t.mort = true
+	t.tMort = os.clock()
+	t.corps.anim:jouer("mort", 0)
+	t.rythme = 1
+	Contexte.dire("titanMort", t, _userId)
+	task.delay(1.15, function()
+		Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
+		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 60, 0.4, 1))
+		trembler(t.pos, 0.3 + t.taille / 70, t.taille * 5)
+	end)
+end
+
+function RenduTitans.retirer(id: number)
+	local t = RenduTitans.liste[id]
+	if t then
+		t.corps:detruire()
+		RenduTitans.liste[id] = nil
+	end
+end
+
+function RenduTitans.vider()
+	for id in table.clone(RenduTitans.liste) do
+		RenduTitans.retirer(id)
+	end
+end
+
+-- Position lissée à l'instant voulu.
+local function interpoler(t: any, instant: number)
+	local b = t.tampon
+	while #b > 2 and b[2].t <= instant do
+		table.remove(b, 1)
+	end
+	local a, c = b[1], b[2]
+	if not c then
+		return a.p, a.l, a.r
+	end
+	local u = math.clamp((instant - a.t) / math.max(c.t - a.t, 1e-3), 0, 1.6)
+	return a.p:Lerp(c.p, u), a.l + Maths.ecartAngle(a.l, c.l) * math.min(u, 1), c.r
+end
+
+local parNumero: { [number]: Player } = {}
+local function cibleDe(n: number): Vector3?
+	if n == 0 then
+		return nil
+	end
+	local j = parNumero[n]
+	if not j or not j.Parent or j:GetAttribute("Numero") ~= n then
+		parNumero[n] = nil :: any
+		for _, x in Players:GetPlayers() do
+			if x:GetAttribute("Numero") == n then
+				parNumero[n] = x
+				j = x
+				break
+			end
+		end
+	end
+	local perso = j and j.Character
+	local r = perso and perso.PrimaryPart
+	return if r then r.Position else nil
+end
+
+local BLANC = Color3.new(1, 1, 1)
+local function habiller(t: any, dt: number)
+	-- Couleur selon l'état : rage, peau durcie.
+	local c = BLANC
+	local maintenant = os.clock()
+	if t.durci > maintenant then
+		c = Color3.fromRGB(176, 214, 240)
+	elseif t.rage then
+		c = Color3.fromRGB(255, 196, 176)
+	end
+	if t.couleur ~= c then
+		t.couleur = c
+		t.corps:teinter(c)
+	end
+	t.vapeur += dt
+	if t.vapeur > 0.12 then
+		t.vapeur = 0
+		local m = t.corps.monde
+		local k = math.clamp(t.taille / 30, 0.5, 5)
+		if t.mort then
+			local age = maintenant - t.tMort
+			if age > 0.6 and age < CT.Evaporation then
+				for _ = 1, 2 do
+					Effets.souffle("vapeur", m[math.random(1, #m)].Position, 2, k * 1.2)
+				end
+			end
+		else
+			if t.rage then
+				Effets.souffle("vapeur", m[math.random(3, 7)].Position, 1, k)
+			end
+			if t.durci > maintenant then
+				Effets.souffle("cristal", m[math.random(1, #m)].Position, 2, k)
+			end
+			if t.ouvert > maintenant then
+				Effets.souffle("vapeur", t.corps:point("nuque"), 1, k * 0.7)
+			end
+			for cote, fin in t.bras do
+				if fin > maintenant then
+					Effets.souffle("vapeur", t.corps:os("coude" .. cote).Position, 1, k * 0.8)
+				else
+					t.bras[cote] = nil
+				end
+			end
+			if t.charge > maintenant then
+				Effets.souffle("poussiere", t.pos, 3, k * 1.4)
+			end
+			local s = t.souffle
+			if s and maintenant > s.debut and maintenant < s.fin then
+				for _ = 1, 3 do
+					local a = math.random() * math.pi * 2
+					local d = V(math.cos(a), 0.2, math.sin(a))
+					Effets.souffle("vapeur", t.pos + V(d.X, 0, d.Z) * t.taille * 0.2 + V(0, t.taille * (0.15 + math.random() * 0.75), 0), 4, k * 1.6, d)
+				end
+				if maintenant - (t.sifflement or 0) > 0.9 then
+					t.sifflement = maintenant
+					Sons.jouer("vapeur", t.corps:os("buste").Position, 1)
+				end
+			end
+		end
+	end
+end
+
+function RenduTitans.avancer(dt: number)
+	local cam = workspace.CurrentCamera
+	local oeil = if cam then cam.CFrame.Position else Vector3.zero
+	local avant = if cam then cam.CFrame.LookVector else V(0, 0, -1)
+	local instant = workspace:GetServerTimeNow() - RETARD
+	local mini = if Contexte.options.qualite == "basse" then 1 / 30 else 0
+	for _, t in RenduTitans.liste do
+		t.retard += dt
+		-- Loin ou derrière nous : on anime moins souvent.
+		local v = t.pos - oeil
+		local d = v.Magnitude - t.taille * 2
+		local pas = mini
+		if d > General.DistanceSimple * 2 then
+			pas = 1 / 15
+		elseif d > General.DistanceSimple or (d > 120 and v:Dot(avant) < 0) then
+			pas = math.max(pas, 1 / 24)
+		end
+		if t.retard >= pas then
+			local h = t.retard
+			t.retard = 0
+			local p, l, r = interpoler(t, instant)
+			if (p - t.pos).Magnitude > 90 then
+				t.pos = p
+			end
+			local vit = (p - t.pos) / math.max(h, 1e-3)
+			t.vit = t.vit:Lerp(Maths.plat(vit), Maths.lissage(12, h))
+			t.pos, t.lacet, t.regard = p, l, r
+			t.corps:avancer(h, CFrame.new(p) * CFrame.Angles(0, l, 0), if t.mort then Vector3.zero else t.vit, {
+				sol = sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee,
+			})
+			if t.mort then
+				local age = os.clock() - t.tMort
+				t.corps:montrer(1 - Maths.doux(Maths.plage(age, CT.Evaporation * 0.36, CT.Evaporation * 0.94)))
+			end
+			habiller(t, h)
+		end
+	end
+end
+
+-- Titan touché par un rayon : pour accrocher un câble.
+function RenduTitans.viser(origine: Vector3, dir: Vector3, portee: number, marge: number): (any, number?, number?, Vector3?)
+	local qui, mieux, mos, mp = nil, portee, nil, nil
+	for _, t in RenduTitans.liste do
+		if not t.mort then
+			local d, i, p = t.corps:viser(origine, dir, mieux, marge)
+			if d and d < mieux then
+				qui, mieux, mos, mp = t, d, i, p
+			end
+		end
+	end
+	return qui, if qui then mieux else nil, mos, mp
+end
+
+-- Pousse le joueur hors des corps.
+function RenduTitans.repousser(p: Vector3, rayon: number, sauf: number?): (Vector3?, number, any)
+	for _, t in RenduTitans.liste do
+		if not t.mort and t.id ~= sauf then
+			local n, prof = t.corps:toucher(p, rayon)
+			if n then
+				return n, prof, t
+			end
+		end
+	end
+	return nil, 0, nil
+end
+
+-- Messages des boss.
+local BOSS: { [string]: (any, ...any) -> () } = {
+	phase = function(t, n)
+		Contexte.dire("phaseBoss", t, n)
+	end,
+	rage = function(t)
+		t.rage = true
+		Contexte.dire("annonce", "IL ENRAGE")
+	end,
+	articulation = function(t, zone, cassees, total)
+		local p = t.corps:point(zone)
+		Effets.souffle("eclat", p, 24, 2)
+		Effets.gravats(p, 9, t.taille * 0.035, 26, CT.Modeles[t.modele].matiere)
+		Sons.jouer("nuque_tranchee", p, 0.8, 0.8)
+		Contexte.dire("annonce", `ARTICULATION BRISÉE  {cassees}/{total}`)
+	end,
+	ouvert = function(t, duree)
+		t.ouvert = os.clock() + duree
+		Contexte.dire("annonce", "SA NUQUE EST OUVERTE")
+	end,
+	referme = function(t)
+		t.ouvert = 0
+		Contexte.dire("annonce", "L'ARMURE S'EST REFERMÉE")
+	end,
+	charge = function(t)
+		t.charge = os.clock() + 3
+		Sons.jouer("cri_titan", t.pos, 0.8, 1.2)
+	end,
+	choc = function(t)
+		t.charge = 0
+		Effets.onde(t.pos, t.taille * 0.7)
+		trembler(t.pos, 1, 300)
+	end,
+	durcir = function(t, duree)
+		t.durci = if duree > 0 then os.clock() + duree else 0
+		Effets.souffle("cristal", t.corps:os("buste").Position, 30, 3)
+		Sons.jouer("cristaux", t.pos, 1, 0.6)
+	end,
+	garde = function(t, oui)
+		t.garde = oui
+	end,
+	vapeur = function(t, delai, duree)
+		if duree <= 0 then
+			t.souffle = nil
+		else
+			t.souffle = { debut = os.clock() + delai, fin = os.clock() + delai + duree }
+			Contexte.dire("annonce", "VAPEUR ! ÉLOIGNE-TOI")
+		end
+	end,
+}
+
+local MESSAGES: { [string]: (...any) -> () } = {
+	naitre = RenduTitans.naitre,
+	geste = RenduTitans.geste,
+	mort = RenduTitans.mourir,
+	retire = RenduTitans.retirer,
+	choc = function(_id, point: Vector3, rayon: number)
+		Effets.onde(point, rayon)
+		Effets.gravats(point, 7, rayon * 0.07, 34, Color3.fromRGB(150, 138, 122))
+		Sons.jouer("coup_titan", point, 1, math.clamp(28 / rayon, 0.5, 1.4))
+		trembler(point, 0.5 + rayon / 50, rayon * 9)
+	end,
+	bras = function(id, cote: string, duree: number)
+		local t = RenduTitans.liste[id]
+		if t then
+			t.bras[cote] = os.clock() + duree
+			Effets.souffle("vapeur", t.corps:os("coude" .. cote).Position, 14, t.taille / 26)
+		end
+	end,
+	prise = function(id, userId: number, cote: string)
+		Contexte.dire("prise", id, userId, cote)
+	end,
+	boss = function(id, quoi: string, ...)
+		local t = RenduTitans.liste[id]
+		local f = BOSS[quoi]
+		if t and f then
+			f(t, ...)
+		end
+	end,
+}
+
+function RenduTitans.demarrer()
+	Reseau.Titan.OnClientEvent:Connect(function(nom: string, ...)
+		local f = MESSAGES[nom]
+		if f then
+			f(...)
+		end
+	end)
+	Reseau.Etat.OnClientEvent:Connect(function(b: buffer)
+		local instant, lignes = Paquet.lire(b)
+		for _, l in lignes do
+			local t = RenduTitans.liste[l.id]
+			if t then
+				local n = t.tampon
+				if instant > n[#n].t then -- un paquet en retard est ignoré
+					table.insert(n, { t = instant, p = V(l.x, l.y, l.z), l = l.lacet, r = l.regard })
+					if #n > 8 then
+						table.remove(n, 1)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return RenduTitans

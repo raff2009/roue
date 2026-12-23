@@ -33,7 +33,7 @@ local function reponse(e: Etat.Joueur, t: any, zone: string, effet: string, dega
 	Reseau.Combat:FireClient(e.joueur, "coup", t.id, zone, effet, math.round(degats), point)
 	for j in Etat.joueurs do
 		if j ~= e.joueur then
-			Reseau.Combat:FireClient(j, "coupAllie", t.id, zone, effet, point)
+			Reseau.Combat:FireClient(j, "coupAllie", t.id, zone, effet, point, e.joueur.UserId)
 		end
 	end
 end

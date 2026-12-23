@@ -1,0 +1,218 @@
+--!strict
+-- Point de départ du jeu côté joueur : il branche tous les fichiers et passe d'un écran à l'autre.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Reseau = require(Vertige.Commun.Reseau)
+local Cartes = require(Vertige.Commun.Cartes)
+local CV = require(Vertige.Config.Vol)
+local Contexte = require(script.Parent.Contexte)
+local Sons = require(script.Parent.Sons)
+local Camera = require(script.Parent.Camera)
+local Entrees = require(script.Parent.Entrees)
+local Modeles = require(script.Parent.Modeles)
+local RenduTitans = require(script.Parent.RenduTitans)
+local Cables = require(script.Parent.Cables)
+local Vol = require(script.Parent.Vol)
+local Poses = require(script.Parent.Poses)
+local Combat = require(script.Parent.Combat)
+local Transformation = require(script.Parent.Transformation)
+local Forme = require(script.Parent.Forme)
+local Ambiance = require(script.Parent.Ambiance)
+local Interface = require(script.Parent.Interface)
+
+-- Interface de Roblox : on garde la discussion et la liste des joueurs, on cache le reste.
+task.spawn(function()
+	for _ = 1, 20 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			StarterGui:SetCore("ResetButtonCallback", false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+local function ecran(nom: string)
+	if Contexte.ecran ~= nom then
+		Contexte.ecran = nom
+		Contexte.dire("ecran", nom)
+	end
+end
+
+local function nettoyer()
+	Entrees.toutRelacher()
+	Forme.vider()
+	RenduTitans.vider()
+	Cables.vider()
+	Contexte.pris, Contexte.enScene, Contexte.vivant = nil, false, false
+	Contexte.perso, Contexte.racine, Contexte.humanoide = nil, nil, nil
+	Camera.libre, Camera.suivi = nil, nil
+end
+
+-- Le personnage est prêt : on lui donne ses forces de vol.
+local function venu(d: any)
+	local perso = Contexte.joueur.Character or Contexte.joueur.CharacterAdded:Wait()
+	local racine = perso:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	local humanoide = perso:WaitForChild("Humanoid", 10) :: Humanoid?
+	if not racine or not humanoide or perso ~= Contexte.joueur.Character then
+		return
+	end
+	Contexte.perso, Contexte.racine, Contexte.humanoide = perso, racine, humanoide
+	Contexte.gazMax = CV.Gaz * (d.gaz or 1)
+	Contexte.portee = d.portee or 1
+	Contexte.vies = d.vies or 4
+	Contexte.pris, Contexte.enScene, Contexte.forme = nil, false, nil
+	Vol.preparer(perso, racine, humanoide, Contexte.gazMax, d.regard or 0)
+	Camera.placer(d.regard or 0, -0.06)
+	Camera.libre, Camera.suivi = nil, nil
+	Contexte.vivant = true
+	Contexte.dire("vivant")
+end
+Contexte.sur("combat_vivant", venu)
+
+Contexte.sur("combat_mort", function(vies: number, retour: number)
+	Contexte.vies = vies
+	Contexte.pris = nil
+	Vol.arreter()
+	Contexte.vivant = false
+	local r = Contexte.racine
+	if r then
+		for _, n in { "Apesanteur", "Orientation" } do
+			local f = r:FindFirstChild(n)
+			if f then
+				f:Destroy()
+			end
+		end
+	end
+	Contexte.dire("mort", vies, retour)
+	if vies <= 0 then
+		-- Plus de vies : on suit un allié encore debout.
+		task.spawn(function()
+			while not Contexte.vivant and Contexte.ecran == "jeu" do
+				local allie: BasePart? = nil
+				for _, j in Players:GetPlayers() do
+					local h = j.Character and j.Character:FindFirstChildOfClass("Humanoid")
+					if j ~= Contexte.joueur and h and h.Health > 0 and j.Character and j.Character.PrimaryPart then
+						allie = j.Character.PrimaryPart
+						break
+					end
+				end
+				Camera.suivi = allie
+				task.wait(1)
+			end
+		end)
+	end
+end)
+
+local ECRANS: { [string]: (...any) -> () } = {
+	menu = function()
+		nettoyer()
+		Camera.visee = false
+		Contexte.carte = nil
+		Contexte.reglages = nil
+		ecran("menu")
+		Sons.musique("musique_accueil")
+	end,
+	chargement = function(reglages: any, idMap: string)
+		nettoyer()
+		Contexte.reglages = reglages
+		local carte = Cartes[idMap]
+		Contexte.carte = carte
+		Contexte.idMap = idMap
+		Camera.visee = false
+		ecran("chargement")
+		-- Le château passe de nuit en rang B et A.
+		local nuit = carte.nuit ~= nil and reglages.rang ~= "C"
+		Ambiance.appliquer(if nuit then carte.nuit else carte.ambiance, nuit)
+	end,
+	debut = function(reglages: any, _idMap: string, t0: number, boss: any)
+		Contexte.reglages = reglages
+		Contexte.debut = t0
+		Contexte.boss = boss
+		Contexte.fini = false
+		Camera.visee = true
+		Ambiance.voiler(0.8)
+		ecran("jeu")
+		Sons.musique(if reglages.mode == "essai" then "musique_calme" else "musique_combat")
+	end,
+	fin = function(victoire: boolean, raison: string)
+		Contexte.fini = true
+		Contexte.dire("fin", victoire, raison)
+		Sons.jouer("ui_victoire", nil, if victoire then 1 else 0.4, if victoire then 1 else 0.6)
+	end,
+	resultats = function(d: any)
+		Camera.visee = false
+		Entrees.toutRelacher()
+		Contexte.resultats = d
+		ecran("resultats")
+		Sons.musique("musique_calme")
+	end,
+}
+Reseau.Partie.OnClientEvent:Connect(function(nom: string, ...)
+	local f = ECRANS[nom]
+	if f then
+		f(...)
+	else
+		Contexte.dire("partie_" .. nom, ...)
+	end
+end)
+Reseau.Profil.OnClientEvent:Connect(function(p: any)
+	Contexte.profil = p
+	for cle, v in p.options do
+		Contexte.options[cle] = v
+	end
+	Contexte.dire("options")
+	Contexte.dire("profil")
+end)
+Reseau.Groupe.OnClientEvent:Connect(function(nom: string, ...)
+	Contexte.dire("groupe_" .. nom, ...)
+end)
+
+Ambiance.demarrer()
+Entrees.demarrer(Camera.tourner)
+RenduTitans.demarrer()
+Cables.demarrer()
+Poses.demarrer()
+Vol.demarrer()
+Combat.demarrer()
+Transformation.demarrer()
+Forme.demarrer()
+Interface.demarrer()
+Camera.demarrer()
+
+-- Avant la physique : les forces et les poses. Avant l'image : les titans, la caméra, puis les câbles.
+RunService.PreSimulation:Connect(function(dt: number)
+	dt = math.min(dt, 0.1)
+	Combat.avancer(dt)
+	Vol.avancer(dt)
+	Transformation.avancer(dt)
+	Forme.simuler(dt)
+	Poses.avancer(dt)
+end)
+RunService:BindToRenderStep("VertigeTitans", Enum.RenderPriority.Camera.Value - 5, function(dt: number)
+	dt = math.min(dt, 0.1)
+	RenduTitans.avancer(dt)
+	Forme.avancer(dt)
+end)
+RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
+	Cables.avancer(dt)
+	Ambiance.avancer(dt)
+end)
+
+task.spawn(function()
+	Modeles.precharger(function(i: number, n: number)
+		Contexte.dire("chargeModeles", i, n)
+	end)
+end)
+if Contexte.ecran == "menu" then
+	Contexte.dire("ecran", "menu")
+	Sons.musique("musique_accueil")
+end
+Reseau.Demande:FireServer("profil")
