@@ -1,0 +1,463 @@
+--!strict
+-- Les briques de l'interface : couleurs, textes, boutons, icônes dessinées, panneaux à coins coupés.
+-- Tout est mesuré sur un écran de 1280 x 720, puis agrandi ou réduit pour l'écran du joueur.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local C = require(Vertige.Config.Interface)
+local Sons = require(script.Parent.Parent.Sons)
+local Kit = {}
+Kit.C = C
+Kit.TITRE = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.SemiBold)
+Kit.TITREFIN = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Regular)
+Kit.CORPS = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.SemiBold)
+Kit.NOIR = Color3.new(0, 0, 0)
+local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
+local RAPIDE = TweenInfo.new(C.Survol, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local OUVRE = TweenInfo.new(C.Ouverture, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+export type Options = { [string]: any }
+
+-- Crée un objet : Kit.neuf("Frame", parent, { propriétés }).
+function Kit.neuf(classe: string, parent: Instance?, props: Options?): any
+	local o: any = Instance.new(classe :: any)
+	if o:IsA("GuiObject") then
+		o.BorderSizePixel = 0
+		o.BackgroundColor3 = C.Fond
+	end
+	for k, v in (props or {}) :: Options do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+local neuf = Kit.neuf
+
+function Kit.anime(o: Instance, buts: Options, duree: number?, style: Enum.EasingStyle?, sens: Enum.EasingDirection?): Tween
+	local t = TweenService:Create(o, if duree then TweenInfo.new(duree, style or Enum.EasingStyle.Quad, sens or Enum.EasingDirection.Out) else RAPIDE, buts)
+	t:Play()
+	return t
+end
+
+-------------------------------------------------------------- Pages et tailles d'écran
+Kit.e = 1 -- agrandissement
+Kit.large, Kit.haut = 1280, 720 -- taille de l'écran, dans nos mesures
+Kit.compact = false -- vrai sur un petit écran (téléphone)
+local racines: { UIScale } = {}
+local suiveurs: { () -> () } = {}
+local function mesurer()
+	local cam = workspace.CurrentCamera
+	local t = if cam then cam.ViewportSize else V2(1280, 720)
+	if t.X < 50 or t.Y < 50 then
+		return
+	end
+	-- Les textes ne descendent jamais sous une taille lisible : un petit écran garde moins de place.
+	Kit.e = math.clamp(math.min(t.X / 1280, t.Y / 720), 0.75, 3)
+	Kit.large, Kit.haut = t.X / Kit.e, t.Y / Kit.e
+	Kit.compact = Kit.haut < 620
+	for _, s in racines do
+		s.Scale = Kit.e
+		local cadre = s.Parent :: Frame
+		cadre.Size = UDim2.fromScale(1 / Kit.e, 1 / Kit.e)
+	end
+	for _, f in suiveurs do
+		task.spawn(f)
+	end
+end
+-- Appelle f tout de suite, puis à chaque changement de taille d'écran.
+function Kit.selonEcran(f: () -> ())
+	table.insert(suiveurs, f)
+	f()
+end
+function Kit.demarrer()
+	mesurer()
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam:GetPropertyChangedSignal("ViewportSize"):Connect(mesurer)
+	end
+end
+
+-- Une page couvre tout l'écran. Elle survit aux réapparitions du personnage.
+function Kit.page(nom: string, ordre: number, visible: boolean?): (ScreenGui, Frame)
+	local joueur = Players.LocalPlayer :: Player
+	local g = neuf("ScreenGui", joueur:WaitForChild("PlayerGui"), {
+		Name = nom, DisplayOrder = ordre, ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = visible ~= false,
+	})
+	local cadre = neuf("Frame", g, { Name = "Racine", BackgroundTransparency = 1, Size = UDim2.fromScale(1 / Kit.e, 1 / Kit.e) })
+	table.insert(racines, neuf("UIScale", cadre, { Scale = Kit.e }))
+	return g, cadre
+end
+
+-------------------------------------------------------------- Mise en forme
+function Kit.coins(o: Instance, rayon: number?)
+	neuf("UICorner", o, { CornerRadius = UDim.new(0, rayon or 6) })
+end
+function Kit.bord(o: Instance, couleur: Color3?, epaisseur: number?, transparence: number?): UIStroke
+	return neuf("UIStroke", o, { Color = couleur or C.Bord, Thickness = epaisseur or 1, Transparency = transparence or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+function Kit.marges(o: Instance, x: number, y: number?)
+	local h, v = UDim.new(0, x), UDim.new(0, y or x)
+	neuf("UIPadding", o, { PaddingLeft = h, PaddingRight = h, PaddingTop = v, PaddingBottom = v })
+end
+function Kit.liste(o: Instance, sens: string, ecart: number?, props: Options?): UIListLayout
+	local p: Options = {
+		FillDirection = if sens == "x" then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical, Padding = UDim.new(0, ecart or 0), SortOrder = Enum.SortOrder.LayoutOrder,
+	}
+	if sens == "x" then
+		p.VerticalAlignment = Enum.VerticalAlignment.Center
+	end
+	for k, v in (props or {}) :: Options do
+		p[k] = v
+	end
+	return neuf("UIListLayout", o, p)
+end
+function Kit.degrade(o: Instance, angle: number, couleurs: ColorSequence?, transparences: NumberSequence?): UIGradient
+	local g: Options = { Rotation = angle }
+	if couleurs then
+		g.Color = couleurs
+	end
+	if transparences then
+		g.Transparency = transparences
+	end
+	return neuf("UIGradient", o, g)
+end
+-- Dégradé de transparence simple, de a vers b.
+function Kit.fondu(o: Instance, angle: number, a: number, b: number): UIGradient
+	return Kit.degrade(o, angle, nil, NumberSequence.new(a, b))
+end
+
+function Kit.cadre(parent: Instance?, pos: UDim2?, taille: UDim2?, props: Options?): any
+	local p: Options = { BackgroundTransparency = 1, Position = pos or D2(0, 0), Size = taille or UDim2.fromScale(1, 1) }
+	for k, v in (props or {}) :: Options do
+		p[k] = v
+	end
+	return neuf("Frame", parent, p)
+end
+function Kit.fond(parent: Instance?, pos: UDim2?, taille: UDim2?, couleur: Color3?, transparence: number?, props: Options?): any
+	local o = Kit.cadre(parent, pos, taille, props)
+	o.BackgroundColor3, o.BackgroundTransparency = couleur or C.Fond, transparence or 0
+	return o
+end
+
+-- Texte. o : texte, taille, titre (police des titres), couleur, x / y (alignement : "g", "c", "d"), pos, dim, ancre…
+local ALIGNX = { g = Enum.TextXAlignment.Left, c = Enum.TextXAlignment.Center, d = Enum.TextXAlignment.Right }
+local ALIGNY = { h = Enum.TextYAlignment.Top, c = Enum.TextYAlignment.Center, b = Enum.TextYAlignment.Bottom }
+function Kit.texte(parent: Instance?, texte: string, taille: number, o: Options?): any
+	local x: Options = o or {}
+	local l = neuf("TextLabel", parent, {
+		BackgroundTransparency = 1, Text = texte, TextSize = taille, FontFace = if x.fin then Kit.TITREFIN elseif x.titre then Kit.TITRE else Kit.CORPS,
+		TextColor3 = x.couleur or C.Texte, TextXAlignment = ALIGNX[x.x or "g"], TextYAlignment = ALIGNY[x.y or "c"], TextWrapped = x.plis == true,
+		Position = x.pos or D2(0, 0), Size = x.dim or D(1, 0, 0, math.ceil(taille * 1.3)), AnchorPoint = x.ancre or V2(0, 0),
+	})
+	if x.auto then
+		l.AutomaticSize = Enum.AutomaticSize.X
+		l.Size = D2(0, math.ceil(taille * 1.3))
+	end
+	if x.haut then
+		l.AutomaticSize = Enum.AutomaticSize.Y
+	end
+	if x.coupe then
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+	if x.ordre then
+		l.LayoutOrder = x.ordre
+	end
+	if x.riche then
+		l.RichText = true
+	end
+	if x.contour then
+		l.TextStrokeColor3 = Kit.NOIR
+		l.TextStrokeTransparency = x.contour
+	end
+	return l
+end
+
+-------------------------------------------------------------- Dessins au trait
+local ICONES: { [string]: any } = require(script.Parent.Icones) :: any
+local function point(p: any): any
+	return if p[3] then Path2DControlPoint.new(UDim2.fromScale(p[1], p[2]), UDim2.fromScale(p[3], p[4]), UDim2.fromScale(p[5], p[6])) else Path2DControlPoint.new(UDim2.fromScale(p[1], p[2]))
+end
+-- Dessine une icône carrée. Renvoie son cadre ; Kit.colorer change sa couleur.
+function Kit.icone(parent: Instance?, nom: string, taille: number, couleur: Color3?, epaisseur: number?, pos: UDim2?, ancre: Vector2?): any
+	local f = Kit.cadre(parent, pos, D2(taille, taille), { Name = "Icone", AnchorPoint = ancre or V2(0, 0) })
+	local ep = epaisseur or math.max(1.4, taille * 0.062)
+	for _, trait in ICONES[nom] do
+		local t = neuf("Path2D", f, { Color3 = couleur or C.Texte, Thickness = ep * (trait.e or 1), Closed = trait.f == true })
+		local pts = {}
+		for _, p in ipairs(trait) do
+			table.insert(pts, point(p))
+		end
+		t:SetControlPoints(pts)
+	end
+	return f
+end
+function Kit.colorer(icone: Instance, couleur: Color3)
+	for _, t in icone:GetChildren() do
+		if t:IsA("Path2D") then
+			t.Color3 = couleur
+		end
+	end
+end
+-- Trait fermé à coins coupés, à l'intérieur d'un cadre.
+function Kit.biseau(o: Instance, couleur: Color3, epaisseur: number, coupe: number, marge: number?): Path2D
+	local m, c = marge or 0, (marge or 0) + coupe
+	local t = neuf("Path2D", o, { Name = "Biseau", Color3 = couleur, Thickness = epaisseur, Closed = true })
+	local pts = {}
+	for _, p in { { 0, c, 0, m }, { 1, -c, 0, m }, { 1, -m, 0, c }, { 1, -m, 1, -c }, { 1, -c, 1, -m }, { 0, c, 1, -m }, { 0, m, 1, -c }, { 0, m, 0, c } } do
+		table.insert(pts, Path2DControlPoint.new(D(p[1], p[2], p[3], p[4])))
+	end
+	t:SetControlPoints(pts)
+	return t
+end
+function Kit.ligne(o: Instance, a: UDim2, b: UDim2, couleur: Color3, epaisseur: number): Path2D
+	local t = neuf("Path2D", o, { Color3 = couleur, Thickness = epaisseur })
+	t:SetControlPoints({ Path2DControlPoint.new(a), Path2DControlPoint.new(b) })
+	return t
+end
+
+-- Panneau de la maquette : fond noir, bord acier, filet rouge sombre à coins coupés.
+function Kit.panneau(parent: Instance?, pos: UDim2, taille: UDim2, props: Options?): any
+	local o = Kit.fond(parent, pos, taille, C.Noir, C.Transparence, props)
+	Kit.coins(o, 10)
+	Kit.bord(o, C.Bord, 1.2, 0.35)
+	Kit.biseau(o, C.RougeSombre, 1.4, 12, 5)
+	return o
+end
+function Kit.separation(parent: Instance?, y: number, props: Options?): any
+	local o = Kit.fond(parent, D(0, 12, 0, y), D(1, -24, 0, 1), C.Bord, 0.55, props)
+	return o
+end
+
+-------------------------------------------------------------- Boutons
+local contourManette = neuf("Frame", nil, { BackgroundTransparency = 1, Size = D(1, 8, 1, 8), Position = D2(-4, -4) })
+Kit.coins(contourManette, 9)
+Kit.bord(contourManette, Color3.new(1, 1, 1), 2)
+
+export type Bouton = { o: TextButton, label: TextLabel?, icone: Frame?, choisir: (boolean) -> (), activer: (boolean) -> (), nommer: (string) -> () }
+-- o : texte, icone, style ("rouge", "sombre", "vide"), taille (texte), pos, dim, ancre, ordre, auto (largeur), action
+function Kit.bouton(parent: Instance?, o: Options): Bouton
+	local style = o.style or "sombre"
+	local b: TextButton = neuf("TextButton", parent, {
+		Name = o.nom or "Bouton", Text = "", AutoButtonColor = false, Position = o.pos or D2(0, 0), Size = o.dim or D2(120, 44), AnchorPoint = o.ancre or V2(0, 0),
+		BackgroundColor3 = if style == "rouge" then C.RougeSombre else C.FondClair, BackgroundTransparency = if style == "vide" then 1 else 0.06, LayoutOrder = o.ordre or 0, SelectionImageObject = contourManette,
+	})
+	Kit.coins(b, o.rayon or 7)
+	local bord = Kit.bord(b, if style == "rouge" then C.RougeClair else C.Bord, if style == "rouge" then 1.8 else 1.2, if style == "vide" then 1 elseif style == "rouge" then 0 else 0.35)
+	local teinte = Kit.degrade(b, 90, ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.55)))
+	local halo: UIStroke? = nil
+	if style == "rouge" then
+		local h = Kit.cadre(b, D2(-3, -3), D(1, 6, 1, 6), { Name = "Halo", ZIndex = 0 })
+		Kit.coins(h, (o.rayon or 7) + 3)
+		halo = Kit.bord(h, C.Rouge, 5, 0.72)
+	end
+	local rang = Kit.cadre(b, nil, nil, { Name = "Rang" })
+	Kit.liste(rang, "x", 8, { HorizontalAlignment = if o.gauche then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center })
+	Kit.marges(rang, o.marge or 12, 0)
+	if o.auto then
+		b.AutomaticSize, rang.AutomaticSize = Enum.AutomaticSize.X, Enum.AutomaticSize.X
+		b.Size, rang.Size = D2(0, b.Size.Y.Offset), D(0, 0, 1, 0)
+	end
+	local gris = if style == "rouge" then C.Texte else Color3.fromRGB(214, 214, 216)
+	local ic = if o.icone then Kit.icone(rang, o.icone, o.tailleIcone or 24, o.couleurIcone or gris) else nil
+	local label: TextLabel? = if o.texte then Kit.texte(rang, o.texte, o.taille or 17, { titre = true, auto = true, couleur = gris, ordre = 2 }) else nil
+	local actif, choisi, dessus = true, false, false
+	local function peindre()
+		local vif = (dessus or choisi) and actif
+		if style == "rouge" then
+			Kit.anime(b, { BackgroundColor3 = if not actif then C.FondClair elseif dessus then Color3.fromRGB(120, 16, 20) else C.RougeSombre })
+			Kit.anime(bord, { Color = if actif then C.RougeClair else C.Bord })
+			if halo then
+				Kit.anime(halo, { Transparency = if not actif then 1 elseif dessus then 0.45 else 0.72 })
+			end
+		else
+			Kit.anime(b, { BackgroundColor3 = if choisi then C.RougeSombre elseif dessus and actif then Color3.fromRGB(44, 48, 56) else C.FondClair, BackgroundTransparency = if style == "vide" and not vif then 1 else 0.06 })
+			Kit.anime(bord, { Color = if choisi then C.Rouge elseif dessus and actif then C.TexteDoux else C.Bord, Transparency = if vif then 0 elseif style == "vide" then 1 else 0.35 })
+		end
+		if label then
+			label.TextColor3 = if actif then gris else C.TexteDoux
+			label.TextTransparency = if actif then 0 else 0.35
+		end
+	end
+	b.MouseEnter:Connect(function()
+		dessus = true
+		if actif then
+			Sons.jouer("ui_survol")
+		end
+		peindre()
+	end)
+	b.MouseLeave:Connect(function()
+		dessus = false
+		peindre()
+	end)
+	b.SelectionGained:Connect(function()
+		dessus = true
+		peindre()
+	end)
+	b.SelectionLost:Connect(function()
+		dessus = false
+		peindre()
+	end)
+	b.Activated:Connect(function()
+		if not actif then
+			return
+		end
+		Sons.jouer("ui_clic")
+		teinte.Offset = V2(0, 0.35)
+		Kit.anime(teinte, { Offset = V2(0, 0) }, 0.18)
+		if o.action then
+			o.action()
+		end
+	end)
+	return {
+		o = b, label = label, icone = ic,
+		choisir = function(oui: boolean)
+			if choisi ~= oui then
+				choisi = oui
+				peindre()
+			end
+		end,
+		activer = function(oui: boolean)
+			if actif ~= oui then
+				actif = oui
+				b.Selectable = oui
+				peindre()
+			end
+		end,
+		nommer = function(texte: string)
+			if label then
+				label.Text = texte
+			end
+		end,
+	}
+end
+
+-- Barre qui se remplit de gauche à droite (ou de bas en haut).
+export type Barre = { o: Frame, plein: Frame, mettre: (number, boolean?) -> (), teinter: (Color3) -> () }
+function Kit.barre(parent: Instance?, pos: UDim2, taille: UDim2, couleur: Color3, o: Options?): Barre
+	local x: Options = o or {}
+	local f = Kit.fond(parent, pos, taille, Kit.NOIR, 0.35, { AnchorPoint = x.ancre or V2(0, 0), Name = x.nom or "Barre", LayoutOrder = x.ordre or 0 })
+	Kit.coins(f, x.rayon or 3)
+	Kit.bord(f, C.Bord, 1, 0.35)
+	local plein = Kit.fond(f, if x.debout then D(0, 2, 1, -2) else D2(2, 2), if x.debout then D(1, -4, 1, -4) else D(1, -4, 1, -4), couleur, 0, { AnchorPoint = if x.debout then V2(0, 1) else V2(0, 0) })
+	Kit.coins(plein, math.max(1, (x.rayon or 3) - 1))
+	Kit.degrade(plein, if x.debout then 0 else 90, ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.68, 0.68, 0.68)))
+	local avant = -1
+	return {
+		o = f, plein = plein,
+		mettre = function(part: number, sec: boolean?)
+			part = math.clamp(part, 0, 1)
+			if math.abs(part - avant) < 0.002 then
+				return
+			end
+			avant = part
+			local t = if x.debout then D(1, -4, part, -4 * part) else D(part, -4 * part, 1, -4)
+			plein.Visible = part > 0.004
+			if sec then
+				plein.Size = t
+			else
+				Kit.anime(plein, { Size = t }, 0.16)
+			end
+		end,
+		teinter = function(c: Color3)
+			plein.BackgroundColor3 = c
+		end,
+	}
+end
+
+-- Zone qui défile.
+function Kit.defile(parent: Instance?, pos: UDim2, taille: UDim2, sens: string?): ScrollingFrame
+	local x = sens == "x"
+	return neuf("ScrollingFrame", parent, {
+		Position = pos, Size = taille, BackgroundTransparency = 1, CanvasSize = D2(0, 0), AutomaticCanvasSize = if x then Enum.AutomaticSize.X else Enum.AutomaticSize.Y,
+		ScrollBarThickness = 4, ScrollBarImageColor3 = C.Rouge, ScrollingDirection = if x then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y, ClipsDescendants = true, Selectable = false,
+	})
+end
+
+function Kit.touche(parent: Instance?, texte: string, o: Options?): any
+	local x: Options = o or {}
+	local f = Kit.fond(parent, x.pos, D2(0, x.h or 24), C.Noir, 0.2, { AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = x.ancre or V2(0, 0), LayoutOrder = x.ordre or 0, Name = "Touche" })
+	Kit.coins(f, 5)
+	Kit.bord(f, C.TexteDoux, 1.2, 0.2)
+	neuf("UISizeConstraint", f, { MinSize = V2(x.h or 24, x.h or 24) })
+	Kit.marges(f, 7, 0)
+	local l = Kit.texte(f, texte, x.taille or 15, { titre = true, x = "c", dim = UDim2.fromScale(0, 1) })
+	l.AutomaticSize = Enum.AutomaticSize.X
+	l.Name = "Lettre"
+	return f
+end
+
+-------------------------------------------------------------- Ouvertures et manette
+local suivis: { [Instance]: { Tween } } = {}
+-- Fait entrer un panneau : il glisse un peu et devient net. Aucun mouvement si l'option système le demande.
+function Kit.entrer(o: GuiObject, dx: number, dy: number, attente: number?)
+	local fin = o:GetAttribute("Place") :: UDim2? or o.Position
+	o:SetAttribute("Place", fin)
+	local avant = suivis[o]
+	if avant then
+		avant[1]:Cancel()
+	end
+	if GuiService.ReducedMotionEnabled then
+		o.Position = fin
+		return
+	end
+	o.Position = fin + D2(dx, dy)
+	local t = TweenService:Create(o, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, attente or 0), { Position = fin })
+	suivis[o] = { t }
+	t:Play()
+end
+-- À appeler quand un panneau change de place pour de bon.
+function Kit.placer(o: GuiObject, place: UDim2)
+	o:SetAttribute("Place", place)
+	o.Position = place
+end
+Kit.OUVRE = OUVRE
+
+function Kit.manette(): boolean
+	local p = UserInputService.PreferredInput
+	return p == Enum.PreferredInput.Gamepad or p == Enum.PreferredInput.MicroGamepad
+end
+-- À la manette, un écran ouvert choisit toujours un premier bouton.
+function Kit.viser(o: GuiObject?)
+	task.defer(function()
+		if o and Kit.manette() then
+			GuiService.SelectedObject = o
+		elseif not o then
+			GuiService.SelectedObject = nil
+		end
+	end)
+end
+
+function Kit.vider(o: Instance)
+	for _, e in o:GetChildren() do
+		if e:IsA("GuiObject") then
+			e:Destroy()
+		end
+	end
+end
+-- Met en capitales, accents compris (string.upper ne connaît que A à Z).
+local GRANDS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["ù"] = "Ù", ["û"] = "Û", ["ç"] = "Ç" }
+function Kit.maj(texte: string): string
+	return (string.gsub(string.upper(texte), "[\195][\128-\191]", GRANDS))
+end
+-- 12500 -> « 12 500 »
+function Kit.nombre(n: number): string
+	local s = tostring(math.floor(n + 0.5))
+	while true do
+		local r, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1 %2")
+		s = r
+		if k == 0 then
+			return s
+		end
+	end
+end
+function Kit.duree(s: number): string
+	s = math.max(0, math.floor(s))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+function Kit.pourcent(n: number): string
+	return if n == math.floor(n) then `{n} %` else string.gsub(string.format("%.1f %%", n), "%.", ",") :: any
+end
+
+return Kit

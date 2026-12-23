@@ -4,7 +4,6 @@
 --   B. le même modèle, rangé dans le fichier de jeu et reconstruit au démarrage (rien à importer).
 --   C. un mannequin neutre, si ni A ni B ne marchent : un message l'explique alors dans la console.
 local AssetService = game:GetService("AssetService")
-local EncodingService = game:GetService("EncodingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Rigs = require(Vertige.Commun.Rigs) :: any
@@ -12,6 +11,7 @@ local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local CT = require(Vertige.Config.Titans)
 local Contexte = require(script.Parent.Contexte)
+local Images = require(script.Parent.Images)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
 local Modeles = {}
 local V = Vector3.new
@@ -25,28 +25,7 @@ type Gabarit = { modele: Model?, source: string }
 local gabarits: { [string]: Gabarit } = {}
 Modeles.message = "" -- ce qui a manqué, pour l'écran d'accueil de Studio
 
-local pause = os.clock()
-local function souffler()
-	if os.clock() - pause > 0.012 then
-		task.wait()
-		pause = os.clock()
-	end
-end
-
--- Remet bout à bout un fichier rangé en plusieurs morceaux, puis le décompresse.
-local function lireDonnees(nom: string): buffer?
-	local integres = dossier:FindFirstChild("Integres")
-	local range = integres and integres:FindFirstChild(nom)
-	if not range then
-		return nil
-	end
-	local morceaux: { string } = {}
-	for i = 1, #range:GetChildren() do
-		table.insert(morceaux, require(range:FindFirstChild("P" .. i) :: any) :: any)
-	end
-	local texte = buffer.fromstring(table.concat(morceaux))
-	return EncodingService:DecompressBuffer(EncodingService:Base64Decode(texte), Enum.CompressionAlgorithm.Zstd)
-end
+local souffler, lireDonnees = Images.souffler, Images.lire
 
 local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3)
 	local nv, nuv, nt, nos = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4), buffer.readu16(b, 6)
@@ -116,31 +95,6 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 	return mesh, centre
 end
 
-local function image(b: buffer): any
-	local cote = buffer.readu16(b, 0)
-	local img = AssetService:CreateEditableImage({ Size = Vector2.new(cote, cote) })
-	if not img then
-		error("mémoire des images pleine")
-	end
-	local couleurs = table.create(256) :: { number }
-	for i = 0, 255 do
-		local o = 4 + i * 3
-		couleurs[i + 1] = bit32.bor(buffer.readu8(b, o), bit32.lshift(buffer.readu8(b, o + 1), 8), bit32.lshift(buffer.readu8(b, o + 2), 16), 0xff000000)
-	end
-	local bande = 32
-	for y = 0, cote - 1, bande do
-		local h = math.min(bande, cote - y)
-		local px = buffer.create(cote * h * 4)
-		local depart = 4 + 768 + y * cote
-		for i = 0, cote * h - 1 do
-			buffer.writeu32(px, i * 4, couleurs[buffer.readu8(b, depart + i) + 1])
-		end
-		img:WritePixelsBuffer(Vector2.new(0, y), Vector2.new(cote, h), px)
-		souffler()
-	end
-	return img
-end
-
 -- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
 local function figer(objet: any): Content
 	local ok, resultat, contenu = pcall(function(): (any, any)
@@ -159,7 +113,7 @@ local function maillage(nom: string, hauteur: number, os_: string?): (MeshPart, 
 		error("données absentes")
 	end
 	local mesh, centre = forme(bf, hauteur, os_)
-	local img = image(bi)
+	local img = Images.construire(bi)
 	local p = AssetService:CreateMeshPartAsync(figer(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
 	local peau = figer(img)
 	local ok, apparence = pcall(function()

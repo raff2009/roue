@@ -178,7 +178,7 @@ Inst.__type = "Instance"
 Inst.__tostring = function(s) return rawget(s, "__nom") end
 local METHODES = {} -- [classe][méthode]
 local DEFAUTS = {
-	Part = { Size = V3.new(4, 1.2, 2) }, WedgePart = { Size = V3.new(4, 1.2, 2) },
+	Part = { Size = V3.new(4, 1.2, 2), Shape = Enum.PartType.Block }, WedgePart = { Size = V3.new(4, 1.2, 2) },
 	BasePart = { Size = V3.new(4, 1.2, 2), CanCollide = true, CanQuery = true, CanTouch = true, CastShadow = true, Color = roblox.Color3.fromRGB(163, 162, 165), Material = Enum.Material.Plastic },
 	Camera = { FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080), CFrame = CF.new(0, 20, 40), Focus = CF.new() },
 	Humanoid = { Health = 100, MaxHealth = 100, WalkSpeed = 26, HipHeight = 2, RigType = Enum.HumanoidRigType.R15 },
@@ -380,7 +380,7 @@ local function verifierType(m, v, c, k)
 	elseif m.c == "D" then
 		local att = string.gsub(m.t, "%?$", "")
 		if v == nil and att ~= m.t then return end
-		if t ~= att and not (att == "TweenInfo" and t == "TweenInfo") then vraiErreur(`{c}.{k} attend {att}, reçu {t}`, 3) end
+		if t ~= att and not (att == "Content" and t == "FauxContent") then vraiErreur(`{c}.{k} attend {att}, reçu {t}`, 3) end
 		if t == "Vector3" and (v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z) then noter(Faux.erreurs, `{c}.{k} reçoit un vecteur invalide (nan)\n{debug.traceback()}`) end
 		if t == "CFrame" and (v.X ~= v.X or v.LookVector.X ~= v.LookVector.X) then noter(Faux.erreurs, `{c}.{k} reçoit un CFrame invalide (nan)\n{debug.traceback()}`) end
 	end
@@ -636,6 +636,11 @@ METHODES.GuiService = { GetGuiInset = function() return roblox.Vector2.new(0, 58
 METHODES.StarterGui = { SetCoreGuiEnabled = function() end, SetCore = function() end }
 METHODES.ContextActionService = { BindAction = function() end, UnbindAction = function() end, BindActionAtPriority = function() end }
 METHODES.ContentProvider = { PreloadAsync = function() end }
+METHODES.Path2D = { SetControlPoints = function(t, l)
+	if #l < 2 or #l > 250 then vraiErreur("Path2D : il faut de 2 à 250 points", 3) end
+	for _, p in l do if typeDe(p) ~= "Path2DControlPoint" then vraiErreur("SetControlPoints attend des Path2DControlPoint", 3) end end
+	t.__p.__points = l
+end }
 METHODES.HttpService = { GenerateGUID = function() Faux.guid = (Faux.guid or 0) + 1; return "guid-" .. Faux.guid end, JSONEncode = function(_, x) return serde.encode("json", x) end, JSONDecode = function(_, x) return serde.decode("json", x) end }
 METHODES.EncodingService = {
 	Base64Decode = function(_, b) return Faux.base64(b) end,
@@ -981,7 +986,7 @@ local env = {}
 for _, k in { "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "NumberRange", "Font", "PhysicalProperties", "Rect", "BrickColor", "Region3", "Ray" } do env[k] = roblox[k] end
 env.CFrame = CFrameJuste
 -- Énumérations trop récentes pour Lune
-local RECENTES = { CompressionAlgorithm = { Zstd = "Enum.CompressionAlgorithm.Zstd" }, CreateContentResult = { Success = "Enum.CreateContentResult.Success" } }
+local RECENTES = { CompressionAlgorithm = { Zstd = "Enum.CompressionAlgorithm.Zstd" }, CreateContentResult = { Success = "Enum.CreateContentResult.Success" }, PreferredInput = { KeyboardAndMouse = "KeyboardAndMouse", Gamepad = "Gamepad", Touch = "Touch", MicroGamepad = "MicroGamepad" } }
 env.Enum = setmetatable({}, { __index = function(_, k) return RECENTES[k] or Enum[k] end })
 env.Content = { none = roblox.Content.none, fromUri = roblox.Content.fromUri, fromObject = function(o) if not estInstance(o) then vraiErreur("Content.fromObject attend un objet", 2) end return setmetatable({}, { __type = "FauxContent", __o = o }) end, fromAssetId = function() return roblox.Content.none end }
 env.Instance = { new = function(c, p)
@@ -992,6 +997,13 @@ end }
 env.TweenInfo = { new = function(t, s, d, r, i, w)
 	if s ~= nil and typeDe(s) ~= "EnumItem" then vraiErreur("TweenInfo : style", 2) end
 	return outil("TweenInfo", { Time = t or 1, EasingStyle = s, EasingDirection = d, RepeatCount = r or 0, Reverses = i or false, DelayTime = w or 0 })
+end }
+-- Lune oublie la deuxième valeur de NumberSequence.new(a, b) et ColorSequence.new(a, b).
+env.NumberSequence = { new = function(a, b) return if b ~= nil then roblox.NumberSequence.new({ roblox.NumberSequenceKeypoint.new(0, a), roblox.NumberSequenceKeypoint.new(1, b) }) else roblox.NumberSequence.new(a) end }
+env.ColorSequence = { new = function(a, b) return if b ~= nil then roblox.ColorSequence.new({ roblox.ColorSequenceKeypoint.new(0, a), roblox.ColorSequenceKeypoint.new(1, b) }) else roblox.ColorSequence.new(a) end }
+env.Path2DControlPoint = { new = function(p, g, d)
+	for _, u in { p, g or p, d or p } do if typeDe(u) ~= "UDim2" then vraiErreur("Path2DControlPoint attend des UDim2", 2) end end
+	return outil("Path2DControlPoint", { Position = p, LeftTangent = g, RightTangent = d })
 end }
 local MODELE_RAYON = { FilterDescendantsInstances = true, FilterType = true, IgnoreWater = true, CollisionGroup = true, RespectCanCollide = true, BruteForceAllSlow = true, MaxParts = true }
 local function params(nom) return function()
@@ -1190,8 +1202,39 @@ function Faux.touche(nom, bas)
 	emettre(jeu:GetService("UserInputService")[if bas then "InputBegan" else "InputEnded"], nil, i, false)
 end
 -- Clique sur un bouton de l'interface.
-function Faux.cliquer(b)
+-- Change la taille de l'écran d'un joueur.
+function Faux.ecran(cote, l, h)
+	local c = Faux.cameras[cote]
+	c.__p.ViewportSize = roblox.Vector2.new(l, h)
+	if c.__s["~ViewportSize"] then emettre(c.__s["~ViewportSize"], nil) end
+end
+function Faux.cliquer(b, cote)
+	local c = Faux.cote
+	Faux.cote = cote or c
 	for _, n in { "MouseButton1Click", "Activated" } do if b.__s[n] then emettre(b.__s[n], nil) end end
+	Faux.cote = c
+end
+-- Écrit un arbre d'interface en JSON, pour le dessiner hors de Roblox.
+local GARDE = { "Size", "Position", "AnchorPoint", "AutomaticSize", "Visible", "ZIndex", "LayoutOrder", "Rotation", "ClipsDescendants", "BackgroundColor3", "BackgroundTransparency", "Text", "TextSize", "FontFace", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment", "TextWrapped", "TextTruncate", "TextStrokeTransparency", "TextStrokeColor3", "RichText", "LineHeight", "PlaceholderText", "PlaceholderColor3", "ImageTransparency", "ImageColor3", "ScaleType", "GroupTransparency", "Enabled", "DisplayOrder", "Scale", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "HorizontalFlex", "VerticalFlex", "CellSize", "CellPadding", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom", "CornerRadius", "Thickness", "Transparency", "Color", "Color3", "Closed", "ApplyStrokeMode", "MinSize", "MaxSize", "AspectRatio", "Offset" }
+local function ecrit(v)
+	local t = typeDe(v)
+	if t == "UDim2" then return { v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset } elseif t == "UDim" then return { v.Scale, v.Offset } elseif t == "Vector2" then return { v.X, v.Y }
+	elseif t == "Color3" then return { v.R, v.G, v.B } elseif t == "EnumItem" then return v.Name elseif t == "Font" then return { f = v.Family, w = v.Weight.Value }
+	elseif t == "ColorSequence" then local r = {}; for _, k in v.Keypoints do table.insert(r, { k.Time, k.Value.R, k.Value.G, k.Value.B }) end return r
+	elseif t == "NumberSequence" then local r = {}; for _, k in v.Keypoints do table.insert(r, { k.Time, k.Value }) end return r
+	elseif t == "number" or t == "string" or t == "boolean" then return v end
+	return nil
+end
+function Faux.arbre(o)
+	local r = { c = o.__c, n = o.__nom, p = {}, a = {}, e = {} }
+	for _, k in GARDE do if o.__p[k] ~= nil then r.p[k] = ecrit(o.__p[k]) end end
+	for k, v in o.__attr do r.a[k] = ecrit(v) end
+	if o.__p.__points then
+		r.p.__points = {}
+		for _, q in o.__p.__points do table.insert(r.p.__points, { p = ecrit(q.Position), g = q.LeftTangent and ecrit(q.LeftTangent), d = q.RightTangent and ecrit(q.RightTangent) }) end
+	end
+	for _, e in o.__enfants do table.insert(r.e, Faux.arbre(e)) end
+	return r
 end
 function Faux.base64(b)
 	local s = buffer.tostring(b)

@@ -10,11 +10,11 @@ local Contexte = require(script.Parent.Contexte)
 local Entrees = {}
 local K = Enum.KeyCode
 
-Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, course = K.LeftShift, reglages = K.P }
+Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
 local ACTIONS: { [string]: string } = {
-	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages",
+	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages", Tab = "menu",
 	ButtonL1 = "cableG", ButtonR1 = "cableD", ButtonA = "espace", ButtonX = "recharger", ButtonY = "serum",
-	ButtonB = "bond", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
+	ButtonB = "bond", ButtonStart = "menu", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
 }
 Entrees.tenues = {} :: { [string]: boolean }
 Entrees.tactile = Vector3.zero -- direction du joystick à l'écran
@@ -31,6 +31,8 @@ function Entrees.lettre(action: string): string
 		return "Espace"
 	elseif code == K.LeftShift then
 		return "Maj"
+	elseif code == K.Tab then
+		return "Tab"
 	end
 	local ok, s = pcall(function()
 		return UserInputService:GetStringForKeyCode(code)
@@ -111,6 +113,9 @@ function Entrees.demarrer(tourner: (Vector2, number) -> ())
 		local a = ACTIONS[i.KeyCode.Name]
 		if a then
 			Entrees.appuyer(a)
+		end
+		if i.KeyCode == K.ButtonB then
+			Contexte.dire("appui", "retour") -- ferme les menus à la manette
 		end
 		if i.KeyCode == K.S and not pris then
 			local t = os.clock()

@@ -6,13 +6,15 @@ local roblox = require("@lune/roblox")
 local V3, CF, V2 = roblox.Vector3, roblox.CFrame, roblox.Vector2
 local process = require("@lune/process")
 local partie = process.args[1] or "vol"
-local MAPS = { vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", titan = "Essai" }
+local fs, serde = require("@lune/fs"), require("@lune/serde")
+local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
+local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", titan = "Essai" }
 Monde.monter({ MAPS[partie] })
 local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan")
+local dos = Monde.client(a, partie == "titan" or partie == "menus")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -49,8 +51,9 @@ if partie == "vol" then
 	local v1 = vit().Y
 	presser("Space")
 	ok("double saut", vit().Y > v1 + 10, `{v1} -> {vit().Y}`)
+	local v2 = vit().Y
 	presser("Space")
-	ok("pas de triple saut", vit().Y < 74)
+	ok("pas de triple saut", vit().Y < v2, `{v2} -> {vit().Y}`)
 	Faux.avancer(3)
 	ok("retombé", Vol.etat == "Sol", Vol.etat)
 	presser("S"); Faux.avancer(0.05); presser("S"); Faux.avancer(0.05)
@@ -80,7 +83,7 @@ if partie == "vol" then
 	for i = 1, 90 do
 		Faux.image(1 / 60); vmax = math.max(vmax, vit().Magnitude)
 		if i % 15 == 0 then table.insert(trace, `{Vol.etat} {math.round(vit().Magnitude)}`) end
-		if (prise.point - r.Position).Magnitude < 40 then break end
+		if (prise.point - r.Position).Magnitude < 165 then break end
 	end
 	ok("la poussée accélère", vmax > 110, vmax .. " : " .. table.concat(trace, ", "))
 	ok("gaz dépensé", Vol.moteur.gaz < 100, Vol.moteur.gaz)
@@ -204,8 +207,34 @@ if partie == "titan" then
 		Titans.vider(); Faux.avancer(4)
 	end
 end
+if partie == "decor" then
+	Faux.avancer(3)
+	local pieces, titans = {}, {}
+	local accueil = Faux.workspace:FindFirstChild("Accueil")
+	if not accueil then print(Faux.bilan()) process.exit(1) end
+	for _, d in accueil:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.97 then
+			local cf, t = M("Decor").origine:Inverse() * d.CFrame, d.Size
+			local forme = if d.ClassName == "WedgePart" then "coin" else "bloc"
+			if d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Cylinder then forme = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z) elseif d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Ball then forme = "boule" end
+			table.insert(pieces, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
+		end
+	end
+	local lampes = {}
+	for _, d in accueil:GetDescendants() do
+		if d:IsA("PointLight") then local q = M("Decor").origine:PointToObjectSpace(d.Parent.Position); table.insert(lampes, { p = { q.X, q.Y, q.Z }, c = { d.Color.R, d.Color.G, d.Color.B }, r = d.Range, i = d.Brightness }) end
+	end
+	for _, x in M("Decor").corps() do table.insert(titans, { id = x.c.modele, taille = x.c.taille, c = { (M("Decor").origine:Inverse() * x.racine):GetComponents() } }) end
+	ok("décor construit", #pieces > 500, #pieces)
+	ok("cinq titans, tous des fichiers fournis", #titans == 5)
+	if dessins then
+		local c = M("Decor").origine:Inverse() * Camera.dernier
+		fs.writeFile(dessins .. "/decor.json", serde.encode("json", { pieces = pieces, titans = titans, lampes = lampes, camera = { c:GetComponents() } }))
+	end
+end
 if partie == "menus" then
-	if Monde.menus then end
+	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser })
+	if not bien then ok("essai des menus", false, erreur) end
 end
 print(string.format("temps de calcul : %.1f s", os.clock() - T0))
 local e = Faux.bilan()

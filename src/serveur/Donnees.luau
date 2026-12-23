@@ -105,7 +105,7 @@ function Donnees.envoyer(j: Player)
 	Reseau.Profil:FireClient(j, {
 		or_ = p.or_, cristaux = p.cristaux, xp = p.xp, niveau = p.niveau, demande = Progression.demande(p.niveau),
 		objets = p.objets, equipe = p.equipe, serums = serums, serum = p.serum, scenes = p.scenes,
-		options = p.options, stats = p.stats, memoire = memoire,
+		options = p.options, stats = p.stats, pitie = p.pitie, memoire = memoire,
 	})
 	j:SetAttribute("Niveau", p.niveau)
 end

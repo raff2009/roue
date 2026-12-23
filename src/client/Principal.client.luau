@@ -20,6 +20,7 @@ local Combat = require(script.Parent.Combat)
 local Transformation = require(script.Parent.Transformation)
 local Forme = require(script.Parent.Forme)
 local Ambiance = require(script.Parent.Ambiance)
+local Decor = require(script.Parent.Decor)
 local Interface = require(script.Parent.Interface)
 
 -- Interface de Roblox : on garde la discussion et la liste des joueurs, on cache le reste.
@@ -117,6 +118,8 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = false
 		Contexte.carte = nil
 		Contexte.reglages = nil
+		Decor.montrer()
+		Camera.libre = Decor.camera
 		ecran("menu")
 		Sons.musique("musique_accueil")
 	end,
@@ -129,6 +132,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = false
 		ecran("chargement")
 		-- Le château passe de nuit en rang B et A.
+		Decor.cacher()
 		local nuit = carte.nuit ~= nil and reglages.rang ~= "C"
 		Ambiance.appliquer(if nuit then carte.nuit else carte.ambiance, nuit)
 	end,
@@ -204,6 +208,7 @@ end)
 RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
 	Cables.avancer(dt)
 	Ambiance.avancer(dt)
+	Decor.avancer(dt)
 end)
 
 task.spawn(function()
@@ -212,6 +217,8 @@ task.spawn(function()
 	end)
 end)
 if Contexte.ecran == "menu" then
+	Decor.montrer()
+	Camera.libre = Decor.camera
 	Contexte.dire("ecran", "menu")
 	Sons.musique("musique_accueil")
 end
