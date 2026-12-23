@@ -19,7 +19,7 @@ local Etat = require(script.Parent.Etat)
 
 local Titans = {}
 Titans.liste = {} :: { [number]: any }
-Titans.porte = nil :: { position: Vector3, rayon: number }? -- en mission Défense
+Titans.porte = nil :: { position: Vector3, rayon: number, interet: number }? -- en mission Défense
 -- Appels vers les autres fichiers, remplis par Partie.
 Titans.surMort = function(_t: any, _j: Player?) end
 Titans.surPorte = function(_t: any) end
@@ -45,7 +45,7 @@ function Titans.squelette(modele: string, taille: number): any
 	return s
 end
 function Titans.posture(modele: string): { [string]: CFrame }
-	local p = postures[modele]
+	local p: any = postures[modele]
 	if not p then
 		p = {}
 		for nom, a in C.Modeles[modele].posture do
@@ -54,6 +54,13 @@ function Titans.posture(modele: string): { [string]: CFrame }
 		postures[modele] = p
 	end
 	return p
+end
+
+-- Geste sans dégâts, qui occupe le titan un moment (cri, posture).
+function Titans.montrer(t: any, geste: string, duree: number, facteur: number?, apres: (() -> ())?)
+	Titans.jouer(t, geste, 0, facteur)
+	t.vitesse = 0
+	t.attaque = { a = { rayon = 0, degats = 0 }, geste = geste, impact = 999, fenetre = 0, fin = duree * t.gesteRythme, touches = {}, repos = 0.3, apres = apres }
 end
 
 function Titans.creer(o: any): any
@@ -77,7 +84,7 @@ function Titans.creer(o: any): any
 		boss = o.boss, mort = false, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },
 	}
 	Titans.liste[t.id] = t
-	Reseau.Titan:FireAllClients("naitre", Titans.fiche(t))
+	Etat.diffuser(Reseau.Titan, "naitre", Titans.fiche(t))
 	Titans.jouer(t, "naitre", 0, 1.15)
 	return t
 end
@@ -96,7 +103,7 @@ function Titans.jouer(t: any, nom: string?, visee: number?, facteur: number?)
 	t.gesteServeur = workspace:GetServerTimeNow()
 	t.gesteRythme = t.rythmeBase * (facteur or 1)
 	t.visee = visee or 0
-	Reseau.Titan:FireAllClients("geste", t.id, if nom then Gestes.Numeros[nom] else 0, t.gesteServeur, t.gesteRythme, t.visee)
+	Etat.diffuser(Reseau.Titan, "geste", t.id, if nom then Gestes.Numeros[nom] else 0, t.gesteServeur, t.gesteRythme, t.visee)
 end
 
 function Titans.temps(t: any): number
@@ -249,7 +256,7 @@ local function avancerAttaque(t: any)
 		q.sol = true
 		local pied = Titans.os(t, Gestes.Liste[q.geste].main or "chevilleD", tg).Position
 		Titans.zone(t, Vector3.new(pied.X, t.pos.Y, pied.Z), a.sol * t.taille, a.degats * 0.6 * t.degats, q.touches)
-		Reseau.Titan:FireAllClients("choc", t.id, Vector3.new(pied.X, t.pos.Y, pied.Z), a.sol * t.taille)
+		Etat.diffuser(Reseau.Titan, "choc", t.id, Vector3.new(pied.X, t.pos.Y, pied.Z), a.sol * t.taille)
 	end
 	if q.porte and not q.sol and tg >= q.impact then
 		q.sol = true
@@ -271,6 +278,9 @@ local function avancerAttaque(t: any)
 		t.saut = 0
 		t.geste = nil
 		t.prochaine = os.clock() + t.delai * Maths.tirer(h, 0.7, 1.3) * (q.repos or 1)
+		if q.apres then
+			q.apres()
+		end
 	end
 end
 
@@ -285,8 +295,7 @@ function Titans.relacher(t: any, broye: boolean)
 	Titans.surRelache(e, t, broye)
 	if not t.mort and t.etat == "tenir" then
 		t.etat = "libre"
-		Titans.jouer(t, if broye then (if t.prisCote == "G" then "broyer_g" else "broyer") else "repere")
-		t.attaque = { a = { rayon = 0, degats = 0 }, geste = t.geste, impact = 99, fenetre = 0, fin = Gestes.Liste[t.geste].duree, touches = {} }
+		Titans.montrer(t, if broye then (if t.prisCote == "G" then "broyer_g" else "broyer") else "repere", 1.1)
 	end
 end
 
@@ -298,6 +307,9 @@ end
 function Titans.interrompre(t: any)
 	if t.pris then
 		Titans.relacher(t, false)
+	end
+	if t.boss then
+		t.boss.annuler()
 	end
 	t.attaque = nil
 	t.saut = 0
@@ -345,13 +357,13 @@ function Titans.tuer(t: any, j: Player?)
 	t.vie = 0
 	t.finEtat = os.clock() + C.Evaporation
 	Titans.jouer(t, "mort", 0, 1)
-	Reseau.Titan:FireAllClients("mort", t.id, j and j.UserId or 0)
+	Etat.diffuser(Reseau.Titan, "mort", t.id, j and j.UserId or 0)
 	Titans.surMort(t, j)
 end
 
 function Titans.retirer(t: any)
 	Titans.liste[t.id] = nil
-	Reseau.Titan:FireAllClients("retire", t.id)
+	Etat.diffuser(Reseau.Titan, "retire", t.id)
 end
 
 function Titans.vider()
@@ -388,7 +400,7 @@ local function choisir(t: any)
 		return
 	end
 	t.revoir = maintenant + 0.35 + Maths.tirer(h, 0, 0.15)
-	local meilleur, mieux = nil, math.huge
+	local meilleur: any, mieux = nil, math.huge
 	for _, e in Etat.joueurs do
 		if Etat.actif(e) and e.pris == nil then
 			local p = (Etat.corps(e))
@@ -396,7 +408,7 @@ local function choisir(t: any)
 			local score = d * (if e.forme then 0.6 else 1) * (if t.cible == e then 0.7 else 1)
 			if d < t.vue and score < mieux then
 				-- Il ne voit pas à travers les maisons, sauf s'il suit déjà ce joueur.
-				if t.cible == e or t.boss or d < t.taille * 1.5 or p.Y > t.pos.Y + 50 or Navigation.libre(t.pos, p, 1) then
+				if t.cible == e or t.boss or d < t.taille * 1.5 or p.Y > t.pos.Y + t.taille * 0.7 + 12 or Navigation.libre(t.pos, p, 1) then
 					meilleur, mieux = e, score
 				end
 			end
@@ -407,8 +419,7 @@ local function choisir(t: any)
 	end
 	if meilleur and t.cible ~= meilleur and not t.cible and not t.boss and Maths.tirer(h) < 0.35 and not t.attaque then
 		t.cible = meilleur
-		Titans.jouer(t, "repere", 0, 1.2)
-		t.attaque = { a = { rayon = 0, degats = 0 }, geste = "repere", impact = 99, fenetre = 0, fin = 1.3, touches = {}, repos = 0.2 }
+		Titans.montrer(t, "repere", 1.1, 1.2)
 	end
 	t.cible = meilleur
 end
@@ -583,7 +594,20 @@ local function penser(t: any, dt: number)
 	else
 		if not t.but or Maths.plat(t.but - t.pos).Magnitude < t.taille * 0.6 or t.bloque > 1.2 then
 			local a, d = Maths.tirer(h, 0, math.pi * 2), Maths.tirer(h, 80, 200)
-			t.but = Navigation.pointLibre(Vector3.new(math.clamp(t.pos.X + math.cos(a) * d, -480, 480), 0, math.clamp(t.pos.Z + math.sin(a) * d, -480, 480)), t.couche)
+			local centre = t.pos
+			-- Une fois sur deux, il traîne du côté d'un joueur : il a senti quelque chose.
+			if Maths.tirer(h) < 0.55 then
+				for _, e in Etat.joueurs do
+					if Etat.actif(e) then
+						centre = (Etat.corps(e))
+						d *= 0.6
+						if Maths.tirer(h) < 0.5 then
+							break
+						end
+					end
+				end
+			end
+			t.but = Navigation.pointLibre(Vector3.new(math.clamp(centre.X + math.cos(a) * d, -480, 480), 0, math.clamp(centre.Z + math.sin(a) * d, -480, 480)), t.couche)
 		end
 		Titans.marcher(t, t.but, t.marche, dt)
 	end
@@ -609,7 +633,7 @@ function Titans.avancer(dt: number)
 			end
 		end
 		if #lignes > 0 then
-			Reseau.Etat:FireAllClients(Paquet.ecrire(workspace:GetServerTimeNow(), lignes))
+			Etat.diffuser(Reseau.Etat, Paquet.ecrire(workspace:GetServerTimeNow(), lignes))
 		end
 	end
 end

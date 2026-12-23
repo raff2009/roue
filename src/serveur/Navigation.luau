@@ -68,7 +68,7 @@ function Navigation.preparer(rayon: number, h: (number, number) -> number, obsta
 			local x, z = origine + (i + 0.5) * CASE, origine + (j + 0.5) * CASE
 			local y = h(x, z)
 			local ecart = math.max(math.abs(h(x + CASE, z) - y), math.abs(h(x, z + CASE) - y))
-			if ecart > 9 then
+			if ecart > 14 then
 				murs[1][index(i, j)] = true
 				if ecart > 26 then
 					murs[2][index(i, j)] = true

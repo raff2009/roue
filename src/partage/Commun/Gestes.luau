@@ -305,7 +305,7 @@ local function courbe(f: string, u: number): number
 end
 
 local PREFIXE: { [string]: number } = {}
-for base, r in RETARD do
+for base, r in RETARD :: { [string]: number } do
 	PREFIXE[base] = r
 	PREFIXE[base .. "G"] = r
 	PREFIXE[base .. "D"] = r

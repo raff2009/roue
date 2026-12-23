@@ -13,7 +13,7 @@ export type Squelette = {
 }
 export type Pose = { [string]: CFrame }
 
-local ORDRE = {
+local ORDRE: { { any } } = {
 	{ "bassin", nil }, { "colonne", "bassin" }, { "buste", "colonne" }, { "cou", "buste" }, { "tete", "cou" },
 	{ "epauleG", "buste" }, { "coudeG", "epauleG" }, { "poignetG", "coudeG" }, { "doigtsG", "poignetG" }, { "phalangeG", "doigtsG" }, { "pouceG", "poignetG" },
 	{ "epauleD", "buste" }, { "coudeD", "epauleD" }, { "poignetD", "coudeD" }, { "doigtsD", "poignetD" }, { "phalangeD", "doigtsD" }, { "pouceD", "poignetD" },

@@ -1,0 +1,239 @@
+--!strict
+-- Point de départ du serveur : arrivée des joueurs, et tri de tous les messages reçus.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Reseau = require(Vertige.Commun.Reseau)
+local General = require(Vertige.Config.General)
+local Formes = require(Vertige.Config.Formes)
+local Butin = require(Vertige.Config.Butin)
+local Vol = require(Vertige.Config.Vol)
+local Serveur = script.Parent
+local Donnees = require(Serveur.Donnees)
+local Gardien = require(Serveur.Gardien)
+local Etat = require(Serveur.Etat)
+local Joueurs = require(Serveur.Joueurs)
+local Combat = require(Serveur.Combat)
+local Serums = require(Serveur.Serums)
+local Partie = require(Serveur.Partie)
+local Groupes = require(Serveur.Groupes)
+
+Donnees.demarrer()
+Gardien.demarrer()
+Groupes.demarrer()
+
+-- Ce serveur a-t-il été ouvert pour une seule partie ?
+local serveurPartie = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0 and not RunService:IsStudio()
+local demandee: any = nil
+local depart = false
+
+local function partieReservee(j: Player)
+	local donnees: any = j:GetJoinData().TeleportData
+	if not demandee and type(donnees) == "table" then
+		demandee = Groupes.partieDemandee(donnees.partie)
+	end
+	if not demandee then
+		Groupes.rentrer(j)
+		return
+	end
+	if depart then
+		Partie.arriver(j)
+		return
+	end
+	local debut = os.clock()
+	while not depart and #Players:GetPlayers() < demandee.n and os.clock() - debut < 20 do
+		task.wait(0.25)
+	end
+	if depart then
+		Partie.arriver(j)
+		return
+	end
+	depart = true
+	local r = Partie.verifier(demandee.reglages)
+	if r then
+		Partie.lancer(r, Players:GetPlayers())
+	end
+end
+
+local function arrivee(j: Player)
+	j:SetAttribute("Niveau", 1)
+	local p = Donnees.charger(j)
+	if not p then
+		return
+	end
+	Donnees.envoyer(j)
+	if serveurPartie then
+		partieReservee(j)
+		return
+	end
+	Reseau.Partie:FireClient(j, "menu")
+	local donnees: any = j:GetJoinData().TeleportData
+	if type(donnees) == "table" and type(donnees.groupe) == "string" then
+		Groupes.rejoindre(j, donnees.groupe)
+	end
+end
+Players.PlayerAdded:Connect(arrivee)
+for _, j in Players:GetPlayers() do
+	task.spawn(arrivee, j)
+end
+Players.PlayerRemoving:Connect(function(j)
+	Partie.partir(j)
+	Donnees.fermer(j)
+end)
+
+-- Demandes des menus
+local OPTIONS: { [string]: any } = {
+	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inverser = "oui", qualite = { haute = true, moyenne = true, basse = true },
+}
+local DEMANDES: { [string]: (Player, ...any) -> () } = {
+	profil = function(j)
+		Donnees.envoyer(j)
+	end,
+	equiper = function(j, id)
+		local p = Donnees.de(j)
+		if p and type(id) == "string" and p.objets[id] and Butin.Objets[id] then
+			local type_ = Butin.Objets[id].type
+			p.equipe[type_] = if p.equipe[type_] == id and type_ ~= "cape" and type_ ~= "lames" then nil :: any else id
+			Donnees.envoyer(j)
+		end
+	end,
+	serum = function(j, id)
+		local p = Donnees.de(j)
+		if p and type(id) == "string" and Formes.Formes[id] and Formes.Formes[id].modele and (p.serums[id] or Donnees.serumsLibres()) then
+			p.serum = id
+			Donnees.envoyer(j)
+		end
+	end,
+	option = function(j, cle, valeur)
+		local p = Donnees.de(j)
+		local regle = type(cle) == "string" and OPTIONS[cle]
+		if not p or not regle then
+			return
+		end
+		local v: any = nil
+		if regle == "part" then
+			v = Gardien.nombre(valeur, 0, 1)
+		elseif regle == "oui" then
+			v = if type(valeur) == "boolean" then valeur else nil
+		elseif cle == "qualite" then
+			v = if type(valeur) == "string" and regle[valeur] then valeur else nil
+		else
+			v = Gardien.nombre(valeur, regle[1], regle[2])
+		end
+		if v ~= nil then
+			p.options[cle] = v
+		end
+	end,
+	creer = Groupes.creer,
+	regler = Groupes.regler,
+	rejoindre = Groupes.rejoindre,
+	pret = Groupes.pret,
+	lancer = Groupes.lancer,
+	liste = Groupes.liste,
+	quitterGroupe = function(j)
+		Groupes.quitter(j)
+	end,
+	essai = function(j)
+		if Partie.active then
+			Reseau.Groupe:FireClient(j, "erreur", "Une partie est déjà en cours sur ce serveur.")
+			return
+		end
+		Partie.lancer({ mode = "essai", objectif = "entrainement", id = "essai", rang = "C" }, { j })
+	end,
+	rejouer = function(j)
+		if Etat.joueurs[j] and Partie.active and Partie.active.finie then
+			Partie.rejouer()
+		end
+	end,
+	retour = function(j)
+		if serveurPartie then
+			Groupes.rentrer(j)
+			return
+		end
+		Partie.partir(j)
+		Reseau.Partie:FireClient(j, "menu")
+	end,
+}
+Reseau.Demande.OnServerEvent:Connect(function(j: Player, nom: any, ...: any)
+	if not Gardien.permet(j, "Demande") or type(nom) ~= "string" or not Donnees.de(j) then
+		return
+	end
+	local f = DEMANDES[nom]
+	if f then
+		f(j, ...)
+	end
+end)
+
+-- Actions en jeu
+local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
+	frapper = Combat.frapper,
+	liberer = Combat.liberer,
+	recharger = Joueurs.recharger,
+	ravitailler = Joueurs.ravitailler,
+	serum = function(e, longue, regard)
+		Serums.demander(e, longue == true, Gardien.vecteur(regard))
+	end,
+	finirForme = function(e)
+		if e.forme and os.clock() - e.forme.debut > 1 and os.clock() > e.forme.charge then
+			Serums.finir(e, "voulu")
+		end
+	end,
+	coupForme = Serums.coup,
+	saisir = Serums.saisir,
+	pouvoir = Serums.pouvoir,
+	direction = Serums.direction,
+}
+Reseau.Action.OnServerEvent:Connect(function(j: Player, nom: any, ...: any)
+	if not Gardien.permet(j, "Action") or type(nom) ~= "string" then
+		return
+	end
+	local e = Etat.joueurs[j]
+	local f = ACTIONS[nom]
+	if e and f then
+		f(e, ...)
+	end
+end)
+
+-- Câbles : le serveur vérifie, retient, puis prévient les autres joueurs.
+Reseau.Cable.OnServerEvent:Connect(function(j: Player, cote: any, quoi: any, point: any, titan: any, os_: any)
+	if not Gardien.permet(j, "Cable") then
+		return
+	end
+	local e = Etat.joueurs[j]
+	if not e or not e.racine or (cote ~= "G" and cote ~= "D") or (quoi ~= "lance" and quoi ~= "accroche" and quoi ~= "lache") then
+		return
+	end
+	local p: Vector3? = nil
+	if quoi ~= "lache" then
+		p = Gardien.vecteur(point)
+		local limite = if type(titan) == "number" and quoi == "accroche" then 400 else Vol.Portee * 1.3 + 60
+		if not p or (quoi == "lance" and (p - e.racine.Position).Magnitude > limite) or (quoi == "accroche" and type(titan) ~= "number" and (p - e.racine.Position).Magnitude > limite) then
+			return
+		end
+	end
+	local id = if type(titan) == "number" then titan else nil
+	local n = if type(os_) == "number" and os_ >= 1 and os_ <= 25 then os_ else nil
+	e.cables[cote] = if quoi == "accroche" then { titan = id, debut = os.clock() } else nil :: any
+	for autre in Etat.joueurs do
+		if autre ~= j then
+			Reseau.Cable:FireClient(autre, j.UserId, cote, quoi, p, id, n)
+		end
+	end
+end)
+
+-- Panneau de réglage : dans Studio seulement.
+if RunService:IsStudio() then
+	Reseau.Reglage.OnServerEvent:Connect(function(j: Player, module: any, cle: any, valeur: any)
+		if not Gardien.permet(j, "Reglage") or type(module) ~= "string" or type(cle) ~= "string" or type(valeur) ~= "number" or valeur ~= valeur then
+			return
+		end
+		local m = Vertige.Config:FindFirstChild(module)
+		if m and m:IsA("ModuleScript") then
+			local c = require(m) :: any
+			if type(c[cle]) == "number" then
+				c[cle] = valeur
+			end
+		end
+	end)
+end
+print("VERTIGE : serveur prêt" .. (if General.ServeursReserves and not RunService:IsStudio() then "" else " (mode test, parties sur place)"))

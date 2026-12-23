@@ -49,7 +49,7 @@ return {
 		attaques = { "balayage", "marteau", "direct", "attraper" }, -- grands gestes lents
 		delaiVapeur = 17, -- secondes entre deux jets de vapeur
 		dureeVapeur = 3.4, -- durée du jet
-		rayonVapeur = 120, -- taille du nuage
+		rayonVapeur = 150, -- taille du nuage
 		degatsVapeur = 9, -- dégâts par seconde dans la vapeur
 	},
 }

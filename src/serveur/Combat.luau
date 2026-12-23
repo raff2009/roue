@@ -149,7 +149,7 @@ function Combat.frapper(e: Etat.Joueur, d: any)
 			t.bras[c] = 0
 			t.brasCoupe[c] = maintenant + CT.TempsBras
 			effet = "bras"
-			Reseau.Titan:FireAllClients("bras", t.id, c, CT.TempsBras)
+			Etat.diffuser(Reseau.Titan, "bras", t.id, c, CT.TempsBras)
 			if t.pris and t.prisCote == c then
 				local sauve = t.pris
 				Titans.relacher(t, false)
@@ -184,18 +184,18 @@ function Combat.brancher()
 		end
 		Joueurs.blesser(e, degats, dir, "titan")
 		if e.forme then
-			Reseau.Forme:FireAllClients("encaisse", e.joueur.UserId, dir)
+			Etat.diffuser(Reseau.Forme, "encaisse", e.joueur.UserId, dir)
 		end
 		local _ = t
 	end
 	Titans.surPrise = function(e: any, t: any)
 		Gardien.libere(e.joueur, C.TempsPrise + 2)
 		Reseau.Combat:FireClient(e.joueur, "pris", t.id, t.prisCote, C.ClicsLiberation, C.TempsPrise)
-		Reseau.Titan:FireAllClients("prise", t.id, e.joueur.UserId, t.prisCote)
+		Etat.diffuser(Reseau.Titan, "prise", t.id, e.joueur.UserId, t.prisCote)
 	end
 	Titans.surRelache = function(e: any, t: any, broye: boolean)
 		Gardien.libere(e.joueur, 1.5)
-		Reseau.Titan:FireAllClients("prise", t.id, 0, t.prisCote)
+		Etat.diffuser(Reseau.Titan, "prise", t.id, 0, t.prisCote)
 		Reseau.Combat:FireClient(e.joueur, "relache", broye, Titans.main(t))
 		if broye then
 			Joueurs.blesser(e, C.DegatsPrise * t.degats, Maths.unite(Vector3.new(-math.sin(t.lacet), 0.4, -math.cos(t.lacet))), "prise")

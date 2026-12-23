@@ -42,4 +42,11 @@ function Etat.actif(e: Joueur): boolean
 	return e.vivant and e.racine ~= nil and not e.enScene
 end
 
+-- Envoie un message à tous les joueurs de la partie, et à eux seulement.
+function Etat.diffuser(message: RemoteEvent | UnreliableRemoteEvent, ...: any)
+	for j in Etat.joueurs do
+		(message :: RemoteEvent):FireClient(j, ...)
+	end
+end
+
 return Etat

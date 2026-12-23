@@ -69,7 +69,7 @@ function Animateur.nouveau(s: any, graine: number?): any
 end
 
 -- Lance un geste depuis la pose actuelle, sans repasser par le repos. `t` permet de rattraper le réseau.
-function Animateur:jouer(nom: string?, t: number?)
+function Animateur.jouer(self: any, nom: string?, t: number?)
 	if nom == self.geste and nom and Gestes.Liste[nom].tenu then
 		return
 	end
@@ -83,7 +83,7 @@ function Animateur:jouer(nom: string?, t: number?)
 end
 
 -- Arrêt visuel à l'impact : le corps se fige un court instant.
-function Animateur:figer(duree: number)
+function Animateur.figer(self: any, duree: number)
 	self.arret = math.max(self.arret, duree)
 end
 
@@ -93,7 +93,7 @@ local function maison(s: any, racine: CFrame, cote: string): Vector3
 	return racine * Vector3.new(o.X + signe * 0.022 * s.taille, 0, 0)
 end
 
-function Animateur:avancer(dt: number, e: Etat): { CFrame }
+function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local s = self.s
 	local H = s.taille
 	local rythme = e.rythme or 1
@@ -127,7 +127,7 @@ function Animateur:avancer(dt: number, e: Etat): { CFrame }
 	local jambe = g and g.jambe or nil
 
 	-- 1. Pieds plantés : un pied au sol ne bouge plus, l'autre va vers sa prochaine place.
-	local solDe = e.sol or function(p: Vector3): number
+	local solDe: (Vector3) -> number = e.sol or function(_: Vector3): number
 		return racine.Position.Y
 	end
 	local pieds = self.pieds

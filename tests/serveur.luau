@@ -1,0 +1,238 @@
+--!nocheck
+-- Essais du serveur seul : missions, boss, sérums, récompenses, sauvegarde.
+local Monde = require("./monde")
+local Faux = Monde.Faux
+local roblox = require("@lune/roblox")
+local V3 = roblox.Vector3
+local process = require("@lune/process")
+Monde.monter({ "Essai", "Rempart", "Foret", "Quartiers", "VilleHaute" })
+local RS = Faux.jeu:GetService("ReplicatedStorage")
+local M = RS.Messages
+local recu = {}
+local function brancher(j)
+	Faux.cote = j.__p.__cote
+	recu[j] = {}
+	for _, n in { "Profil", "Groupe", "Partie", "Titan", "Combat", "Cable", "Forme", "Etat" } do
+		M[n].OnClientEvent:Connect(function(...) table.insert(recu[j], { n, ... }) end)
+	end
+	Faux.cote = "serveur"
+end
+local function de(j, f, ...) Faux.cote = j.__p.__cote; M[f]:FireServer(...); Faux.cote = "serveur" end
+local function dernier(j, canal, quoi) for i = #recu[j], 1, -1 do local x = recu[j][i]; if x[1] == canal and (quoi == nil or x[2] == quoi) then return x end end return nil end
+local bons, faux = 0, 0
+local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d then "  " .. tostring(d) else "")) end
+
+local a, b = Faux.arriver("Alba", 1), Faux.arriver("Bruno", 2)
+brancher(a); brancher(b)
+Faux.avancer(1)
+ok("profil reçu", dernier(a, "Profil") ~= nil)
+ok("menu reçu", dernier(a, "Partie", "menu") ~= nil)
+-- Groupe et code
+de(a, "Demande", "creer", { mode = "mission", objectif = "elimination", id = "rempart", rang = "C" }, true)
+Faux.avancer(0.3)
+local g = dernier(a, "Groupe", "groupe")
+ok("groupe créé", g ~= nil, g and g[3].code)
+de(b, "Demande", "rejoindre", string.lower(g[3].code))
+Faux.avancer(0.3)
+ok("ami rejoint avec le code", #dernier(a, "Groupe", "groupe")[3].membres == 2)
+de(a, "Demande", "lancer"); Faux.avancer(0.3)
+ok("impossible de lancer si pas prêt", dernier(a, "Groupe", "erreur") ~= nil)
+de(b, "Demande", "pret", true); Faux.avancer(0.3)
+de(a, "Demande", "lancer")
+local T0 = os.clock()
+Faux.avancer(6)
+ok("mission lancée", dernier(b, "Partie", "debut") ~= nil)
+if not dernier(b, "Partie", "debut") then Faux.bilan() process.exit(1) end
+local Etat, Titans, Partie, Donnees = Monde.module("Etat"), Monde.module("Titans"), Monde.module("Partie"), Monde.module("Donnees")
+local CC = Monde.config("Combat")
+local ea, eb = Etat.joueurs[a], Etat.joueurs[b]
+ok("personnages debout", ea.vivant and eb.vivant, ea.racine.Position)
+ok("équipement posé", ea.perso:FindFirstChild("Equipement") ~= nil, #ea.perso.Equipement:GetDescendants() .. " objets")
+-- Laisse les titans venir : les joueurs sont posés dans la rue
+local sol = Monde.module("Navigation").sol
+local function poser(e, p) Monde.module("Gardien").libere(e.joueur, 2); e.racine.CFrame = roblox.CFrame.new(p) end
+poser(ea, V3.new(60, sol(60, -100) + 3, -100)); poser(eb, V3.new(-60, sol(-60, 60) + 3, 60))
+local bouge = {}
+for _, t in Titans.liste do bouge[t.id] = t.pos end
+Faux.avancer(14)
+local n, vus = 0, 0
+for _, t in Titans.liste do
+	if bouge[t.id] and (t.pos - bouge[t.id]).Magnitude > 20 then n += 1 end
+	if t.cible then vus += 1 end
+end
+ok("les titans marchent", n >= 4, n .. " ont bougé, " .. vus .. " ont une cible")
+ok("un joueur a pris des coups ou a été attrapé", dernier(a, "Combat", "degats") or dernier(b, "Combat", "degats") or dernier(a, "Combat", "pris") or dernier(b, "Combat", "pris"))
+-- Combat : triche refusée, vrai coup accepté
+local Gardien = Monde.module("Gardien")
+local function vivant() for _, t in Titans.liste do if not t.mort then return t end end end
+ea.protege, eb.protege = os.clock() + 1e9, 1e12
+ea.protege = 1e12
+local t = vivant()
+poser(ea, V3.new(400, 60, 400)); Faux.avancer(2.5)
+local v0 = t.vie
+de(a, "Action", "frapper", { id = t.id, zone = "nuque", vitesse = 200, position = Titans.point(t, "nuque") })
+Faux.avancer(0.3)
+ok("coup à distance refusé", t.vie == v0)
+-- vole vers la nuque à 150 studs/s
+local function foncer(e, t, zone, vitesse)
+	Gardien.libere(e.joueur, 0.1)
+	e.racine.Anchored = true
+	local dir = V3.new(math.sin(t.lacet + 0.6), 0.1, math.cos(t.lacet + 0.6)).Unit
+	for i = 30, 0, -1 do
+		local p = Titans.point(t, zone)
+		e.racine.CFrame = roblox.CFrame.new(p + dir * (i * vitesse / 60 + 5))
+		Faux.image(1 / 60)
+	end
+	de(e.joueur, "Action", "frapper", { id = t.id, zone = zone, vitesse = vitesse, position = e.racine.Position })
+	Faux.avancer(0.3)
+	e.racine.Anchored = false
+end
+foncer(ea, t, "jambeG", 150)
+ok("jambe tranchée : à genoux", t.etat == "genoux", t.etat .. " " .. t.taille)
+foncer(ea, t, "yeux", 120)
+t = nil
+for _, x in Titans.liste do if not x.mort and x.etat ~= "genoux" then t = x end end
+foncer(ea, t, "yeux", 120)
+ok("yeux touchés : aveugle", t.etat == "aveugle", t.etat)
+local avant = Partie.active.tues
+for _ = 1, 3 do if not t.mort then foncer(ea, t, "nuque", 170) end end
+ok("nuque tranchée : mort", t.mort and Partie.active.tues == avant + 1, dernier(a, "Combat", "coup")[6])
+ok("jauge de sérum gagnée", ea.jauge > 0, ea.jauge)
+ok("lames usées", ea.lame < 100, ea.lame)
+de(a, "Action", "recharger"); Faux.avancer(1)
+ok("lames changées", ea.lame == 100 and ea.paires == CC.Paires - 1)
+-- Fin de mission
+local garde = 0
+while not Partie.active.finie and garde < 400 do
+	garde += 1
+	for _, x in table.clone(Titans.liste) do if not x.mort then Monde.module("Combat").abattre(x, if garde % 3 == 0 then eb else ea) end end
+	Faux.avancer(0.5)
+end
+ok("mission gagnée", Partie.active.finie and dernier(a, "Partie", "fin")[3] == true, Partie.active.tues .. " titans, " .. math.floor(garde * 0.5) .. " s")
+Faux.avancer(4)
+local res = dernier(a, "Partie", "resultats")
+ok("résultats reçus", res ~= nil and res[3].gain.or_ == 100 and #res[3].gain.lots == 1, res and (res[3].gain.or_ .. " or, lot " .. tostring(res[3].gain.lots[1].id)))
+ok("or sauvegardé", Faux.disque[Monde.config("General").CleSauvegarde]["j_1"].profil.or_ >= 100)
+de(a, "Demande", "retour"); de(b, "Demande", "retour"); Faux.avancer(1)
+ok("retour au menu et map rangée", Partie.active == nil and Faux.workspace:FindFirstChild("Map") == nil)
+Faux.latence = 0.03
+
+-- Défense
+local function lancer(r)
+	de(a, "Demande", "creer", r, true); Faux.avancer(0.3)
+	de(a, "Demande", "lancer"); Faux.avancer(5)
+	ea = Etat.joueurs[a]
+	ea.protege = 1e12
+end
+lancer({ mode = "mission", objectif = "defense", id = "quartiers", rang = "B" })
+poser(ea, Partie.active.map.depart.Position + V3.new(0, 4, 0))
+local g2 = 0
+while not Partie.active.finie and g2 < 300 do g2 += 1; Faux.avancer(1) end
+ok("défense perdue si on ne fait rien", Partie.active.finie and dernier(a, "Partie", "fin")[3] == false, dernier(a, "Partie", "fin")[4] .. " en " .. math.floor(Partie.active.fin - Partie.active.debut) .. " s")
+Faux.avancer(4)
+de(a, "Demande", "rejouer"); Faux.avancer(8)
+ea = Etat.joueurs[a]; ea.protege = 1e12
+g2 = 0
+while not Partie.active.finie and g2 < 300 do
+	g2 += 1; Faux.avancer(0.5)
+	for _, x in table.clone(Titans.liste) do if not x.mort then Monde.module("Combat").abattre(x, ea) end end
+end
+ok("défense gagnée en 3 vagues", dernier(a, "Partie", "fin")[3] == true and Partie.active.vague == 3, Partie.active.tues .. " titans")
+Faux.avancer(4); de(a, "Demande", "retour"); Faux.avancer(1)
+
+-- Raids
+for _, id in { "assaillant", "feminin", "cuirasse", "colossal" } do
+	lancer({ mode = "raid", id = id, rang = "C" })
+	local p = Partie.active
+	local boss = p.boss
+	ok("raid " .. id .. " : boss présent", boss ~= nil and not boss.mort, boss.taille .. " studs, " .. boss.vie .. " vie")
+	local gestes = {}
+	Faux.latence = 0
+	ea.protege = 0
+	local degats = 0
+	local h = ea.humanoide
+	ea.racine.Anchored = true
+	for i = 1, 60 * 45 do
+		-- tourne autour du boss
+		local a1 = i / 60 * (if id == "colossal" then 0.25 else 0.9)
+		local y = boss.taille * (0.25 + 0.6 * (0.5 + 0.5 * math.sin(i / 60 * 0.5)))
+		if ea.vivant and not ea.pris then
+			ea.racine.CFrame = roblox.CFrame.new(boss.pos + V3.new(math.cos(a1) * boss.taille * 0.5, y, math.sin(a1) * boss.taille * 0.5))
+			ea.racine.__p.AssemblyLinearVelocity = V3.new(80, 0, 0)
+		end
+		ea.vies = 4
+		if i == 120 then de(a, "Cable", "G", "accroche", boss.pos + V3.new(0, 30, 0), boss.id, 3) end
+		Faux.image(1 / 60)
+		if h.Health < 100 then degats += 100 - h.Health; h.Health = 100 end
+		if boss.geste then gestes[boss.geste] = true end
+		if i == 60 * 15 then boss.vie = boss.vieMax * 0.6 elseif i == 60 * 28 then boss.vie = boss.vieMax * 0.28 end
+	end
+	local l = {}
+	for k in gestes do table.insert(l, k) end
+	table.sort(l)
+	ok("raid " .. id .. " : phase 3 atteinte", boss.boss.phase == 3)
+	ok("raid " .. id .. " : il frappe", degats > 0 or dernier(a, "Combat", "pris"), math.floor(degats) .. " dégâts — " .. table.concat(l, ", "))
+	-- coup final par le vrai chemin
+	ea.protege = 1e12
+	if id == "cuirasse" then
+		boss.boss.annuler()
+		foncer(ea, boss, "nuque", 180)
+		ok("cuirassé : la lame rebondit", dernier(a, "Combat", "coup")[5] == "rebond")
+		for _, z in { "jambeG", "jambeD" } do for _ = 1, 3 do ea.lame = 100; foncer(ea, boss, z, 190) end end
+		ok("cuirassé : armure ouverte", dernier(a, "Titan", "boss") and boss.etat == "genoux", boss.etat)
+	end
+	local essais = 0
+	while not boss.mort and essais < 60 do essais += 1; ea.lame = 100; ea.vies = 4; if boss.vie > 200 then boss.vie = 200; ea.stats.degats = 9999 end; foncer(ea, boss, "nuque", 190) end
+	ok("raid " .. id .. " gagné", boss.mort and p.finie, essais .. " coups")
+	Faux.avancer(4)
+	ok("raid " .. id .. " : récompenses", dernier(a, "Partie", "resultats")[3].gain.merite == true)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+end
+
+-- Sérums : toutes les formes
+lancer({ mode = "essai" })
+de(a, "Demande", "essai"); Faux.avancer(5)
+for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do
+	ea = Etat.joueurs[a]
+	de(a, "Demande", "serum", id); Faux.avancer(0.2)
+	if id == "bestial" then
+		ok("sérum bestial verrouillé", Donnees.de(a).serum ~= "bestial")
+		break
+	end
+	ea.jauge = 1
+	poser(ea, V3.new(60, sol(60, -100) + 3, -100)); Faux.avancer(0.3)
+	de(a, "Action", "serum", false, V3.new(0, 0, -1)); de(a, "Action", "serum", false, V3.new(0, 0, -1))
+	Faux.avancer(6)
+	ok("transformation " .. id, ea.forme ~= nil and ea.forme.id == id)
+	if ea.forme then
+		local forme = Monde.config("Formes").Formes[id]
+		local x = Titans.creer({ modele = "colossal", type = "normal", taille = 36, vie = 300, marche = 1, course = 1, rotation = 1, position = ea.racine.Position + V3.new(0, 0, -forme.taille * 0.35), attaques = {}, fixe = true })
+		ea.racine.CFrame = roblox.CFrame.new(ea.racine.Position); ea.racine.Anchored = true
+		Faux.avancer(1)
+		local v = x.vie
+		for _, coup in forme.coups do de(a, "Action", "coupForme", coup, -0.2, false); Faux.avancer(1.6) end
+		ok("coups " .. id, x.vie < v or x.mort, v .. " -> " .. x.vie)
+		de(a, "Action", "saisir"); Faux.avancer(2)
+		de(a, "Action", "pouvoir", 2, ea.racine.Position + V3.new(0, 20, -120), 1); Faux.avancer(5)
+		de(a, "Action", "pouvoir", 1, ea.racine.Position + V3.new(0, 0, -60), 1); Faux.avancer(4)
+		if ea.forme then de(a, "Action", "finirForme"); Faux.avancer(1) end
+		ok("fin de forme " .. id, ea.forme == nil and ea.vivant)
+		ea.racine.Anchored = false
+	end
+end
+-- Messages idiots : rien ne doit casser
+for _ = 1, 3 do
+	for _, canal in { "Demande", "Action", "Cable", "Reglage" } do
+		for _, x in { { 1 }, { "frapper" }, { "frapper", { id = 0 / 0, zone = {}, vitesse = "a" } }, { "creer", { mode = "mission", id = "x" } }, { "coupForme", 3, 0 / 0 }, { "pouvoir", 1 }, { "G", "accroche", "x" }, { "option", "volume", 1 / 0 }, { "rejoindre", 5 }, { "serum", {}, 5 }, { "direction", 3 } } do
+			de(a, canal, table.unpack(x))
+		end
+		Faux.avancer(0.5)
+	end
+end
+-- Départ d'un joueur : sauvegarde fermée
+Faux.partir(a); Faux.partir(b); Faux.avancer(2)
+ok("sauvegarde fermée au départ", Faux.disque[Monde.config("General").CleSauvegarde]["j_1"].session == nil)
+print(string.format("temps de calcul : %.1f s", os.clock() - T0))
+local e = Faux.bilan()
+print(string.format("%d réussis, %d ratés, %d erreurs", bons, faux, e))
+process.exit(if faux + e > 0 then 1 else 0)

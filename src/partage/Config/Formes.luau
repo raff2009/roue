@@ -15,6 +15,8 @@ return {
 	Ejection = 90, -- vitesse vers le haut quand on sort du titan
 	Protection = 2, -- secondes sans dégâts après la sortie
 	Coup = 160, -- dégâts d'un coup de base sur un titan
+	CoupBoss = 0.2, -- part de ces dégâts sur un boss
+	Degats = 1.1, -- multiplicateur des dégâts reçus en titan
 	RayonCoup = 0.3, -- largeur d'un coup, en part de la taille
 	PousseeCoup = 26, -- recul donné aux titans touchés
 	SeuilMaisons = 40, -- vitesse à laquelle le titan traverse les maisons
@@ -26,7 +28,7 @@ return {
 		bestial = { modele = nil, taille = 54, vitesse = 30, course = 52, rarete = "legendaire", couleur = Color3.fromRGB(214, 176, 120), coups = { "direct", "crochet_g", "marteau" } }, -- modèle à fournir
 	} :: { [string]: any },
 	Pouvoirs = {
-		PoingDurci = { duree = 8, montee = 0.5, degats = 420, contreBoss = 160 }, -- cristaux sur les poings
+		PoingDurci = { duree = 8, montee = 0.5, degats = 420, contreBoss = 0.3 }, -- cristaux sur les poings
 		Charge = { duree = 2.6, vitesse = 110, degats = 260 }, -- à travers les maisons
 		Enchainement = { coups = 5, tolerance = 0.16, tempo = 0.46, degats = 130, final = 380 }, -- cinq coups en rythme
 		Bond = { portee = 260, vitesse = 190, degats = 380, rayon = 26 }, -- bond vers la cible regardée

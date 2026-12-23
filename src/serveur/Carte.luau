@@ -6,6 +6,7 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local Cartes = require(Vertige.Commun.Cartes)
 local Reseau = require(Vertige.Commun.Reseau)
 local Navigation = require(script.Parent.Navigation)
+local Etat = require(script.Parent.Etat)
 local Carte = {}
 
 local PAS = 4 -- taille d'une case de terrain
@@ -23,7 +24,7 @@ local function terrain(map: any)
 	T.WaterReflectance = 0.6
 	T.WaterWaveSize = 0.08
 	T.WaterWaveSpeed = 7
-	local demi = map.taille / 2
+	local demi = math.ceil(map.taille / 2 / PAS) * PAS -- aligné sur les cases du terrain
 	local bloc = 64 -- cases par morceau
 	local cote = bloc * PAS
 	local AIR = Enum.Material.Air
@@ -129,7 +130,7 @@ function Carte.ecrouler(position: Vector3, rayon: number): number
 			n += 1
 			Carte.maisons[m] = nil
 			local _, t = m:GetBoundingBox()
-			Reseau.Partie:FireAllClients("maison", info.cf.Position, Vector3.new(info.taille.X, t.Y, info.taille.Z))
+			Etat.diffuser(Reseau.Partie, "maison", info.cf.Position, Vector3.new(info.taille.X, t.Y, info.taille.Z))
 			Navigation.liberer(info.cf, info.taille)
 			m:Destroy()
 		end
