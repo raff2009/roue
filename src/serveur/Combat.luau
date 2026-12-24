@@ -31,7 +31,7 @@ local function reponse(e: Etat.Joueur, t: any, zone: string, effet: string, dega
 end
 
 -- Un titan meurt de la main d'un joueur.
-function Combat.abattre(t: any, e: Etat.Joueur?)
+function Combat.abattre(t: any, e: Etat.Joueur?, dir: Vector3?)
 	if t.mort then
 		return
 	end
@@ -50,11 +50,11 @@ function Combat.abattre(t: any, e: Etat.Joueur?)
 			end
 		end
 	end
-	Titans.tuer(t, e and e.joueur)
+	Titans.tuer(t, e and e.joueur, dir)
 end
 
 -- Enlève de la vie. Renvoie vrai si le titan meurt.
-function Combat.blesser(t: any, degats: number, e: Etat.Joueur?, mortel: boolean): boolean
+function Combat.blesser(t: any, degats: number, e: Etat.Joueur?, mortel: boolean, dir: Vector3?): boolean
 	local avant = t.vie
 	t.vie = math.max(if mortel then 0 else 1, t.vie - degats)
 	local fait = avant - t.vie
@@ -63,7 +63,7 @@ function Combat.blesser(t: any, degats: number, e: Etat.Joueur?, mortel: boolean
 		t.aides[e.joueur] = (t.aides[e.joueur] or 0) + fait
 	end
 	if t.vie <= 0 then
-		Combat.abattre(t, e)
+		Combat.abattre(t, e, dir)
 		return true
 	end
 	return false
@@ -140,8 +140,15 @@ function Combat.toucher(e: Etat.Joueur, t: any, zone: string, degats: number, po
 		return
 	end
 	e.stats.gros = math.max(e.stats.gros, degats)
+	-- Le corps tombe dans le sens du coup : élan du soldat, ou souffle de l'explosion.
+	local dir: Vector3? = nil
+	if lance then
+		dir = Titans.point(t, "corps") - point
+	elseif e.racine then
+		dir = e.racine.AssemblyLinearVelocity
+	end
 	if zone == "nuque" then
-		if Combat.blesser(t, degats, e, true) then
+		if Combat.blesser(t, degats, e, true, dir) then
 			effet = "mort"
 		end
 	elseif zone == "yeux" then
@@ -180,8 +187,11 @@ function Combat.toucher(e: Etat.Joueur, t: any, zone: string, degats: number, po
 		end
 	end
 	-- Une explosion blesse tout le corps, même loin de la nuque.
-	if lance and not t.boss and zone ~= "nuque" and Combat.blesser(t, degats * C.LanceCorps, e, false) then
+	if lance and not t.boss and zone ~= "nuque" and Combat.blesser(t, degats * C.LanceCorps, e, false, dir) then
 		effet = "mort"
+	end
+	if effet == "touche" or effet == "nuque" then
+		Titans.flancher(t)
 	end
 	reponse(e, t, zone, effet, degats, point)
 end

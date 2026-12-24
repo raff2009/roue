@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
+MAPS.ennemis = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -36,7 +36,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux")
+local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -325,6 +325,77 @@ if partie == "morceaux" then
 		ok(id .. " : elles suivent les os", bouge > #c.v.pieces * 60 and loin < 0.25, string.format("%d mouvements, écart %.2f", bouge, loin))
 		c:detruire()
 	end) end
+end
+if partie == "ennemis" then
+	-- Les titans des missions : corps + visage + coiffure assemblés, trois niveaux de détail, jamais deux fois le même.
+	demande("essai"); Faux.avancer(4)
+	Partie.active.prochain = 1e12; Titans.vider(); Etat.joueurs[a].protege = 1e12
+	local Corps, Ennemis = M("Corps"), M("Ennemis")
+	local CE, An = Monde.config("Ennemis"), nil
+	local Pieces = Faux.requerir(Monde.partage.Commun.PiecesEnnemis, a.__p.__cote)
+	local ordre = { "normal", "rapide", "quatre", "deviant", "deviant_bras", "deviant_penche", "normal", "normal" }
+	local studs = { 29, 29, 29, 54, 29, 29, 14, 54 }
+	local sortie = {}
+	local function comp(cf) return { cf:GetComponents() } end
+	local function decrire(v, x, etat)
+		local l = {}
+		for i, p in v.pieces do
+			local os_ = {}
+			local function voir(b, repos, monde)
+				for _, o in b:GetChildren() do
+					if o.ClassName == "Bone" then
+						local r2, m2 = repos * o.CFrame, monde * o.CFrame * o.Transform
+						table.insert(os_, { o.Name, comp(r2), comp(m2) })
+						voir(o, r2, m2)
+					end
+				end
+			end
+			voir(p, CF.new(0, 0, 0), v.places[i])
+			local c = v.apparences[i].c
+			local noms = {}
+			for _, o in Pieces.os(p.Name) or {} do table.insert(noms, o.nom) end
+			table.insert(l, { nom = p.Name, noms = noms, cf = comp(v.places[i]), k = if p == v.corps then v.k else v.kt, os = os_, c = { c.R, c.G, c.B } })
+		end
+		table.insert(sortie, { pieces = l, taille = v.taille, x = x, etat = etat })
+	end
+	local pire, manque = 0, 0
+	for i, c in CE.Corps do
+		local look = { corps = c, visage = CE.Visages[i], coiffure = CE.Coiffures[i], peau = (i - 1) % #CE.Peaux + 1, cheveux = (i - 1) % #CE.Cheveux + 1 }
+		local k
+		cote(function() Ennemis.prevoir(look); k = Corps.nouveau("ennemi_" .. c, studs[i], i, CF.new(0, 0, 0), ordre[i], look); k:detail(1) end)
+		for _ = 1, 400 do if k.v then break end Faux.avancer(0.05) end
+		if not k.v then manque += 1; continue end
+		local z = 0
+		cote(function()
+			for t = 1, 70 + i * 3 do
+				local vi = studs[i] * 0.55
+				z -= vi / 60
+				k:avancer(1 / 60, CF.new(0, 0, z), V3.new(0, 0, -vi), { cible = V3.new(12, 6, z - 40) })
+			end
+			-- La tête tient exactement au cou, les cheveux à la tête.
+			local s, v = k.s, k.v
+			local cou = k.monde[s.index.cou].Position
+			local tt = v.tete
+			local b = tt:FindFirstChild("cou", true)
+			local p = if b then (tt.CFrame * b.CFrame).Position else k.monde[s.index.tete].Position
+			pire = math.max(pire, (p - (if b then cou else p)).Magnitude / studs[i])
+		end)
+		decrire(k.v, i, "pres")
+		for _, n in { 2, 3 } do
+			cote(function() k:detail(n) end)
+			for _ = 1, 200 do if k.niveau == n then break end Faux.avancer(0.05); cote(function() k:detail(n) end) end
+			cote(function() k:avancer(1 / 60, CF.new(0, 0, z), V3.new(0, 0, -studs[i] * 0.55), { detail = 1 }) end)
+			ok(`{c} : niveau {n}`, k.niveau == n and k.v.corps ~= nil and k.v.tete ~= nil)
+			decrire(k.v, i, n)
+		end
+		local vus = 0
+		for _, v in k.versions do if v.modele.Parent then vus += 1 end end
+		ok(c .. " : une seule version visible", vus == 1, vus)
+		cote(function() k:detruire() end)
+	end
+	ok("8 corps assemblés", manque == 0, manque)
+	ok("la tête tient au cou", pire < 0.01, pire)
+	if dessins then fs.writeFile(dessins .. "/ennemis.json", serde.encode("json", sortie)) end
 end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)

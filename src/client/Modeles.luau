@@ -45,8 +45,17 @@ end
 local function placeOs(rig: any, nom: string): Vector3
 	return rig.repos[nom] or rig.fins[nom]
 end
+export type Os = { nom: string, parent: string?, place: Vector3 } -- place : pour une taille de 1
+-- Les os d'un titan jouable, dans l'ordre du modèle.
+function Modeles.osDe(id: string): { Os }
+	local liste: { Os } = {}
+	for i, o in TOUS do
+		liste[i] = { nom = o.nom, parent = o.parent, place = placeOs(Rigs[id], o.nom) }
+	end
+	return liste
+end
 
-local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3)
+local function forme(b: buffer, hauteur: number, avecOs: { Os }?): (any, Vector3)
 	local nv, nuv, nt, nos = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4), buffer.readu16(b, 6)
 	local dim = V(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16)) * hauteur
 	local centre = V(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * hauteur
@@ -83,14 +92,13 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 	end
 	o = ouv + nt * 6
 	if nos > 0 and avecOs then
-		local rig = Rigs[avecOs]
 		local ids: { number } = {}
 		local numero: { [string]: number } = {}
-		for i, o_ in TOUS do
+		for i, o_ in avecOs do
 			local index = if o_.parent then numero[o_.parent] else nil
 			numero[o_.nom] = i
 			-- « Virtual » est obligatoire : sans lui, Roblox refuse l'os et tout le titan avec.
-			local os_: any = { Name = o_.nom, CFrame = CFrame.new(placeOs(rig, o_.nom) * hauteur - centre), Virtual = false }
+			local os_: any = { Name = o_.nom, CFrame = CFrame.new(o_.place * hauteur - centre), Virtual = false }
 			if index then
 				os_.ParentId = ids[index]
 				ids[i] = mesh:AddBone(os_)
@@ -146,7 +154,8 @@ for i, o in TOUS do
 	end
 	PORTEUR[i] = table.find(Modeles.Noms, n) or i
 end
-local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
+local function morceau(b: buffer, hauteur: number, os_: number, porteur: { number }?): (any, Vector3)
+	local PORTEUR = porteur or PORTEUR
 	local nv, nuv, nt = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4)
 	local dim = V(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16)) * hauteur
 	local centre = V(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * hauteur
@@ -231,7 +240,7 @@ local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
 	end
 	return mesh, centre + milieu
 end
-Modeles.forme, Modeles.TAILLE = forme, TAILLE -- servent aussi à l'installation dans Studio
+Modeles.forme, Modeles.morceau, Modeles.TAILLE = forme, morceau, TAILLE -- servent aussi à l'installation dans Studio et aux titans ennemis
 
 -- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
 -- Un maillage avec des os ne doit pas passer par ici : figé, il ne se déforme plus.
@@ -303,20 +312,24 @@ local function donnees(nom: string): (buffer, buffer)
 	return bf, bi
 end
 
+-- Ajoute les os à une pièce, à la taille des gabarits.
+function Modeles.ajouterOs(p: MeshPart, centre: Vector3, liste: { Os })
+	local os_: { [string]: Bone } = {}
+	local places: { [string]: Vector3 } = {}
+	for _, o in liste do
+		local b = Instance.new("Bone")
+		b.Name = o.nom
+		local ici = o.place * TAILLE
+		places[o.nom] = ici
+		b.CFrame = CFrame.new(if o.parent then ici - places[o.parent] else ici - centre)
+		b.Parent = if o.parent then os_[o.parent] else p
+		os_[o.nom] = b
+	end
+end
 -- Ajoute le squelette à la pièce d'un titan.
 function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 	p.Name = "Corps"
-	local rig = Rigs[id]
-	local os_: { [string]: Bone } = {}
-	for _, o in TOUS do
-		local nom, parent = o.nom, o.parent
-		local b = Instance.new("Bone")
-		b.Name = nom
-		local ici = placeOs(rig, nom) * TAILLE
-		b.CFrame = CFrame.new(if parent then ici - placeOs(rig, parent) * TAILLE else ici - centre)
-		b.Parent = if parent then os_[parent] else p
-		os_[nom] = b
-	end
+	Modeles.ajouterOs(p, centre, Modeles.osDe(id))
 	local m = Instance.new("Model")
 	m.Name = id
 	p.Parent = m
@@ -333,13 +346,14 @@ local function aSesOs(p: MeshPart): boolean
 	return (p :: any).HasSkinnedMesh
 end
 
+Modeles.piece, Modeles.pieceFigee, Modeles.habiller, Modeles.texture, Modeles.aSesOs = piece, pieceFigee, habiller, texture, aSesOs
 -- Le titan en une seule pièce qui se plie, ou le même modèle découpé aux articulations si Roblox refuse les os.
 local function construireTitan(id: string): (Model, string)
 	local bf, bi = donnees("titan_" .. id)
 	local souple: MeshPart? = nil
 	local centre = V()
 	local ok, e = pcall(function(): any
-		local mesh, c = forme(bf, TAILLE, id)
+		local mesh, c = forme(bf, TAILLE, Modeles.osDe(id))
 		local p = piece(Content.fromObject(mesh))
 		if not aSesOs(p) then
 			mesh:Destroy()

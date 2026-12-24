@@ -64,7 +64,7 @@ local function reconnaitre(x: Instance): string?
 		return nil
 	end
 	for id in Rigs do
-		if string.find(nom, id) then
+		if string.sub(id, 1, 7) ~= "ennemi_" and string.find(nom, id) then
 			return id
 		end
 	end

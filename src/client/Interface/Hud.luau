@@ -9,6 +9,7 @@ local Noms = require(Vertige.Config.Noms)
 local CC = require(Vertige.Config.Combat)
 local CF = require(Vertige.Config.Formes)
 local CR = require(Vertige.Config.Raids)
+local CE = require(Vertige.Config.Ennemis)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Entrees = require(script.Parent.Parent.Entrees)
@@ -99,7 +100,7 @@ local pips: { any } = {}
 local pauseFin = 0
 local dernierEtat: any = nil
 local function construireHaut()
-	objectif = plaque(D(0.5, 0, 0, 12), D2(330, 52), V2(0.5, 0), "Objectif")
+	objectif = plaque(D(0.5, 0, 0, 12), D2(372, 52), V2(0.5, 0), "Objectif")
 	Kit.icone(objectif, "crane", 30, C.Rouge, 1.9, D(0, 14, 0, 26), V2(0, 0.5))
 	texteObjectif = Kit.texte(objectif, "", 21, { titre = true, pos = D2(56, 5), dim = D(1, -140, 0, 25), coupe = true })
 	sousObjectif = Kit.texte(objectif, "", 14, { couleur = Color3.fromRGB(190, 192, 198), pos = D2(56, 28), dim = D(1, -140, 0, 18), coupe = true })
@@ -129,14 +130,14 @@ local function ecrireObjectif()
 	local e = dernierEtat
 	local defense = r.objectif == "defense"
 	porte.o.Visible = defense and r.mode == "mission"
-	objectif.Size = D2(330, if porte.o.Visible then 72 else 52)
+	objectif.Size = D2(372, if porte.o.Visible then 72 else 52)
 	if r.mode == "essai" then
 		ecrire(texteObjectif, "ENTRAÎNEMENT")
 		ecrire(sousObjectif, "Vole, tombe, recommence")
 	elseif e then
-		ecrire(texteObjectif, if defense then `VAGUE {math.max(1, e.vague or 1)} / {e.vagues or 3}` else `TITANS  {e.restants} / {e.total}`)
+		ecrire(texteObjectif, if defense and (e.vague or 0) > 0 then `ASSAUT {e.vague} / {e.vagues or 3}` elseif defense then "DÉFENDS LA PORTE" else `TITANS ÉLIMINÉS : {e.total - e.restants} / {e.total}`)
 		if pauseFin <= os.clock() then
-			ecrire(sousObjectif, if defense then `{e.restants} titans avant la fin` else if e.restants <= 3 and e.restants > 0 then "Finis-les : suis les repères" else Noms.Objectifs.elimination.texte)
+			ecrire(sousObjectif, if defense then `Titans éliminés : {e.total - e.restants} / {e.total}` else if e.restants <= CE.Icone and e.restants > 0 then "Finis-les : suis les repères" else Noms.Objectifs.elimination.texte)
 		end
 	else
 		ecrire(texteObjectif, Kit.maj(Noms.Objectifs[r.objectif].nom))
@@ -274,7 +275,7 @@ local function placerReperes()
 	local cibles: { { p: Vector3, sorte: string } } = {}
 	if cam and r and Contexte.enJeu() and not Contexte.enScene then
 		local reste = dernierEtat and dernierEtat.restants or 99
-		if Contexte.reglages.mode == "mission" and reste <= 3 then
+		if Contexte.reglages.mode == "mission" and reste <= CE.Icone then
 			for _, t in RenduTitans.liste do
 				if not t.mort then
 					table.insert(cibles, { p = t.pos + Vector3.new(0, t.taille * 1.08, 0), sorte = "crane" })
@@ -448,7 +449,7 @@ local function avancer(dt: number)
 			ecrire(temps, Kit.duree(workspace:GetServerTimeNow() - Contexte.debut))
 		end
 		if pauseFin > os.clock() then
-			ecrire(sousObjectif, `Prochaine vague dans {math.ceil(pauseFin - os.clock())} s`)
+			ecrire(sousObjectif, `Prochain assaut dans {math.ceil(pauseFin - os.clock())} s`)
 		elseif pauseFin > 0 then
 			pauseFin = 0
 			ecrireObjectif()

@@ -6,6 +6,7 @@ local C = require(Vertige.Config.Combat)
 local CV = require(Vertige.Config.Vol)
 local Formes = require(Vertige.Config.Formes)
 local Butin = require(Vertige.Config.Butin)
+local CE = require(Vertige.Config.Ennemis)
 local General = require(Vertige.Config.General)
 local Harnais = require(Vertige.Commun.Harnais)
 local Progression = require(Vertige.Commun.Progression)
@@ -61,6 +62,9 @@ function Joueurs.gaz(e: Etat.Joueur, quoi: any)
 			return
 		end
 		Joueurs.depenser(e, COUTS[quoi])
+		if e.racine then
+			Etat.faireBruit(e, e.racine.Position, CE.Perception.gaz, true)
+		end
 		if quoi == "coup" then
 			e.boost = os.clock()
 		end

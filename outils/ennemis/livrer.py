@@ -7,7 +7,8 @@ from livrer import R,b64,forme,image,reserve
 NOS={'corps_pres':26,'corps_moyen':19,'corps_loin':19,'tete_pres':7,'tete_loin':2}
 def piece(f):
     n=os.path.basename(f)[:-4]; z=np.load(f); g=n.split('_'); nos=NOS.get(g[0]+'_'+g[-1],0)
-    o,nv,nt=forme(z['P'],z['T'],z['uv'],z['J'],z['W'],nos) if nos else forme(z['P'],z['T'],z['uv']); return n,nv,nt,b64(f'ennemi_{n}_forme',o)
+    uv=z['uv'].astype(float).copy(); uv[...,1]=1-uv[...,1] # Roblox compte la hauteur de l'image depuis le haut, Blender depuis le bas
+    o,nv,nt=forme(z['P'],z['T'],uv,z['J'],z['W'],nos) if nos else forme(z['P'],z['T'],uv); return n,nv,nt,b64(f'ennemi_{n}_forme',o)
 def peau(a):
     d,n=a; im=Image.open(f'{d}/{n}_couleur.png'); r=np.asarray(Image.open(f'{d}/{n}_rugosite.png').convert('L'))
     return n,b64(f'ennemi_{n}_image',image(im,1024)),reserve(f'ennemi_{n}_couleur',im,(0,1,2),1024),reserve(f'ennemi_{n}_relief',Image.open(f'{d}/{n}_relief.png'),(0,1),1024),reserve(f'ennemi_{n}_matiere',Image.fromarray(np.stack([r,r,r*0],-1)),(1,2),512)

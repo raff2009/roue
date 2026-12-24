@@ -11,6 +11,8 @@ export type Joueur = {
 	arme: string, lances: number, bras: { G: boolean, D: boolean }, dernierTir: number, -- lances
 	charge: number?, ravitaille: any, change: number, dernierMur: number,
 	stats: { nuques: number, degats: number, gros: number, aides: number, morts: number },
+	monde: boolean, -- son écran a fini de préparer la mission
+	bruit: { t: number, p: Vector3, r: number, vif: boolean }?, -- dernier bruit fait, que les titans peuvent entendre
 }
 Etat.joueurs = {} :: { [Player]: Joueur }
 Etat.economie = 1 -- coût du gaz dans la partie en cours, fixé une seule fois au début de la mission
@@ -27,6 +29,7 @@ function Etat.ajouter(j: Player): Joueur
 		gaz = 100, gazMax = 100, boost = nil, gazEnvoi = 0, gazDit = 100,
 		arme = "lames", lances = 0, bras = { G = false, D = false }, dernierTir = 0,
 		charge = nil, ravitaille = nil, change = 0, dernierMur = 0,
+		bruit = nil, monde = false,
 		stats = { nuques = 0, degats = 0, gros = 0, aides = 0, morts = 0 },
 	}
 	Etat.joueurs[j] = e
@@ -43,6 +46,15 @@ function Etat.corps(e: Joueur): (Vector3, number)
 		return r.Position + Vector3.new(0, e.forme.taille * 0.42, 0), e.forme.taille * 0.2
 	end
 	return r.Position, 2.6
+end
+
+-- Un joueur fait du bruit : jet de gaz (vif) ou explosion de lance.
+function Etat.faireBruit(e: Joueur, p: Vector3, rayon: number, vif: boolean)
+	local b = e.bruit
+	if b and os.clock() - b.t < 0.4 and b.r > rayon then
+		return -- un bruit plus fort couvre celui-ci
+	end
+	e.bruit = { t = os.clock(), p = p, r = rayon, vif = vif }
 end
 
 function Etat.actif(e: Joueur): boolean

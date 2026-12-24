@@ -19,6 +19,7 @@ local Partie = require(Serveur.Partie)
 local Lances = require(Serveur.Lances)
 local Groupes = require(Serveur.Groupes)
 local Imports = require(Serveur.Imports)
+local Commandes = require(Serveur.Commandes)
 
 Imports.ranger()
 Donnees.demarrer()
@@ -135,6 +136,12 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	liste = Groupes.liste,
 	quitterGroupe = function(j)
 		Groupes.quitter(j)
+	end,
+	monde = function(j) -- son écran a fini de préparer les titans
+		local e = Etat.joueurs[j]
+		if e then
+			e.monde = true
+		end
 	end,
 	essai = function(j)
 		if Partie.active then
@@ -255,3 +262,5 @@ if RunService:IsStudio() then
 	end)
 end
 print("VERTIGE : serveur prêt" .. (if General.ServeursReserves and not RunService:IsStudio() then "" else " (mode test, parties sur place)"))
+
+Commandes.demarrer()

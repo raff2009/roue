@@ -12,7 +12,7 @@ local Carte = {}
 local PAS = 4 -- taille d'une case de terrain
 Carte.actuelle = nil :: any
 Carte.modele = nil :: Model?
-Carte.maisons = {} :: { [Model]: { cf: CFrame, taille: Vector3 } }
+Carte.maisons = {} :: { [Model]: { cf: CFrame, taille: Vector3, toit: any } }
 
 local NOMS: { [string]: string } = { rempart = "Rempart", foret = "Foret", quartiers = "Quartiers", villehaute = "VilleHaute", chateau = "Chateau", essai = "Essai" }
 
@@ -77,6 +77,11 @@ local function terrain(map: any)
 	end
 end
 
+-- Rayon contre la map seulement (constructions et terrain).
+local filtre = RaycastParams.new()
+filtre.FilterType = Enum.RaycastFilterType.Include
+filtre.IgnoreWater = true
+
 function Carte.poser(id: string): any
 	Carte.retirer()
 	local map = Cartes[id]
@@ -90,6 +95,7 @@ function Carte.poser(id: string): any
 	copie.Parent = workspace
 	Carte.modele = copie
 	Carte.actuelle = map
+	filtre.FilterDescendantsInstances = { copie, workspace.Terrain }
 	local obstacles: { BasePart } = {}
 	for _, p in CollectionService:GetTagged("Obstacle") do
 		if p:IsA("BasePart") and p:IsDescendantOf(copie) then
@@ -102,7 +108,7 @@ function Carte.poser(id: string): any
 		if m:IsA("Model") and m:IsDescendantOf(copie) then
 			local socle = m:FindFirstChild("Socle") :: BasePart?
 			if socle then
-				Carte.maisons[m] = { cf = socle.CFrame, taille = socle.Size }
+				Carte.maisons[m] = { cf = socle.CFrame, taille = socle.Size, toit = nil }
 			end
 		end
 	end
@@ -117,6 +123,29 @@ function Carte.retirer()
 	Carte.maisons = {}
 	Carte.actuelle = nil
 	workspace.Terrain:Clear()
+end
+
+-- Un point sur le toit d'une maison près de `p`, moins haut que `max` : { maison, point }. nil : aucun.
+function Carte.toit(p: Vector3, rayon: number, max: number, min: number?): any?
+	local meilleur, mieux = nil, math.huge
+	for m, info in Carte.maisons do
+		local v = info.cf.Position - p
+		local d = math.sqrt(v.X * v.X + v.Z * v.Z)
+		if d < rayon and d < mieux and d > (min or 0) then
+			local haut = info.toit
+			if haut == nil then
+				-- Le point le plus haut au milieu de la maison, mesuré une seule fois.
+				local c = info.cf.Position
+				local x = Carte.rayon(Vector3.new(c.X, c.Y + 260, c.Z), Vector3.new(c.X, c.Y - 4, c.Z))
+				haut = if x then x.Position else false
+				info.toit = haut
+			end
+			if haut and haut.Y - Navigation.sol(haut.X, haut.Z) <= max then
+				meilleur, mieux = { maison = m, point = haut }, d
+			end
+		end
+	end
+	return meilleur
 end
 
 -- Écroule les maisons touchées par un géant. Renvoie combien sont tombées.
@@ -138,15 +167,10 @@ function Carte.ecrouler(position: Vector3, rayon: number): number
 	return n
 end
 
--- Rayon contre la map seulement (constructions et terrain).
-local filtre = RaycastParams.new()
-filtre.FilterType = Enum.RaycastFilterType.Include
-filtre.IgnoreWater = true
 function Carte.rayon(a: Vector3, b: Vector3): RaycastResult?
 	if not Carte.modele then
 		return nil
 	end
-	filtre.FilterDescendantsInstances = { Carte.modele, workspace.Terrain }
 	return workspace:Raycast(a, b - a, filtre)
 end
 

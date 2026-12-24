@@ -200,7 +200,7 @@ local function selection(parent: Frame, raid: boolean): any
 		else
 			titre.Text = Noms.Maps[id].nom
 			sous.Text = Noms.Maps[id].texte
-			detail.Text = if choix.objectif == "defense" then `{Missions.Defense.vagues} vagues • {regle.titans} titans • jusqu'à {General.JoueursMission} joueurs` else `{regle.titans} titans, {regle.actifs} à la fois • jusqu'à {General.JoueursMission} joueurs`
+			detail.Text = if choix.objectif == "defense" then `{regle.titans} titans en {#Missions.Defense.assauts} assauts • jusqu'à {General.JoueursMission} joueurs` else `{regle.titans} titans, tous là dès le début • jusqu'à {General.JoueursMission} joueurs`
 		end
 		for cle, t in textes do
 			t.Text = Kit.nombre(regle[cle])

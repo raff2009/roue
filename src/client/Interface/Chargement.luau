@@ -5,6 +5,8 @@ local Noms = require(Vertige.Config.Noms)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Images = require(script.Parent.Parent.Images)
+local Ennemis = require(script.Parent.Parent.Ennemis)
+local Reseau = require(Vertige.Commun.Reseau)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Chargement = {}
@@ -35,6 +37,27 @@ function Chargement.demarrer()
 	local conseil = Kit.texte(bas, "", 18, { plis = true, y = "h", couleur = Color3.fromRGB(210, 210, 214), pos = D2(2, 108), dim = D(1, -240, 0, 44), contour = 0.6 })
 	local rail = Kit.fond(bas, D(0, 0, 1, 0), D(1, 0, 0, 3), C.Bord, 0.4, { AnchorPoint = V2(0, 1) })
 	local trait = Kit.fond(rail, nil, UDim2.fromScale(0, 1), C.Rouge, 0)
+	local etape = Kit.texte(bas, "", 16, { x = "d", couleur = Color3.fromRGB(190, 192, 198), pos = D(1, 0, 1, -10), ancre = V2(1, 1), dim = D2(230, 20), contour = 0.6 })
+	-- Tous les titans sont placés pendant cet écran : la mission commence quand ils sont tous là.
+	Contexte.sur("partie_prepare", function(fait: number, total: number)
+		if Contexte.ecran ~= "chargement" then
+			return
+		end
+		etape.Text = `Titans en place : {fait} / {total}`
+		Kit.anime(trait, { Size = UDim2.fromScale(0.35 + 0.35 * fait / total, 1) }, 0.3)
+		if fait == total then
+			task.spawn(function()
+				local debut, plus = os.clock(), math.max(1, Ennemis.enAttente())
+				while Ennemis.enAttente() > 0 and Contexte.ecran == "chargement" and os.clock() - debut < 24 do
+					plus = math.max(plus, Ennemis.enAttente())
+					trait.Size = UDim2.fromScale(0.7 + 0.28 * (1 - Ennemis.enAttente() / plus), 1)
+					etape.Text = "Préparation des titans"
+					task.wait(0.1)
+				end
+				Reseau.Demande:FireServer("monde")
+			end)
+		end
+	end)
 	Contexte.sur("ecran", function(nom: string)
 		if nom == "chargement" then
 			local r = Contexte.reglages
@@ -45,8 +68,9 @@ function Chargement.demarrer()
 			sous.Text = if raid then `RAID • {Kit.maj(Noms.Titans[r.id].nom)} • {Kit.maj(Noms.Rangs[r.rang])}` elseif r.mode == "essai" then "ENTRAÎNEMENT" else `{Kit.maj(Noms.Objectifs[r.objectif].nom)} • {Kit.maj(Noms.Rangs[r.rang])}`
 			conseil.Text = if raid then Noms.Raids[r.id] else CONSEILS[math.random(1, #CONSEILS)]
 			trait.Size = UDim2.fromScale(0, 1)
+			etape.Text = if raid then "Le boss arrive" else "La map se construit"
 			-- La barre avance vite puis ralentit : elle finit quand la partie commence vraiment.
-			Kit.anime(trait, { Size = UDim2.fromScale(0.92, 1) }, 5, Enum.EasingStyle.Quint)
+			Kit.anime(trait, { Size = UDim2.fromScale(if r.mode == "mission" then 0.35 else 0.92, 1) }, 5, Enum.EasingStyle.Quint)
 		elseif page.Enabled then
 			trait.Size = UDim2.fromScale(1, 1)
 			task.wait(0.12)

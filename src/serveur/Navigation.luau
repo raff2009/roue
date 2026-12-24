@@ -7,7 +7,12 @@ local CASE = 10
 local N = 0
 local origine = 0
 local murs: { [number]: { boolean } } = {} -- 1 = petits titans, 2 = grands titans
-local champs: { [string]: { t: number, d: { number } } } = {}
+type Champ = { t: number, ne: number, i: number, j: number, d: buffer }
+local champs: { [string]: Champ } = {}
+local file: buffer = buffer.create(4) -- réutilisée à chaque calcul
+local calculs, momentCalcul = 0, 0
+local CALCULS = 2 -- champs calculés au plus par image : le serveur ne ralentit jamais d'un coup
+local SUIVI = 0.7 -- secondes avant de recalculer le chemin vers une cible qui bouge
 local hauteur: (number, number) -> number = function()
 	return 0
 end
@@ -118,6 +123,7 @@ function Navigation.preparer(rayon: number, h: (number, number) -> number, obsta
 	origine = -N * CASE / 2
 	hauteur = h
 	champs = {}
+	file = buffer.create(N * N * 4)
 	murs = { table.create(N * N, false), table.create(N * N, false) }
 	for _, p in obstacles do
 		local t, cf = p.Size, p.CFrame
@@ -159,6 +165,19 @@ function Navigation.pointLibre(p: Vector3, couche: number): Vector3
 	return Vector3.new(x, hauteur(x, z), z)
 end
 
+-- Toutes les cases où un titan peut marcher.
+function Navigation.libres(couche: number): { Vector3 }
+	local liste: { Vector3 } = {}
+	for j = 0, N - 1 do
+		for i = 0, N - 1 do
+			if not murs[couche][index(i, j)] then
+				table.insert(liste, Vector3.new(origine + (i + 0.5) * CASE, 0, origine + (j + 0.5) * CASE))
+			end
+		end
+	end
+	return liste
+end
+
 -- Ligne droite sans obstacle entre deux points ?
 function Navigation.libre(a: Vector3, b: Vector3, couche: number): boolean
 	local dx, dz = b.X - a.X, b.Z - a.Z
@@ -183,66 +202,79 @@ function Navigation.degage(p: Vector3, rayon: number): boolean
 	return not Navigation.bouchee(p.X, p.Z, 1)
 end
 
-local function champ(x: number, z: number, couche: number): { number }
+-- Distance de chaque case jusqu'à un point. `cle` : une cible qui bouge garde son champ un instant au lieu d'en créer un par case.
+-- nil : trop de calculs dans la même image, il faut réessayer un peu plus tard.
+local function champ(x: number, z: number, couche: number, cle: string?): buffer?
 	local ci, cj = Navigation.proche(x, z, couche)
-	local cle = couche .. "_" .. ci .. "_" .. cj
-	local c = champs[cle]
+	local nom = if cle then couche .. cle else couche .. "_" .. ci .. "_" .. cj
+	local c = champs[nom]
 	local t = os.clock()
 	if c then
 		c.t = t
-		return c.d
+		if (c.i == ci and c.j == cj) or t - c.ne < SUIVI then
+			return c.d
+		end
 	end
-	local n = 0
+	if t - momentCalcul > 0.012 then
+		calculs, momentCalcul = 0, t
+	end
+	if calculs >= CALCULS then
+		return if c then c.d else nil
+	end
+	calculs += 1
 	for k, v in champs do
-		n += 1
 		if t - v.t > 3 then
 			champs[k] = nil
 		end
 	end
-	local d = table.create(N * N, 65535)
-	local file = table.create(N * N, 0)
+	local total = N * N
+	local d = if c then c.d else buffer.create(total * 2)
+	buffer.fill(d, 0, 255) -- 65535 : hors d'atteinte
 	local m = murs[couche]
-	local tete, queue = 1, 1
-	local s = index(ci, cj)
-	d[s] = 0
-	file[1] = s
-	while tete <= queue do
-		local q = file[tete]
+	local tete, queue = 0, 1
+	local s = index(ci, cj) - 1
+	buffer.writeu16(d, s * 2, 0)
+	buffer.writeu32(file, 0, s)
+	while tete < queue do
+		local q = buffer.readu32(file, tete * 4)
 		tete += 1
-		local v = d[q] + 1
-		local i = (q - 1) % N
-		if i > 0 and d[q - 1] > v and not m[q - 1] then
-			d[q - 1] = v
+		local v = buffer.readu16(d, q * 2) + 1
+		local i = q % N
+		if i > 0 and buffer.readu16(d, q * 2 - 2) > v and not m[q] then
+			buffer.writeu16(d, q * 2 - 2, v)
+			buffer.writeu32(file, queue * 4, q - 1)
 			queue += 1
-			file[queue] = q - 1
 		end
-		if i < N - 1 and d[q + 1] > v and not m[q + 1] then
-			d[q + 1] = v
+		if i < N - 1 and buffer.readu16(d, q * 2 + 2) > v and not m[q + 2] then
+			buffer.writeu16(d, q * 2 + 2, v)
+			buffer.writeu32(file, queue * 4, q + 1)
 			queue += 1
-			file[queue] = q + 1
 		end
-		if q > N and d[q - N] > v and not m[q - N] then
-			d[q - N] = v
+		if q >= N and buffer.readu16(d, (q - N) * 2) > v and not m[q - N + 1] then
+			buffer.writeu16(d, (q - N) * 2, v)
+			buffer.writeu32(file, queue * 4, q - N)
 			queue += 1
-			file[queue] = q - N
 		end
-		if q <= N * (N - 1) and d[q + N] > v and not m[q + N] then
-			d[q + N] = v
+		if q + N < total and buffer.readu16(d, (q + N) * 2) > v and not m[q + N + 1] then
+			buffer.writeu16(d, (q + N) * 2, v)
+			buffer.writeu32(file, queue * 4, q + N)
 			queue += 1
-			file[queue] = q + N
 		end
 	end
-	champs[cle] = { t = t, d = d }
+	champs[nom] = { t = t, ne = t, i = ci, j = cj, d = d }
 	return d
 end
 
 -- Direction à suivre pour aller de `a` vers `b` en contournant les obstacles. nil : aucun chemin.
-function Navigation.direction(a: Vector3, b: Vector3, couche: number): Vector3?
+function Navigation.direction(a: Vector3, b: Vector3, couche: number, cle: string?): Vector3?
 	local plat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 	if plat.Magnitude < CASE or Navigation.libre(a, b, couche) then
 		return if plat.Magnitude > 0.1 then plat.Unit else nil
 	end
-	local d = champ(b.X, b.Z, couche)
+	local d = champ(b.X, b.Z, couche, cle)
+	if not d then
+		return plat.Unit
+	end
 	local i, j = numero(a.X, a.Z)
 	i, j = math.clamp(i, 0, N - 1), math.clamp(j, 0, N - 1)
 	if murs[couche][index(i, j)] then
@@ -253,12 +285,12 @@ function Navigation.direction(a: Vector3, b: Vector3, couche: number): Vector3?
 	-- On regarde quelques cases plus loin sur le chemin, pour des virages ronds.
 	local mi, mj = i, j
 	for _ = 1, 4 do
-		local meilleur, bi, bj = d[index(mi, mj)], mi, mj
+		local meilleur, bi, bj = buffer.readu16(d, index(mi, mj) * 2 - 2), mi, mj
 		for dj = -1, 1 do
 			for di = -1, 1 do
 				local p, q = mi + di, mj + dj
 				if (di ~= 0 or dj ~= 0) and p >= 0 and q >= 0 and p < N and q < N then
-					local v = d[index(p, q)]
+					local v = buffer.readu16(d, index(p, q) * 2 - 2)
 					if v < meilleur and (di == 0 or dj == 0 or (not murs[couche][index(mi + di, mj)] and not murs[couche][index(mi, mj + dj)])) then
 						meilleur, bi, bj = v, p, q
 					end
@@ -275,7 +307,7 @@ function Navigation.direction(a: Vector3, b: Vector3, couche: number): Vector3?
 		mi, mj = bi, bj
 	end
 	if mi == i and mj == j then
-		return if d[index(i, j)] >= 65535 then nil else plat.Unit
+		return if buffer.readu16(d, index(i, j) * 2 - 2) >= 65535 then nil else plat.Unit
 	end
 	local v = Vector3.new(origine + (mi + 0.5) * CASE - a.X, 0, origine + (mj + 0.5) * CASE - a.Z)
 	return if v.Magnitude > 0.1 then v.Unit else nil
@@ -283,9 +315,10 @@ end
 
 -- Longueur du chemin en studs, ou nil si la cible est hors d'atteinte.
 function Navigation.longueur(a: Vector3, b: Vector3, couche: number): number?
-	local d = champ(b.X, b.Z, couche)
+	calculs = 0 -- une mesure demandée exprès passe toujours
+	local d = champ(b.X, b.Z, couche) :: buffer
 	local i, j = Navigation.proche(a.X, a.Z, couche)
-	local v = d[index(i, j)]
+	local v = buffer.readu16(d, index(i, j) * 2 - 2)
 	return if v >= 65535 then nil else v * CASE
 end
 

@@ -10,6 +10,7 @@ local General = require(Vertige.Config.General)
 local CT = require(Vertige.Config.Titans)
 local Contexte = require(script.Parent.Contexte)
 local Corps = require(script.Parent.Corps)
+local Ennemis = require(script.Parent.Ennemis)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local RenduTitans = {}
@@ -37,12 +38,18 @@ function RenduTitans.naitre(f: any)
 	local racine = CFrame.new(f.position) * CFrame.Angles(0, f.lacet, 0)
 	local t: any = {
 		id = f.id, modele = f.modele, type = f.type, taille = f.taille, boss = f.type == "boss",
-		corps = Corps.nouveau(f.modele, f.taille, f.id, racine),
+		corps = Corps.nouveau(f.modele, f.taille, f.id, racine, f.style, f.look),
 		tampon = { { t = workspace:GetServerTimeNow() - 1, p = f.position, l = f.lacet, r = 0 } },
 		pos = f.position, lacet = f.lacet, vit = Vector3.zero, regard = 0,
 		rythme = f.rythme or 1, visee = f.visee or 0, mort = false, tMort = 0, retard = 0, vapeur = 0, bras = {} :: { [string]: number },
 		rage = false, durci = 0, ouvert = 0, souffle = nil :: any, garde = false, charge = 0,
 	}
+	t.look = f.look
+	-- Perché sur un toit ou en plein saut, ses pieds suivent sa hauteur et non le sol.
+	t.sol = function(p: Vector3): number
+		local y = sol(p)
+		return if t.pos.Y - y > t.taille * 0.12 + 3 then t.pos.Y else y
+	end
 	t.corps.surPas = function(p: Vector3)
 		local k = t.taille / 40
 		Effets.souffle("poussiere", p, if t.taille > 60 then 5 else 2, math.clamp(k * 1.1, 0.5, 5))
@@ -50,11 +57,19 @@ function RenduTitans.naitre(f: any)
 		trembler(p, 0.1 + 0.28 * k, t.taille * 4 + 40)
 	end
 	RenduTitans.liste[f.id] = t
+	if f.look then
+		Ennemis.prevoir(f.look)
+	end
 	if f.geste and f.geste > 0 then
 		RenduTitans.geste(f.id, f.geste, f.t0, f.rythme, f.visee)
 	end
+	for cote, reste in (f.bras or {}) :: { [string]: number } do
+		if reste > 0 then
+			t.bras[cote] = os.clock() + reste
+		end
+	end
 	if f.mort then
-		RenduTitans.mourir(f.id, 0)
+		RenduTitans.mourir(f.id, 0, f.geste)
 	end
 	Contexte.dire("titanNe", t)
 end
@@ -82,17 +97,23 @@ function RenduTitans.geste(id: number, numero: number, t0: number, rythme: numbe
 	end
 end
 
-function RenduTitans.mourir(id: number, _userId: number)
+function RenduTitans.mourir(id: number, _userId: number, numero: number?, rythme: number?)
 	local t = RenduTitans.liste[id]
 	if not t or t.mort then
 		return
 	end
 	t.mort = true
 	t.tMort = os.clock()
-	t.corps.anim:jouer("mort", 0)
-	t.rythme = 1
+	-- La chute dépend du côté d'où vient le coup : le serveur dit laquelle.
+	local chute = Gestes.Noms[numero or 0]
+	if not chute or string.sub(chute, 1, 4) ~= "mort" then
+		chute = "mort"
+	end
+	t.corps.anim:jouer(chute, 0)
+	local choc = Gestes.Liste[chute].impacts[1] or 1.15
+	t.rythme = rythme or 1
 	Contexte.dire("titanMort", t, _userId)
-	task.delay(1.15, function()
+	task.delay(choc / t.rythme, function()
 		Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
 		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 60, 0.4, 1))
 		trembler(t.pos, 0.3 + t.taille / 70, t.taille * 5)
@@ -215,14 +236,27 @@ function RenduTitans.avancer(dt: number)
 	local oeil = if cam then cam.CFrame.Position else Vector3.zero
 	local avant = if cam then cam.CFrame.LookVector else V(0, 0, -1)
 	local instant = workspace:GetServerTimeNow() - RETARD
-	local mini = if Contexte.options.qualite == "basse" then 1 / 30 else 0
+	local basse = Contexte.options.qualite == "basse"
+	local mini = if basse then 1 / 30 else 0
+	local net = if basse then 0.55 else 1 -- en qualité basse, les corps légers arrivent plus tôt
 	for _, t in RenduTitans.liste do
 		t.retard += dt
 		-- Loin ou derrière nous : on anime moins souvent.
 		local v = t.pos - oeil
 		local d = v.Magnitude - t.taille * 2
 		local pas = mini
-		if d > General.DistanceSimple * 2 then
+		if t.look then
+			local n = Ennemis.niveau(v.Magnitude, t.taille, t.corps.niveau, net)
+			t.corps:detail(n)
+			if n == 3 then
+				pas = 1 / 12
+			elseif n == 2 then
+				pas = math.max(pas, 1 / 30)
+			end
+			if v:Dot(avant) < 0 and v.Magnitude > 90 + t.taille then
+				pas = math.max(pas, 1 / 8) -- dans notre dos
+			end
+		elseif d > General.DistanceSimple * 2 then
 			pas = 1 / 15
 		elseif d > General.DistanceSimple or (d > 120 and v:Dot(avant) < 0) then
 			pas = math.max(pas, 1 / 24)
@@ -238,7 +272,7 @@ function RenduTitans.avancer(dt: number)
 			t.vit = t.vit:Lerp(Maths.plat(vit), Maths.lissage(12, h))
 			t.pos, t.lacet, t.regard = p, l, r
 			t.corps:avancer(h, CFrame.new(p) * CFrame.Angles(0, l, 0), if t.mort then Vector3.zero else t.vit, {
-				sol = sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee,
+				sol = t.sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee, detail = if t.look and t.corps.niveau > 1 then 1 else 0,
 			})
 			if t.mort then
 				local age = os.clock() - t.tMort
@@ -332,6 +366,20 @@ local MESSAGES: { [string]: (...any) -> () } = {
 	geste = RenduTitans.geste,
 	mort = RenduTitans.mourir,
 	retire = RenduTitans.retirer,
+	style = function(id, style: string)
+		local t = RenduTitans.liste[id]
+		if t then
+			t.corps.anim:styler(style, true)
+		end
+	end,
+	elan = function(id, point: Vector3) -- il quitte le sol
+		local t = RenduTitans.liste[id]
+		if t then
+			Effets.onde(point, t.taille * 0.3)
+			Sons.jouer("coup_titan", point, 0.7, 1.3)
+			trembler(point, 0.25 + t.taille / 160, t.taille * 6)
+		end
+	end,
 	choc = function(_id, point: Vector3, rayon: number)
 		Effets.onde(point, rayon)
 		Effets.gravats(point, 7, rayon * 0.07, 34, Color3.fromRGB(150, 138, 122))

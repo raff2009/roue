@@ -16,6 +16,10 @@ local recu = {}
 local function brancher(j)
 	Faux.cote = j.__p.__cote
 	recu[j] = {}
+	-- Comme un vrai écran : il prévient quand il a fini de préparer les titans.
+	M.Partie.OnClientEvent:Connect(function(quoi, fait, total)
+		if quoi == "prepare" and fait == total then Faux.cote = j.__p.__cote; M.Demande:FireServer("monde"); Faux.cote = "serveur" end
+	end)
 	for _, n in { "Profil", "Groupe", "Partie", "Titan", "Combat", "Cable", "Forme", "Etat" } do
 		M[n].OnClientEvent:Connect(function(...) table.insert(recu[j], { n, ... }) end)
 	end
@@ -77,19 +81,58 @@ if not dernier(b, "Partie", "debut") then Faux.bilan() process.exit(1) end
 ea, eb = Etat.joueurs[a], Etat.joueurs[b]
 ok("personnages debout", ea.vivant and eb.vivant, ea.racine.Position)
 ok("équipement posé", ea.perso:FindFirstChild("Equipement") ~= nil, #ea.perso.Equipement:GetDescendants() .. " objets")
--- Laisse les titans venir : les joueurs sont posés dans la rue
-poser(ea, V3.new(60, sol(60, -100) + 3, -100)); poser(eb, V3.new(-60, sol(-60, 60) + 3, 60))
+-- Tous là dès la première seconde, tous différents, loin du départ
+local CE = Monde.config("Ennemis")
+local n0, parType, looks, copies, pres = 0, {}, {}, 0, 1e9
+local depart = Partie.active.map.depart.Position
+for _, t in Titans.liste do
+	n0 += 1
+	parType[t.type] = (parType[t.type] or 0) + 1
+	local cle = t.look.corps .. t.look.visage .. t.look.coiffure
+	if looks[cle] then copies += 1 end
+	looks[cle] = true
+	pres = math.min(pres, math.sqrt((t.origine.X - depart.X) ^ 2 + (t.origine.Z - depart.Z) ^ 2))
+end
+ok("20 titans présents dès le début", n0 == 20, n0)
+ok("14 normaux, 3 rapides, 2 quatre pattes, 1 déviant", parType.normal == 14 and parType.rapide == 3 and parType.quatre == 2 and parType.deviant == 1)
+ok("deux titans ne se ressemblent jamais", copies == 0)
+ok("aucun à moins de 150 studs du départ", pres >= 150, math.floor(pres))
+ok("20 et 35 et 50 au total", Monde.config("Missions").Rangs.C.titans == 20 and Monde.config("Missions").Rangs.B.titans == 35 and Monde.config("Missions").Rangs.A.titans == 50)
+-- Personne en vue : ils errent, et les joueurs sont trop loin pour être repérés
+poser(ea, V3.new(0, 900, 0)); poser(eb, V3.new(0, 900, 0)); ea.racine.Anchored = true; eb.racine.Anchored = true
+ea.vivant = false; eb.vivant = false
 local bouge = {}
 for _, t in Titans.liste do bouge[t.id] = t.pos end
-Faux.avancer(22)
-local function touche() return dernier(a, "Combat", "degats") or dernier(b, "Combat", "degats") or dernier(a, "Combat", "pris") or dernier(b, "Combat", "pris") end
-for _ = 1, 20 do if not touche() then Faux.avancer(1) end end
-local n, vus = 0, 0
+Faux.avancer(14)
+local n, vus, tot = 0, 0, 0
 for _, t in Titans.liste do
-	if bouge[t.id] and (t.pos - bouge[t.id]).Magnitude > 20 then n += 1 end
+	tot += 1
+	if (t.pos - bouge[t.id]).Magnitude > 8 then n += 1 end
 	if t.cible then vus += 1 end
 end
-ok("les titans marchent", n >= 4, n .. " ont bougé, " .. vus .. " ont une cible")
+ok("sans joueur en vue, ils se promènent", n >= 12 and vus == 0, n .. " ont bougé, " .. vus .. " ont une cible")
+ok("aucun titan de plus en cours de mission", tot == 20, tot)
+ea.vivant = true; eb.vivant = true
+-- Un joueur devant un titan : il le fixe puis court vers lui
+local seul, p0
+local Nav = Monde.module("Navigation")
+for _, t in Titans.liste do
+	local face = roblox.CFrame.Angles(0, t.lacet, 0):VectorToWorldSpace(V3.new(0, 0, -1))
+	local p = t.pos + face * 70
+	if t.type == "normal" and t.etat == "libre" and not t.attaque and Nav.libre(t.pos, p, 2) then seul, p0 = t, p break end
+end
+poser(ea, V3.new(p0.X, sol(p0.X, p0.Z) + 3, p0.Z))
+local vuEn, courtEn
+for i = 1, 40 do
+	Faux.avancer(0.1)
+	if not vuEn and seul.cible == ea then vuEn = i / 10 end
+	if not courtEn and seul.vitesse > seul.marche * 1.4 then courtEn = i / 10 end
+end
+ok("il repère le joueur devant lui", vuEn ~= nil, vuEn)
+ok("puis il court vers lui", courtEn ~= nil and courtEn - vuEn >= 0.3, courtEn)
+poser(ea, V3.new(60, sol(60, -100) + 3, -100)); poser(eb, V3.new(-60, sol(-60, 60) + 3, 60))
+local function touche() return dernier(a, "Combat", "degats") or dernier(b, "Combat", "degats") or dernier(a, "Combat", "pris") or dernier(b, "Combat", "pris") end
+for _ = 1, 60 do if not touche() then Faux.avancer(1) end end
 ok("un joueur a pris des coups ou a été attrapé", touche())
 -- Combat : triche refusée, vrai coup accepté
 local function vivant() for _, t in Titans.liste do if not t.mort then return t end end end
@@ -146,7 +189,7 @@ while not Partie.active.finie and g2 < 300 do
 	g2 += 1; Faux.avancer(0.5)
 	for _, x in table.clone(Titans.liste) do if not x.mort then Monde.module("Combat").abattre(x, ea) end end
 end
-ok("défense gagnée en 3 vagues", dernier(a, "Partie", "fin")[3] == true and Partie.active.vague == 3, Partie.active.tues .. " titans")
+ok("défense gagnée", dernier(a, "Partie", "fin")[3] == true, Partie.active.tues .. " titans")
 Faux.avancer(4); de(a, "Demande", "retour"); Faux.avancer(1)
 
 end

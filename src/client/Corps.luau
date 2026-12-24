@@ -7,13 +7,14 @@ local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local Maths = require(Vertige.Commun.Maths)
 local Modeles = require(script.Parent.Modeles)
+local Ennemis = require(script.Parent.Ennemis)
 local Effets = require(script.Parent.Effets)
 local Corps = {}
 Corps.__index = Corps
 
 local squelettes: { [string]: any } = {}
 
-function Corps.nouveau(modele: string, taille: number, graine: number, racine: CFrame, style: string?): any
+function Corps.nouveau(modele: string, taille: number, graine: number, racine: CFrame, style: string?, look: any?): any
 	local cle = modele .. taille
 	local s = squelettes[cle]
 	if not s then
@@ -32,30 +33,78 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	self.surPas = nil :: ((Vector3) -> ())?
 	-- Position de départ tout de suite connue, même avant la première image.
 	self.monde = Squelette.resoudre(s, racine, {}, {})
+	self.look, self.niveau, self.versions = look, 0, {} :: { [number]: any }
+	if look then
+		return self -- le corps arrive avec Corps.detail, selon la distance
+	end
 	task.spawn(function()
 		local v = Modeles.creer(modele, taille)
 		if self.detruit then
 			v.modele:Destroy()
 			return
 		end
-		self.v = v
-		Modeles.poser(v, s, self.racine, self.monde)
-		if self.opacite < 1 then
-			Modeles.transparence(v, 1 - self.opacite)
-		end
-		if self.teinte then
-			Modeles.teinter(v, self.teinte)
-		end
-		v.modele.Parent = Effets.dossier
+		self:prendre(v)
 	end)
 	return self
+end
+
+-- Met un modèle à l'écran : même pose, même opacité et même teinte que celui d'avant.
+function Corps.prendre(self: any, v: any)
+	local avant = self.v
+	self.v = v
+	local module: any = if self.look then Ennemis else Modeles
+	module.poser(v, self.s, self.racine, self.monde, if self.niveau == 1 and self.vecu then self.anim else nil)
+	Modeles.transparence(v, 1 - self.opacite)
+	if self.teinte then
+		module.teinter(v, self.teinte)
+	end
+	v.modele.Parent = Effets.dossier
+	if avant and avant ~= v then
+		avant.modele.Parent = nil
+	end
+end
+
+-- Titan ennemi : change de version (1 de près, 2 à mi-distance, 3 de loin). Les versions déjà créées sont gardées.
+function Corps.detail(self: any, niveau: number)
+	if self.niveau == niveau or self.enCreation or self.detruit then
+		return
+	end
+	local v = self.versions[niveau]
+	if v then
+		self.niveau = niveau
+		self:prendre(v)
+		return
+	end
+	if self.niveau > 0 and not Ennemis.pret(self.look, niveau) then
+		return -- on garde l'ancienne version tant que la nouvelle n'est pas prête
+	end
+	self.enCreation = true
+	task.spawn(function()
+		local ok, n = pcall(Ennemis.creer, self.look, self.taille, niveau)
+		self.enCreation = false
+		if not ok then
+			warn("VERTIGE : un titan ennemi n'a pas pu être assemblé. " .. tostring(n))
+			self.niveau = niveau
+			return
+		end
+		if self.detruit then
+			n.modele:Destroy()
+			return
+		end
+		self.versions[niveau] = n
+		self.niveau = niveau
+		self:prendre(n)
+	end)
 end
 
 function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number?, detail: number?, colere: number? })
 	self.racine = racine
 	self.vitesse = vitesse
+	self.vecu = true -- le visage a déjà été calculé au moins une fois
 	self.monde = self.anim:avancer(dt, { racine = racine, vitesse = vitesse, sol = o.sol, cible = o.cible, rythme = o.rythme, visee = o.visee, detail = o.detail, colere = o.colere })
-	if self.v then
+	if self.v and self.look then
+		Ennemis.poser(self.v, self.s, racine, self.monde, if self.niveau == 1 then self.anim else nil)
+	elseif self.v then
 		Modeles.poser(self.v, self.s, racine, self.monde, if (o.detail or 0) < 1 then self.anim else nil)
 	end
 	if self.anim.pas ~= self.pas then
@@ -77,7 +126,8 @@ end
 function Corps.teinter(self: any, c: Color3)
 	self.teinte = c
 	if self.v then
-		Modeles.teinter(self.v, c)
+		local module: any = if self.look then Ennemis else Modeles
+		module.teinter(self.v, c)
 	end
 end
 
@@ -87,6 +137,10 @@ function Corps.detruire(self: any)
 		self.v.modele:Destroy()
 		self.v = nil
 	end
+	for _, v in self.versions do
+		v.modele:Destroy()
+	end
+	table.clear(self.versions)
 end
 
 function Corps.os(self: any, nom: string): CFrame

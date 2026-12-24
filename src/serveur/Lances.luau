@@ -5,6 +5,7 @@ local C = require(Vertige.Config.Combat)
 local Maths = require(Vertige.Commun.Maths)
 local Squelette = require(Vertige.Commun.Squelette)
 local Reseau = require(Vertige.Commun.Reseau)
+local CE = require(Vertige.Config.Ennemis)
 local Gardien = require(script.Parent.Gardien)
 local Etat = require(script.Parent.Etat)
 local Titans = require(script.Parent.Titans)
@@ -82,6 +83,7 @@ local ZONES = { "nuque", "yeux", "jambeG", "jambeD", "brasG", "brasD" }
 local function exploser(l: Lance, point: Vector3)
 	Etat.diffuser(Reseau.Combat, "lanceExplose", l.id, point)
 	local e = l.e
+	Etat.faireBruit(e, point, CE.Perception.lance, false)
 	for _, t in table.clone(Titans.liste) do
 		if not t.mort and (t.pos - point).Magnitude < t.taille * 1.3 + C.RayonExplosion then
 			local zone, d = "corps", math.huge

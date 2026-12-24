@@ -4,7 +4,7 @@
 --
 --     require(game.ServerStorage.INSTALLER)()
 --
--- Elle enregistre tes 6 titans, tes 7 sérums et les images des menus sur ton compte Roblox, puis les range dans le jeu.
+-- Elle enregistre tes 6 titans, tes 7 sérums, les titans ennemis et les images des menus sur ton compte Roblox, puis les range dans le jeu.
 -- Suis l'avancement dans Fenêtre > Sortie. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
 local AssetService: any = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Config = ReplicatedStorage.Vertige.Config
 local TITANS = (require(Config.Titans) :: any).Fournis
 local SERUMS = (require(Config.Formes) :: any).Ordre
+local Pieces = require(ReplicatedStorage.Vertige.Commun.PiecesEnnemis) :: any
 local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
 
 local function dire(texte: string)
@@ -140,7 +141,8 @@ return function()
 	end
 
 	local rates: { string } = {}
-	local fait, total = 0, #TITANS + #SERUMS + #MENUS
+	local ENNEMIS = Pieces.toutes()
+	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS
 	local function etape(nom: string, f: () -> ())
 		local ok, e = pcall(function(): any
 			f()
@@ -156,22 +158,22 @@ return function()
 	end
 
 	-- Un modèle complet : la forme, la couleur, le relief et la matière.
-	local function piece(donnees: string, taille: number, id: string?): (MeshPart, Vector3)
+	local function piece(donnees: string, taille: number, os_: any, peau: string?): (MeshPart, Vector3)
 		local b = Images.lire(donnees .. "_forme")
 		if not b then
 			error("données absentes", 0)
 		end
 		local centre = Vector3.new(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * taille
 		local forme = envoyer(function(): any
-			return (Modeles.forme(b, taille, id))
+			return (Modeles.forme(b, taille, os_))
 		end, donnees .. "_forme", Enum.AssetType.Mesh)
 		local carte: { [string]: Content } = {}
 		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any)
-			local range = textures:FindFirstChild(donnees .. "_" .. suffixe)
+			local range = textures:FindFirstChild((peau or donnees) .. "_" .. suffixe)
 			if range then
 				carte[cle] = Content.fromUri(envoyer(function(): any
 					return faire(couches(Images.recoller(range), Images.souffler))
-				end, donnees .. "_" .. string.lower(cle), Enum.AssetType.Image))
+				end, (peau or donnees) .. "_" .. string.lower(cle), Enum.AssetType.Image))
 			end
 		end
 		ajouter("ColorMap", "couleur", function(cote, c)
@@ -210,7 +212,7 @@ return function()
 		if not p then
 			error(raison, 0)
 		end
-		if id then
+		if os_ then
 			local fin = os.clock() + 6
 			while not (p :: any).HasSkinnedMesh and os.clock() < fin do
 				task.wait(0.5)
@@ -227,11 +229,11 @@ return function()
 		return p, centre
 	end
 
-	dire("je commence, ça prend quelques minutes. Laisse Studio ouvert.")
+	dire("je commence, ça prend dix à vingt minutes. Laisse Studio ouvert.")
 	for _, id in TITANS do
 		etape("titan " .. id, function()
 			if not dossier:FindFirstChild(id) then
-				local p, centre = piece("titan_" .. id, Modeles.TAILLE, id)
+				local p, centre = piece("titan_" .. id, Modeles.TAILLE, Modeles.osDe(id))
 				Modeles.monter(id, p, centre).Parent = dossier
 			end
 		end)
@@ -239,13 +241,31 @@ return function()
 	for _, id in SERUMS do
 		etape("sérum " .. id, function()
 			if not dossier:FindFirstChild("serum_" .. id) then
-				local p = piece("serum_" .. id, 4)
+				local p = piece("serum_" .. id, 4, nil)
 				p.Name = "Seringue"
 				local m = Instance.new("Model")
 				m.Name = "serum_" .. id
 				p.Parent = m
 				m.PrimaryPart = p
 				m.Parent = dossier
+			end
+		end)
+	end
+	-- Les titans ennemis des missions : corps, têtes et coiffures, qui partagent deux peintures.
+	local ennemis = dossier:FindFirstChild("Ennemis") or Instance.new("Folder")
+	ennemis.Name = "Ennemis"
+	ennemis.Parent = dossier
+	for _, nom in ENNEMIS do
+		etape("titan ennemi " .. string.gsub(nom, "_", " "), function()
+			if not ennemis:FindFirstChild(nom) then
+				local os_ = Pieces.os(nom)
+				local p, centre = piece("ennemi_" .. nom, Modeles.TAILLE, os_, if string.sub(nom, 1, 5) == "corps" then "ennemi_corps" else "ennemi_tete")
+				if os_ then
+					Modeles.ajouterOs(p, centre, os_)
+				end
+				p.Name = nom
+				p:SetAttribute("Centre", centre)
+				p.Parent = ennemis
 			end
 		end)
 	end

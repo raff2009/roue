@@ -562,7 +562,13 @@ local function boite(m)
 	return CF.new((min + max) / 2), max - min
 end
 METHODES.Model = { GetBoundingBox = boite, GetExtentsSize = function(m) return select(2, boite(m)) end,
-	ScaleTo = function(m, e) m.__p.__echelle = e end, GetScale = function(m) return m.__p.__echelle or 1 end }
+	ScaleTo = function(m, e) -- comme Roblox : la taille des pièces et la place des os changent aussi
+		local k = e / (m.__p.__echelle or 1)
+		m.__p.__echelle = e
+		for _, d in m:GetDescendants() do
+			if d.ClassName == "Bone" then d.CFrame = d.CFrame.Rotation + d.CFrame.Position * k elseif classeDe(d, "BasePart") then d.Size = d.Size * k end
+		end
+	end, GetScale = function(m) return m.__p.__echelle or 1 end }
 local function pivot(s)
 	if classeDe(s, "BasePart") then return cfDe(s) end
 	local p = s.__p.PrimaryPart or enfant(s, "HumanoidRootPart")

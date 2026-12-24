@@ -5,6 +5,7 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local Config = Vertige.Config
 local Commun = Vertige.Commun
 local C = require(Config.Titans)
+local CE = require(Config.Ennemis)
 local General = require(Config.General)
 local Combat = require(Config.Combat)
 local Rigs = require(Commun.Rigs) :: any
@@ -21,6 +22,7 @@ local Titans = {}
 Titans.liste = {} :: { [number]: any }
 Titans.porte = nil :: { position: Vector3, rayon: number, interet: number }? -- en mission Défense
 -- Appels vers les autres fichiers, remplis par Partie.
+Titans.cerveaux = {} :: { [string]: any } -- comportement de chaque type de titan ennemi, rempli par Ennemis/Commun
 Titans.surMort = function(_t: any, _j: Player?) end
 Titans.surPorte = function(_t: any) end
 Titans.surToucher = function(_e: any, _degats: number, _dir: Vector3, _t: any) end
@@ -31,6 +33,7 @@ local h = Maths.hasard(os.time() % 100000)
 local prochain = 0
 local ZERO = Vector3.zero
 local HAUT = Vector3.new(0, 1, 0)
+local V = Vector3.new
 
 -- Squelettes gardés en mémoire par modèle et par taille.
 local squelettes: { [string]: any } = {}
@@ -65,20 +68,32 @@ function Titans.creer(o: any): any
 		vie = o.vie, vieMax = o.vie, degats = o.degats or 1,
 		marche = o.marche, course = o.course, rotation = o.rotation, vue = o.vue or 300, delai = o.delai or 1.4,
 		attaques = o.attaques or {}, rythmeBase = C.Modeles[o.modele].rythme * math.clamp((40 / taille) ^ 0.25, 0.62, 1.22) * (o.rythme or 1),
-		etat = "naitre", finEtat = os.clock() + 1.6, geste = nil :: string?, gesteT0 = 0, gesteRythme = 1, visee = 0,
+		etat = if o.pret then "libre" else "naitre", finEtat = os.clock() + 1.6, geste = nil :: string?, gesteT0 = 0, gesteRythme = 1, visee = 0,
 		attaque = nil :: any, prochaine = os.clock() + Maths.tirer(h, 1.5, 3), cible = nil :: any, revoir = 0, vuDepuis = 0,
 		jambes = { G = 0, D = 0 }, bras = { G = 0, D = 0 }, brasCoupe = { G = 0, D = 0 }, pris = nil :: any, prisFin = 0,
 		but = nil :: Vector3?, bloque = 0, detour = nil :: Vector3?, detourFin = 0, fixe = o.fixe or false,
-		boss = o.boss, mort = false, os = nil :: { CFrame }?, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },
+		boss = o.boss, cerveau = Titans.cerveaux[o.type], look = o.look, regle = o.regle, origine = pos, groupe = o.groupe,
+		horloge = Maths.tirer(h, 0, 0.25), cadence = 1 / 20, revoirCadence = 0, perche = nil :: any, flanche = 0, elan = ZERO, glisse = o.glisse,
+		voir = Maths.tirer(h, 0, 0.4), vuA = 0, vuOu = nil :: Vector3?, humeur = "erre",
+		mort = false, os = nil :: { CFrame }?, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },
 	}
 	Titans.liste[t.id] = t
 	Etat.diffuser(Reseau.Titan, "naitre", Titans.fiche(t))
-	Titans.jouer(t, "naitre", 0, 1.15)
+	if o.pret then
+		t.gesteServeur = workspace:GetServerTimeNow()
+	else
+		Titans.jouer(t, "naitre", 0, 1.15)
+	end
+	if t.cerveau and t.cerveau.creer then
+		t.cerveau.creer(t)
+	end
 	return t
 end
 
 function Titans.fiche(t: any): any
+	local maintenant = os.clock()
 	return {
+		style = t.style, look = t.look, bras = { G = math.max(0, t.brasCoupe.G - maintenant), D = math.max(0, t.brasCoupe.D - maintenant) }, serveur = workspace:GetServerTimeNow(),
 		id = t.id, modele = t.modele, type = t.type, taille = t.taille, position = t.pos, lacet = t.lacet, vie = t.vie, vieMax = t.vieMax,
 		geste = if t.geste then Gestes.Numeros[t.geste] else 0, t0 = t.gesteServeur, rythme = t.gesteRythme, visee = t.visee, mort = t.mort,
 	}
@@ -92,6 +107,14 @@ function Titans.jouer(t: any, nom: string?, visee: number?, facteur: number?)
 	t.gesteRythme = t.rythmeBase * (facteur or 1)
 	t.visee = visee or 0
 	Etat.diffuser(Reseau.Titan, "geste", t.id, if nom then Gestes.Numeros[nom] else 0, t.gesteServeur, t.gesteRythme, t.visee)
+end
+
+-- Change sa façon de se tenir et de marcher (déviants).
+function Titans.styler(t: any, style: string)
+	if t.style ~= style then
+		t.style = style
+		Etat.diffuser(Reseau.Titan, "style", t.id, style)
+	end
 end
 
 function Titans.temps(t: any): number
@@ -202,16 +225,22 @@ function Titans.zone(t: any, centre: Vector3, rayon: number, degats: number, tou
 	return n
 end
 
+local VOL = { 0.6, 1.36 } -- départ et arrivée d'un bond, en secondes du geste
 local function avancerAttaque(t: any)
 	local q = t.attaque
 	local a = q.a
 	local tg = Titans.temps(t)
 	-- Bond : le titan se déplace pendant le saut.
 	if q.vers then
-		local u = Maths.plage(tg, 0.6, 1.36)
-		t.pos = q.de:Lerp(q.vers, u)
-		t.pos = Vector3.new(t.pos.X, Navigation.sol(t.pos.X, t.pos.Z), t.pos.Z)
-		t.saut = math.sin(math.pi * u) * math.min(t.taille * 0.7, (q.vers - q.de).Magnitude * 0.32)
+		local vol = a.vol or VOL
+		local u = Maths.plage(tg, vol[1], vol[2])
+		local p = q.de:Lerp(q.vers, u)
+		-- Parti d'un toit, il retombe au sol en suivant une vraie courbe.
+		t.pos = Vector3.new(p.X, if u >= 1 then Navigation.sol(p.X, p.Z) else math.max(Navigation.sol(p.X, p.Z), q.de.Y + (q.vers.Y - q.de.Y) * u * u), p.Z)
+		t.saut = math.sin(math.pi * u) * math.min(t.taille * (a.hauteur or 0.7), Maths.plat(q.vers - q.de).Magnitude * 0.32)
+		if u >= 1 then
+			t.perche = nil
+		end
 	end
 	if tg >= q.impact - 0.07 and tg <= q.impact + q.fenetre + 0.04 then
 		local g = Gestes.Liste[q.geste]
@@ -308,7 +337,65 @@ function Titans.interrompre(t: any)
 	end
 	t.attaque = nil
 	t.saut = 0
+	if t.perche or t.etat == "vol" then
+		-- Touché sur un toit ou en l'air : il tombe.
+		t.perche, t.vol = nil, nil
+		if t.etat == "vol" then
+			t.etat = "libre"
+		end
+		local p = Navigation.pointLibre(t.pos, t.couche)
+		if Maths.plat(p - t.pos).Magnitude < 45 then
+			t.pos = p
+		end
+	end
 	t.pos = Vector3.new(t.pos.X, Navigation.sol(t.pos.X, t.pos.Z), t.pos.Z)
+end
+
+-- Grand saut jusqu'à un point, au sol ou sur un toit. Il s'accroupit d'abord : on le voit venir.
+function Titans.bondir(t: any, vers: Vector3, perche: any?, apres: (() -> ())?)
+	local d = Maths.plat(vers - t.pos).Magnitude
+	local duree = math.clamp(0.75 + d / 190 + math.max(0, vers.Y - t.pos.Y) / 260, 0.85, 1.9)
+	t.etat = "vol"
+	t.vitesse = 0
+	t.attaque = nil
+	t.vol = {
+		de = t.pos, vers = vers, debut = os.clock() + 0.5, duree = duree, perche = perche, apres = apres,
+		haut = math.max(t.taille * 0.45, d * 0.2, math.max(0, vers.Y - t.pos.Y) * 0.35 + t.taille * 0.3),
+	}
+	Titans.jouer(t, "reception", 0, 0.5 / t.rythmeBase)
+end
+local function avancerVol(t: any, dt: number)
+	local q = t.vol
+	local maintenant = os.clock()
+	if maintenant < q.debut then
+		Titans.tourner(t, Maths.plat(q.vers - q.de), dt, 1.6)
+		return
+	end
+	if not q.parti then
+		q.parti = true
+		Titans.jouer(t, "voler")
+		Etat.diffuser(Reseau.Titan, "elan", t.id, t.pos)
+	end
+	local u = math.min(1, (maintenant - q.debut) / q.duree)
+	local p = q.de:Lerp(q.vers, u)
+	t.pos = V(p.X, math.max(p.Y, Navigation.sol(p.X, p.Z)), p.Z)
+	t.saut = math.sin(math.pi * u) * q.haut
+	if u >= 1 then
+		t.pos, t.saut, t.vol, t.etat, t.perche = q.vers, 0, nil, "libre", q.perche
+		t.perche0 = maintenant
+		Titans.montrer(t, "reception", 0.75, 1, q.apres)
+		Etat.diffuser(Reseau.Titan, "choc", t.id, t.pos, t.taille * 0.35)
+	end
+end
+
+-- Un coup qui ne le tue pas : il sursaute, sauf s'il est déjà en train d'attaquer.
+function Titans.flancher(t: any)
+	local maintenant = os.clock()
+	if t.boss or t.mort or t.attaque or t.etat ~= "libre" or maintenant < t.flanche or not Gestes.Liste.touche then
+		return
+	end
+	t.flanche = maintenant + 2.6
+	Titans.montrer(t, if Maths.tirer(h) < 0.5 then "touche" else "touche_g", 0.6)
 end
 
 function Titans.agenouiller(t: any, duree: number)
@@ -342,7 +429,22 @@ function Titans.etourdir(t: any, duree: number, pousse: Vector3?)
 	end
 end
 
-function Titans.tuer(t: any, j: Player?)
+-- `dir` : sens du coup. Le corps tombe de ce côté.
+local function chute(t: any, dir: Vector3?): string
+	local d = if dir then Maths.plat(dir) else ZERO
+	if d.Magnitude < 0.1 then
+		return "mort"
+	end
+	local x = CFrame.Angles(0, t.lacet, 0):VectorToObjectSpace(d.Unit)
+	if x.Z < -0.55 then
+		return "mort"
+	elseif x.Z > 0.62 then
+		return "mort_arriere"
+	end
+	return if x.X < 0 then "mort_cote" else "mort_cote_g"
+end
+
+function Titans.tuer(t: any, j: Player?, dir: Vector3?)
 	if t.mort then
 		return
 	end
@@ -351,8 +453,9 @@ function Titans.tuer(t: any, j: Player?)
 	t.etat = "mort"
 	t.vie = 0
 	t.finEtat = os.clock() + C.Evaporation
-	Titans.jouer(t, "mort", 0, 1)
-	Etat.diffuser(Reseau.Titan, "mort", t.id, j and j.UserId or 0)
+	local geste = if t.boss then "mort" else chute(t, dir)
+	Titans.jouer(t, geste, 0, 1 / t.rythmeBase * math.clamp((40 / t.taille) ^ 0.2, 0.8, 1.2))
+	Etat.diffuser(Reseau.Titan, "mort", t.id, j and j.UserId or 0, Gestes.Numeros[geste], t.gesteRythme)
 	Titans.surMort(t, j)
 end
 
@@ -388,7 +491,7 @@ function Titans.presenter(j: Player)
 	end
 end
 
--- 1. Choisir une cible
+-- 1. Choisir une cible (boss ; les titans ennemis ont leur propre vue et leur ouïe, dans Ennemis/Commun)
 local function choisir(t: any)
 	local maintenant = os.clock()
 	if maintenant < t.revoir then
@@ -402,23 +505,9 @@ local function choisir(t: any)
 			local d = Maths.plat(p - t.pos).Magnitude
 			local score = d * (if e.forme then 0.6 else 1) * (if t.cible == e then 0.7 else 1)
 			if d < t.vue and score < mieux then
-				-- Il ne voit pas à travers les maisons, sauf s'il suit déjà ce joueur.
-				if t.cible == e or t.boss or d < t.taille * 1.5 or p.Y > t.pos.Y + t.taille * 0.7 + 12 or Navigation.libre(t.pos, p, 1) then
-					meilleur, mieux = e, score
-				end
+				meilleur, mieux = e, score
 			end
 		end
-	end
-	if Titans.porte and meilleur then
-		-- En défense, seul un joueur vraiment à sa portée le détourne de la porte (la hauteur compte).
-		local yeux = t.pos + Vector3.new(0, t.taille * 0.8, 0)
-		if (Etat.corps(meilleur) - yeux).Magnitude > Titans.porte.interet then
-			meilleur = nil
-		end
-	end
-	if meilleur and t.cible ~= meilleur and not t.cible and not t.boss and Maths.tirer(h) < 0.35 and not t.attaque then
-		t.cible = meilleur
-		Titans.montrer(t, "repere", 1.1, 1.2)
 	end
 	t.cible = meilleur
 end
@@ -430,14 +519,14 @@ function Titans.tourner(t: any, dir: Vector3, dt: number, part: number?): number
 	return math.abs(Maths.ecartAngle(t.lacet, voulu))
 end
 
-function Titans.marcher(t: any, vers: Vector3, allure: number, dt: number)
+function Titans.marcher(t: any, vers: Vector3, allure: number, dt: number, cle: string?)
 	local maintenant = os.clock()
 	local dir: Vector3?
 	if t.detour and maintenant < t.detourFin then
 		dir = t.detour
 	else
 		t.detour = nil
-		dir = Navigation.direction(t.pos, vers, t.couche)
+		dir = Navigation.direction(t.pos, vers, t.couche, cle)
 	end
 	if not dir then
 		t.vitesse = Maths.versNombre(t.vitesse, 0, 6, dt)
@@ -461,7 +550,13 @@ function Titans.marcher(t: any, vers: Vector3, allure: number, dt: number)
 	local voulue = allure * math.max(0, math.cos(math.min(ecart, 1.5)))
 	t.vitesse = Maths.versNombre(t.vitesse, voulue, 3.4, dt)
 	local devant = Vector3.new(-math.sin(t.lacet), 0, -math.cos(t.lacet))
-	local p = t.pos + devant * t.vitesse * dt + pousse * 9 * dt
+	local avance = devant * t.vitesse
+	if t.glisse then
+		-- Lancé à fond, il continue tout droit avant de prendre son virage.
+		t.elan = t.elan:Lerp(avance, 1 - math.exp(-t.glisse * dt))
+		avance = t.elan
+	end
+	local p = t.pos + avance * dt + pousse * 9 * dt
 	if Navigation.bouchee(p.X, p.Z, t.couche) and not Navigation.bouchee(t.pos.X, t.pos.Z, t.couche) then
 		-- On glisse le long de l'obstacle.
 		local px, pz = Vector3.new(p.X, 0, t.pos.Z), Vector3.new(t.pos.X, 0, p.Z)
@@ -471,6 +566,7 @@ function Titans.marcher(t: any, vers: Vector3, allure: number, dt: number)
 			p = pz
 		else
 			p = t.pos
+			t.elan = ZERO
 		end
 	end
 	local fait = Maths.plat(p - t.pos).Magnitude
@@ -485,7 +581,8 @@ function Titans.marcher(t: any, vers: Vector3, allure: number, dt: number)
 	else
 		t.bloque = math.max(0, t.bloque - dt)
 	end
-	t.pos = Vector3.new(p.X, Maths.versNombre(t.pos.Y, Navigation.sol(p.X, p.Z), 8, dt), p.Z)
+	local y = Navigation.sol(p.X, p.Z)
+	t.pos = V(p.X, math.max(y - 0.8, Maths.versNombre(t.pos.Y, y, 8, dt)), p.Z)
 end
 
 -- 3. Attaques possibles contre un point, d'après la distance, la hauteur et l'angle.
@@ -520,6 +617,23 @@ end
 
 local COUP_PORTE = { geste = "marteau", rayon = 0.1, degats = 20 }
 
+Titans.COUP_PORTE = COUP_PORTE
+
+local AU_HASARD = { "balayage", "coup_pied", "griffe", "morsure_basse", "crochet" }
+local function frapperAuHasard(t: any)
+	local noms = {}
+	for _, n in t.attaques do
+		if table.find(AU_HASARD, n) then
+			table.insert(noms, n)
+		end
+	end
+	if #noms == 0 then
+		return
+	end
+	local a = Maths.tirer(h, 0, math.pi * 2)
+	Titans.attaquer(t, C.Attaques[Maths.choisir(h, noms)], t.pos + Vector3.new(math.cos(a), 0.5, math.sin(a)) * t.taille * 0.5, 1.1)
+end
+
 local function penser(t: any, dt: number)
 	local maintenant = os.clock()
 	if t.etat == "mort" then
@@ -529,9 +643,19 @@ local function penser(t: any, dt: number)
 		return
 	elseif t.etat == "naitre" or t.etat == "genoux" or t.etat == "aveugle" or t.etat == "etourdi" then
 		t.vitesse = 0
-		if t.etat == "aveugle" and not t.attaque and Maths.tirer(h) < dt * 0.7 then
-			-- Aveugle, il frappe au hasard devant lui.
-			t.lacet += Maths.tirer(h, -0.8, 0.8)
+		if t.etat == "aveugle" then
+			-- Aveugle, il se tient les yeux et frappe au hasard autour de lui.
+			if t.attaque then
+				avancerAttaque(t)
+				if not t.attaque and not t.pris and maintenant < t.finEtat then
+					Titans.jouer(t, "aveugle")
+				end
+				return
+			elseif maintenant < t.finEtat - 1 and Maths.tirer(h) < dt * 0.75 then
+				t.lacet += Maths.tirer(h, -0.9, 0.9)
+				frapperAuHasard(t)
+				return
+			end
 		end
 		if maintenant > t.finEtat then
 			local avant = t.etat
@@ -547,6 +671,10 @@ local function penser(t: any, dt: number)
 		end
 		return
 	end
+	if t.etat == "vol" then
+		avancerVol(t, dt)
+		return
+	end
 	if t.attaque then
 		avancerAttaque(t)
 		if t.attaque and t.cible and not t.attaque.vers and Titans.temps(t) < t.attaque.impact * 0.6 then
@@ -554,65 +682,28 @@ local function penser(t: any, dt: number)
 		end
 		return
 	end
+	if t.cerveau then
+		t.cerveau.penser(t, dt)
+		return
+	end
 	choisir(t)
 	if t.boss then
 		t.boss.penser(t, dt)
-		return
 	end
-	local cible = t.cible
-	if cible then
-		local p = (Etat.corps(cible))
-		local plat = Maths.plat(p - t.pos)
-		if maintenant >= t.prochaine then
-			local noms = Titans.attaquesPossibles(t, p, t.attaques)
-			if #noms > 0 then
-				local nom = Titans.tirerAttaque(noms)
-				Titans.attaquer(t, C.Attaques[nom], p)
-				return
-			end
-		end
-		if plat.Magnitude < t.taille * 0.3 then
-			t.vitesse = Maths.versNombre(t.vitesse, 0, 5, dt)
-			if plat.Magnitude > 3 then
-				Titans.tourner(t, plat, dt)
-			end
-		else
-			Titans.marcher(t, p, t.course, dt)
-		end
-	elseif Titans.porte then
-		local porte = Titans.porte
-		local d = Maths.plat(porte.position - t.pos).Magnitude
-		if d < porte.rayon + t.taille * 0.3 then
-			t.vitesse = Maths.versNombre(t.vitesse, 0, 5, dt)
-			if Titans.tourner(t, Maths.plat(porte.position - t.pos), dt) < 0.4 and maintenant >= t.prochaine then
-				Titans.attaquer(t, COUP_PORTE, nil).porte = true
-			end
-		else
-			Titans.marcher(t, porte.position, t.course * 0.8, dt)
-		end
-	else
-		if not t.but or Maths.plat(t.but - t.pos).Magnitude < t.taille * 0.6 or t.bloque > 1.2 then
-			local a, d = Maths.tirer(h, 0, math.pi * 2), Maths.tirer(h, 80, 200)
-			local centre = t.pos
-			-- Une fois sur deux, il traîne du côté d'un joueur : il a senti quelque chose.
-			if Maths.tirer(h) < 0.55 then
-				for _, e in Etat.joueurs do
-					if Etat.actif(e) then
-						centre = (Etat.corps(e))
-						d *= 0.6
-						if Maths.tirer(h) < 0.5 then
-							break
-						end
-					end
-				end
-			end
-			t.but = Navigation.pointLibre(Vector3.new(math.clamp(centre.X + math.cos(a) * d, -480, 480), 0, math.clamp(centre.Z + math.sin(a) * d, -480, 480)), t.couche)
-		end
-		Titans.marcher(t, t.but, t.marche, dt)
-		if t.vitesse < 0.2 and not t.detour then
-			t.but = nil -- chemin impossible : il change d'idée
+end
+
+-- Près d'un joueur, le titan réfléchit 20 fois par seconde. Plus il est loin, moins il réfléchit souvent.
+local function regler(t: any, maintenant: number)
+	t.revoirCadence = maintenant + 0.4 + Maths.tirer(h, 0, 0.3)
+	local d = math.huge
+	for _, e in Etat.joueurs do
+		if e.racine then
+			d = math.min(d, (e.racine.Position - t.pos).Magnitude)
 		end
 	end
+	t.distance = d
+	local D = CE.Detail
+	t.cadence = if d < D.serveurPres + t.taille then 1 / 20 elseif d < D.serveurMoyen then 1 / 10 else 1 / 4
 end
 
 local reste, envoi = 0, 0
@@ -621,8 +712,17 @@ function Titans.avancer(dt: number)
 	reste = math.min(reste + dt, 0.25)
 	while reste >= PAS do
 		reste -= PAS
+		local maintenant = os.clock()
 		for _, t in table.clone(Titans.liste) do
-			penser(t, PAS)
+			if t.cerveau and maintenant > t.revoirCadence then
+				regler(t, maintenant)
+			end
+			t.horloge += PAS
+			if t.horloge >= t.cadence - 1e-4 or t.attaque or t.etat == "vol" then
+				local pas = t.horloge
+				t.horloge = 0
+				penser(t, math.min(pas, 0.3))
+			end
 		end
 	end
 	envoi += dt

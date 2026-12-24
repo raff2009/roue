@@ -125,7 +125,15 @@ function Animateur.nouveau(s: any, graine: number?, nomStyle: string?): any
 	return self
 end
 
-function Animateur.styler(self: any, nom: string)
+-- `doux` : passe d'une allure à l'autre en fondu.
+function Animateur.styler(self: any, nom: string, doux: boolean?)
+	if doux then
+		for n, r in self.pose do
+			self.depart[n] = self.sansRegard[n] or r
+		end
+		self.departBas = self.basActuel
+		self.fondu = 0
+	end
 	self.nomStyle = nom
 	self.style = Allures.Styles[nom] or Allures.Styles.normal
 	self.posture = Animateur.posture(self.s, nom)

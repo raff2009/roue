@@ -3,11 +3,12 @@
 -- Pour ajouter un titan : prépare son modèle avec outils/squelette, ajoute ses mesures dans
 -- Commun/Rigs, puis une ligne dans « Modeles ». Il peut ensuite servir partout.
 export type Modele = { rythme: number, matiere: Color3, nuque: number, yeux: number, provisoire: string?, teinte: Color3? }
+local Ennemis = require(script.Parent.Ennemis)
 export type Attaque = {
 	geste: string, miroir: boolean?, min: number, max: number, bas: number, haut: number, face: number,
-	rayon: number, degats: number, poids: number, prise: boolean?, avance: number?, sol: number?,
+	rayon: number, degats: number, poids: number, prise: boolean?, avance: number?, sol: number?, vol: { number }?, hauteur: number?,
 }
-return {
+local C = {
 	-- Les titans dans lesquels on se transforme : ce sont tes modèles 3D. Un nom de fichier « titan_ » suivi de ce nom.
 	Fournis = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" },
 	Modeles = {
@@ -21,28 +22,7 @@ return {
 		machoire = { rythme = 1.35, matiere = Color3.fromRGB(222, 196, 158), nuque = 0.06, yeux = 0.05, provisoire = "marteau", teinte = Color3.fromRGB(238, 208, 164) }, -- PROVISOIRE : il manque son modèle 3D, il emprunte celui du Marteau d'armes
 	} :: { [string]: Modele },
 
-	Tailles = {
-		petit = { min = 14, max = 14, vie = 60, vitesse = 1.15, poids = 0.2 }, -- 4 m
-		moyen = { min = 25, max = 36, vie = 100, vitesse = 1, poids = 0.5 }, -- 7 à 10 m
-		grand = { min = 54, max = 54, vie = 150, vitesse = 0.95, poids = 0.3 }, -- 15 m
-	} :: { [string]: { min: number, max: number, vie: number, vitesse: number, poids: number } },
-
-	Types = {
-		normal = {
-			modeles = { "colossal", "cuirasse" }, -- modèles utilisés pour les titans lents
-			vitesse = 13, -- marche, en studs par seconde (pour un titan de 36 studs)
-			course = 17, -- poursuite
-			rotation = 1.05, -- vitesse pour se retourner, en radians par seconde
-			vue = 260, -- distance à laquelle il repère un joueur
-			delai = 1.6, -- secondes entre deux attaques
-			attaques = { "balayage", "attraper", "coup_pied", "ecraser", "morsure" }, -- attaques possibles
-		},
-		deviant = {
-			modeles = { "assaillant", "feminin" }, -- modèles utilisés pour les déviants
-			vitesse = 20, course = 44, rotation = 2.6, vue = 380, delai = 0.9, -- ils courent et changent de direction
-			attaques = { "saut", "balayage", "attraper", "crochet", "coup_pied", "morsure" }, -- ils sautent
-		},
-	} :: { [string]: any },
+	-- Types, tailles et nombre des titans ennemis des missions : Config/Ennemis.
 
 	-- min, max : distance de la cible, en part de la taille du titan. bas, haut : hauteur de la cible.
 	-- face : angle maximal devant lui, en degrés. rayon : largeur du coup. poids : fréquence.
@@ -71,3 +51,11 @@ return {
 	EspaceEntre = 0.55, -- distance minimale entre deux titans, en part de leur taille
 	EtourdiFrappe = 1.2, -- secondes sonné après un gros coup de titan joueur
 }
+-- Les titans ennemis partagent les mêmes réglages de coups et de zones à toucher.
+for _, corps in Ennemis.Corps do
+	C.Modeles["ennemi_" .. corps] = { rythme = 1, matiere = Color3.fromRGB(206, 170, 146), nuque = 0.058, yeux = 0.05 }
+end
+for nom, a in Ennemis.Attaques do
+	C.Attaques[nom] = a
+end
+return C

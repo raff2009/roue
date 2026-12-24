@@ -4,7 +4,7 @@ local RunService = game:GetService("RunService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local CM = require(Vertige.Config.Missions)
 local CR = require(Vertige.Config.Raids)
-local CT = require(Vertige.Config.Titans)
+local CE = require(Vertige.Config.Ennemis)
 local CC = require(Vertige.Config.Combat)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
@@ -16,9 +16,13 @@ local Joueurs = require(script.Parent.Joueurs)
 local Serums = require(script.Parent.Serums)
 local Recompenses = require(script.Parent.Recompenses)
 local Lances = require(script.Parent.Lances)
+local Placement = require(script.Parent.Placement)
+local Navigation = require(script.Parent.Navigation)
+local Ennemis = require(script.Parent.Ennemis.Commun)
 local MoteurVol = require(Vertige.Commun.MoteurVol)
 local CV = require(Vertige.Config.Vol)
 local Partie = {}
+local V = Vector3.new
 
 Partie.active = nil :: any
 local h = Maths.hasard(os.time() % 99991)
@@ -28,63 +32,9 @@ local function tous(...: any)
 	Etat.diffuser(Reseau.Partie, ...)
 end
 
--- Tire un titan : famille, modèle et taille.
-local function tirage(c: any): any
-	local deviant = Maths.tirer(h) < (c.deviants or 0)
-	local type_ = if deviant then "deviant" else "normal"
-	local T = CT.Types[type_]
-	local x = Maths.tirer(h)
-	local taille: any = CT.Tailles.moyen
-	for _, nom in { "petit", "moyen", "grand" } do
-		x -= CT.Tailles[nom].poids
-		if x <= 0 then
-			taille = CT.Tailles[nom]
-			break
-		end
-	end
-	local grandeur = Maths.tirer(h, taille.min, taille.max)
-	local echelle = math.sqrt(grandeur / 36) * taille.vitesse * (c.vitesse or 1)
-	return {
-		modele = Maths.choisir(h, T.modeles), type = type_, taille = grandeur, vie = taille.vie * c.vie, degats = c.degats,
-		marche = T.vitesse * echelle, course = T.course * echelle, rotation = T.rotation * math.clamp((40 / grandeur) ^ 0.3, 0.8, 1.4),
-		vue = T.vue, delai = T.delai, attaques = T.attaques,
-	}
-end
-
--- Point d'arrivée loin des joueurs, pour ne jamais voir un titan sortir de nulle part.
-local function lieu(liste: { Vector3 }): Vector3
-	local meilleur, mieux = liste[1], -math.huge
-	for _ = 1, 5 do
-		local p = Maths.choisir(h, liste)
-		local pres = math.huge
-		for _, e in Etat.joueurs do
-			if e.vivant and e.racine then
-				pres = math.min(pres, Maths.plat(e.racine.Position - p).Magnitude)
-			end
-		end
-		for _, t in Titans.liste do
-			if not t.mort then
-				pres = math.min(pres, Maths.plat(t.pos - p).Magnitude * 1.5)
-			end
-		end
-		local score = math.min(pres, 260) + Maths.tirer(h, 0, 60)
-		if score > mieux then
-			meilleur, mieux = p, score
-		end
-	end
-	return meilleur + Vector3.new(Maths.tirer(h, -14, 14), 0, Maths.tirer(h, -14, 14))
-end
-
-local function naitre(liste: { Vector3 }, c: any)
-	local o = tirage(c)
-	o.position = lieu(liste)
-	Titans.creer(o)
-	Partie.active.sortis += 1
-end
-
 local function etat(p: any)
 	tous("etat", {
-		restants = math.max(0, p.total - p.tues), total = p.total, vague = p.vague, vagues = p.vagues,
+		restants = math.max(0, p.total - p.tues), total = p.total, tues = p.tues, vague = p.vague, vagues = p.vagues,
 		porte = if p.viePorte then math.max(0, p.viePorte / CM.Defense.viePorte) else nil,
 	})
 end
@@ -166,6 +116,26 @@ Titans.surPorte = function(_t: any)
 	end
 end
 
+local function restants(liste: { any }): number
+	local n = 0
+	for _, t in liste do
+		if not t.mort and Titans.liste[t.id] == t then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Des titans ajoutés à la main par une commande de test (Studio).
+function Partie.compter(n: number)
+	local p = Partie.active
+	if p then
+		p.total += n
+		p.sortis += n
+		etat(p)
+	end
+end
+
 -- Une seconde de partie
 local function tic(p: any)
 	local t = os.clock()
@@ -174,9 +144,11 @@ local function tic(p: any)
 	end
 	local mode = p.reglages.mode
 	if mode == "essai" then
-		if Titans.vivants() < 3 and t > p.prochain then
-			p.prochain = t + 4
-			naitre(p.map.apparitions, { deviants = 0.25, vie = 0.8, degats = 0.4, vitesse = 0.8 })
+		if Titans.vivants() < CE.Essai.nombre and t > p.prochain then
+			p.prochain = t + CE.Essai.delai
+			-- Un type à la fois, pour s'entraîner contre chacun.
+			p.sortis += 1
+			Placement.un(CE.OrdreTypes[(p.sortis - 1) % #CE.OrdreTypes + 1], CE.Essai, Maths.choisir(h, p.map.apparitions), p.apparences)
 			p.total = p.sortis
 			etat(p)
 		end
@@ -197,39 +169,29 @@ local function tic(p: any)
 		end
 		return
 	end
-	local c = p.c
-	local vivants = Titans.vivants()
 	if p.reglages.objectif == "defense" then
-		if p.pauseFin then
-			if t > p.pauseFin then
-				p.pauseFin = nil
-				p.vague += 1
-				p.resteVague = p.parVague[p.vague]
-				tous("vague", p.vague, p.vagues)
-				etat(p)
-			end
-			return
-		end
-		if p.resteVague > 0 and vivants < c.actifs and t > p.prochain then
-			p.prochain = t + CM.DelaiArrivee
-			p.resteVague -= 1
-			naitre(p.map.arrivees, c)
-		elseif p.resteVague <= 0 and vivants == 0 then
-			if p.vague >= p.vagues then
-				Partie.terminer(true, "La porte a tenu")
-			else
-				p.pauseFin = t + CM.Defense.pause
+		-- Tous les titans sont là depuis le début ; ils marchent sur la porte par assauts.
+		local assaut = p.assauts[p.vague + 1]
+		if assaut and (t > p.debut + CM.Defense.pause + assaut.quand or (p.vague > 0 and restants(p.assauts[p.vague].titans) == 0 and t > p.calme)) then
+			if p.vague > 0 and t < p.debut + CM.Defense.pause + assaut.quand and not p.pause then
+				-- L'assaut d'avant est tombé en avance : un court répit, puis le suivant part.
+				p.pause = true
+				p.calme = t + CM.Defense.pause
 				tous("pause", CM.Defense.pause)
+				return
 			end
+			p.pause = false
+			p.vague += 1
+			for _, x in assaut.titans do
+				x.versPorte = true
+				x.but, x.cherche, x.repos = nil, nil, nil
+			end
+			tous("vague", p.vague, p.vagues)
+			etat(p)
 		end
-		return
 	end
-	-- Élimination
-	if p.sortis < p.total and vivants < c.actifs and t > p.prochain then
-		p.prochain = t + (if p.sortis < c.actifs then 0.2 else CM.DelaiArrivee) -- les premiers sont déjà là quand on saute
-		naitre(if p.sortis < c.actifs then p.map.apparitions else p.map.arrivees, c)
-	elseif p.tues >= p.total then
-		Partie.terminer(true, "Tous les titans sont abattus")
+	if p.tues >= p.total then
+		Partie.terminer(true, if p.viePorte then "La porte a tenu" else "Tous les titans sont abattus")
 	end
 end
 
@@ -267,7 +229,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 	if Partie.active then
 		return false
 	end
-	local p: any = { reglages = r, finie = false, tues = 0, sortis = 0, total = 0, prochain = 0, debut = os.clock(), vague = 0, vagues = 0, tempsMax = CM.TempsMax, prochainEnvoi = 0 }
+	local p: any = { reglages = r, finie = false, tues = 0, sortis = 0, total = 0, prochain = 0, debut = os.clock(), vague = 0, vagues = 0, calme = 0, assauts = {}, apparences = Placement.apparences(), tempsMax = CM.TempsMax, prochainEnvoi = 0 }
 	Partie.active = p
 	for _, j in joueurs do
 		if j.Parent then
@@ -299,7 +261,26 @@ function Partie.lancer(r: any, joueurs: { Player })
 		end)
 	end
 	local attente = os.clock()
-	while pretes < nombre and os.clock() - attente < 14 do
+	-- Pendant l'écran de chargement : tous les titans de la mission sont créés, petit à petit.
+	local crees: { any } = {}
+	if r.mode == "mission" then
+		crees = Placement.placer(CE.Rangs[r.rang], map.depart.Position, function(fait: number, total: number)
+			tous("prepare", fait, total)
+		end, function()
+			return Partie.active == p
+		end)
+		p.sortis, p.total = #crees, #crees
+	end
+	-- La mission commence quand tous les soldats sont là et que chacun a fini de préparer les titans sur son écran.
+	local function monde(): boolean
+		for _, e in Etat.joueurs do
+			if not e.monde and e.joueur.Parent then
+				return false
+			end
+		end
+		return true
+	end
+	while Partie.active == p and (pretes < nombre or (r.mode == "mission" and not monde())) and os.clock() - attente < CM.AttenteChargement do
 		task.wait(0.1)
 	end
 	if Partie.active ~= p then
@@ -321,23 +302,23 @@ function Partie.lancer(r: any, joueurs: { Player })
 		})
 		comportement.t = p.boss
 	elseif r.mode == "mission" then
-		local c = CM.Rangs[r.rang]
-		p.c = c
-		p.total = c.titans
 		if r.objectif == "defense" then
-			p.vagues = CM.Defense.vagues
-			p.parVague = {}
-			local reste = c.titans
-			for i = 1, p.vagues do
-				local n = if i == p.vagues then reste else math.round(c.titans * (0.22 + 0.11 * i))
-				n = math.min(n, reste)
-				p.parVague[i] = n
-				reste -= n
+			-- Les plus proches de la porte partent en premier.
+			local porte = V(map.objectif.X, map.hauteur(map.objectif.X, map.objectif.Z), map.objectif.Z)
+			local chemin: { [any]: number } = {}
+			for _, t in crees do
+				chemin[t] = Navigation.longueur(t.pos, porte, t.couche) or Maths.plat(t.pos - porte).Magnitude * 1.5
+			end
+			table.sort(crees, function(a, b)
+				return chemin[a] < chemin[b]
+			end)
+			local n = #CM.Defense.assauts
+			p.vagues = n
+			for i, quand in CM.Defense.assauts do
+				p.assauts[i] = { quand = quand, titans = table.move(crees, math.floor((i - 1) * #crees / n) + 1, math.floor(i * #crees / n), 1, {}) }
 			end
 			p.viePorte = CM.Defense.viePorte
-			p.pauseFin = p.debut + 5
-			p.resteVague = 0
-			Titans.porte = { position = Vector3.new(map.objectif.X, map.hauteur(map.objectif.X, map.objectif.Z), map.objectif.Z), rayon = CM.Defense.rayon, interet = CM.Defense.interet }
+			Titans.porte = { position = porte, rayon = CM.Defense.rayon, interet = CM.Defense.interet }
 		end
 	end
 	tous("debut", r, idMap, workspace:GetServerTimeNow(), if p.boss then { id = p.boss.id, taille = p.boss.taille } else nil)
@@ -428,4 +409,5 @@ function Partie.rejouer()
 end
 
 Combat.brancher()
+Ennemis.brancher()
 return Partie
