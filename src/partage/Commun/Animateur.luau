@@ -487,13 +487,15 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	if not libre and not quatre then
 		for _, c in COTES do
 			local p = pieds[c]
-			if not p.leve and p.poids > 0.5 then
-				local o = s.os[s.index["hanche" .. c]].decalage
+			-- Le pied en l'air compte aussi juste avant de se poser : le bassin descend à temps.
+			local compte = if not p.leve then 1 elseif p.cycle then Maths.doux((p.t - 0.55) / 0.45) else 0
+			if compte > 0 and p.poids > 0.5 then
+				local o = pose.bassin * s.os[s.index["hanche" .. c]].decalage
 				local ecart = racine * V(o.X, 0, o.Z) + lateral - p.cheville
 				ecart -= U * ecart:Dot(U)
 				local d = math.min(ecart.Magnitude, jambeLongue * 0.9)
 				local haut = math.sqrt((jambeLongue * 0.992) ^ 2 - d * d) + (p.cheville - racine.Position):Dot(U)
-				manque = math.max(manque, L.bassin + o.Y - haut)
+				manque = math.max(manque, (L.bassin + o.Y - haut) * compte)
 			end
 		end
 	end
