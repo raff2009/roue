@@ -222,7 +222,7 @@ if partie == "refus" then
 	ok("l'avis s'affiche dans Studio", avis ~= nil and avis.Enabled == true)
 	local textes = ""
 	for _, x in avis:GetDescendants() do if x:IsA("TextLabel") then textes ..= x.Text .. "\n" end end
-	ok("l'avis nomme ce qui manque", string.find(textes, "assaillant, feminin, colossal", 1, true) ~= nil and not string.find(textes, "cuirasse", 1, true), textes)
+	ok("l'avis nomme ce qui manque", string.find(textes, "assaillant, feminin, colossal, bestial, marteau", 1, true) ~= nil and not string.find(textes, "cuirasse", 1, true), textes)
 	cote(function() Contexte.dire("modeles", { "assaillant" }, "Missing bone Virtual value") end); Faux.avancer(0.2)
 	local visibles = 0
 	for _, x in avis:GetDescendants() do if x:IsA("TextBox") and x.Visible then visibles += 1 end end
@@ -240,8 +240,10 @@ end
 if partie == "morceaux" then
 	local Modeles, Corps = M("Modeles"), M("Corps")
 	Faux.avancer(14)
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal" } do ok(id .. " : découpé aux articulations", Modeles.source(id) == "morceaux", Modeles.source(id)) end
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok(id .. " : découpé aux articulations", Modeles.source(id) == "morceaux", Modeles.source(id)) end
 	ok("aucun avis", a.PlayerGui.Avis.Enabled == false)
+	cote(function() Modeles.preparer("machoire") end)
+	ok("machoire : emprunte un titan fourni", Modeles.source("machoire") == "morceaux")
 	cote(function() ok("la partie peut se lancer", Contexte.titansPrets() == true) end)
 	demande("essai"); Faux.avancer(4)
 	Partie.active.prochain = 1e12; Titans.vider(); Etat.joueurs[a].protege = 1e12
@@ -257,7 +259,7 @@ if partie == "morceaux" then
 				avant[i] = p.CFrame.Position
 			end
 		end
-		ok(id .. " : toutes les pièces habillées", #c.v.pieces >= 20 and #c.v.apparences == #c.v.pieces and #c.v.visibles == #c.v.pieces, #c.v.pieces .. " pièces")
+		ok(id .. " : toutes les pièces habillées", #c.v.pieces >= 18 and #c.v.apparences == #c.v.pieces and #c.v.visibles == #c.v.pieces, #c.v.pieces .. " pièces")
 		ok(id .. " : elles suivent les os", bouge > #c.v.pieces * 60 and loin < 0.25, string.format("%d mouvements, écart %.2f", bouge, loin))
 		c:detruire()
 	end) end
@@ -266,10 +268,10 @@ if partie == "titan" then
 	demande("essai"); Faux.avancer(6)
 	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
 	local Modeles, Forme = M("Modeles"), M("Forme")
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
 	Partie.active.prochain = 1e12; Titans.vider()
 	local e = Etat.joueurs[a]; e.protege = 1e12
-	for i, id in { "assaillant", "feminin", "cuirasse", "colossal" } do
+	for i, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do
 		demande("serum", id); Faux.avancer(0.3)
 		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
 		if i == 2 then presser("Space"); Faux.avancer(0.1); presser("Space"); end

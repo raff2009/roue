@@ -34,7 +34,9 @@ return {
 		feminin = { nom = "Titan Féminin", pouvoir1 = "Enchaînement", pouvoir2 = "Bond-coup de pied" }, -- souple
 		cuirasse = { nom = "Titan Cuirassé", pouvoir1 = "Blindage", pouvoir2 = "Rugissement" }, -- protégé
 		colossal = { nom = "Titan Colossal", pouvoir1 = "Grande explosion", pouvoir2 = "Jet de vapeur" }, -- immense
-		bestial = { nom = "Titan Bestial", pouvoir1 = "Arrachage", pouvoir2 = "Fronde" }, -- modèle à fournir
+		bestial = { nom = "Titan Bestial", pouvoir1 = "Rocher", pouvoir2 = "Cri" }, -- longs bras
+		marteau = { nom = "Titan Marteau d'armes", pouvoir1 = "Changer d'arme", pouvoir2 = "Attaque spéciale" }, -- armes blanches
+		machoire = { nom = "Titan Mâchoire", pouvoir1 = "Bond", pouvoir2 = "Morsure" }, -- petit et rapide
 	} :: { [string]: { nom: string, pouvoir1: string, pouvoir2: string } },
 
 	Raids = {

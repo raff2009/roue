@@ -4,15 +4,16 @@
 --
 --     require(game.ServerStorage.INSTALLER)()
 --
--- Elle enregistre tes 4 titans, tes 5 sérums et les images des menus sur ton compte Roblox, puis les range dans le jeu.
+-- Elle enregistre tes 6 titans, tes 7 sérums et les images des menus sur ton compte Roblox, puis les range dans le jeu.
 -- Suis l'avancement dans Fenêtre > Sortie. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
 local AssetService: any = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
-local TITANS = { "assaillant", "feminin", "cuirasse", "colossal" }
-local SERUMS = { "assaillant", "feminin", "cuirasse", "colossal", "bestial" }
+local Config = ReplicatedStorage.Vertige.Config
+local TITANS = (require(Config.Titans) :: any).Fournis
+local SERUMS = (require(Config.Formes) :: any).Ordre
 local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
 
 local function dire(texte: string)

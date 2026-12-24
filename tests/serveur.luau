@@ -204,7 +204,7 @@ end
 -- Sérums : toutes les formes
 if partie == "serums" then
 de(a, "Demande", "essai"); Faux.avancer(5)
-for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do
+for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do
 	ea = Etat.joueurs[a]
 	de(a, "Demande", "serum", id); Faux.avancer(0.2)
 	if id == "bestial" then

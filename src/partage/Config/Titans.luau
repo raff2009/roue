@@ -2,19 +2,23 @@
 -- Les titans du jeu. Chaque titan est un des modèles 3D rangés dans assets/titans.
 -- Pour ajouter un titan : prépare son modèle avec outils/squelette, ajoute ses mesures dans
 -- Commun/Rigs, puis une ligne dans « Modeles ». Il peut ensuite servir partout.
-local V = Vector3.new
-export type Modele = { posture: { [string]: Vector3 }, rythme: number, matiere: Color3, nuque: number, yeux: number }
+export type Modele = { rythme: number, matiere: Color3, nuque: number, yeux: number, provisoire: string?, teinte: Color3? }
 export type Attaque = {
 	geste: string, miroir: boolean?, min: number, max: number, bas: number, haut: number, face: number,
 	rayon: number, degats: number, poids: number, prise: boolean?, avance: number?, sol: number?,
 }
 return {
+	-- Les titans dans lesquels on se transforme : ce sont tes modèles 3D. Un nom de fichier « titan_ » suivi de ce nom.
+	Fournis = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" },
 	Modeles = {
-		-- posture : petite allure propre à chaque modèle, en degrés. nuque et yeux : taille des zones à toucher.
-		assaillant = { posture = { colonne = V(-3, 0, 0), buste = V(-4, 0, 0), cou = V(5, 0, 0) }, rythme = 1.12, matiere = Color3.fromRGB(196, 142, 104), nuque = 0.062, yeux = 0.05 }, -- penché, prêt à courir
-		feminin = { posture = { cou = V(-2, 0, 0) }, rythme = 1.2, matiere = Color3.fromRGB(206, 160, 144), nuque = 0.055, yeux = 0.045 }, -- droit et vif
-		cuirasse = { posture = { colonne = V(-3, 0, 0), epauleG = V(0, 0, -7), epauleD = V(0, 0, 7) }, rythme = 0.92, matiere = Color3.fromRGB(176, 146, 104), nuque = 0.06, yeux = 0.048 }, -- bras écartés
-		colossal = { posture = { colonne = V(-4, 0, 0), buste = V(-4, 0, 0), cou = V(6, 0, 0), epauleG = V(0, 0, -5), epauleD = V(0, 0, 5) }, rythme = 0.8, matiere = Color3.fromRGB(150, 60, 52), nuque = 0.062, yeux = 0.045 }, -- lourd
+		-- rythme : vitesse des gestes (la façon de marcher est dans Commun/Allures). nuque et yeux : taille des zones à toucher.
+		assaillant = { rythme = 1.12, matiere = Color3.fromRGB(196, 142, 104), nuque = 0.062, yeux = 0.05 }, -- penché, prêt à courir
+		feminin = { rythme = 1.2, matiere = Color3.fromRGB(206, 160, 144), nuque = 0.055, yeux = 0.045 }, -- droit et vif
+		cuirasse = { rythme = 0.92, matiere = Color3.fromRGB(176, 146, 104), nuque = 0.06, yeux = 0.048 }, -- bras écartés
+		colossal = { rythme = 0.8, matiere = Color3.fromRGB(150, 60, 52), nuque = 0.062, yeux = 0.045 }, -- lourd
+		bestial = { rythme = 0.95, matiere = Color3.fromRGB(120, 84, 58), nuque = 0.06, yeux = 0.045 }, -- longs bras
+		marteau = { rythme = 1.05, matiere = Color3.fromRGB(214, 212, 210), nuque = 0.056, yeux = 0.045 }, -- élancé
+		machoire = { rythme = 1.35, matiere = Color3.fromRGB(222, 196, 158), nuque = 0.06, yeux = 0.05, provisoire = "marteau", teinte = Color3.fromRGB(238, 208, 164) }, -- PROVISOIRE : il manque son modèle 3D, il emprunte celui du Marteau d'armes
 	} :: { [string]: Modele },
 
 	Tailles = {

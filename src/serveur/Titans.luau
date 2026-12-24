@@ -34,7 +34,6 @@ local HAUT = Vector3.new(0, 1, 0)
 
 -- Squelettes gardés en mémoire par modèle et par taille.
 local squelettes: { [string]: any } = {}
-local postures: { [string]: { [string]: CFrame } } = {}
 function Titans.squelette(modele: string, taille: number): any
 	local cle = modele .. taille
 	local s = squelettes[cle]
@@ -43,17 +42,6 @@ function Titans.squelette(modele: string, taille: number): any
 		squelettes[cle] = s
 	end
 	return s
-end
-function Titans.posture(modele: string): { [string]: CFrame }
-	local p: any = postures[modele]
-	if not p then
-		p = {}
-		for nom, a in C.Modeles[modele].posture do
-			p[nom] = CFrame.Angles(math.rad(a.X), math.rad(a.Y), math.rad(a.Z))
-		end
-		postures[modele] = p
-	end
-	return p
 end
 
 -- Geste sans dégâts, qui occupe le titan un moment (cri, posture).
@@ -72,7 +60,7 @@ function Titans.creer(o: any): any
 	local pos = if o.fixe then o.position else Navigation.pointLibre(o.position, couche)
 	local t = {
 		id = prochain, modele = o.modele, type = o.type, taille = taille, couche = couche,
-		s = Titans.squelette(o.modele, taille), posture = Titans.posture(o.modele),
+		s = Titans.squelette(o.modele, taille), style = o.style or o.modele,
 		pos = pos, saut = 0, lacet = o.lacet or Maths.tirer(h, -math.pi, math.pi), vitesse = 0,
 		vie = o.vie, vieMax = o.vie, degats = o.degats or 1,
 		marche = o.marche, course = o.course, rotation = o.rotation, vue = o.vue or 300, delai = o.delai or 1.4,
@@ -116,7 +104,7 @@ end
 
 -- Position d'un os dans le monde, d'après le geste en cours.
 function Titans.os(t: any, nom: string, tg: number?): CFrame
-	local bas = Animateur.poseServeur(t.s, t.posture, t.geste, tg or Titans.temps(t), t.pose, t.visee)
+	local bas = Animateur.poseServeur(t.s, t.style, t.geste, tg or Titans.temps(t), t.pose, t.visee)
 	return Squelette.os(t.s, Titans.racine(t) * CFrame.new(0, -bas, 0), t.pose, nom)
 end
 
@@ -133,13 +121,13 @@ end
 -- Hauteur et distance de la main au moment du coup, pour viser juste.
 local reperes: { [string]: { y: number, d: number, ey: number } } = {}
 local function repere(t: any, geste: string): any
-	local cle = t.modele .. geste
+	local cle = t.modele .. t.style .. geste
 	local r = reperes[cle]
 	if not r then
 		local s = Titans.squelette(t.modele, 1)
 		local g = Gestes.Liste[geste]
 		local pose = {}
-		local bas = Animateur.poseServeur(s, t.posture, geste, g.impacts[1] or 0, pose)
+		local bas = Animateur.poseServeur(s, t.style, geste, g.impacts[1] or 0, pose)
 		local base = CFrame.new(0, -bas, 0)
 		local main = Squelette.os(s, base, pose, g.main or "poignetD").Position
 		local cote = if g.main and string.sub(g.main, -1) == "G" then "G" else "D"

@@ -13,6 +13,7 @@ local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
+local CT = require(Vertige.Config.Titans)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
 local Modeles = {}
 local V = Vector3.new
@@ -20,13 +21,30 @@ local TAILLE = 54 -- taille des gabarits
 
 export type Visuel = {
 	modele: Model, pieces: { BasePart }, os: { Bone }, repos: { CFrame }, relatif: CFrame, bassin: Vector3, appuis: { CFrame },
+	fins: { Bone }, rig: any, transformeFins: { CFrame },
 	morceaux: boolean, repere: { number }, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
 }
 type Gabarit = { modele: Model?, source: string }
 local gabarits: { [string]: Gabarit } = {}
+Modeles.Noms = {} :: { string }
+for _, paire in Squelette.Ordre do
+	table.insert(Modeles.Noms, paire[1])
+end
 Modeles.raison = "" -- pourquoi un modèle manque (affiché à l'accueil, dans Studio)
 
 local souffler, lireDonnees = Images.souffler, Images.lire
+
+-- Tous les os d'un modèle : ceux du corps, puis les os fins (doigts, visage, cheveux).
+local TOUS: { { nom: string, parent: string? } } = {}
+for _, paire in Squelette.Ordre do
+	table.insert(TOUS, { nom = paire[1] :: string, parent = paire[2] })
+end
+for _, f in Squelette.Fins do
+	table.insert(TOUS, { nom = f.nom, parent = f.parent })
+end
+local function placeOs(rig: any, nom: string): Vector3
+	return rig.repos[nom] or rig.fins[nom]
+end
 
 local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3)
 	local nv, nuv, nt, nos = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4), buffer.readu16(b, 6)
@@ -67,11 +85,12 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 	if nos > 0 and avecOs then
 		local rig = Rigs[avecOs]
 		local ids: { number } = {}
-		for i, paire in Squelette.Ordre do
-			local parent = paire[2]
-			local index = if parent then table.find(Modeles.Noms, parent) else nil
+		local numero: { [string]: number } = {}
+		for i, o_ in TOUS do
+			local index = if o_.parent then numero[o_.parent] else nil
+			numero[o_.nom] = i
 			-- « Virtual » est obligatoire : sans lui, Roblox refuse l'os et tout le titan avec.
-			local os_: any = { Name = paire[1], CFrame = CFrame.new(rig.repos[paire[1]] * hauteur - centre), Virtual = false }
+			local os_: any = { Name = o_.nom, CFrame = CFrame.new(placeOs(rig, o_.nom) * hauteur - centre), Virtual = false }
 			if index then
 				os_.ParentId = ids[index]
 				ids[i] = mesh:AddBone(os_)
@@ -112,6 +131,21 @@ end
 -- La partie du modèle portée par un seul os, avec un peu de marge aux articulations pour qu'aucun trou ne s'ouvre.
 -- Un triangle est gardé par l'os qui le porte le plus, et par ses voisins qui en portent chacun des trois sommets.
 local PART = 0.2 * 255
+local PORTEUR: { number } = {} -- pour chaque os fin, l'os du corps qui le porte
+for i, o in TOUS do
+	local n = o.nom
+	local p = o.parent
+	while i > #Squelette.Ordre and p and not table.find(Modeles.Noms, n) do
+		n = p
+		p = nil
+		for _, q in TOUS do
+			if q.nom == n then
+				p = q.parent
+			end
+		end
+	end
+	PORTEUR[i] = table.find(Modeles.Noms, n) or i
+end
 local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
 	local nv, nuv, nt = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4)
 	local dim = V(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16)) * hauteur
@@ -124,7 +158,7 @@ local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
 	local porte: { number } = table.create(nv, 0)
 	for i = 0, nv - 1 do
 		for k = 0, 3 do
-			if buffer.readu8(b, quels + i * 4 + k) == os_ - 1 then
+			if PORTEUR[buffer.readu8(b, quels + i * 4 + k) + 1] == os_ then
 				porte[i + 1] += buffer.readu8(b, poids + i * 4 + k)
 			end
 		end
@@ -137,7 +171,7 @@ local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
 		local total: { [number]: number } = {}
 		for _, i in { a1, a2, a3 } do
 			for k = 0, 3 do
-				local o = buffer.readu8(b, quels + i * 4 + k)
+				local o = PORTEUR[buffer.readu8(b, quels + i * 4 + k) + 1] - 1
 				total[o] = (total[o] or 0) + buffer.readu8(b, poids + i * 4 + k)
 			end
 		end
@@ -274,13 +308,12 @@ function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 	p.Name = "Corps"
 	local rig = Rigs[id]
 	local os_: { [string]: Bone } = {}
-	for _, paire in Squelette.Ordre do
-		local nom = paire[1] :: string
-		local parent = paire[2]
+	for _, o in TOUS do
+		local nom, parent = o.nom, o.parent
 		local b = Instance.new("Bone")
 		b.Name = nom
-		local ici = rig.repos[nom] * TAILLE
-		b.CFrame = CFrame.new(if parent then ici - rig.repos[parent] * TAILLE else ici - centre)
+		local ici = placeOs(rig, nom) * TAILLE
+		b.CFrame = CFrame.new(if parent then ici - placeOs(rig, parent) * TAILLE else ici - centre)
 		b.Parent = if parent then os_[parent] else p
 		os_[nom] = b
 	end
@@ -367,10 +400,6 @@ local function construireVide(id: string): Model
 	return m
 end
 
-Modeles.Noms = {} :: { string }
-for _, paire in Squelette.Ordre do
-	table.insert(Modeles.Noms, paire[1])
-end
 
 -- Les os du modèle, dans l'ordre du squelette. L'importateur de Studio peut retirer un petit os (doigt, orteil) :
 -- on en remet alors un vide à sa place. Les grands os, eux, sont obligatoires.
@@ -410,6 +439,13 @@ function Modeles.preparer(id: string): Gabarit
 		task.wait()
 	end
 	local importe = dossier:FindFirstChild(id)
+	-- Modèle pas encore fourni : on emprunte celui d'un autre titan, le temps que le vrai arrive.
+	local emprunt = CT.Modeles[id] and CT.Modeles[id].provisoire
+	if emprunt and not importe then
+		local p = Modeles.preparer(emprunt)
+		g.modele, g.source = p.modele, p.source
+		return g
+	end
 	if importe and importe:IsA("Model") and trouverOs(importe) then
 		local copie = importe:Clone()
 		for _, d in copie:GetDescendants() do
@@ -442,10 +478,10 @@ function Modeles.pret(id: string): boolean
 end
 
 -- Un exemplaire du titan, à la taille voulue.
-function Modeles.creer(id: string, taille: number): Visuel
+local function creer(id: string, taille: number): Visuel
 	local g = Modeles.preparer(id)
 	local m = (g.modele :: Model):Clone()
-	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, morceaux = g.source == "manquant" or g.source == "morceaux", repere = {}, visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
+	local v: Visuel = { modele = m, fins = {}, rig = Rigs[id], transformeFins = {}, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, morceaux = g.source == "manquant" or g.source == "morceaux", repere = {}, visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
 	-- Les pièces cachées que Studio ajoute à l'import doivent le rester.
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 1 then
@@ -506,11 +542,29 @@ function Modeles.creer(id: string, taille: number): Visuel
 		v.appuis[i] = racine.CFrame:ToObjectSpace(p.CFrame)
 	end
 	v.os = os_
+	-- Les os fins manquent parfois dans un modèle importé à la main : le corps bouge quand même, sans les doigts.
+	for i, f in Squelette.Fins do
+		local b = m:FindFirstChild(f.nom, true)
+		if not b or not b:IsA("Bone") then
+			v.fins = {}
+			break
+		end
+		v.fins[i] = b
+	end
 	return v
 end
 
--- Donne au modèle la pose calculée. `monde` vient de l'Animateur.
-function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame })
+function Modeles.creer(id: string, taille: number): Visuel
+	local v = creer(id, taille)
+	local teinte = CT.Modeles[id] and CT.Modeles[id].teinte
+	if teinte then
+		Modeles.teinter(v, teinte)
+	end
+	return v
+end
+
+-- Donne au modèle la pose calculée. `monde` vient de l'Animateur ; `anim`, s'il est là, bouge aussi les doigts et le visage.
+function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame }, anim: any?)
 	if v.morceaux then
 		for i, p in v.pieces do
 			local o = v.repere[i]
@@ -527,6 +581,12 @@ function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame })
 	Animateur.transformer(s, racine, monde, v.repos, v.transforme)
 	for i, b in v.os do
 		b.Transform = v.transforme[i]
+	end
+	if anim and #v.fins > 0 then
+		Animateur.fins(anim, v.rig, v.transformeFins)
+		for i, b in v.fins do
+			b.Transform = v.transformeFins[i]
+		end
 	end
 end
 
@@ -586,7 +646,7 @@ function Modeles.serum(id: string, longueur: number): BasePart
 end
 
 function Modeles.precharger(suivi: ((number, number) -> ())?)
-	local ids = { "assaillant", "feminin", "cuirasse", "colossal" }
+	local ids = CT.Fournis
 	for i, id in ids do
 		Modeles.preparer(id)
 		if suivi then
@@ -601,7 +661,7 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 	end
 	Contexte.sansTitans = #manquants > 0
 	Contexte.dire("modeles", manquants, Modeles.raison)
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do
+	for _, id in require(Vertige.Config.Formes).Ordre do
 		Modeles.serum(id, 1):Destroy()
 		task.wait()
 	end

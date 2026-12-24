@@ -6,8 +6,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Rigs = require(Vertige.Commun.Rigs) :: any
 local Imports = {}
-local TITANS = { "assaillant", "feminin", "cuirasse", "colossal" }
-local SERUMS = { { "assaillant", "assaillant" }, { "femini", "feminin" }, { "femal", "feminin" }, { "cuirasse", "cuirasse" }, { "colos", "colossal" }, { "bestial", "bestial" } }
+local TITANS = require(Vertige.Config.Titans).Fournis
+local SERUMS = { { "assaillant", "assaillant" }, { "femini", "feminin" }, { "femal", "feminin" }, { "cuirasse", "cuirasse" }, { "colos", "colossal" }, { "bestial", "bestial" }, { "marteau", "marteau" }, { "machoir", "machoire" } }
 local MESURES = { { "bassin", "buste" }, { "epauleG", "epauleD" }, { "epauleD", "coudeD" }, { "coudeD", "poignetD" }, { "hancheD", "genouD" }, { "genouD", "chevilleD" } }
 
 local function simple(nom: string): string
@@ -22,7 +22,7 @@ local function os_(m: Instance, nom: string): Bone?
 	return if b and b:IsA("Bone") then b else nil
 end
 
--- Compare les longueurs du squelette à celles des quatre titans.
+-- Compare les longueurs du squelette à celles des titans fournis.
 local function parForme(m: Instance): string?
 	local tete, bassin = os_(m, "tete"), os_(m, "bassin")
 	if not tete or not bassin then
@@ -63,7 +63,7 @@ local function reconnaitre(x: Instance): string?
 	if not x:IsA("Model") or not os_(x, "bassin") then
 		return nil
 	end
-	for _, id in TITANS do
+	for id in Rigs do
 		if string.find(nom, id) then
 			return id
 		end

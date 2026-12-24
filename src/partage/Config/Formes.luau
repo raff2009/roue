@@ -1,8 +1,8 @@
 --!strict
 -- Les titans dans lesquels un joueur peut se transformer : un par sérum.
--- « modele » est le nom du titan dans Config/Titans. bestial attend encore son modèle 3D.
+-- « modele » est le nom du titan dans Config/Titans.
 return {
-	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial" }, -- ordre d'affichage
+	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" }, -- ordre d'affichage
 	Duree = 45, -- secondes passées en titan
 	JaugeNuques = 5, -- nuques tranchées pour remplir la jauge
 	JaugeAide = 0.35, -- part gagnée quand un allié tranche une nuque que tu as aidé à ouvrir
@@ -20,14 +20,16 @@ return {
 	RayonCoup = 0.3, -- largeur d'un coup, en part de la taille
 	PousseeCoup = 26, -- recul donné aux titans touchés
 	SeuilMaisons = 40, -- vitesse à laquelle un titan de 15 m traverse les maisons (un plus grand y arrive en marchant)
-	Rythme = { assaillant = 1.08, feminin = 1.3, cuirasse = 0.9, colossal = 0.6, bestial = 1 }, -- vitesse des gestes : le Féminin 30 % plus vite, le Colossal 40 % plus lent
+	Rythme = { assaillant = 1.08, feminin = 1.3, cuirasse = 0.9, colossal = 0.6, bestial = 1, marteau = 1.1, machoire = 1.45 }, -- vitesse des gestes : le Féminin 30 % plus vite, le Colossal 40 % plus lent
 	Serie = { "direct", "coude", "genou", "pied_retourne", "balayage_jambe" }, -- l'enchaînement du Titan Féminin
 	Formes = {
 		assaillant = { modele = "assaillant", taille = 54, vitesse = 34, course = 62, rarete = "epique", couleur = Color3.fromRGB(255, 190, 92), coups = { "direct", "direct_g", "crochet", "uppercut" } }, -- enchaîne les poings
 		feminin = { modele = "feminin", taille = 50, vitesse = 44, course = 81, rarete = "epique", couleur = Color3.fromRGB(255, 214, 150), coups = { "coude", "genou", "crochet_g", "pied_retourne" } }, -- 30 % plus vite
 		cuirasse = { modele = "cuirasse", taille = 54, vitesse = 30, course = 54, rarete = "legendaire", couleur = Color3.fromRGB(255, 168, 70), coups = { "direct", "crochet_g", "marteau" } }, -- encaisse
 		colossal = { modele = "colossal", taille = 108, vitesse = 20, course = 37, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), coups = { "balayage", "ecraser", "balayage_g" } }, -- 40 % plus lent, deux fois plus grand
-		bestial = { modele = nil, taille = 54, vitesse = 30, course = 52, rarete = "legendaire", couleur = Color3.fromRGB(214, 176, 120), coups = { "direct", "crochet_g", "marteau" } }, -- modèle à fournir
+		bestial = { modele = "bestial", taille = 54, vitesse = 30, course = 52, rarete = "legendaire", couleur = Color3.fromRGB(214, 176, 120), coups = { "direct", "crochet_g", "marteau" } }, -- longs bras
+		marteau = { modele = "marteau", taille = 50, vitesse = 32, course = 58, rarete = "legendaire", couleur = Color3.fromRGB(150, 196, 255), coups = { "crochet", "crochet_g", "marteau" } }, -- fait apparaître ses armes
+		machoire = { modele = "machoire", taille = 34, vitesse = 46, course = 96, rarete = "epique", couleur = Color3.fromRGB(255, 176, 74), coups = { "crochet", "crochet_g", "morsure" } }, -- petit et très rapide
 	} :: { [string]: any },
 	Pouvoirs = {
 		PoingDurci = { duree = 8, montee = 0.5, degats = 420, contreBoss = 0.3 }, -- cristaux sur les poings

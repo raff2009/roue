@@ -6,7 +6,6 @@ local Rigs = require(Vertige.Commun.Rigs) :: any
 local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local Maths = require(Vertige.Commun.Maths)
-local CT = require(Vertige.Config.Titans)
 local Modeles = require(script.Parent.Modeles)
 local Effets = require(script.Parent.Effets)
 local Corps = {}
@@ -15,20 +14,8 @@ Corps.__index = Corps
 -- Un os porte souvent plusieurs fils : le bassin continue vers la colonne, le buste vers le cou.
 local SUITE: { [string]: string } = { bassin = "colonne", buste = "cou" }
 local squelettes: { [string]: any } = {}
-local postures: { [string]: { [string]: CFrame } } = {}
-function Corps.posture(modele: string): { [string]: CFrame }
-	local p: any = postures[modele]
-	if not p then
-		p = {}
-		for nom, a in CT.Modeles[modele].posture do
-			p[nom] = CFrame.Angles(math.rad(a.X), math.rad(a.Y), math.rad(a.Z))
-		end
-		postures[modele] = p
-	end
-	return p
-end
 
-function Corps.nouveau(modele: string, taille: number, graine: number, racine: CFrame): any
+function Corps.nouveau(modele: string, taille: number, graine: number, racine: CFrame, style: string?): any
 	local cle = modele .. taille
 	local s = squelettes[cle]
 	if not s then
@@ -51,7 +38,7 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	end
 	local self = setmetatable({}, Corps) :: any
 	self.modele, self.taille, self.s = modele, taille, s
-	self.anim = Animateur.nouveau(s, graine)
+	self.anim = Animateur.nouveau(s, graine, style or modele)
 	self.racine = racine
 	self.monde = nil
 	self.v = nil
@@ -80,12 +67,12 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	return self
 end
 
-function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number? })
+function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number?, detail: number?, colere: number? })
 	self.racine = racine
 	self.vitesse = vitesse
-	self.monde = self.anim:avancer(dt, { racine = racine, vitesse = vitesse, sol = o.sol, cible = o.cible, rythme = o.rythme, visee = o.visee, posture = Corps.posture(self.modele) })
+	self.monde = self.anim:avancer(dt, { racine = racine, vitesse = vitesse, sol = o.sol, cible = o.cible, rythme = o.rythme, visee = o.visee, detail = o.detail, colere = o.colere })
 	if self.v then
-		Modeles.poser(self.v, self.s, racine, self.monde)
+		Modeles.poser(self.v, self.s, racine, self.monde, if (o.detail or 0) < 1 then self.anim else nil)
 	end
 	if self.anim.pas ~= self.pas then
 		self.pas = self.anim.pas

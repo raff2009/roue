@@ -344,6 +344,42 @@ function Gestes.bas(nom: string, t: number): number
 	return avant
 end
 
+-- Le visage pendant un geste : bouche ouverte, yeux fermés, sourcils froncés (0 à 1). Chaque ligne : temps, bouche, yeux, sourcils.
+local VISAGES: { [string]: { { number } } } = {
+	rugir = { { 0, 0, 0, 0 }, { 0.45, 0.05, 0.5, 1 }, { 0.72, 1, 0.25, 1 }, { 1.7, 0.92, 0.35, 1 }, { 2.1, 0.2, 0, 0.6 } },
+	morsure = { { 0, 0, 0, 0 }, { 0.45, 1, 0, 1 }, { 0.72, 0.95, 0, 1 }, { 0.8, 0, 0.3, 1 }, { 1.3, 0.1, 0, 0.3 } },
+	repere = { { 0, 0, 0, 0 }, { 0.3, 0.1, 0, 0 }, { 0.6, 0.45, 0, 0.4 }, { 1.5, 0.2, 0, 0.3 } },
+	aveugle = { { 0, 0.3, 0.6, 1 }, { 0.25, 0.7, 1, 1 }, { 1.5, 0.4, 1, 1 } },
+	genoux = { { 0, 0.5, 0.5, 1 }, { 0.5, 0.6, 0.5, 1 }, { 1.5, 0.25, 0, 1 } },
+	mort = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
+	explosion = { { 0, 0, 0, 0.5 }, { 2.6, 0, 0.8, 1 }, { 3.02, 1, 0.3, 1 }, { 3.6, 0.7, 0, 1 }, { 4, 0, 0, 0 } },
+	jet = { { 0, 0, 0, 1 }, { 0.4, 1, 0.3, 1 } },
+	tenir = { { 0, 0.1, 0, 0.3 }, { 0.8, 0.4, 0, 0 } },
+	durcir = { { 0, 0, 0.6, 1 }, { 0.6, 0, 0.2, 1 }, { 1.2, 0, 0, 0.4 } },
+}
+Gestes.Visages = VISAGES
+function Gestes.visage(nom: string, t: number): (number, number, number)
+	local v = VISAGES[nom] or VISAGES[string.sub(nom, 1, -3)]
+	if v then
+		local a = v[1]
+		for _, b in v do
+			if t < b[1] then
+				local u = (t - a[1]) / math.max(1e-3, b[1] - a[1])
+				return a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u
+			end
+			a = b
+		end
+		return a[2], a[3], a[4]
+	end
+	-- Un coup ordinaire : dents serrées pendant l'élan, bouche ouverte à la frappe, puis le visage se calme.
+	local i = L[nom] and L[nom].impacts[1]
+	if not i then
+		return 0, 0, 0
+	end
+	local e = math.max(0, 1 - math.abs(t - i - 0.05) / 0.28)
+	return 0.55 * e, 0.3 * e, math.clamp(t / 0.2, 0, 1) * math.clamp((L[nom].duree - t) / 0.4, 0, 1)
+end
+
 -- Le geste est-il fini ? Les gestes « tenus » durent jusqu'à ce qu'on les remplace.
 function Gestes.fini(nom: string, t: number): boolean
 	local g = L[nom]

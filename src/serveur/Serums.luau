@@ -192,7 +192,7 @@ local function main(e: Etat.Joueur, geste: string, tg: number, visee: number): V
 		squelettes[cle] = s
 	end
 	local pose = {}
-	local bas = Animateur.poseServeur(s, Titans.posture(forme.modele), geste, tg, pose, visee)
+	local bas = Animateur.poseServeur(s, forme.modele, geste, tg, pose, visee)
 	local r = e.racine :: BasePart
 	local _, lacet = r.CFrame:ToOrientation()
 	local racine = CFrame.new(r.Position - HAUT * (3 + bas)) * CFrame.Angles(0, lacet, 0)

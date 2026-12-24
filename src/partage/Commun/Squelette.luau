@@ -21,6 +21,23 @@ local ORDRE: { { any } } = {
 	{ "hancheD", "bassin" }, { "genouD", "hancheD" }, { "chevilleD", "genouD" }, { "orteilD", "chevilleD" },
 }
 Squelette.Ordre = ORDRE
+
+-- Les os fins, seulement pour l'affichage : clavicules, trois phalanges par doigt, mâchoire, yeux, paupières, sourcils, cheveux.
+-- Même ordre que dans outils/squelette/titans.py : les modèles s'y réfèrent par leur numéro.
+export type Fin = { nom: string, parent: string, role: string, cote: string, doigt: string?, part: number }
+local FINS: { Fin } = {}
+for _, c in { "G", "D" } do
+	table.insert(FINS, { nom = "clavicule" .. c, parent = "buste", role = "clavicule", cote = c, part = 1 })
+	for _, d in { "index", "majeur", "annulaire", "auriculaire", "pouce" } do
+		for k = 1, 3 do
+			table.insert(FINS, { nom = d .. k .. c, parent = if k == 1 then "poignet" .. c else d .. (k - 1) .. c, role = "doigt", cote = c, doigt = d, part = k })
+		end
+	end
+end
+for _, f in { { "machoire", "machoire", "" }, { "oeilG", "oeil", "G" }, { "oeilD", "oeil", "D" }, { "paupieres", "paupieres", "" }, { "sourcils", "sourcils", "" }, { "cheveux", "cheveux", "" } } do
+	table.insert(FINS, { nom = f[1], parent = "tete", role = f[2], cote = f[3], part = 1 })
+end
+Squelette.Fins = FINS
 local BAS = Vector3.new(0, -1, 0)
 
 -- Plus petite rotation qui amène la direction a sur la direction b.
