@@ -7,7 +7,7 @@
 ## 1. Ouvrir et essayer (2 minutes)
 
 1. Lance **Roblox Studio** et connecte-toi.
-2. **File > Open from File**, puis choisis `VERTIGE.rbxl` sur ton ordinateur.
+2. **Fichier > Open from File** (ouvrir depuis un fichier), puis choisis `VERTIGE.rbxl` sur ton ordinateur.
 3. Appuie sur **F5** (bouton **Play**). L'accueil s'affiche, tes titans arrivent en quelques secondes.
 4. Clique sur **JOUER**, puis sur **Terrain d'entraînement** pour apprendre à voler.
 
@@ -16,23 +16,23 @@
 À faire **avant de publier**, ou tout de suite si l'accueil affiche « **TES TITANS NE SONT PAS ENCORE CHARGÉS** ». Roblox n'affiche un modèle dans un jeu publié que s'il est enregistré sur ton compte. Une ligne le fait pour toi :
 
 1. Arrête l'essai avec **Stop**.
-2. Ouvre **Window > Script > Command Bar**.
-3. Colle cette ligne, puis **Entrée** :
+2. Ouvre **Fenêtre > Script > Barre de commande** (ou **Ctrl + 9**).
+3. Colle cette ligne, puis clique sur **Exécuter** :
 
 ```lua
 require(game.ServerStorage.INSTALLER)()
 ```
 
-4. Suis l'avancement dans **Window > Output** : 20 étapes, jusqu'à « C'EST PRÊT ». Laisse Studio ouvert.
+4. Suis l'avancement dans **Fenêtre > Sortie** : 20 étapes, jusqu'à « C'EST PRÊT ». Laisse Studio ouvert.
 5. **Ctrl + S**, puis **F5**.
 
-Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en était. Si elle répond « Roblox refuse ici », ferme la fenêtre, rouvre `VERTIGE.rbxl` depuis ton ordinateur (**File > Open from File**) et recommence.
+Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en était. Si elle répond « Roblox refuse ici », ferme la fenêtre, rouvre `VERTIGE.rbxl` depuis ton ordinateur (**Fichier > Open from File**) et recommence.
 
-**Si vraiment ça ne passe pas** : dézippe `VERTIGE_a_importer.zip`, fais **File > Import** avec les 4 fichiers du dossier `titans`, puis les 5 du dossier `serums`. Ne déplace rien et ne renomme rien, le jeu les range tout seul.
+**Si vraiment ça ne passe pas** : dans les paramètres de l'expérience (**Fichier > Experience Settings > Security**), active **Allow Mesh / Image APIs**. Tes titans s'affichent alors aussi dans le jeu publié.
 
 Dans Studio, tous les sérums sont débloqués et la jauge est pleine, exprès pour tester. Une fois le jeu publié, il faut les gagner.
 
-**Si quelque chose ne va pas** : ouvre **Window > Output**. Les messages du jeu commencent par `VERTIGE` et disent quoi faire. Copie-moi les lignes rouges si tu en as.
+**Si quelque chose ne va pas** : ouvre **Fenêtre > Sortie**. Les messages du jeu commencent par `VERTIGE` et disent quoi faire. Copie-moi les lignes rouges si tu en as.
 
 ## 3. Les touches (clavier AZERTY)
 
@@ -61,23 +61,23 @@ La manette et le téléphone marchent aussi : les boutons apparaissent tout seul
 
 ## 4. Publier sur Roblox
 
-1. Fais d'abord l'étape 2 (la ligne à coller), puis **File > Publish**. Donne le nom, la description, et si tu veux l'icône et la vignette (dossier `publication` du zip). Clique sur **Save**.
-2. **File > Experience Settings > Security**, active **Enable Studio Access to API Services** : la sauvegarde marche alors aussi dans Studio.
-3. Clique sur **Save**, puis refais **File > Publish**.
-   Si un titan disparaît après la publication, ouvre **Window > Output** : clique sur le message d'autorisation du modèle et accepte. Roblox protège les modèles importés, il faut donner ton accord au jeu.
+1. Fais d'abord l'étape 2 (la ligne à coller), puis **Fichier > Publish**. Donne le nom, la description, et si tu veux l'icône et la vignette (dossier `publication`, à me demander). Clique sur **Save**.
+2. **Fichier > Experience Settings > Security**, active **Enable Studio Access to API Services** : la sauvegarde marche alors aussi dans Studio.
+3. Clique sur **Save**, puis refais **Fichier > Publish**.
+   Si un titan disparaît après la publication, ouvre **Fenêtre > Sortie** : clique sur le message d'autorisation du modèle et accepte. Roblox protège les modèles importés, il faut donner ton accord au jeu.
 4. Va sur roblox.com et lance ton jeu : pour l'instant toi seul peux y entrer. Fais une mission et vérifie que ton or est encore là après être sorti puis revenu.
-5. Pour l'ouvrir aux autres : **File > Publish > Continue**. Roblox demande une vérification d'âge et pose une question sur le contenu du jeu. Réponds honnêtement : il y a des combats, mais ni sang ni blessure.
+5. Pour l'ouvrir aux autres : **Fichier > Publish > Continue**. Roblox demande une vérification d'âge et pose une question sur le contenu du jeu. Réponds honnêtement : il y a des combats, mais ni sang ni blessure.
 
 **Nombre de joueurs** : sur le [Creator Dashboard](https://create.roblox.com/dashboard/creations), ouvre ton jeu, puis **Places** > ta place, et mets au moins **8** joueurs par serveur (les raids se jouent à 8). Chaque partie se lance ensuite dans son propre serveur.
 
 ## 5. Mettre les vrais sons et les 3 musiques (10 minutes)
 
-Au départ, le jeu utilise des bruits fournis avec Roblox et **aucune musique**. Les 36 bruitages et 3 musiques créés pour lui sont dans le zip, dossier `sons`. Ils ne peuvent pas être dans `VERTIGE.rbxl` : Roblox oblige à envoyer chaque son sur ton compte à la main.
+Au départ, le jeu utilise des bruits fournis avec Roblox et **aucune musique**. Les 36 bruitages et 3 musiques créés pour lui sont prêts : demande-moi le dossier `sons`. Ils ne peuvent pas être dans `VERTIGE.rbxl` : Roblox oblige à envoyer chaque son sur ton compte à la main.
 
-1. Dans Studio : **File > Import**. Va dans le dossier `sons`, sélectionne **tous** les fichiers (Ctrl + A), puis importe-les.
+1. Dans Studio : **Fichier > Import**. Va dans le dossier `sons`, sélectionne **tous** les fichiers (Ctrl + A), puis importe-les.
 2. Attends que Roblox les valide (quelques minutes en général).
 3. Dans l'**Explorer**, ouvre **ReplicatedStorage** et clique sur le dossier **Sons** pour le sélectionner.
-4. Ouvre **Window > Asset Manager**, sélectionne tous les sons, clic droit, **Insert**.
+4. Ouvre **Fenêtre > Asset Manager**, sélectionne tous les sons, clic droit, **Insert**.
 5. Vérifie que chaque son garde son nom (`lame`, `gaz`, `musique_combat`…) et qu'il est bien **dans** le dossier `Sons`. Sinon, glisse-le dedans.
 
 C'est tout : chaque son remplace le provisoire du même nom. Tu peux aussi mettre **ta** musique : il suffit qu'elle s'appelle `musique_accueil`, `musique_calme` ou `musique_combat`, et que tu aies le droit de l'utiliser.

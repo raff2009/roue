@@ -1,11 +1,11 @@
 --!strict
 -- INSTALLATION DE TES MODÈLES, à lancer une seule fois dans Studio, essai arrêté.
--- Ouvre Window > Script > Command Bar, colle cette ligne, puis Entrée :
+-- Ouvre Fenêtre > Script > Barre de commande, colle cette ligne, puis clique sur Exécuter :
 --
 --     require(game.ServerStorage.INSTALLER)()
 --
 -- Elle enregistre tes 4 titans, tes 5 sérums et les images des menus sur ton compte Roblox, puis les range dans le jeu.
--- Suis l'avancement dans Window > Output. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
+-- Suis l'avancement dans Fenêtre > Sortie. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
 local AssetService: any = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -134,7 +134,7 @@ return function()
 		return nil
 	end)
 	if not permis then
-		warn(`VERTIGE : Roblox refuse ici ({(string.gsub(tostring(refus), "^.-:%d+: ", ""))}). Ferme cette fenêtre, rouvre VERTIGE.rbxl depuis ton ordinateur (File > Open from File), et recolle la ligne.`)
+		warn(`VERTIGE : Roblox refuse ici ({(string.gsub(tostring(refus), "^.-:%d+: ", ""))}). Ferme cette fenêtre, rouvre VERTIGE.rbxl depuis ton ordinateur (Fichier > Open from File), et recolle la ligne.`)
 		return
 	end
 
@@ -215,7 +215,7 @@ return function()
 				task.wait(0.5)
 			end
 			if not (p :: any).HasSkinnedMesh then
-				error(`Roblox n'a pas gardé son squelette : il faut importer {id}.glb avec File > Import`, 0)
+				error(`Roblox n'a pas gardé son squelette : les titans marchent quand même. Pour publier, active « Allow Mesh / Image APIs » dans les paramètres de l'expérience, onglet Sécurité.`, 0)
 			end
 		end
 		AssetService:CreateSurfaceAppearanceAsync(carte).Parent = p

@@ -3,6 +3,7 @@
 --   A. « importé » : enregistrés sur ton compte par ServerStorage > INSTALLER, ou importés avec File > Import (voir Imports).
 --   B. « intégré » : les mêmes modèles, rangés dans le fichier de jeu et reconstruits au démarrage.
 --      Roblox le refuse dans un jeu enregistré ou publié tant que « Allow Mesh / Image APIs » n'est pas activé.
+--      Le corps se plie d'un seul tenant. Si Roblox refuse les os, le même modèle est découpé aux articulations : il bouge quand même.
 -- Si aucune ne marche, rien ne remplace le titan : la partie ne se lance pas et, dans Studio, l'accueil dit quoi faire.
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +20,7 @@ local TAILLE = 54 -- taille des gabarits
 
 export type Visuel = {
 	modele: Model, pieces: { BasePart }, os: { Bone }, repos: { CFrame }, relatif: CFrame, bassin: Vector3, appuis: { CFrame },
-	vide: boolean, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
+	morceaux: boolean, repere: { number }, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
 }
 type Gabarit = { modele: Model?, source: string }
 local gabarits: { [string]: Gabarit } = {}
@@ -69,7 +70,21 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 		for i, paire in Squelette.Ordre do
 			local parent = paire[2]
 			local index = if parent then table.find(Modeles.Noms, parent) else nil
-			ids[i] = mesh:AddBone({ Name = paire[1], ParentId = if index then ids[index] else nil, CFrame = CFrame.new(rig.repos[paire[1]] * hauteur - centre) })
+			-- « Virtual » est obligatoire : sans lui, Roblox refuse l'os et tout le titan avec.
+			local os_: any = { Name = paire[1], CFrame = CFrame.new(rig.repos[paire[1]] * hauteur - centre), Virtual = false }
+			if index then
+				os_.ParentId = ids[index]
+				ids[i] = mesh:AddBone(os_)
+			else
+				local ok, id = pcall(function(): number
+					return mesh:AddBone(os_)
+				end)
+				if not ok then
+					os_.ParentId = 0 -- 0 = pas de parent
+					id = mesh:AddBone(os_)
+				end
+				ids[i] = id
+			end
 		end
 		local op = o + nv * 4
 		for i = 1, nv do
@@ -94,6 +109,94 @@ local function forme(b: buffer, hauteur: number, avecOs: string?): (any, Vector3
 	end
 	return mesh, centre
 end
+-- La partie du modèle portée par un seul os, avec un peu de marge aux articulations pour qu'aucun trou ne s'ouvre.
+-- Un triangle est gardé par l'os qui le porte le plus, et par ses voisins qui en portent chacun des trois sommets.
+local PART = 0.2 * 255
+local function morceau(b: buffer, hauteur: number, os_: number): (any, Vector3)
+	local nv, nuv, nt = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4)
+	local dim = V(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16)) * hauteur
+	local centre = V(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * hauteur
+	local os0 = 32 + nv * 6
+	local tri = os0 + nuv * 4
+	local tuv = tri + nt * 6
+	local quels = tuv + nt * 6
+	local poids = quels + nv * 4
+	local porte: { number } = table.create(nv, 0)
+	for i = 0, nv - 1 do
+		for k = 0, 3 do
+			if buffer.readu8(b, quels + i * 4 + k) == os_ - 1 then
+				porte[i + 1] += buffer.readu8(b, poids + i * 4 + k)
+			end
+		end
+	end
+	local function premier(a1: number, a2: number, a3: number): boolean
+		local mien = porte[a1 + 1] + porte[a2 + 1] + porte[a3 + 1]
+		if mien == 0 then
+			return false
+		end
+		local total: { [number]: number } = {}
+		for _, i in { a1, a2, a3 } do
+			for k = 0, 3 do
+				local o = buffer.readu8(b, quels + i * 4 + k)
+				total[o] = (total[o] or 0) + buffer.readu8(b, poids + i * 4 + k)
+			end
+		end
+		for o, t in total do
+			if t > mien or (t == mien and o < os_ - 1) then
+				return false
+			end
+		end
+		return true
+	end
+	local function point(i: number): Vector3
+		local o = 32 + i * 6
+		return V((buffer.readu16(b, o) / 65535 - 0.5) * dim.X, (buffer.readu16(b, o + 2) / 65535 - 0.5) * dim.Y, (buffer.readu16(b, o + 4) / 65535 - 0.5) * dim.Z)
+	end
+	-- D'abord les triangles gardés et leur centre, pour que la pièce soit bien posée sur son milieu.
+	local gardes: { number } = {}
+	local bas, haut = V(1, 1, 1) * math.huge, V(1, 1, 1) * -math.huge
+	for t = 0, nt - 1 do
+		local a1, a2, a3 = buffer.readu16(b, tri + t * 6), buffer.readu16(b, tri + t * 6 + 2), buffer.readu16(b, tri + t * 6 + 4)
+		if math.min(porte[a1 + 1], porte[a2 + 1], porte[a3 + 1]) >= PART or premier(a1, a2, a3) then
+			table.insert(gardes, t)
+			for _, i in { a1, a2, a3 } do
+				local p = point(i)
+				bas, haut = bas:Min(p), haut:Max(p)
+			end
+		end
+	end
+	souffler()
+	if #gardes < 4 then
+		return nil, V()
+	end
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		error("mémoire des modèles pleine", 0)
+	end
+	local milieu = (bas + haut) / 2
+	local sommets: { [number]: number }, uvs: { [number]: number } = {}, {}
+	for n, t in gardes do
+		local ids, us = {}, {}
+		for k = 0, 2 do
+			local i, u = buffer.readu16(b, tri + t * 6 + k * 2), buffer.readu16(b, tuv + t * 6 + k * 2)
+			local s, w = sommets[i], uvs[u]
+			if not s then
+				s = mesh:AddVertex(point(i) - milieu)
+				sommets[i] = s
+			end
+			if not w then
+				w = mesh:AddUV(Vector2.new(buffer.readu16(b, os0 + u * 4) / 65535, buffer.readu16(b, os0 + u * 4 + 2) / 65535))
+				uvs[u] = w
+			end
+			ids[k + 1], us[k + 1] = s, w
+		end
+		mesh:SetFaceUVs(mesh:AddTriangle(ids[1], ids[2], ids[3]), us)
+		if n % 200 == 0 then
+			souffler()
+		end
+	end
+	return mesh, centre + milieu
+end
 Modeles.forme, Modeles.TAILLE = forme, TAILLE -- servent aussi à l'installation dans Studio
 
 -- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
@@ -111,51 +214,59 @@ end
 local function piece(contenu: Content): MeshPart
 	return AssetService:CreateMeshPartAsync(contenu, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
 end
-local function maillage(nom: string, hauteur: number, os_: string?): (MeshPart, Vector3)
-	local bf, bi = lireDonnees(nom .. "_forme"), lireDonnees(nom .. "_image")
-	if not bf or not bi then
-		error("données absentes")
+-- Un maillage sans os devient une pièce, au plus léger.
+local function pieceFigee(mesh: any): MeshPart
+	local contenu, fige = figer(mesh)
+	local ok, q = pcall(piece, contenu)
+	if ok and fige then
+		mesh:Destroy()
+		return q
 	end
-	local mesh, centre = forme(bf, hauteur, os_)
-	local p: MeshPart
-	if os_ then
-		p = piece(Content.fromObject(mesh))
-		if not (p :: any).HasSkinnedMesh then
-			warn(`VERTIGE : « {nom} » est affiché, mais Roblox n'a pas gardé ses os : il ne pliera pas. Lance l'installation : ServerStorage > INSTALLER.`)
-		end
-	else
-		local contenu, fige = figer(mesh)
-		local ok, q = pcall(piece, contenu)
-		p = if ok then q else piece(Content.fromObject(mesh))
-		if ok and fige then
-			mesh:Destroy()
-		end
-	end
+	return if ok then q else piece(Content.fromObject(mesh))
+end
+
+-- Règle une pièce et lui met la texture du modèle.
+local function habiller(p: MeshPart, peau: (MeshPart) -> ())
+	peau(p)
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.DoubleSided = true -- comme dans tes fichiers
+end
+
+-- Prépare la texture une seule fois : la fonction renvoyée la pose sur autant de pièces qu'on veut.
+local function texture(bi: buffer): (MeshPart) -> ()
 	-- L'image : d'abord figée, sinon directe.
 	local img = Images.construire(bi)
 	local peau, fige = figer(img)
-	local pose = false
+	local modele: SurfaceAppearance? = nil
 	for _, essai in { peau, Content.fromObject(img) } do
 		local ok, apparence = pcall(function()
 			return AssetService:CreateSurfaceAppearanceAsync({ ColorMap = essai })
 		end)
 		if ok and apparence then
-			apparence.Parent = p
-			pose = true
+			modele = apparence
 			if fige and essai == peau then
 				img:Destroy()
 			end
 			break
 		end
 	end
-	if not pose then
-		p.TextureContent = Content.fromObject(img)
+	return function(p: MeshPart)
+		if modele then
+			modele:Clone().Parent = p
+		else
+			p.TextureContent = Content.fromObject(img)
+		end
 	end
-	p.Anchored = true
-	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-	p.Material = Enum.Material.SmoothPlastic
-	p.DoubleSided = true -- comme dans tes fichiers
-	return p, centre
+end
+
+local function donnees(nom: string): (buffer, buffer)
+	local bf, bi = lireDonnees(nom .. "_forme"), lireDonnees(nom .. "_image")
+	if not bf or not bi then
+		error("données absentes", 0)
+	end
+	return bf, bi
 end
 
 -- Ajoute le squelette à la pièce d'un titan.
@@ -180,9 +291,51 @@ function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 	return m
 end
 
-local function construireTitan(id: string): Model
-	local p, centre = maillage("titan_" .. id, TAILLE, id)
-	return Modeles.monter(id, p, centre)
+-- Roblox met parfois un instant à reconnaître le squelette d'un nouveau maillage.
+local function aSesOs(p: MeshPart): boolean
+	local fin = os.clock() + 1.5
+	while not (p :: any).HasSkinnedMesh and os.clock() < fin do
+		task.wait()
+	end
+	return (p :: any).HasSkinnedMesh
+end
+
+-- Le titan en une seule pièce qui se plie, ou le même modèle découpé aux articulations si Roblox refuse les os.
+local function construireTitan(id: string): (Model, string)
+	local bf, bi = donnees("titan_" .. id)
+	local souple: MeshPart? = nil
+	local centre = V()
+	local ok, e = pcall(function(): any
+		local mesh, c = forme(bf, TAILLE, id)
+		local p = piece(Content.fromObject(mesh))
+		if not aSesOs(p) then
+			mesh:Destroy()
+			error("squelette non reconnu", 0)
+		end
+		souple, centre = p, c
+		return nil
+	end)
+	if ok and souple then
+		habiller(souple, texture(bi))
+		return Modeles.monter(id, souple, centre), "intégré"
+	end
+	warn(`VERTIGE : « {id} » est affiché en plusieurs morceaux ({e}).`)
+	local m = Instance.new("Model")
+	m.Name = id
+	local peau: ((MeshPart) -> ())? = nil
+	for i, paire in Squelette.Ordre do
+		local mesh, c = morceau(bf, TAILLE, i)
+		if mesh then
+			local p = pieceFigee(mesh)
+			peau = peau or texture(bi)
+			habiller(p, peau :: any)
+			p.Name = paire[1]
+			p:SetAttribute("Appui", CFrame.new(c - Rigs[id].repos[paire[1]] * TAILLE))
+			p.Parent = m
+		end
+	end
+	m.PrimaryPart = m:FindFirstChild("bassin") :: BasePart
+	return m, "morceaux"
 end
 
 -- Titan absent : un squelette invisible, pour que le reste du jeu ne plante pas. Aucune forme ne le remplace à l'écran.
@@ -207,7 +360,7 @@ local function construireVide(id: string): Model
 		p.CastShadow = false
 		p.Anchored = true
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-		p:SetAttribute("Appui", CFrame.new(v / 2) * Squelette.tourner(V(0, 1, 0), v))
+		p:SetAttribute("Appui", CFrame.new(v / 2))
 		p.Parent = m
 	end
 	m.PrimaryPart = m:FindFirstChild("bassin") :: BasePart
@@ -268,13 +421,13 @@ function Modeles.preparer(id: string): Gabarit
 		g.modele, g.source = copie, "importé"
 		return g
 	end
-	local ok, m = pcall(construireTitan, id)
+	local ok, m, source = pcall(construireTitan, id)
 	if ok then
-		g.modele, g.source = m, "intégré"
+		g.modele, g.source = m, source
 		return g
 	end
 	Modeles.raison = tostring(m)
-	warn(`VERTIGE : ton titan « {id} » n'est pas chargé ({m}). Arrête l'essai, puis colle dans la barre de commande : require(game.ServerStorage.INSTALLER)()`)
+	warn(`VERTIGE : ton titan « {id} » n'est pas chargé : {m}`)
 	g.modele, g.source = construireVide(id), "manquant"
 	return g
 end
@@ -292,20 +445,27 @@ end
 function Modeles.creer(id: string, taille: number): Visuel
 	local g = Modeles.preparer(id)
 	local m = (g.modele :: Model):Clone()
-	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, vide = g.source == "manquant", visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
+	local v: Visuel = { modele = m, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, morceaux = g.source == "manquant" or g.source == "morceaux", repere = {}, visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
 	-- Les pièces cachées que Studio ajoute à l'import doivent le rester.
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 1 then
 			table.insert(v.visibles, d)
 		end
 	end
-	if v.vide then
+	if v.morceaux then
 		m:ScaleTo(taille / TAILLE)
 		for i, nom in Modeles.Noms do
-			local p = m:FindFirstChild(nom) :: BasePart
-			v.pieces[i] = p
-			local a = p:GetAttribute("Appui") :: CFrame
-			v.appuis[i] = CFrame.new(a.Position * (taille / TAILLE)) * a.Rotation
+			local p = m:FindFirstChild(nom) :: BasePart?
+			if p then
+				local a = p:GetAttribute("Appui") :: CFrame
+				table.insert(v.pieces, p)
+				table.insert(v.appuis, CFrame.new(a.Position * (taille / TAILLE)))
+				table.insert(v.repere, i)
+			end
+			local s = p and p:FindFirstChildOfClass("SurfaceAppearance")
+			if s then
+				table.insert(v.apparences, s)
+			end
 		end
 		return v
 	end
@@ -351,10 +511,12 @@ end
 
 -- Donne au modèle la pose calculée. `monde` vient de l'Animateur.
 function Modeles.poser(v: Visuel, s: any, racine: CFrame, monde: { CFrame })
-	if v.vide then
+	if v.morceaux then
 		for i, p in v.pieces do
-			p.CFrame = monde[i] * v.appuis[i]
+			local o = v.repere[i]
+			v.transforme[i] = monde[o] * s.aligne[o] * v.appuis[i]
 		end
+		workspace:BulkMoveTo(v.pieces, v.transforme, Enum.BulkMoveMode.FireCFrameChanged)
 		return
 	end
 	local rot = racine.Rotation * v.relatif
@@ -392,7 +554,10 @@ function Modeles.serum(id: string, longueur: number): BasePart
 			g = p:Clone()
 		else
 			local ok, q = pcall(function(): BasePart
-				return (maillage("serum_" .. id, 1))
+				local bf, bi = donnees("serum_" .. id)
+				local p = pieceFigee((forme(bf, 1)))
+				habiller(p, texture(bi))
+				return p
 			end)
 			if ok then
 				g = q

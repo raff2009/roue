@@ -696,7 +696,7 @@ METHODES.EditableMesh = {
 	AddTriangle = function(m, a, b, c) for _, i in { a, b, c } do if type(i) ~= "number" or i < 1 or i > m.__p.__v then vraiErreur("AddTriangle : sommet inconnu", 3) end end m.__p.__t += 1; return m.__p.__t end,
 	AddUV = function(m, v) if typeDe(v) ~= "Vector2" then vraiErreur("AddUV attend un Vector2", 3) end m.__p.__uv += 1; return m.__p.__uv end,
 	SetFaceUVs = function(m, f, l) if #l ~= 3 or f < 1 or f > m.__p.__t then vraiErreur("SetFaceUVs : mauvais arguments", 3) end for _, i in l do if i < 1 or i > m.__p.__uv then vraiErreur("SetFaceUVs : uv inconnue", 3) end end end,
-	AddBone = function(m, o) if type(o.Name) ~= "string" or typeDe(o.CFrame) ~= "CFrame" then vraiErreur("AddBone : Name et CFrame attendus", 3) end table.insert(m.__p.__os, o); return #m.__p.__os end,
+	AddBone = function(m, o) if type(o.Name) ~= "string" or typeDe(o.CFrame) ~= "CFrame" then vraiErreur("AddBone : Name et CFrame attendus", 3) end if type(o.Virtual) ~= "boolean" or Faux.refusOs then vraiErreur(if Faux.refusOs then "os refusés" else "Missing bone Virtual value", 3) end if o.ParentId and (o.ParentId < 1 or o.ParentId > #m.__p.__os) then vraiErreur("AddBone : parent inconnu", 3) end table.insert(m.__p.__os, o); return #m.__p.__os end,
 	SetVertexBones = function(m, v, l) for _, b in l do if b < 1 or b > #m.__p.__os then vraiErreur("SetVertexBones : os inconnu", 3) end end m.__p.__n = #l end,
 	SetVertexBoneWeights = function(m, v, l) local s = 0; for _, w in l do s += w end; if math.abs(s - 1) > 0.02 or #l ~= m.__p.__n then vraiErreur("SetVertexBoneWeights : somme " .. s, 3) end m.__p.__po += 1 end,
 	GetCenter = function() return V3.new() end, GetSize = function() return V3.new(1, 1, 1) end,

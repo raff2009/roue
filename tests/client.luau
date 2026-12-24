@@ -9,7 +9,8 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.refus = "Essai"
+MAPS.refus = "Essai"; MAPS.morceaux = "Essai"
+if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
 	Faux.refus = true
@@ -35,7 +36,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus")
+local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -222,14 +223,44 @@ if partie == "refus" then
 	local textes = ""
 	for _, x in avis:GetDescendants() do if x:IsA("TextLabel") then textes ..= x.Text .. "\n" end end
 	ok("l'avis nomme ce qui manque", string.find(textes, "assaillant, feminin, colossal", 1, true) ~= nil and not string.find(textes, "cuirasse", 1, true), textes)
+	cote(function() Contexte.dire("modeles", { "assaillant" }, "Missing bone Virtual value") end); Faux.avancer(0.2)
+	local visibles = 0
+	for _, x in avis:GetDescendants() do if x:IsA("TextBox") and x.Visible then visibles += 1 end end
+	ok("une erreur du jeu ne demande pas de coller une ligne", visibles == 0)
+	if dessins then fs.writeFile(dessins .. "/avis_1280.json", serde.encode("json", { Faux.arbre(a.PlayerGui.Accueil), Faux.arbre(avis) })) end
 	Partie.active.prochain = 1e12; Titans.vider()
 	Etat.joueurs[a].protege = 1e12
 	local c
 	cote(function() c = Corps.nouveau("cuirasse", 54, 1, CF.new(0, 0, 0)) end)
 	Faux.avancer(0.2)
 	cote(function() for t = 1, 50 do c:avancer(1 / 60, CF.new(0, 0, -t * 0.4), V3.new(0, 0, -24), {}) end end)
-	ok("le titan importé s'anime avec ses os", not c.v.vide and #c.v.os > 20, #c.v.os)
+	ok("le titan importé s'anime avec ses os", not c.v.morceaux and #c.v.os > 20, #c.v.os)
 	cote(function() c:detruire() end)
+end
+if partie == "morceaux" then
+	local Modeles, Corps = M("Modeles"), M("Corps")
+	Faux.avancer(14)
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal" } do ok(id .. " : découpé aux articulations", Modeles.source(id) == "morceaux", Modeles.source(id)) end
+	ok("aucun avis", a.PlayerGui.Avis.Enabled == false)
+	cote(function() ok("la partie peut se lancer", Contexte.titansPrets() == true) end)
+	demande("essai"); Faux.avancer(4)
+	Partie.active.prochain = 1e12; Titans.vider(); Etat.joueurs[a].protege = 1e12
+	for _, id in { "assaillant", "colossal" } do cote(function()
+		local c = Corps.nouveau(id, 40, 1, CF.new(0, 0, 0))
+		local avant, bouge, loin = {}, 0, 0
+		for t = 1, 90 do
+			c:avancer(1 / 60, CF.new(0, 0, -t * 0.3), V3.new(0, 0, -18), {})
+			for i, p in c.v.pieces do
+				local o = c.v.repere[i]
+				loin = math.max(loin, (p.CFrame.Position - c.monde[o].Position).Magnitude / 40)
+				if avant[i] and (p.CFrame.Position - avant[i]).Magnitude > 0.05 then bouge += 1 end
+				avant[i] = p.CFrame.Position
+			end
+		end
+		ok(id .. " : toutes les pièces habillées", #c.v.pieces >= 20 and #c.v.apparences == #c.v.pieces and #c.v.visibles == #c.v.pieces, #c.v.pieces .. " pièces")
+		ok(id .. " : elles suivent les os", bouge > #c.v.pieces * 60 and loin < 0.25, string.format("%d mouvements, écart %.2f", bouge, loin))
+		c:detruire()
+	end) end
 end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)
