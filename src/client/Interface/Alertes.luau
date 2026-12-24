@@ -70,6 +70,8 @@ local function construireMort(racine: Frame)
 	texteMort = Kit.texte(c, "", 20, { x = "c", couleur = Color3.fromRGB(206, 206, 210), pos = D2(0, 88), dim = D(1, 0, 0, 28), contour = 0.5 })
 end
 
+local finNoir = 0 -- écran noir après une saisie dont on ne s'est pas libéré
+
 -------------------------------------------------------------- Guide du terrain d'entraînement
 local guide: any
 local etapes: { { o: any, texte: any, coche: any, fait: boolean } } = {}
@@ -176,7 +178,7 @@ local function avancer(dt: number)
 		suivante()
 	end
 	if mort.Visible then
-		if Contexte.vivant then
+		if Contexte.vivant and t > finNoir then
 			mort.Visible = false
 		elseif finMort > 0 then
 			local reste = math.ceil(finMort - t)
@@ -232,14 +234,25 @@ function Alertes.demarrer()
 	Contexte.sur("relachePrise", function(broye: boolean)
 		if not broye then
 			Contexte.dire("avis", "LIBRE !")
+			return
 		end
+		-- La main se referme : l'écran devient noir d'un coup.
+		finNoir = os.clock() + 1.1
+		mort.Visible = true
+		mort.BackgroundTransparency = 0
+		titreMort.Text, texteMort.Text = "", ""
 	end)
 	Contexte.sur("mort", function(vies: number, retour: number)
 		mort.Visible = true
-		mort.BackgroundTransparency = 1
-		Kit.anime(mort, { BackgroundTransparency = 0.45 }, 0.7)
+		local broye = os.clock() < finNoir
+		mort.BackgroundTransparency = if broye then 0 else 1
+		task.delay(math.max(0, finNoir - os.clock()), function()
+			if mort.Visible then
+				Kit.anime(mort, { BackgroundTransparency = 0.45 }, 0.7)
+			end
+		end)
 		if vies > 0 then
-			titreMort.Text = "TU ES TOMBÉ"
+			titreMort.Text = if broye then "LE TITAN T'A EU" else "TU ES TOMBÉ"
 			finMort = os.clock() + (retour or 4)
 		else
 			finMort = 0

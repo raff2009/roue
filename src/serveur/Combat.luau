@@ -229,7 +229,8 @@ function Combat.brancher()
 		Etat.diffuser(Reseau.Titan, "prise", t.id, 0, t.prisCote)
 		Reseau.Combat:FireClient(e.joueur, "relache", broye, Titans.main(t))
 		if broye then
-			Joueurs.blesser(e, C.DegatsPrise * t.degats, Maths.unite(Vector3.new(-math.sin(t.lacet), 0.4, -math.cos(t.lacet))), "prise")
+			e.protege = 0
+			Joueurs.blesser(e, if C.PriseElimine then 1e6 else C.DegatsPrise * t.degats, Maths.unite(Vector3.new(-math.sin(t.lacet), 0.4, -math.cos(t.lacet))), "prise")
 		else
 			e.protege = os.clock() + 1.2
 		end

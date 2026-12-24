@@ -42,7 +42,7 @@ ok("rien envoyé deux fois", doubles == 0, doubles)
 if sorte == "sansos" then
 	ok("squelette perdu : le titan n'est pas remplacé par un modèle raide", dossier:FindFirstChild("assaillant") == nil and dossier:FindFirstChild("Integres") ~= nil)
 else
-	ok("tout est enregistré", #Faux.compte == 13 + 13 + 12 * 3 + 11, #Faux.compte)
+	ok("tout est enregistré", #Faux.compte == 13 + 13 + 12 * 3 + 11 + 58 + 8, #Faux.compte)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		local m = dossier:FindFirstChild(id)
 		local a = m and m.PrimaryPart:FindFirstChildOfClass("SurfaceAppearance")

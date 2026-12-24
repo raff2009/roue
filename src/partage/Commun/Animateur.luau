@@ -550,7 +550,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			-- Le genou plie toujours vers l'avant de la jambe, même quand le talon remonte derrière.
 			local pole = (p.rot * CFrame.Angles(0, -signe * (0.14 + st.large * 4), 0)).RightVector:Cross(p.cheville - hanche)
 			local mh, mg = Squelette.plier(hanche, p.cheville, L.cuisse, L.tibia, pole, true, 0.03)
-			p.pend = Maths.versNombre(p.pend or 0, if p.leve and p.cycle then courir * math.sin(math.pi * math.min(1, p.t * 1.08)) * 0.85 else 0, 26, dt)
+			p.pend = Maths.versNombre(p.pend or 0, if p.leve and p.cycle then courir * math.sin(math.pi * math.min(1, p.t * 1.08)) * 0.85 else 0, if p.leve and not p.cycle then 10 else 26, dt)
 			if (p.pend :: number) > 0.01 then
 				-- En l'air, le pied pend dans l'axe du tibia avant de se préparer à toucher le sol.
 				oriente = oriente:Lerp(mg * CFrame.Angles(-0.4, 0, 0), p.pend :: number)
@@ -570,7 +570,9 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			monde[ig] = CFrame.new(genou) * mg
 			monde[ic] = CFrame.new(genou + mg * s.os[ic].decalage) * oriente
 			-- Les orteils restent à plat quand le talon se lève, puis se replient en l'air.
-			p.orteil = Maths.versNombre(p.orteil or 0, if p.leve then math.max(0, -p.dePente) * (1 - Maths.doux(math.min(1, p.t / 0.45))) else math.max(0, -p.pente), if p.leve then 22 else 60, dt)
+			local avant = p.orteil or 0
+			local voulu = Maths.versNombre(avant, if p.leve then math.max(0, -p.dePente) * (1 - Maths.doux(math.min(1, p.t / 0.45))) else math.max(0, -p.pente), if p.leve then 22 else 60, dt)
+			p.orteil = avant + math.clamp(voulu - avant, -11 * dt, 11 * dt) -- jamais d'à-coup, même à l'arrêt brusque
 			local deplie = p.orteil :: number
 			monde[io] = monde[ic] * CFrame.new(s.os[io].decalage) * CFrame.Angles(deplie * p.poids, 0, 0)
 		end

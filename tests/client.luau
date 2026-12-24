@@ -396,6 +396,45 @@ if partie == "ennemis" then
 	ok("8 corps assemblés", manque == 0, manque)
 	ok("la tête tient au cou", pire < 0.01, pire)
 	if dessins then fs.writeFile(dessins .. "/ennemis.json", serde.encode("json", sortie)) end
+	-- Attrapé : on se libère avec le clic. Sinon l'écran devient noir et on est éliminé.
+	local CT, CC = Monde.config("Titans"), Monde.config("Combat")
+	local e, r = Etat.joueurs[a], Contexte.racine
+	local mort = a.PlayerGui:FindFirstChild("Mort", true)
+	local function saisir()
+		for _ = 1, 12 do
+			Titans.vider(); e.protege = 0
+			Monde.module("Gardien").libere(a, 8)
+			local p = V3.new(0, 17, 300)
+			r.CFrame = CF.new(p)
+			local t = Titans.creer({ modele = "ennemi_muscle", type = "normal", taille = 29, vie = 900, marche = 5, course = 5, rotation = 1, lacet = 0, position = V3.new(p.X, 0, p.Z + 12), attaques = {}, fixe = true, pret = true, look = { corps = "muscle", visage = "sourire", coiffure = "long", peau = 1, cheveux = 1 } })
+			for _ = 1, 20 do r.CFrame = CF.new(p); Faux.image(1 / 60) end
+			local c = Etat.corps(e)
+			Titans.attaquer(t, CT.Attaques.attraper, c)
+			for _ = 1, 150 do r.CFrame = CF.new(p); Faux.image(1 / 60); if e.pris then Faux.avancer(0.25); return t end end
+		end
+		return nil
+	end
+	local vies = e.vies
+	local t = saisir()
+	ok("attrapé", t ~= nil and Contexte.pris ~= nil)
+	if t then
+		for _ = 1, CC.ClicsLiberation + 2 do Faux.touche("MouseButton1", true); Faux.avancer(0.06); Faux.touche("MouseButton1", false); Faux.avancer(0.06) end
+		ok("libéré au clic, vivant", e.pris == nil and Contexte.pris == nil and e.vivant and not mort.Visible)
+	end
+	Faux.avancer(3)
+	t = saisir()
+	ok("attrapé encore", t ~= nil)
+	if t then
+		local n = 0
+		while Contexte.pris and n < 600 do Faux.image(1 / 60); n += 1 end
+		Faux.image(1 / 60); Faux.image(1 / 60)
+		ok("pas libéré : écran noir", mort.Visible and mort.BackgroundTransparency < 0.05, mort.BackgroundTransparency)
+		Faux.avancer(0.5)
+		ok("toujours noir une demi-seconde après", mort.Visible and mort.BackgroundTransparency < 0.05)
+		ok("et éliminé", not e.vivant and not Contexte.vivant, tostring(e.vies) .. " / " .. tostring(vies))
+		Faux.avancer(CC.TempsRetour + 1)
+		ok("il revient ensuite", e.vivant and not mort.Visible)
+	end
 end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)

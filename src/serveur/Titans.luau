@@ -60,7 +60,8 @@ function Titans.creer(o: any): any
 	until not Titans.liste[prochain]
 	local taille = math.round(o.taille * 10) / 10
 	local couche = if taille < 24 then 1 else 2
-	local pos = if o.fixe then o.position else Navigation.pointLibre(o.position, couche)
+	-- « fixe » : posé exactement là, sans se promener (essais)
+	local pos = if o.fixe then V(o.position.X, Navigation.sol(o.position.X, o.position.Z), o.position.Z) else Navigation.pointLibre(o.position, couche)
 	local t = {
 		id = prochain, modele = o.modele, type = o.type, taille = taille, couche = couche,
 		s = Titans.squelette(o.modele, taille), style = o.style or o.modele,
@@ -72,7 +73,7 @@ function Titans.creer(o: any): any
 		attaque = nil :: any, prochaine = os.clock() + Maths.tirer(h, 1.5, 3), cible = nil :: any, revoir = 0, vuDepuis = 0,
 		jambes = { G = 0, D = 0 }, bras = { G = 0, D = 0 }, brasCoupe = { G = 0, D = 0 }, pris = nil :: any, prisFin = 0,
 		but = nil :: Vector3?, bloque = 0, detour = nil :: Vector3?, detourFin = 0, fixe = o.fixe or false,
-		boss = o.boss, cerveau = Titans.cerveaux[o.type], look = o.look, regle = o.regle, origine = pos, groupe = o.groupe,
+		boss = o.boss, cerveau = if o.fixe then nil else Titans.cerveaux[o.type], look = o.look, regle = o.regle, origine = pos, groupe = o.groupe,
 		horloge = Maths.tirer(h, 0, 0.25), cadence = 1 / 20, revoirCadence = 0, perche = nil :: any, flanche = 0, elan = ZERO, glisse = o.glisse,
 		voir = Maths.tirer(h, 0, 0.4), vuA = 0, vuOu = nil :: Vector3?, humeur = "erre",
 		mort = false, os = nil :: { CFrame }?, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },

@@ -61,7 +61,8 @@ return {
 
 	ClicsLiberation = 9, -- clics pour se libérer d'une main
 	TempsPrise = 4.5, -- secondes avant d'être broyé
-	DegatsPrise = 55, -- dégâts si on ne se libère pas
+	PriseElimine = true, -- pas libéré à temps : l'écran devient noir et le joueur est éliminé (false = il perd seulement DegatsPrise)
+	DegatsPrise = 55, -- dégâts si on ne se libère pas, quand PriseElimine = false
 
 	-- Sensations
 	ArretCoup = 0.05, -- arrêt sur image d'un coup rapide
