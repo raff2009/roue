@@ -5,11 +5,11 @@
 -- Au repos, le corps est debout, bras le long du corps, et regarde vers -Z.
 local Squelette = {}
 
-export type Rig = { repos: { [string]: Vector3 }, bouts: { [string]: Vector3 }, rayons: { [string]: number }, oeil: Vector3, nuque: Vector3 }
+export type Rig = { repos: { [string]: Vector3 }, bouts: { [string]: Vector3 }, rayons: { [string]: number }, oeil: Vector3, nuque: Vector3, dos: number? }
 export type Os = { nom: string, parent: number, decalage: Vector3 }
 export type Squelette = {
 	taille: number, os: { Os }, index: { [string]: number }, repos: { CFrame }, longueurs: { [string]: number },
-	aligne: { CFrame }, rayons: { number }, nuque: Vector3, oeil: Vector3, bouts: { [string]: Vector3 },
+	aligne: { CFrame }, rayons: { number }, nuque: Vector3, oeil: Vector3, bouts: { [string]: Vector3 }, dos: number,
 }
 export type Pose = { [string]: CFrame }
 
@@ -98,7 +98,7 @@ function Squelette.creer(taille: number, rig: Rig): Squelette
 		bouts[n] = a[n] * ((p - r[n]) * taille)
 	end
 	return {
-		taille = taille, os = os, index = index, repos = repos, aligne = aligne, rayons = rayons, bouts = bouts,
+		taille = taille, os = os, index = index, repos = repos, aligne = aligne, rayons = rayons, bouts = bouts, dos = rig.dos or 0,
 		nuque = (rig.nuque - r.cou) * taille, oeil = (rig.oeil - r.tete) * taille,
 		longueurs = {
 			cuisse = (lg("hancheG", "genouG") + lg("hancheD", "genouD")) / 2, tibia = (lg("genouG", "chevilleG") + lg("genouD", "chevilleD")) / 2,

@@ -234,6 +234,78 @@ L.naitre = {
 	},
 }
 
+-- Gestes des titans ennemis des missions ------------------------------------------------------------
+-- Il a vu quelqu'un : tout le corps se fige, la tête se plante sur sa proie.
+L.fixer = {
+	duree = 0.8, impacts = {}, main = "tete",
+	cles = {
+		{ t = 0.14, f = "freine", os = main(main({ colonne = { 3, 0, 0 }, buste = { 5, 0, 0 }, cou = { 6, 0, 0 }, tete = { 5, 0, 0 }, epauleG = { -8, 0, -14 }, epauleD = { -8, 0, 14 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 } }, "D"), "G") },
+		{ t = 0.56, f = "doux", os = main(main({ colonne = { -2, 0, 0 }, buste = { -3, 0, 0 }, cou = { -10, 0, 0 }, tete = { 8, 0, 0 }, epauleG = { -4, 0, -16 }, epauleD = { -4, 0, 16 }, coudeG = { 26, 0, 0 }, coudeD = { 26, 0, 0 } }, "D"), "G") },
+		{ t = 0.8, f = "doux", os = {} },
+	},
+}
+-- Au repos : il penche la tête, comme s'il écoutait.
+L.pencher = {
+	duree = 2.8, impacts = {}, main = "tete",
+	cles = {
+		{ t = 0.7, f = "doux", os = { bassin = { 0, 0, -2 }, colonne = { 0, 3, 3 }, buste = { -2, 5, 5 }, cou = { -4, 6, 16 }, tete = { 2, 8, 20 }, epauleG = { 0, 0, -4 } } },
+		{ t = 2, f = "doux", os = { bassin = { 0, 0, -2 }, colonne = { 0, 4, 3 }, buste = { -3, 7, 5 }, cou = { -6, 8, 18 }, tete = { 0, 12, 22 }, epauleG = { 0, 0, -4 } } },
+		{ t = 2.8, f = "doux", os = {} },
+	},
+}
+-- Un coup qui ne le tue pas : un sursaut court, vite avalé.
+L.touche = {
+	duree = 0.6, impacts = {}, main = "buste",
+	cles = {
+		{ t = 0.09, f = "freine", os = { bassin = { -3, 6, 0 }, colonne = { -6, 6, 0 }, buste = { -8, 12, -6 }, cou = { 10, -10, 0 }, tete = { 6, -8, 8 }, epauleD = { 14, 0, 26 }, coudeD = { 44, 0, 0 }, epauleG = { -10, 0, -18 }, coudeG = { 30, 0, 0 } } },
+		{ t = 0.6, f = "doux", os = {} },
+	},
+}
+-- Attraper à deux mains : les bras s'ouvrent en grand, puis se referment.
+L.attraper_deux = coup(
+	main(main({ bassin = { 4, 0, 0 }, colonne = { 6, 0, 0 }, buste = { 10, 0, 0 }, cou = { -6, 0, 0 }, epauleD = { 40, 0, 82 }, coudeD = { 30, 0, 0 }, epauleG = { 40, 0, -82 }, coudeG = { 30, 0, 0 } }, "D"), "G"),
+	main(main({ bassin = { -8, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -14, 0, 0 }, cou = { 16, 0, 0 }, tete = { 8, 0, 0 }, epauleD = { 92, 26, 10 }, coudeD = { 12, 0, 0 }, epauleG = { 92, -26, -10 }, coudeG = { 12, 0, 0 } }, "D"), "G"),
+	poing(poing({ bassin = { -8, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -14, 0, 0 }, cou = { 16, 0, 0 }, tete = { 8, 0, 0 }, epauleD = { 86, 30, 4 }, coudeD = { 26, 0, 0 }, epauleG = { 86, -30, -4 }, coudeG = { 26, 0, 0 } }, "D"), "G"),
+	{ elan = 0.75, frappe = 0.2, retour = 0.95, suite = 0.16, fenetre = 0.22 }
+)
+-- Plongeon du titan rapide : il se jette à plat ventre, bras tendus, puis met du temps à se relever.
+local COUCHE = { bassin = { -84, 0, 0 }, colonne = { 2, 0, 0 }, buste = { 8, 0, 0 }, cou = { 22, 0, 0 }, tete = { 20, 0, 0 }, epauleG = { 166, 0, -10 }, epauleD = { 166, 0, 10 }, coudeG = { 8, 0, 0 }, coudeD = { 8, 0, 0 }, hancheG = { 0, 0, -5 }, hancheD = { 4, 0, 5 }, genouG = { -10, 0, 0 }, genouD = { -18, 0, 0 }, chevilleG = { -44, 0, 0 }, chevilleD = { -44, 0, 0 } }
+L.plonger = {
+	duree = 3.1, libre = true, impacts = { 0.95 }, main = "poignetD", fenetre = 0.34,
+	cles = {
+		{ t = 0.42, f = "doux", bas = 0.13, os = main(main({ bassin = { -18, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -10, 0, 0 }, cou = { 24, 0, 0 }, epauleG = { -46, 0, -20 }, epauleD = { -46, 0, 20 }, coudeG = { 26, 0, 0 }, coudeD = { 26, 0, 0 }, hancheG = { 58, 0, -4 }, hancheD = { 72, 0, 4 }, genouG = { -92, 0, 0 }, genouD = { -84, 0, 0 }, chevilleG = { 40, 0, 0 }, chevilleD = { 30, 0, 0 } }, "D"), "G") },
+		{ t = 0.62, f = "accelere", bas = 0, os = main(main({ bassin = { -46, 0, 0 }, colonne = { 2, 0, 0 }, buste = { 6, 0, 0 }, cou = { 24, 0, 0 }, tete = { 10, 0, 0 }, epauleG = { 130, 0, -14 }, epauleD = { 130, 0, 14 }, coudeG = { 14, 0, 0 }, coudeD = { 14, 0, 0 }, hancheG = { -20, 0, 0 }, hancheD = { 6, 0, 0 }, genouG = { -8, 0, 0 }, genouD = { -30, 0, 0 }, chevilleG = { -34, 0, 0 }, chevilleD = { -20, 0, 0 } }, "D"), "G") },
+		{ t = 0.95, f = "doux", bas = -1.3, os = main(main(table.clone(COUCHE), "D"), "G") },
+		{ t = 1.12, f = "accelere", bas = -2, os = poing(poing(table.clone(COUCHE), "D"), "G") },
+		{ t = 1.95, f = "doux", bas = -2, os = main(main({ bassin = { -80, 0, 0 }, colonne = { 4, 0, 0 }, buste = { 14, 0, 0 }, cou = { 20, 10, 0 }, tete = { 18, 10, 0 }, epauleG = { 112, 0, -30 }, epauleD = { 112, 0, 30 }, coudeG = { 74, 0, 0 }, coudeD = { 74, 0, 0 }, hancheG = { -2, 0, -5 }, hancheD = { 2, 0, 12 }, genouG = { -10, 0, 0 }, genouD = { -30, 0, 0 }, chevilleG = { -40, 0, 0 }, chevilleD = { -30, 0, 0 } }, "D"), "G") },
+		{ t = 2.55, f = "doux", bas = -0.9, os = main(main({ bassin = { -34, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -10, 0, 0 }, cou = { 26, 0, 0 }, epauleG = { 60, 0, -14 }, epauleD = { 50, 0, 14 }, coudeG = { 14, 0, 0 }, coudeD = { 30, 0, 0 }, hancheG = { 24, 0, -4 }, hancheD = { 124, 0, 6 }, genouG = { -78, 0, 0 }, genouD = { -96, 0, 0 }, chevilleG = { -30, 0, 0 }, chevilleD = { 6, 0, 0 } }, "D"), "G") },
+		{ t = 3.1, f = "doux", bas = 0, os = {} },
+	},
+}
+-- Très grand saut (déviants, quatre pattes) : jambes repliées en l'air, bras en avant. Dure tant qu'il vole.
+L.voler = {
+	duree = 1, tenu = true, libre = true, impacts = {}, main = "buste",
+	cles = { { t = 0.3, f = "freine", bas = 0, os = main(main({ bassin = { -24, 0, 0 }, colonne = { -8, 0, 0 }, buste = { -4, 0, 0 }, cou = { 22, 0, 0 }, tete = { 6, 0, 0 }, epauleG = { 104, 0, -26 }, epauleD = { 104, 0, 26 }, coudeG = { 30, 0, 0 }, coudeD = { 30, 0, 0 }, hancheG = { 62, 0, -6 }, genouG = { -86, 0, 0 }, hancheD = { 30, 0, 6 }, genouD = { -64, 0, 0 }, chevilleG = { -20, 0, 0 }, chevilleD = { -30, 0, 0 } }, "D"), "G") } },
+}
+-- Trois façons de tomber, selon le côté d'où vient le coup : « mort » en avant, et celles-ci en arrière et sur le flanc.
+L.mort_arriere = {
+	duree = 2.2, libre = true, tenu = true, impacts = { 1.5 }, main = "buste",
+	cles = {
+		{ t = 0.28, f = "freine", bas = 0.03, os = { bassin = { 8, 0, 0 }, colonne = { 6, 0, 0 }, buste = { 10, 6, 0 }, cou = { -12, 0, 0 }, tete = { -10, 0, 0 }, epauleG = { 62, 0, -30 }, epauleD = { 44, 0, 40 }, coudeG = { 24, 0, 0 }, coudeD = { 40, 0, 0 }, hancheG = { 26, 0, 0 }, genouG = { -34, 0, 0 }, hancheD = { -10, 0, 0 }, genouD = { -14, 0, 0 } } },
+		{ t = 0.85, f = "doux", bas = -0.45, os = { bassin = { 26, 0, 0 }, colonne = { -6, 0, 0 }, buste = { -10, 0, 0 }, cou = { -16, 0, 0 }, tete = { -8, 0, 0 }, epauleG = { 84, 0, -34 }, epauleD = { 78, 0, 34 }, coudeG = { 20, 0, 0 }, coudeD = { 30, 0, 0 }, hancheG = { 54, 0, -4 }, hancheD = { 40, 0, 6 }, genouG = { -86, 0, 0 }, genouD = { -78, 0, 0 }, chevilleG = { 20, 0, 0 }, chevilleD = { 20, 0, 0 } } },
+		{ t = 1.55, f = "accelere", bas = -2, os = { bassin = { 86, 0, 0 }, colonne = { 2, 0, 0 }, buste = { 2, 0, 0 }, cou = { -4, 14, 0 }, tete = { 4, 24, 0 }, epauleG = { 10, 0, -78 }, epauleD = { 24, 0, 62 }, coudeG = { 30, 0, 0 }, coudeD = { 46, 0, 0 }, hancheG = { 34, 0, -8 }, genouG = { -62, 0, 0 }, hancheD = { 4, 0, 10 }, genouD = { -10, 0, 0 }, chevilleG = { 24, 0, 0 }, chevilleD = { -24, 0, 0 } } },
+		{ t = 1.75, f = "freine", bas = -1.96, os = { bassin = { 84, 0, 0 }, colonne = { -3, 0, 0 }, buste = { -4, 0, 0 }, cou = { 2, 20, 0 }, tete = { 6, 30, 0 }, epauleG = { 14, 0, -80 }, epauleD = { 28, 0, 64 }, coudeG = { 34, 0, 0 }, coudeD = { 50, 0, 0 }, hancheG = { 30, 0, -10 }, genouG = { -56, 0, 0 }, hancheD = { 6, 0, 12 }, genouD = { -12, 0, 0 }, chevilleG = { 24, 0, 0 }, chevilleD = { -24, 0, 0 } } },
+	},
+}
+L.mort_cote = {
+	duree = 2.2, libre = true, tenu = true, impacts = { 1.6 }, main = "buste",
+	cles = {
+		{ t = 0.3, f = "freine", bas = 0.02, os = { bassin = { 0, 0, 8 }, colonne = { 0, 0, 8 }, buste = { 0, 6, 12 }, cou = { 0, 0, -18 }, tete = { 0, 0, -14 }, epauleD = { 10, 0, 50 }, epauleG = { -10, 0, -20 }, coudeD = { 36, 0, 0 }, coudeG = { 30, 0, 0 }, hancheD = { 14, 0, 14 }, genouD = { -26, 0, 0 } } },
+		{ t = 0.9, f = "doux", bas = -0.7, os = { bassin = { -8, 0, 22 }, colonne = { -6, 0, 6 }, buste = { -8, 0, 10 }, cou = { 0, 0, 14 }, tete = { -6, 0, 10 }, epauleG = { 20, 0, -46 }, coudeG = { 20, 0, 0 }, epauleD = { 24, 0, 40 }, coudeD = { 40, 0, 0 }, hancheG = { 30, 0, 0 }, genouG = { -92, 0, 0 }, hancheD = { 86, 0, 14 }, genouD = { -84, 0, 0 }, chevilleG = { -10, 0, 0 }, chevilleD = { 6, 0, 0 } } },
+		{ t = 1.65, f = "accelere", bas = -1.62, os = { bassin = { -12, 0, 84 }, colonne = { -6, 0, 3 }, buste = { -8, 0, 4 }, cou = { 0, 0, 6 }, tete = { -8, 10, 6 }, epauleG = { 100, 0, -8 }, coudeG = { 20, 0, 0 }, epauleD = { 56, 0, 34 }, coudeD = { 30, 0, 0 }, hancheG = { 20, 0, 14 }, genouG = { -36, 0, 0 }, hancheD = { 44, 0, 20 }, genouD = { -58, 0, 0 }, chevilleG = { -24, 0, 0 }, chevilleD = { -20, 0, 0 } } },
+	},
+}
+
 -- Version gauche de chaque geste, en miroir : direct_g, crochet_g...
 local function inverse(os: { [string]: { number } }): { [string]: { number } }
 	local r = {}
@@ -252,7 +324,7 @@ local function autre(nom: string?): string?
 	local fin = string.sub(nom, -1)
 	return if fin == "D" then string.sub(nom, 1, -2) .. "G" else nom
 end
-for _, nom in { "direct", "crochet", "uppercut", "balayage", "attraper", "coup_pied", "ecraser", "coude", "genou", "pied_retourne", "balayage_jambe", "tenir", "broyer", "garde_nuque" } do
+for _, nom in { "direct", "crochet", "uppercut", "balayage", "attraper", "coup_pied", "ecraser", "coude", "genou", "pied_retourne", "balayage_jambe", "tenir", "broyer", "garde_nuque", "pencher", "touche", "mort_cote" } do
 	local g = L[nom]
 	local cles = {}
 	for i, c in g.cles do
@@ -355,6 +427,13 @@ local VISAGES: { [string]: { { number } } } = {
 	explosion = { { 0, 0, 0, 0.5 }, { 2.6, 0, 0.8, 1 }, { 3.02, 1, 0.3, 1 }, { 3.6, 0.7, 0, 1 }, { 4, 0, 0, 0 } },
 	jet = { { 0, 0, 0, 1 }, { 0.4, 1, 0.3, 1 } },
 	tenir = { { 0, 0.1, 0, 0.3 }, { 0.8, 0.4, 0, 0 } },
+	mort_arriere = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
+	mort_cote = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
+	fixer = { { 0, 0, 0, 0 }, { 0.2, 0.3, 0, 0.3 }, { 0.8, 0.12, 0, 0.3 } },
+	pencher = { { 0, 0.04, 0, 0 } },
+	touche = { { 0, 0.2, 0.6, 1 }, { 0.3, 0.3, 0.2, 0.6 }, { 0.6, 0, 0, 0 } },
+	voler = { { 0, 0.2, 0, 0.6 }, { 0.3, 0.8, 0, 1 } },
+	plonger = { { 0, 0, 0, 0.4 }, { 0.6, 0.9, 0, 1 }, { 1.05, 0.9, 0.2, 1 }, { 1.3, 0.2, 0.7, 0.8 }, { 2.4, 0.1, 0, 0.3 } },
 	durcir = { { 0, 0, 0.6, 1 }, { 0.6, 0, 0.2, 1 }, { 1.2, 0, 0, 0.4 } },
 }
 Gestes.Visages = VISAGES

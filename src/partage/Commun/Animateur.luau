@@ -72,6 +72,13 @@ function Animateur.posture(s: any, nom: string): { os: { [string]: CFrame }, bas
 		os.cou = CFrame.Angles(angle * 0.4, 0, 0)
 		os.tete = CFrame.Angles(angle * 0.42, 0, 0)
 	end
+	-- Dos voûté : la colonne se courbe, le cou remonte la tête pour regarder devant lui.
+	if s.dos > 0 and not st.quatre then
+		local d = s.dos * RAD
+		for n, k in { bassin = -0.12, colonne = -0.38, buste = -0.62, cou = 0.52, tete = 0.42, epauleG = 0.5, epauleD = 0.5 } :: { [string]: number } do
+			os[n] = CFrame.Angles(d * k, 0, 0) * (os[n] or ZERO)
+		end
+	end
 	local p = { os = os, bas = bas }
 	s.postures = s.postures or {}
 	s.postures[nom] = p
@@ -96,7 +103,8 @@ function Animateur.nouveau(s: any, graine: number?, nomStyle: string?): any
 	self.basActuel = 0
 	self.souffle = (graine or 0) * 1.7
 	self.cycle = ((graine or 0) * 0.37) % 1 -- où il en est dans son pas (0 = talon droit au sol)
-	self.regardL, self.regardT = 0, 0
+	self.regardL, self.regardT, self.regardZ, self.flaneZ = 0, 0, 0, 0
+	self.ventre, self.bassinY = Maths.ressort(0, 2.6), nil :: number?
 	self.roulis = Maths.ressort(0, 1.2)
 	self.elan = Maths.ressort(0, 1.1)
 	self.descente = Maths.ressort(0, 3.8)
@@ -362,6 +370,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local r = math.sin(self.souffle)
 	local roulis = Maths.avancerRessort(self.roulis, math.clamp(virage * v / (H * 6), -0.3, 0.3), dt)
 	local phase = self.cycle
+	local dandine = (st.dandine or 0) * ampleur * math.sin(2 * math.pi * phase + 0.9)
 	local lent, vite = if quatre then Allures.Trot else Allures.Marche, if quatre then Allures.Galop else Allures.Course
 	local fou = st.bizarre or 0
 	local penche = -(st.penche * ampleur + st.pencheCourse * courir) * RAD - acc * 0.22
@@ -382,8 +391,8 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		bassin = CFrame.Angles(penche * 0.35, 0, roulis + tangue) * cycleDe("bassin", 0, 1, st.hanches, st.hanches),
 		colonne = CFrame.Angles(penche * 0.35 + r * 0.008, 0, -tangue * 0.6) * cycleDe("colonne", 0, 1, st.buste, st.hanches),
 		buste = CFrame.Angles(penche * 0.3 + r * 0.018, bizarre * 0.12 * ampleur, -tangue * 0.5) * cycleDe("buste", 0, 1, st.buste, st.roulis),
-		cou = CFrame.Angles(-penche * 0.55 - r * 0.01, 0, bizarre * 0.16) * cycleDe("cou", 0, 1, st.buste, 1),
-		tete = CFrame.Angles(-penche * 0.4, 0, bizarre * 0.24) * cycleDe("tete", 0.02, 1, st.buste, 1),
+		cou = CFrame.Angles(-penche * 0.55 - r * 0.01, 0, bizarre * 0.16 + dandine * 0.6) * cycleDe("cou", 0, 1, st.buste, 1),
+		tete = CFrame.Angles(-penche * 0.4, 0, bizarre * 0.24 + dandine) * cycleDe("tete", 0.02, 1, st.buste, 1),
 	}
 	for _, c in COTES do
 		local signe = if c == "D" then 1 else -1
@@ -467,17 +476,19 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		if self.prochainRegard <= 0 then
 			self.prochainRegard = 1.2 + math.random() * 3.2
 			self.flaneL, self.flaneT = (math.random() - 0.5) * 1.1, (math.random() - 0.5) * 0.3
+			self.flaneZ = if st.dandine and math.random() < 0.35 then (math.random() - 0.5) * 0.9 else 0
 		end
 		rl, rt = self.flaneL * (1 - 0.7 * courir), self.flaneT
 	end
 	local kr = Maths.lissage((if voit then 4.5 else 2) / math.sqrt(st.lourd), dt)
 	self.regardL += (rl - self.regardL) * kr
 	self.regardT += (rt - self.regardT) * kr
+	self.regardZ += ((if voit or geste then 0 else self.flaneZ) - self.regardZ) * kr
 	local part = if geste then 1 - garde * 0.75 else 1
 	self.sansRegard.buste, self.sansRegard.cou, self.sansRegard.tete = pose.buste, pose.cou, pose.tete
 	pose.buste = pose.buste * CFrame.Angles(self.regardT * 0.12 * part, self.regardL * 0.2 * part, 0)
 	pose.cou = pose.cou * CFrame.Angles(self.regardT * 0.4 * part, self.regardL * 0.4 * part, 0)
-	pose.tete = pose.tete * CFrame.Angles(self.regardT * 0.4 * part, self.regardL * 0.35 * part, 0)
+	pose.tete = pose.tete * CFrame.Angles(self.regardT * 0.4 * part, self.regardL * 0.35 * part, self.regardZ)
 
 	-- 5. Le bassin : il se penche vers le pied qui porte et descend juste ce qu'il faut pour que les jambes touchent le sol.
 	local monde = self.monde
@@ -564,10 +575,60 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	if quatre then
 		self:brasAuSol(dt, e, enMarche, cycler, ajuster, solDe, libre, garde)
 	end
+	if geste then
+		self:horsDuSol(racine)
+	end
 	if detail < 1 then
 		self:vivre(dt, e, geste, voit)
 	end
 	return monde
+end
+
+-- Pendant un geste, une main ou un pied qui passerait sous le sol se pose dessus : le bras ou la jambe se replie.
+local CHAINES = {
+	{ haut = "epaule", milieu = "coude", bout = "poignet", suite = { "doigts", "phalange", "pouce" }, garde = 0.012 },
+	{ haut = "hanche", milieu = "genou", bout = "cheville", suite = { "orteil" }, garde = 0.02 },
+}
+function Animateur.horsDuSol(self: any, racine: CFrame)
+	local s, monde = self.s, self.monde
+	local U, H, L = racine.UpVector, s.taille, s.longueurs
+	local o = racine.Position:Dot(U)
+	for _, ch in CHAINES do
+		for _, c in COTES do
+			local ih, im, ib = s.index[ch.haut .. c], s.index[ch.milieu .. c], s.index[ch.bout .. c]
+			local bout = monde[ib].Position
+			local bas = bout:Dot(U) - o - H * ch.garde
+			for _, n in ch.suite do
+				local cf = monde[s.index[n .. c]]
+				bas = math.min(bas, cf.Position:Dot(U) - o - H * 0.008)
+			end
+			local sous = monde[im].Position:Dot(U) - o - H * 0.012 -- le coude ou le genou aussi
+			if bas >= 0 and sous >= 0 then
+				continue
+			end
+			local haut = monde[ih].Position
+			local vise = bout - U * math.min(bas, sous * 0.5, 0)
+			local bras = ch.haut == "epaule"
+			local l1 = if bras then (if c == "D" then L.brasD else L.brasG) else L.cuisse
+			local l2 = if bras then (if c == "D" then L.avantD else L.avantG) else L.tibia
+			-- Le coude ou le genou garde son côté, un peu relevé.
+			local axe = vise - haut
+			local m = monde[im].Position - haut
+			local pole = m - axe * (m:Dot(axe) / math.max(axe:Dot(axe), 1e-6))
+			pole = (if pole.Magnitude > H * 0.004 then pole.Unit else racine.LookVector) + U * (0.35 + math.clamp(-sous / H * 40, 0, 2.5))
+			local r1, r2 = Squelette.plier(haut, vise, l1, l2, pole, not bras, 0.03)
+			monde[ih] = CFrame.new(haut) * r1.Rotation
+			local milieu = monde[ih] * s.os[im].decalage
+			monde[im] = CFrame.new(milieu) * r2.Rotation
+			local pose = monde[im] * s.os[ib].decalage
+			local d = pose - bout
+			monde[ib] = CFrame.new(pose) * monde[ib].Rotation
+			for _, n in ch.suite do
+				local i = s.index[n .. c]
+				monde[i] += d
+			end
+		end
+	end
 end
 
 -- Les bras servent de pattes avant, sauf pendant un geste qui les utilise.
@@ -671,6 +732,11 @@ function Animateur.vivre(self: any, dt: number, e: Etat, geste: string?, voit: b
 	local ko = Maths.lissage(22, dt)
 	self.oeilL += (math.clamp(ol, -0.42, 0.42) - self.oeilL) * ko
 	self.oeilT += (math.clamp(ot, -0.28, 0.28) - self.oeilT) * ko
+	-- Ventre : il continue de descendre quand le bassin remonte.
+	local by = monde[1].Position.Y
+	local vb = if self.bassinY and dt > 1e-4 then (by - self.bassinY) / dt else 0
+	self.bassinY = by
+	Maths.avancerSouple(self.ventre, math.clamp(-vb / H * 0.05, -0.02, 0.02), dt, 0.28)
 	-- Cheveux : ils traînent derrière la tête.
 	local p = tete.Position
 	local vt = if self.teteAvant and dt > 1e-4 then (p - self.teteAvant) / dt else V()

@@ -31,7 +31,7 @@ for _, demande in string.split(process.args[1], ";") do -- titan[/style]:geste:t
 		local r0 = {}; for i in s.os do r0[i] = CF.new(0, 0, 0) end
 		local T, os = An.transformer(s, r, a.monde, r0, {}), {}
 		for i in s.os do os[i] = comp(T[i]) end
-		for _, f in An.fins(a, Rigs[nom[1]], {}) do table.insert(os, comp(f)) end
+		if not string.find(nom[1], "^ennemi_") then for _, f in An.fins(a, Rigs[nom[1]], {}) do table.insert(os, comp(f)) end end
 		local b = r:PointToObjectSpace(a.monde[1].Position)
 		table.insert(sortie, { titan = nom[1], nom = q[1] .. " " .. q[2] .. " " .. ts, os = os, bassin = { b.X / 54, b.Y / 54, b.Z / 54 } })
 	end

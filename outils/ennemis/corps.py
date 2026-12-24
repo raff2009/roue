@@ -1,0 +1,14 @@
+# Les 8 corps des titans ennemis, faits à partir du même corps humain : mêmes points, mêmes os, proportions différentes.
+from humain import *
+CORPS={
+ # tete : grosseur de la tête (1 = humaine). regl : réglages du corps. prop : longueur et épaisseur de chaque os (1 = humain).
+ 'maigre':   dict(tete=1.16,dos=12,regl={**macro(muscle=.08,poids=.0,vieux=.4),'torso/torso-scale-horiz-decr':.4,'measure/measure-waist-circ-decr':.5,'measure/measure-thigh-circ-decr':.6,'measure/measure-calf-circ-decr':.5,'measure/measure-upperarm-circ-decr':.5,'stomach/stomach-tone-incr':.6},prop=dict(epaule=(1.06,.92),coude=(1.12,.92),poignet=(1.16,1.1),hanche=(1.05,.95),genou=(1.1,.95),cheville=(1.12,1.1))),
+ 'ventru':   dict(tete=1.12,regl={**macro(muscle=.32,poids=.92,vieux=.25),'stomach/stomach-pregnant-incr':2.1,'stomach/stomach-tone-decr':1.,'neck/neck-double-incr':.8,'measure/measure-waist-circ-incr':.55,'measure/measure-hips-circ-incr':.35,'buttocks/buttocks-volume-incr':.6},prop=dict(epaule=(.95,.94),coude=(.95,.9),hanche=(.86,.92),genou=(.86,.88))),
+ 'trapu':    dict(tete=1.42,regl={**macro(muscle=.72,poids=.85),'torso/torso-scale-horiz-incr':1.0,'torso/torso-scale-vert-decr':.6,'armslegs/{c}-upperarm-muscle-incr':0.9,'armslegs/{c}-upperarm-shoulder-muscle-incr':0.9,'armslegs/{c}-lowerarm-muscle-incr':1.2,'armslegs/{c}-upperleg-muscle-incr':0.6,'armslegs/{c}-lowerleg-muscle-incr':1.2,'measure/measure-neck-circ-incr':0.5},prop=dict(epaule=(.94,1.02),coude=(.92,1.05),poignet=(1.12,1.12),hanche=(.62,1.),genou=(.62,1.),cheville=(1.05,1.05))),
+ 'muscle':   dict(tete=1.04,regl={**macro(muscle=1.0,poids=.52),'torso/torso-vshape-incr':1.3,'torso/torso-muscle-pectoral-incr':1.4,'torso/torso-muscle-dorsi-incr':1.5,'armslegs/{c}-upperarm-muscle-incr':1.6,'armslegs/{c}-upperarm-shoulder-muscle-incr':1.6,'armslegs/{c}-lowerarm-muscle-incr':1.4,'armslegs/{c}-upperleg-muscle-incr':1.3,'armslegs/{c}-lowerleg-muscle-incr':1.4,'measure/measure-neck-circ-incr':0.6},prop=dict(epaule=(1.02,1.06),coude=(1.02,1.05),hanche=(1.,1.03))),
+ 'elance':   dict(tete=1.02,dos=7,regl={**macro(muscle=.42,poids=.25),'torso/torso-scale-vert-incr':.5,'neck/neck-scale-vert-incr':1.},prop=dict(epaule=(1.18,.92),coude=(1.24,.92),poignet=(1.1,1.),hanche=(1.3,.95),genou=(1.34,.95),cheville=(1.08,1.))),
+ 'longsbras':dict(tete=1.16,dos=9,regl={**macro(muscle=.55,poids=.38,vieux=.15),'torso/torso-scale-horiz-incr':.3},prop=dict(epaule=(1.42,1.04),coude=(1.62,1.06),poignet=(1.32,1.34),hanche=(.9,1.),genou=(.9,1.))),
+ 'grossetete':dict(tete=1.95,dos=5,regl={**macro(muscle=.3,poids=.42),'torso/torso-scale-horiz-decr':.5,'torso/torso-scale-vert-decr':.4},prop=dict(epaule=(.95,.95),hanche=(.86,.95),genou=(.84,.95))),
+ 'voute':    dict(tete=1.2,dos=34,regl={**macro(muscle=.4,poids=.3,vieux=.7),'torso/torso-scale-depth-incr':.5},prop=dict(epaule=(1.12,.96),coude=(1.18,.95),poignet=(1.12,1.05),hanche=(.96,.96),genou=(.96,.95))),
+}
+ORDRE=list(CORPS)

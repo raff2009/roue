@@ -26,6 +26,7 @@ export type Style = {
 	bizarre: number?, -- gestes désordonnés des déviants
 	posture: { [string]: Vector3 }?, -- petite allure propre, en degrés
 	tangue: number?, -- titube
+	dandine: number?, -- la tête balance d'un côté à l'autre, en radians
 }
 local function style(o: any): Style
 	local s: any = { bras = 1, coude = 14, buste = 1, hanches = 1, roulis = 1, penche = 3, pencheCourse = 0, foulee = 1, large = 0, leve = 1, bas = 0, lourd = 1, doigts = 20, course = { 0.55, 1.15 } }
@@ -43,11 +44,13 @@ Allures.Styles = {
 	marteau = style({ bras = 0.55, coude = 16, buste = 0.7, hanches = 0.9, roulis = 0.5, penche = 0, foulee = 1.05, lourd = 0.9, doigts = 40, posture = { buste = V(3, 0, 0), cou = V(-3, 0, 0) } }), -- droit, élégant
 	bestial = style({ bras = 0.9, coude = 16, buste = 1.3, roulis = 1.7, penche = 9, pencheCourse = 10, large = 0.03, bas = 0.018, lourd = 1.3, foulee = 0.8, doigts = 34, posture = { colonne = V(-5, 0, 0), buste = V(-6, 0, 0), cou = V(8, 0, 0) } }), -- voûté, bras lourds
 	machoire = style({ quatre = true, bras = 1, coude = 30, foulee = 1, lourd = 0.6, doigts = 30, course = { 0.7, 1.4 } }), -- à quatre pattes, vif
-	-- Titans ennemis
-	normal = style({ bras = 0.6, coude = 8, buste = 0.8, roulis = 1.6, penche = 5, foulee = 0.82, leve = 0.8, lourd = 1.7, doigts = 14 }), -- traîne les pieds
-	rapide = style({ bras = 1.25, coude = 16, buste = 1.3, hanches = 1.2, penche = 8, pencheCourse = 8, foulee = 1.1, lourd = 0.8, course = { 0.7, 1.2 }, doigts = 10 }), -- grandes foulées
-	quatre = style({ quatre = true, coude = 30, doigts = 16, lourd = 0.7, course = { 0.7, 1.4 } }),
-	deviant = style({ bras = 1.5, coude = 6, buste = 1.6, hanches = 1.5, roulis = 1.8, penche = -4, pencheCourse = -8, foulee = 1.05, leve = 1.5, lourd = 0.8, bizarre = 1, doigts = 4 }), -- désordonné
+	-- Titans ennemis des missions
+	normal = style({ bras = 0.55, coude = 8, buste = 0.85, roulis = 1.7, penche = 5, pencheCourse = 5, foulee = 0.86, large = 0.006, leve = 0.8, lourd = 1.7, doigts = 14, course = { 0.5, 0.95 }, dandine = 0.17 }), -- bras qui pendent, tête qui balance
+	rapide = style({ bras = 1.5, coude = 16, buste = 1.35, hanches = 1.25, penche = 8, pencheCourse = 9, foulee = 1.12, leve = 1.1, lourd = 0.8, course = { 0.6, 1.1 }, doigts = 8, dandine = 0.06 }), -- sprinteur, bras qui s'agitent
+	quatre = style({ quatre = true, coude = 30, doigts = 16, lourd = 0.7, course = { 0.7, 1.4 } }), -- mains et pieds au sol
+	deviant = style({ bras = 1.5, coude = 6, buste = 1.6, hanches = 1.5, roulis = 1.8, penche = -4, pencheCourse = -8, foulee = 1.05, leve = 1.5, lourd = 0.8, bizarre = 1, doigts = 4, dandine = 0.1 }), -- désordonné, cambré
+	deviant_bras = style({ bras = 0.3, coude = 4, buste = 0.6, hanches = 1.3, penche = 14, pencheCourse = 12, foulee = 1.1, leve = 1.3, lourd = 0.7, bizarre = 0.4, doigts = 6, course = { 0.5, 1 }, posture = { epauleG = V(-66, 0, -16), epauleD = V(-66, 0, 16), cou = V(14, 0, 0), tete = V(10, 0, 0) } }), -- court les bras en arrière
+	deviant_penche = style({ bras = 0.8, coude = 20, buste = 0.7, hanches = 1.8, roulis = 2.2, penche = 6, foulee = 0.95, leve = 1.7, lourd = 0.7, bizarre = 0.7, doigts = 20, tangue = 0.8, course = { 0.5, 1 }, posture = { bassin = V(0, 0, 4), colonne = V(-4, 0, 14), buste = V(-6, 8, 18), cou = V(6, -4, -22), tete = V(4, 0, -16), epauleG = V(20, 0, -20), coudeG = V(70, 0, 0) } }), -- court le corps tordu sur le côté
 } :: { [string]: Style }
 
 -- Un cycle : N images de trois angles (radians) par os. L'image 1 est le moment où le talon droit touche le sol.

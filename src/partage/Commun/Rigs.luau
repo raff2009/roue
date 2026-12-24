@@ -60,4 +60,8 @@ local R: { [string]: any } = {
 }
 -- PROVISOIRE : le Titan Mâchoire n'a pas encore son modèle. Il prend le squelette du Marteau d'armes, en plus petit et à quatre pattes.
 R.machoire = R.marteau
+-- Les corps des titans ennemis des missions.
+for nom, corps in (require(script.Parent.RigsEnnemis) :: any).Corps do
+	R["ennemi_" .. nom] = corps
+end
 return R
