@@ -38,7 +38,7 @@ local function neuf(): Profil
 		version = 1, or_ = 0, cristaux = 0, xp = 0, niveau = 1,
 		objets = { lames_fer = true, cape_suie = true }, equipe = { lames = "lames_fer", cape = "cape_suie" },
 		serums = {}, serum = nil, pitie = 0, scenes = {},
-		options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inverser = false, qualite = "haute" },
+		options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualite = "haute" },
 		stats = { titans = 0, missions = 0, raids = 0, plusGrosCoup = 0 },
 	}
 end

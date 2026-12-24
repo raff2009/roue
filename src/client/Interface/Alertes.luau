@@ -75,12 +75,15 @@ local guide: any
 local etapes: { { o: any, texte: any, coche: any, fait: boolean } } = {}
 local ETAPES = {
 	{ "Maintiens {A} : le câble gauche s'accroche où tu regardes", "cableG" },
-	{ "Maintiens {A} : même chose avec le câble droit", "cableD" },
+	{ "Maintiens {A} aussi : avec les deux câbles, tu files tout droit", "cableD" },
 	{ "Relâche en plein élan pour partir comme une fronde", "bonus" },
-	{ "Maintiens {A} en l'air pour pousser au gaz", "espace" },
-	{ "Tranche la nuque d'un titan à pleine vitesse", "nuque" },
-	{ "Appuie sur {A} pour prendre des lames neuves", "recharger" },
+	{ "Maintiens {A} en l'air pour pousser au gaz", "boost" },
+	{ "Maintiens le clic gauche, puis relâche sur la nuque d'un titan", "nuque" },
+	{ "Appuie sur {A} : les lances. Le clic tire", "lances" },
+	{ "Appuie sur {A} pour changer de lames", "recharge" },
+	{ "Près d'une caisse, maintiens {A} pour tout recharger", "plein" },
 }
+local TOUCHE: { [string]: string } = { boost = "espace", recharge = "recharger", plein = "ravitailler" }
 local function construireGuide(racine: Frame)
 	guide = Kit.fond(racine, D(1, -20, 0.5, -40), D2(300, 48 + #ETAPES * 46), C.Noir, 0.35, { AnchorPoint = V2(1, 0.5), Visible = false, Name = "Guide" })
 	Kit.coins(guide, 8)
@@ -102,7 +105,8 @@ local function lireGuide()
 		local s = etapes[i]
 		s.fait, s.coche.Visible = false, false
 		s.texte.TextColor3 = C.Texte
-		local l = if Entrees.touches[e[2]] then Entrees.lettre(e[2]) else ""
+		local touche = TOUCHE[e[2]] or e[2]
+		local l = if Entrees.touches[touche] then Entrees.lettre(touche) else ""
 		s.texte.Text = string.gsub(e[1], "{A}", if l ~= "" then l else "le bouton") :: any
 	end
 end
@@ -211,7 +215,7 @@ function Alertes.demarrer()
 		reussi("bonus")
 	end)
 	Contexte.sur("gazVide", function()
-		Contexte.dire("avis", "PLUS DE GAZ : trouve une caisse")
+		Contexte.dire("avis", "PLUS DE GAZ : suis le repère jusqu'à une caisse")
 	end)
 	Contexte.sur("jaugePleine", function()
 		local p = Contexte.profil
@@ -253,9 +257,11 @@ function Alertes.demarrer()
 		mort.Visible = false
 	end)
 	Contexte.sur("appui", reussi)
-	Contexte.sur("nuque", function()
-		reussi("nuque")
-	end)
+	for _, n in { "nuque", "boost", "recharge", "plein" } do
+		Contexte.sur(n, function()
+			reussi(n)
+		end)
+	end
 	Contexte.sur("partie_vague", function(n: number, total: number)
 		Contexte.dire("annonce", `VAGUE {n} / {total}`)
 	end)

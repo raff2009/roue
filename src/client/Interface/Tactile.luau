@@ -15,7 +15,7 @@ local Tactile = {}
 -- Place depuis le coin bas droit, taille, icône. Les plus utiles sont sous le pouce.
 local BOUTONS: { { any } } = {
 	{ "frapper", 104, 104, 96, "lames" }, { "espace", 214, 76, 76, "reservoir" }, { "cableD", 92, 214, 74, "bobine" }, { "cableG", 184, 184, 74, "bobine" },
-	{ "recharger", 300, 62, 56, "actualiser" }, { "serum", 288, 142, 60, "serum" }, { "bond", 44, 300, 52, "fleche" },
+	{ "recharger", 300, 62, 56, "actualiser" }, { "serum", 288, 142, 60, "serum" }, { "bond", 44, 300, 52, "fleche" }, { "arme", 120, 300, 52, "lance" }, { "ravitailler", 392, 104, 84, "reservoir" },
 	{ "saisir", 300, 62, 56, "cible" }, { "course", 44, 300, 52, "fleche" }, -- en titan seulement : saisir, courir
 }
 
@@ -94,14 +94,20 @@ function Tactile.demarrer()
 			if i.UserInputType == Enum.UserInputType.Touch and not doigt then
 				doigt = i
 				o.BackgroundTransparency, bord.Transparency = 0.15, 0
-				Entrees.appuyer(nom)
+				-- Un seul bouton pour passer des lames aux lances et revenir.
+				Entrees.appuyer(if nom ~= "arme" then nom elseif Contexte.armes.arme == "lances" then "lames" else "lances")
 			end
 		end)
 		UserInputService.InputEnded:Connect(function(i: InputObject)
 			if i == doigt then
 				doigt = nil
 				o.BackgroundTransparency, bord.Transparency = 0.45, 0.45
-				Entrees.relacher(nom)
+				if nom == "arme" then
+					Entrees.relacher("lames")
+					Entrees.relacher("lances")
+				else
+					Entrees.relacher(nom)
+				end
 			end
 		end)
 		-- Glisser depuis un bouton tourne aussi la caméra : on vise sans lever le doigt.
@@ -128,10 +134,14 @@ function Tactile.demarrer()
 	Contexte.sur("ecran", etat)
 	Contexte.sur("profil", etat)
 	Contexte.sur("forme", function(oui: boolean)
-		vues.recharger.Visible, vues.bond.Visible = not oui, not oui
+		vues.recharger.Visible, vues.bond.Visible, vues.arme.Visible = not oui, not oui, not oui
 		vues.saisir.Visible, vues.course.Visible = oui, oui
 	end)
 	vues.saisir.Visible, vues.course.Visible = false, false
+	-- Le gros bouton de ravitaillement n'apparaît que près d'une caisse.
+	Contexte.sur("image", function()
+		vues.ravitailler.Visible = (Contexte.ravitaillable or Contexte.immobile) and not Contexte.forme
+	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(etat)
 	etat()
 end

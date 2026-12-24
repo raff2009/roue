@@ -1,5 +1,5 @@
 --!strict
--- L'affichage en jeu : vie, gaz, vitesse, lames, sérum, objectif, boss, alliés et viseur.
+-- L'affichage en jeu : vie, matériel (gaz, lames, lances), sérum, objectif, boss, alliés et viseur.
 -- Le centre de l'écran reste libre : on ne regarde ici que des informations utiles tout de suite.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,6 +17,8 @@ local Combat = require(script.Parent.Parent.Combat)
 local Forme = require(script.Parent.Parent.Forme) :: any
 local RenduTitans = require(script.Parent.Parent.RenduTitans) :: any
 local MenuJeu = require(script.Parent.MenuJeu)
+local Materiel = require(script.Parent.Materiel)
+local CV = require(Vertige.Config.Vol)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Hud = {}
@@ -58,34 +60,9 @@ local function construireVie()
 	end
 end
 
--------------------------------------------------------------- Gaz et vitesse : deux bonbonnes, la gauche se vide d'abord
-local blocGaz: any
-local bonbonnes: { Kit.Barre } = {}
-local vitesse: any
-local alerteGaz: any
-local function construireGaz()
-	blocGaz = Kit.cadre(soldat, D(0.5, 0, 1, -18), D2(196, 86), { AnchorPoint = V2(0.5, 1), Name = "Gaz" })
-	for i = 1, 2 do
-		local x = if i == 1 then 0 else 1
-		local b = Kit.cadre(blocGaz, D(x, 0, 1, 0), D2(30, 86), { AnchorPoint = V2(x, 1) })
-		local col = Kit.fond(b, D(0.5, 0, 0, 0), D2(10, 9), Color3.fromRGB(150, 118, 70), 0, { AnchorPoint = V2(0.5, 0) })
-		Kit.coins(col, 2)
-		bonbonnes[i] = Kit.barre(b, D2(1, 8), D2(28, 78), Color3.fromRGB(222, 228, 236), { debout = true, rayon = 11 })
-		for k = 1, 3 do
-			Kit.fond(bonbonnes[i].o, D(0, 0, k / 4, 0), D(0, 8, 0, 1), Kit.NOIR, 0.3, { ZIndex = 3 })
-		end
-	end
-	vitesse = Kit.texte(blocGaz, "0", 44, { titre = true, x = "c", pos = D2(34, 14), dim = D(1, -68, 0, 48), contour = 0.55 })
-	Kit.texte(blocGaz, "KM/H", 13, { titre = true, x = "c", couleur = Color3.fromRGB(206, 206, 210), pos = D2(34, 60), dim = D(1, -68, 0, 18), contour = 0.6 })
-	alerteGaz = Kit.texte(blocGaz, "GAZ FAIBLE", 15, { titre = true, x = "c", couleur = C.RougeClair, pos = D2(-40, -24), dim = D(1, 80, 0, 20), contour = 0.4 })
-	alerteGaz.Visible = false
-end
-
--------------------------------------------------------------- Lames et sérum
-local blocLames: any
-local lame: Kit.Barre
-local reserves: { any } = {}
-local toucheR: any
+-------------------------------------------------------------- Le matériel (gaz, lames, lances : voir Materiel) et le sérum
+local blocMateriel: any
+local echelle: any
 local blocSerum: any
 local jauge: Kit.Barre
 local bordSerum: UIStroke
@@ -93,17 +70,10 @@ local iconeSerum: any
 local toucheF: any
 local texteSerum: any
 local function construireLames()
-	blocLames = plaque(D(1, -20, 1, -20), D2(244, 58), V2(1, 1), "Lames")
-	Kit.icone(blocLames, "lames", 32, C.Texte, 1.9, D(0, 11, 0.5, 0), V2(0, 0.5))
-	lame = Kit.barre(blocLames, D2(54, 12), D(1, -68, 0, 14), Color3.fromRGB(206, 214, 224), { rayon = 4 })
-	for i = 1, CC.Paires do
-		local r = Kit.fond(blocLames, D2(54 + (i - 1) * 15, 34), D2(8, 13), Color3.fromRGB(206, 214, 224), 0, { Rotation = 14 })
-		Kit.coins(r, 1)
-		reserves[i] = r
-	end
-	toucheR = Kit.touche(blocLames, "R", { pos = D(1, -12, 0, 31), ancre = V2(1, 0), h = 21, taille = 13 })
+	blocMateriel = Materiel.construire(soldat)
+	echelle = Kit.neuf("UIScale", blocMateriel, { Scale = 1 })
 	-- Le sérum : une fiole qui se remplit, puis pulse quand elle est prête.
-	blocSerum = plaque(D(1, -276, 1, -20), D2(76, 76), V2(1, 1), "Serum")
+	blocSerum = plaque(D(1, -348, 1, -20), D2(76, 76), V2(1, 1), "Serum")
 	bordSerum = Kit.bord(blocSerum, C.Rouge, 2, 1)
 	jauge = Kit.barre(blocSerum, D(0.5, 0, 1, -6), D2(62, 62), C.Rouge, { debout = true, rayon = 6, ancre = V2(0.5, 1) })
 	jauge.o.BackgroundTransparency = 0.75
@@ -195,6 +165,43 @@ local function construireViseur()
 		crochets[cote] = { traits = traits, lettre = lettre, etat = -1 }
 	end
 end
+-- Coup qui se prépare : un anneau se referme autour du point ; la nuque visée est encadrée.
+local anneau: any
+local marque: any
+local function construireCharge()
+	anneau = Kit.cadre(viseur, UDim2.fromScale(0.5, 0.5), D2(60, 60), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Charge" })
+	Kit.neuf("UICorner", anneau, { CornerRadius = UDim.new(0.5, 0) })
+	Kit.bord(anneau, BLANC, 2, 0.15)
+	marque = Kit.cadre(racine, nil, D2(34, 34), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Cible", Rotation = 45, ZIndex = 0 })
+	for i = 0, 3 do
+		local x, y = i % 2, i // 2
+		Kit.fond(marque, UDim2.fromScale(x, y), D2(12, 3), C.RougeClair, 0, { AnchorPoint = V2(x, y) })
+		Kit.fond(marque, UDim2.fromScale(x, y), D2(3, 12), C.RougeClair, 0, { AnchorPoint = V2(x, y) })
+	end
+end
+local function peindreCharge()
+	local c = Combat.charge
+	local t = Combat.cible
+	anneau.Visible = c > 0.01
+	if c > 0.01 then
+		local d = 58 - 38 * c
+		anneau.Size = D2(d, d)
+		anneau.UIStroke.Color = if c >= 1 then C.Or else BLANC
+		anneau.UIStroke.Thickness = if c >= 1 then 3 else 2
+	end
+	local cam = workspace.CurrentCamera
+	local vu = false
+	if t and cam and not t.mort then
+		local q = cam:WorldToViewportPoint(t.corps:point("nuque"))
+		if q.Z > 0 then
+			vu = true
+			marque.Position = UDim2.fromScale(q.X / cam.ViewportSize.X, q.Y / cam.ViewportSize.Y)
+			local d = 46 - 18 * c
+			marque.Size = D2(d, d)
+		end
+	end
+	marque.Visible = vu
+end
 local function peindreCrochet(cote: string)
 	local c = crochets[cote]
 	local cable = Vol.cables[cote]
@@ -274,7 +281,9 @@ local function placerReperes()
 				end
 			end
 		end
-		local besoin = Contexte.armes.paires <= 0 or Vol.moteur.gaz < Contexte.gazMax * 0.35
+		-- Gaz faible ou plus de lames : le point de ravitaillement le plus proche est montré.
+		local a = Contexte.armes
+		local besoin = Vol.moteur.gaz <= Contexte.gazMax * CV.UrgenceGaz / 100 or (a.paires <= 0 and a.lame <= 0) or (a.arme == "lances" and a.lances <= 0 and not a.G and not a.D)
 		if besoin and not Contexte.forme and not Combat.caisse then
 			local mieux, d = nil :: Vector3?, 1e9
 			for _, c in CollectionService:GetTagged("Ravitaillement") do
@@ -409,9 +418,8 @@ local function avancer(dt: number)
 	if en and not enTitan then
 		peindreCrochet("G")
 		peindreCrochet("D")
-		local part = math.clamp(Vol.moteur.gaz / math.max(1, Contexte.gazMax), 0, 1)
-		bonbonnes[1].mettre(math.clamp(part * 2 - 1, 0, 1), true)
-		bonbonnes[2].mettre(math.clamp(part * 2, 0, 1), true)
+		peindreCharge()
+		Materiel.avancer(dt, Hud.tactile)
 		-- Le sérum prêt pulse.
 		if Contexte.armes.jauge >= 0.999 and Contexte.profil and Contexte.profil.serum then
 			pulsation += dt
@@ -425,16 +433,6 @@ local function avancer(dt: number)
 	moyen -= dt
 	if moyen <= 0 then
 		moyen = 0.08
-		local r = Contexte.racine
-		if r and en then
-			local v = (if Vol.mode == "sol" then r.AssemblyLinearVelocity else Vol.moteur.vitesse).Magnitude
-			ecrire(vitesse, tostring(math.floor(v + 0.5)))
-			local part = Vol.moteur.gaz / math.max(1, Contexte.gazMax)
-			alerteGaz.Visible = part < 0.2
-			local c = if part < 0.2 then C.RougeClair else Color3.fromRGB(222, 228, 236)
-			bonbonnes[1].teinter(c)
-			bonbonnes[2].teinter(c)
-		end
 		local h = Contexte.humanoide
 		if h then
 			local p = h.Health / math.max(1, h.MaxHealth)
@@ -461,11 +459,7 @@ end
 
 local function peindreArmes()
 	local a = Contexte.armes
-	lame.mettre(a.lame / CC.SoliditeLame)
-	lame.teinter(if a.lame <= 25 then C.RougeClair else Color3.fromRGB(206, 214, 224))
-	for i, r in reserves do
-		r.BackgroundTransparency = if i <= a.paires then 0 else 0.8
-	end
+	Materiel.peindre()
 	local serum = Contexte.profil and Contexte.profil.serum
 	blocSerum.Visible = serum ~= nil
 	if serum then
@@ -488,8 +482,9 @@ local function disposer()
 		-- Sur téléphone, les coins du bas sont pour les pouces : on monte la vie et les lames.
 		blocVie.AnchorPoint, blocVie.Position = V2(0, 0), D2(16, 82)
 		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 0), D2(16, 146)
-		blocLames.AnchorPoint, blocLames.Position = V2(1, 0), D(1, -16, 0, 62)
-		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 0), D(1, -270, 0, 62)
+		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 0), D(1, -66, 0, 44)
+		echelle.Scale = 0.8
+		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 0), D(1, -332, 0, 44)
 		blocBoss.Size = D2(460, 62)
 		-- En titan : les pouvoirs passent à gauche, au-dessus du manche.
 		blocTitan.Size = D2(300, 66)
@@ -499,8 +494,9 @@ local function disposer()
 	else
 		blocVie.AnchorPoint, blocVie.Position = V2(0, 1), D(0, 20, 1, -20)
 		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 1), D(0, 20, 1, -92)
-		blocLames.AnchorPoint, blocLames.Position = V2(1, 1), D(1, -20, 1, -20)
-		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 1), D(1, -276, 1, -20)
+		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 1), D(1, -20, 1, -20)
+		echelle.Scale = if Kit.compact then 0.86 else 1
+		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 1), D(1, -348, 1, -20)
 		blocBoss.Size = D2(math.min(620, Kit.large - 420), 62)
 		blocTitan.Size = D2(420, 66)
 		for i, p in pouvoirs do
@@ -508,7 +504,7 @@ local function disposer()
 			p.o.AnchorPoint, p.o.Position = V2(if i == 1 then 1 else 0, 1), D(0.5, s * 222, 1, -20)
 		end
 	end
-	toucheR.Visible = not Hud.tactile
+	Materiel.lettres(Hud.tactile)
 end
 
 local function lettres()
@@ -521,18 +517,19 @@ local function lettres()
 	for _, p in pouvoirs do
 		p.pret = nil -- les touches se remontrent toutes seules
 	end
-	toucheR.Lettre.Text, toucheF.Lettre.Text = Entrees.lettre("recharger"), Entrees.lettre("serum")
+	toucheF.Lettre.Text = Entrees.lettre("serum")
+	Materiel.lettres(Hud.tactile)
 end
 
 function Hud.demarrer()
 	page, racine = Kit.page("Hud", 5, false)
 	soldat = Kit.cadre(racine, nil, nil, { Name = "Soldat" })
 	construireVie()
-	construireGaz()
 	construireLames()
-	blocLames.Parent, blocSerum.Parent = soldat, soldat
+	blocSerum.Parent = soldat
 	construireHaut()
 	construireViseur()
+	construireCharge()
 	construireAllies()
 	construireTitan()
 	Kit.selonEcran(disposer)
@@ -542,6 +539,10 @@ function Hud.demarrer()
 
 	Contexte.sur("image", avancer)
 	Contexte.sur("armes", peindreArmes)
+	Contexte.sur("boost", function()
+		Materiel.secouer(4)
+	end)
+	Contexte.sur("plein", Materiel.dorer)
 	Contexte.sur("profil", peindreArmes)
 	Contexte.sur("vivant", function()
 		for i, p in essais do

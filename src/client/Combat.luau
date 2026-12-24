@@ -328,6 +328,7 @@ local function caisses(r: BasePart)
 		end
 	end
 	Combat.caisse = pres
+	Contexte.ravitaillable = pres ~= nil and Vol.mode == "sol" and Combat.besoin()
 end
 
 function Combat.avancer(dt: number)
@@ -382,6 +383,22 @@ local TEXTES: { [string]: { any } } = {
 	articulation = { rgb(255, 170, 90), 40 }, titan = { rgb(255, 190, 120), 40 },
 }
 local MOTS: { [string]: string } = { mort = "NUQUE TRANCHÉE", aveugle = "AVEUGLÉ", genoux = "À GENOUX", bras = "BRAS TRANCHÉ", fissure = "FISSURE", rebond = "TROP DUR" }
+
+-- Changer de lames, vu par tout le monde : on jette, on engage, on sort les neuves.
+local function changer(perso: Model?, duree: number)
+	local r = perso and perso:FindFirstChild("HumanoidRootPart")
+	Poses.recharger(perso)
+	task.delay(duree * 0.19, function()
+		Equipement.jeterLames(perso)
+		Sons.jouer("lame", r, 0.5, 1.3)
+	end)
+	task.delay(duree * 0.52, function()
+		Sons.jouer("fourreau", r, 1)
+	end)
+	task.delay(duree * 0.68, function()
+		Sons.jouer("lame_change", r, 1)
+	end)
+end
 
 local MESSAGES: { [string]: (...any) -> () } = {
 	armes = function(d: any)
@@ -460,7 +477,7 @@ local MESSAGES: { [string]: (...any) -> () } = {
 	recharge = function(duree: number)
 		rechargeFin = os.clock() + duree
 		Combat.abandonner()
-		Poses.recharger(Contexte.perso)
+		changer(Contexte.perso, duree)
 		Contexte.dire("recharge", duree)
 	end,
 	rechargeLances = function(duree: number)
@@ -471,9 +488,10 @@ local MESSAGES: { [string]: (...any) -> () } = {
 	gesteAllie = function(userId: number, quoi: string)
 		local j = Players:GetPlayerByUserId(userId)
 		if j and quoi == "recharge" then
-			Poses.recharger(j.Character)
+			changer(j.Character, C.TempsRechange)
 		elseif j then
 			Poses.ravitailler(j.Character, C.TempsRavitaillement)
+			Equipement.jeterBonbonne(j.Character)
 		end
 	end,
 	ravitaillement = function(oui: boolean, duree: number)
@@ -628,7 +646,7 @@ function Combat.demarrer()
 				Sons.jouer(if action == "lames" then "lame_change" else "lance_recharge", nil, 0.8)
 			end
 		elseif action == "ravitailler" or (action == "serum" and Combat.caisse) then
-			if Combat.caisse and Combat.besoin() then
+			if Contexte.ravitaillable then
 				Reseau.Action:FireServer("ravitailler", true)
 			end
 		end

@@ -90,8 +90,10 @@ local function interrupteur(parent: Instance, nom: string, aide: string, ordre: 
 end
 
 local TOUCHES: { { any } } = {
-	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Câble gauche (maintenir)", { "cableG" } }, { "Câble droit (maintenir)", { "cableD" } },
-	{ "Sauter, puis gaz (maintenir)", { "espace" } }, { "Bond arrière", { "bond", "bond" } }, { "Frapper", { "clicG" } }, { "Lames neuves", { "recharger" } }, { "Sérum (maintenir : longue scène)", { "serum" } }, { "Menu", { "menu" } },
+	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Câble gauche (maintenir)", { "cableG" } }, { "Câble droit (maintenir)", { "cableD" } },
+	{ "Les deux câbles : tout droit", { "cableG", "cableD" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
+	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
+	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Sérum (maintenir : longue scène)", { "serum" } }, { "Menu", { "menu" } },
 	{ "En titan : pouvoirs", { "cableG", "cableD" } }, { "En titan : courir", { "course" } }, { "En titan : saisir", { "clicD" } },
 }
 local FIXES = { clicG = "Clic gauche", clicD = "Clic droit" }
@@ -120,12 +122,12 @@ function Parametres.construire(parent: Frame): any
 			end
 		end }) :: any
 	end
-	for i, x in { { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs", "Éclairs adoucis pendant les transformations" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" } } do
+	for i, x in { { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs", "Éclairs adoucis pendant les transformations" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" }, { "inclinaison", "Caméra qui penche", "Elle s'incline dans les virages" }, { "ralentis", "Ralentis", "Court ralenti sur une nuque tranchée" } } do
 		maj[x[1]] = interrupteur(g, x[2], x[3], 10 + i, function(v: boolean)
 			envoyer(x[1], v)
 		end)
 	end
-	local q = Kit.cadre(g, nil, D(1, -8, 0, 48), { LayoutOrder = 20 })
+	local q = Kit.cadre(g, nil, D(1, -8, 0, 48), { LayoutOrder = 30 })
 	Kit.texte(q, "Qualité d'image", 16, { dim = D(0.4, 0, 1, 0) })
 	local boutons: { [string]: Kit.Bouton } = {}
 	for i, x in { { "basse", "BASSE" }, { "moyenne", "MOYENNE" }, { "haute", "HAUTE" } } do

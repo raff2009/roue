@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.refus = "Essai"; MAPS.morceaux = "Essai"
+MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -46,7 +46,7 @@ local function demande(...) local x = table.pack(...); cote(function() Faux.jeu:
 local function presser(t, duree) Faux.touche(t, true); Faux.avancer(duree or 0.05); Faux.touche(t, false) end
 local function viser(p)
 	-- Tourne la caméra vers un point, comme avec la souris.
-	for _ = 1, 20 do
+	for _ = 1, 45 do
 		local d = (p - Camera.dernier.Position).Unit
 		Camera.lacet = math.atan2(-d.X, -d.Z)
 		Camera.tangage = math.asin(d.Y)
@@ -114,11 +114,73 @@ if partie == "vol" then
 	ok("l'élan reste", vit().Magnitude > 60, vit().Magnitude)
 	local bas = 1e9
 	for _ = 1, 400 do Faux.image(1 / 60); bas = math.min(bas, r.Position.Y - Rendu.sol(r.Position)) end
-	ok("jamais sous le sol", bas > 1.5, bas)
+	ok("jamais sous le sol", bas > 1.4, bas) -- 1,45 : le rayon du corps en vol
 	ok("retour au calme", Vol.etat == "Sol" or Vol.etat == "Réception", Vol.etat)
 	-- À 20 images par seconde, la vitesse atteinte reste la même.
 	local serveur = r.Position
 	ok("le serveur ne corrige pas", (Contexte.racine.Position - serveur).Magnitude < 1)
+end
+if partie == "equip" then
+	-- Lames, lances, gaz et ravitaillement avec les vraies touches.
+	local Joueurs, CC, CV = Monde.module("Joueurs"), Monde.config("Combat"), Monde.config("Vol")
+	demande("essai"); Faux.avancer(6)
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	Titans.vider(); Partie.active.prochain = 1e12
+	local r = Contexte.racine
+	local Combat = M("Combat")
+	-- Clic maintenu : rien ne part. Relâché : le coup part.
+	Faux.touche("MouseButton1", true); Faux.avancer(1)
+	local g = Poses.tous[Contexte.perso].geste
+	ok("maintenu : position d'attaque, aucun coup", Poses.arme > 0.99 and (g == nil or not g.def.fige) and Combat.charge >= 1, Combat.charge)
+	Faux.touche("MouseButton1", false); Faux.image(1 / 60); Faux.image(1 / 60)
+	g = Poses.tous[Contexte.perso].geste
+	ok("relâché : le coup part", g ~= nil and g.def.fige ~= nil and Poses.arme == 0)
+	Faux.avancer(1)
+	-- Usure : la lame casse, le clic change les lames, rien n'est perdu ni doublé.
+	e.lame = 5; Joueurs.user(e, 6); Joueurs.envoyerArmes(e); Faux.avancer(0.3)
+	ok("lame cassée", Contexte.armes.lame <= 0 and Contexte.perso:GetAttribute("Lame") == 3, Contexte.armes.lame)
+	Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.4)
+	presser("R"); presser("R")
+	Faux.avancer(1.4)
+	ok("lames neuves, une seule paire prise", Contexte.armes.lame == CC.SoliditeLame and Contexte.armes.paires == CC.Paires - 1 and e.paires == CC.Paires - 1, `{Contexte.armes.lame} {Contexte.armes.paires}`)
+	for _ = 1, 5 do e.lame = 0; Joueurs.envoyerArmes(e); Faux.avancer(0.1); presser("R"); Faux.avancer(1.6) end
+	ok("plus de rechange : la lame reste cassée", e.paires == 0 and e.lame <= 0, `{e.lame} {e.paires}`)
+	-- Lances
+	presser("Two"); Faux.avancer(0.8)
+	ok("lances en main", Contexte.armes.arme == "lances" and e.arme == "lances", e.arme)
+	local regard = CF.Angles(0, Camera.lacet, 0).LookVector
+	local x = Titans.creer({ modele = "assaillant", type = "normal", taille = 36, vie = 2000, marche = 1, course = 1, rotation = 1, position = r.Position + regard * 90, attaques = {}, fixe = true })
+	Monde.module("Gardien").libere(a, 5)
+	r.CFrame = CF.new(x.pos.X, 6, x.pos.Z + 70); Faux.avancer(2.5)
+	viser(Rendu.liste[x.id].corps:point("nuque") - V3.new(0, 7, 0))
+	local vie0, total = x.vie, e.lances + 2
+	Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.2)
+	ok("une lance est partie du bras droit", Contexte.armes.D == false and Contexte.armes.G == true)
+	Faux.avancer(2)
+	ok("plantée, puis explosion : le titan souffre", x.vie < vie0 - 60, `{vie0} -> {x.vie}`)
+	for _ = 1, 12 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(1.8) end
+	ok("nombre de lances limité", e.lances == 0 and not e.bras.G and not e.bras.D and total == CC.Lances, `{total} -> {e.lances}`)
+	presser("One"); Faux.avancer(0.8)
+	Titans.vider()
+	-- Gaz : barème et urgence
+	local MV = require("./charge").module("Commun/MoteurVol")
+	ok("coût du gaz selon la mission", math.abs(MV.economie(20, CV) - 1) < 1e-6 and math.abs(MV.economie(50, CV) - 0.4) < 1e-6 and MV.economie(8, CV) == 1, MV.economie(50, CV))
+	Vol.moteur.gaz = 0; e.gaz = 0
+	presser("Space"); Faux.avancer(0.15); local y0 = vit().Y; presser("Space"); Faux.avancer(0.05)
+	ok("sans gaz : pas de double saut", vit().Y <= y0 + 1, `{y0} {vit().Y}`)
+	Faux.avancer(3)
+	-- Ravitaillement : interrompu, on garde ce qui est fait ; puis complet.
+	local CS = Faux.jeu:GetService("CollectionService")
+	local caisse = Faux.nouvelle("Part", Faux.workspace)
+	caisse.CFrame = CF.new(r.Position + V3.new(5, 0, 0)); caisse.Anchored = true
+	CS:AddTag(caisse, "Ravitaillement"); Faux.avancer(0.5)
+	ok("caisse vue", Contexte.ravitaillable)
+	Faux.touche("F", true); Faux.avancer(1.65); Faux.touche("F", false); Faux.avancer(0.3)
+	ok("interrompu : le gaz est plein, le reste non", e.gaz > 95 and e.paires < CC.Paires and not Contexte.immobile, `{e.gaz} {e.paires}`)
+	Faux.touche("F", true); Faux.avancer(CC.TempsRavitaillement + 0.4); Faux.touche("F", false); Faux.avancer(0.3)
+	ok("complet : gaz, lames et lances", e.gaz > 95 and e.lame == CC.SoliditeLame and e.paires == CC.Paires and e.lances + (if e.bras.G then 1 else 0) + (if e.bras.D then 1 else 0) == CC.Lances, `{e.gaz} {e.lame} {e.paires} {e.lances}`)
+	ok("de nouveau libre de bouger", not Contexte.immobile and Contexte.enJeu())
+	caisse:Destroy()
 end
 if partie == "mission" then
 	demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.4)

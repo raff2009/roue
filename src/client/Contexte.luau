@@ -17,6 +17,7 @@ Contexte.debut = 0 -- heure serveur du début de la partie
 Contexte.armes = { lame = 100, paires = 3, jauge = 0, lances = 4, G = true, D = true, arme = "lames" } :: any
 Contexte.economie = 1 -- coût du gaz dans cette mission (0,5 = deux fois moins cher)
 Contexte.immobile = false -- pendant un ravitaillement ou une scène : les touches ne bougent plus le soldat
+Contexte.ravitaillable = false -- posé près d'une caisse, avec quelque chose à recharger
 Contexte.vies = 4
 Contexte.gazMax = 100
 Contexte.portee = 1

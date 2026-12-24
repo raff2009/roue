@@ -41,6 +41,7 @@ return {
 	DelaiExplosion = 1, -- secondes entre le moment où elle se plante et l'explosion
 	RayonExplosion = 24, -- rayon de l'explosion, en studs
 	DegatsLance = 260, -- dégâts au centre de l'explosion
+	LanceCorps = 0.5, -- part de ces dégâts quand la lance explose loin de la nuque
 	SouffleLance = 95, -- force qui repousse un joueur trop près
 	RayonSouffle = 34, -- distance à laquelle on est repoussé
 	Recul = 26, -- recul du tireur, en studs par seconde

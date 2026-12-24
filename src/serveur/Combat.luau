@@ -179,6 +179,10 @@ function Combat.toucher(e: Etat.Joueur, t: any, zone: string, degats: number, po
 			Combat.blesser(t, degats, e, false)
 		end
 	end
+	-- Une explosion blesse tout le corps, même loin de la nuque.
+	if lance and not t.boss and zone ~= "nuque" and Combat.blesser(t, degats * C.LanceCorps, e, false) then
+		effet = "mort"
+	end
 	reponse(e, t, zone, effet, degats, point)
 end
 
