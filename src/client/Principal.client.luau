@@ -73,6 +73,8 @@ local function venu(d: any)
 	Contexte.gazMax = CV.Gaz * (d.gaz or 1)
 	Contexte.portee = d.portee or 1
 	Contexte.vies = d.vies or 4
+	Contexte.economie = d.economie or 1
+	Contexte.immobile = false
 	Contexte.pris, Contexte.enScene, Contexte.forme = nil, false, nil
 	Vol.preparer(perso, racine, humanoide, Contexte.gazMax, d.regard or 0)
 	Camera.placer(d.regard or 0, -0.16) -- un peu vers le bas : on voit toute la map

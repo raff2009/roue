@@ -10,7 +10,7 @@ local Gardien = {}
 type Seau = { jetons: number, instant: number }
 local seaux: { [Player]: { [string]: Seau } } = {}
 local LIMITES: { [string]: { number } } = { -- réserve, messages rendus par seconde
-	Demande = { 14, 5 }, Action = { 26, 16 }, Cable = { 20, 14 }, Reglage = { 20, 10 },
+	Demande = { 14, 5 }, Action = { 44, 30 }, Cable = { 30, 20 }, Reglage = { 20, 10 },
 }
 
 function Gardien.permet(j: Player, canal: string, cout: number?): boolean

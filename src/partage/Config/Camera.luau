@@ -9,7 +9,11 @@ return {
 	Avance = 0.045, -- regard un peu en avant de la trajectoire
 	ChampRepos = 70, -- champ de vision à l'arrêt
 	ChampVitesse = 95, -- champ de vision à pleine vitesse
-	InclinaisonMax = 6, -- inclinaison maximale dans les virages, en degrés
+	RapprocheCharge = 0.28, -- la caméra se rapproche pendant la préparation d'un coup (0,28 = 28 %)
+	ChampCharge = 9, -- champ de vision en moins pendant la préparation
+	ReculCable = 1.6, -- recul quand un câble tire
+	DescenteTitan = 1.7, -- la caméra descend près d'un titan, pour le voir immense
+	InclinaisonMax = 9, -- inclinaison maximale dans les virages, en degrés
 	Sensibilite = 0.0032, -- sensibilité de la souris
 	SensibiliteManette = 2.6, -- sensibilité du stick
 	SensibiliteTactile = 0.006, -- sensibilité du doigt

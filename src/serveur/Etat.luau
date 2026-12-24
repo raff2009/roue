@@ -7,9 +7,13 @@ export type Joueur = {
 	vivant: boolean, vies: number, protege: number, pris: any, clics: number, forme: Forme?, enScene: boolean,
 	jauge: number, lame: number, paires: number, recharge: number, dernierCoup: number, dernierSoin: number, dernierDegat: number, caisse: number,
 	cables: { [string]: any }, coupes: number,
+	gaz: number, gazMax: number, boost: number?, gazEnvoi: number, gazDit: number, -- le vrai gaz, gardé par le serveur
+	arme: string, lances: number, bras: { G: boolean, D: boolean }, dernierTir: number, -- lances
+	charge: number?, ravitaille: any, change: number, dernierMur: number,
 	stats: { nuques: number, degats: number, gros: number, aides: number, morts: number },
 }
 Etat.joueurs = {} :: { [Player]: Joueur }
+Etat.economie = 1 -- coût du gaz dans la partie en cours, fixé une seule fois au début de la mission
 
 local numero = 0
 function Etat.ajouter(j: Player): Joueur
@@ -18,8 +22,11 @@ function Etat.ajouter(j: Player): Joueur
 	local e: Joueur = {
 		joueur = j, numero = numero, perso = nil, racine = nil, humanoide = nil,
 		vivant = false, vies = 0, protege = 0, pris = nil, clics = 0, forme = nil, enScene = false,
-		jauge = 0, lame = 100, paires = 4, recharge = 0, dernierCoup = 0, dernierSoin = 0, dernierDegat = 0, caisse = 0,
+		jauge = 0, lame = 100, paires = 3, recharge = 0, dernierCoup = 0, dernierSoin = 0, dernierDegat = 0, caisse = 0,
 		cables = {}, coupes = 0,
+		gaz = 100, gazMax = 100, boost = nil, gazEnvoi = 0, gazDit = 100,
+		arme = "lames", lances = 0, bras = { G = false, D = false }, dernierTir = 0,
+		charge = nil, ravitaille = nil, change = 0, dernierMur = 0,
 		stats = { nuques = 0, degats = 0, gros = 0, aides = 0, morts = 0 },
 	}
 	Etat.joueurs[j] = e

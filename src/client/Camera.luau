@@ -19,6 +19,8 @@ Camera.recul = 0 -- coup de recul bref du champ de vision
 Camera.ajout = 0 -- champ de vision ajouté (gaz)
 Camera.libre = nil :: ((number, CFrame, number) -> (CFrame?, number?))? -- prise en main par une scène
 Camera.visee = false -- souris bloquée au centre
+Camera.charge = 0 -- position d'attaque : la caméra se rapproche (0 à 1)
+Camera.tension = 0 -- câble qui tire : léger recul
 Camera.suivi = nil :: BasePart? -- allié regardé quand on est hors de combat
 
 local pivot: Vector3? = nil
@@ -26,6 +28,8 @@ local champ = C.ChampRepos
 local roulis = 0
 local distance = C.Distance
 local secousse, phase = 0, 0
+local zoom, bas = 0, 0
+Camera.pres = 0 -- un titan tout près (0 à 1)
 local fondu, de, deChamp = 1, CFrame.identity, 70
 local dureeFondu = 0.4
 Camera.dernier = CFrame.identity
@@ -53,6 +57,15 @@ Contexte.sur("tremble", function(p: Vector3, force: number, portee: number)
 		Camera.secouer(force * (1 - d / portee) ^ 1.5)
 	end
 end)
+
+-- Choc dans le sens d'un coup : la caméra part de ce côté puis revient.
+local choc, chocV = Vector3.zero, Vector3.zero
+function Camera.choquer(dir: Vector3, force: number)
+	if dir.Magnitude > 0.01 then
+		chocV += dir.Unit * force * 26 * C.Secousse * Contexte.confort()
+	end
+	Camera.secouer(force * 0.45)
+end
 
 -- Passe en douceur de la vue actuelle à la suivante.
 function Camera.fondre(duree: number)
@@ -83,6 +96,17 @@ local function jeu(dt: number): (CFrame, number)
 		hauteur, epaule = forme.taille * 0.78, 12 * k
 		recul, champVoulu = C.DistanceTitan * k, C.ChampTitan + 8 * part
 	end
+	if not forme then
+		-- Clic maintenu : on se rapproche et le champ se resserre. À la frappe, tout s'ouvre d'un coup.
+		zoom = Maths.versNombre(zoom, Camera.charge, if Camera.charge > zoom then 6 else 16, dt)
+		recul *= 1 - C.RapprocheCharge * zoom
+		champVoulu -= C.ChampCharge * zoom
+		recul += C.ReculCable * Camera.tension
+		-- Près d'un titan, la caméra descend un peu : on le voit immense.
+		bas = Maths.versNombre(bas, Camera.pres, 2.5, dt)
+		hauteur -= C.DescenteTitan * bas
+		epaule *= 1 - 0.3 * bas
+	end
 	-- Le pivot rattrape le joueur : plus il va vite, plus il colle, pour ne jamais le perdre.
 	local but = cible + v * C.Avance * (if forme then 0 else 1)
 	local p = pivot or but
@@ -94,7 +118,8 @@ local function jeu(dt: number): (CFrame, number)
 	distance = Maths.versNombre(distance, recul, 5, dt)
 	champ = Maths.versNombre(champ, champVoulu + Camera.ajout + Camera.recul, 6, dt)
 	Camera.recul = Maths.versNombre(Camera.recul, 0, 9, dt)
-	roulis = Maths.versNombre(roulis, math.rad(C.InclinaisonMax) * math.clamp(Camera.virage, -1, 1), 5, dt)
+	local penche = if Contexte.options.inclinaison == false then 0 else 1
+	roulis = Maths.versNombre(roulis, math.rad(C.InclinaisonMax) * math.clamp(Camera.virage, -1, 1) * penche, 5, dt)
 	local rot = CFrame.Angles(0, Camera.lacet, 0) * CFrame.Angles(Camera.tangage, 0, 0)
 	local tete = p + V(0, hauteur, 0) + rot.RightVector * epaule
 	-- Jamais à travers un mur : on avance la caméra si quelque chose gêne.
@@ -159,6 +184,12 @@ local function avancer(dt: number)
 			return math.sin(t * k) * 0.6 + math.sin(t * k * 1.93 + 1.7) * 0.4
 		end
 		cf = cf * CFrame.new(bruit(0.9) * s * 0.7, bruit(1.1) * s * 0.7, 0) * CFrame.Angles(bruit(1.3) * s * 0.022, bruit(1) * s * 0.022, bruit(0.8) * s * 0.03)
+	end
+	-- Choc orienté : un ressort sec, amorti en moins d'un quart de seconde.
+	chocV += (-choc * 420 - chocV * 30) * math.min(dt, 1 / 30)
+	choc += chocV * math.min(dt, 1 / 30)
+	if choc.Magnitude > 0.003 then
+		cf += choc
 	end
 	cam.CFrame = cf
 	cam.Focus = cf * CFrame.new(0, 0, -20)

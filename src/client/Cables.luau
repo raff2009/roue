@@ -17,6 +17,8 @@ type Trait = { points: { Attachment }, traits: { Beam }, tete: Model, n: number 
 export type Cable = {
 	etat: string, -- "vole", "tendu", "revient" ou "rate"
 	hanche: () -> Vector3, but: () -> Vector3, bout: Vector3, t0: number, duree: number, tension: number, trait: Trait?, graine: number, chute: number,
+	rate: boolean?, -- parti dans le vide : le son du retour est différent
+	sens: number, -- les deux câbles tournent en sens opposés
 }
 local liste: { [string]: Cable } = {}
 Cables.liste = liste
@@ -38,12 +40,12 @@ local function neuf(): Trait
 		local b = Instance.new("Beam")
 		b.Attachment0, b.Attachment1 = points[i], points[i + 1]
 		b.Width0, b.Width1 = C.Epaisseur, C.Epaisseur
-		b.Color = ColorSequence.new(C.Couleur)
+		b.Color = if i % 2 == 0 then ColorSequence.new(C.Couleur, C.Reflet) else ColorSequence.new(C.Reflet, C.Couleur)
 		b.Transparency = NumberSequence.new(0)
 		b.FaceCamera = true
 		b.Segments = 1
 		b.LightInfluence = 0.7
-		b.LightEmission = 0.12
+		b.LightEmission = 0.18
 		b.Enabled = false
 		b.Parent = points[i]
 		traits[i] = b
@@ -80,12 +82,30 @@ function Cables.lancer(cle: string, hanche: () -> Vector3, but: () -> Vector3, r
 		ranger(ancien)
 	end
 	local d = (but() - hanche()).Magnitude
-	liste[cle] = { etat = if rate then "rate" else "vole", hanche = hanche, but = but, bout = hanche(), t0 = os.clock(), duree = math.max(0.03, d / CV.VitesseGrappin), tension = 0, trait = neuf(), graine = math.random() * 6, chute = 0 }
-	Sons.jouer("cable_part", hanche(), 1)
+	liste[cle] = { etat = if rate then "rate" else "vole", hanche = hanche, but = but, bout = hanche(), t0 = os.clock(), duree = math.max(0.03, d / CV.VitesseGrappin), tension = 0, trait = neuf(), graine = math.random() * 6, chute = 0, sens = if string.sub(cle, -1) == "G" then 1 else -1 }
+	local h = hanche()
+	Effets.souffle("gaz", h, 5, 0.5, but() - h)
+	Sons.jouer("cable_part", h, 1)
 end
 
+-- Éclats et son selon ce que le grappin touche.
+local MATIERES: { [Enum.Material]: string } = {
+	[Enum.Material.Wood] = "bois", [Enum.Material.WoodPlanks] = "bois", [Enum.Material.Metal] = "metal", [Enum.Material.DiamondPlate] = "metal", [Enum.Material.CorrodedMetal] = "metal",
+	[Enum.Material.Grass] = "terre", [Enum.Material.LeafyGrass] = "terre", [Enum.Material.Ground] = "terre", [Enum.Material.Mud] = "terre", [Enum.Material.Sand] = "terre",
+}
+function Cables.matiere(m: Enum.Material?): string
+	return m and MATIERES[m] or "pierre"
+end
+local ECLATS: { [string]: { couleur: Color3, sorte: string, son: string } } = {
+	pierre = { couleur = Color3.fromRGB(176, 168, 154), sorte = "etincelle", son = "cable_pierre" },
+	bois = { couleur = Color3.fromRGB(132, 92, 58), sorte = "poussiere", son = "cable_bois" },
+	metal = { couleur = Color3.fromRGB(190, 194, 200), sorte = "etincelle", son = "cable_accroche" },
+	terre = { couleur = Color3.fromRGB(104, 88, 62), sorte = "poussiere", son = "cable_bois" },
+	titan = { couleur = Color3.fromRGB(230, 220, 212), sorte = "vapeur", son = "cable_chair" },
+}
+
 -- Le grappin se plante : la spirale se resserre, avec des étincelles.
-function Cables.accrocher(cle: string, hanche: () -> Vector3, but: () -> Vector3)
+function Cables.accrocher(cle: string, hanche: () -> Vector3, but: () -> Vector3, matiere: string?)
 	local c = liste[cle]
 	if not c then
 		Cables.lancer(cle, hanche, but, false)
@@ -98,8 +118,19 @@ function Cables.accrocher(cle: string, hanche: () -> Vector3, but: () -> Vector3
 	c.but = but
 	c.bout = but()
 	c.t0 = os.clock()
-	Effets.souffle("etincelle", c.bout, 14, 1, hanche() - c.bout)
-	Sons.jouer("cable_accroche", c.bout, 1)
+	local e = ECLATS[matiere or "pierre"] or ECLATS.pierre
+	local vers = hanche() - c.bout
+	if e.sorte == "etincelle" then
+		Effets.souffle("etincelle", c.bout, 14, 1, vers)
+	elseif e.sorte == "vapeur" then
+		Effets.souffle("vapeur", c.bout, 5, 0.5, vers)
+	else
+		Effets.souffle("poussiere", c.bout, 3, 0.25, vers, e.couleur)
+	end
+	if matiere ~= "titan" then
+		Effets.gravats(c.bout, 3, 0.35, 16, e.couleur, if matiere == "bois" then Enum.Material.Wood else Enum.Material.Slate)
+	end
+	Sons.jouer(e.son, c.bout, 1)
 end
 
 function Cables.lacher(cle: string)
@@ -107,7 +138,7 @@ function Cables.lacher(cle: string)
 	if c and c.etat ~= "revient" then
 		c.etat = "revient"
 		c.t0 = os.clock()
-		Sons.jouer("cable_retour", c.hanche(), 0.8)
+		Sons.jouer(if c.rate then "cable_rate" else "cable_retour", c.hanche(), 0.8)
 	end
 end
 function Cables.vider()
@@ -132,6 +163,7 @@ function Cables.avancer(_dt: number)
 			if c.etat == "rate" and u > 1 then
 				-- Rien à portée : le grappin retombe, puis revient.
 				c.chute = age - c.duree
+				c.rate = true
 				c.bout += GRAV * (60 * c.chute * c.chute)
 				if c.chute > 0.28 then
 					Cables.lacher(cle)
@@ -163,10 +195,16 @@ function Cables.avancer(_dt: number)
 		local temps = t + c.graine
 		-- Les boucles restent proportionnées sur un câble court.
 		local rayon = C.Rayon * math.min(1, long / 60) * (1 - 0.35 * retour)
+		if c.etat == "vole" then
+			-- Larges au départ, les boucles se resserrent quand le grappin approche.
+			rayon *= 1 - (1 - C.Resserre) * math.clamp(age / c.duree, 0, 1)
+		elseif c.etat == "tendu" then
+			rayon *= C.Resserre
+		end
 		for i = 0, n do
 			local k = i / n
 			local ampleur = math.sin(math.pi * k) * (1 - tension) * rayon
-			local angle = 2 * math.pi * C.Tours * k - C.VitesseSpirale * temps
+			local angle = (2 * math.pi * C.Tours * k - C.VitesseSpirale * temps) * c.sens
 			local decalage = (droite * math.cos(angle) + haut * math.sin(angle)) * ampleur
 			if vibre ~= 0 then
 				decalage += haut * (math.sin(math.pi * k * 3) * vibre)
@@ -231,7 +269,7 @@ function Cables.demarrer()
 				end
 				Cables.lacher(cle)
 				return liste[cle].bout
-			end)
+			end, "titan")
 		else
 			Cables.accrocher(cle, hanche, function()
 				return point

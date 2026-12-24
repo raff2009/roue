@@ -16,6 +16,7 @@ local Joueurs = require(Serveur.Joueurs)
 local Combat = require(Serveur.Combat)
 local Serums = require(Serveur.Serums)
 local Partie = require(Serveur.Partie)
+local Lances = require(Serveur.Lances)
 local Groupes = require(Serveur.Groupes)
 local Imports = require(Serveur.Imports)
 
@@ -85,7 +86,7 @@ end)
 
 -- Demandes des menus
 local OPTIONS: { [string]: any } = {
-	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inverser = "oui", qualite = { haute = true, moyenne = true, basse = true },
+	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inclinaison = "oui", ralentis = "oui", inverser = "oui", qualite = { haute = true, moyenne = true, basse = true },
 }
 local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	profil = function(j)
@@ -168,7 +169,13 @@ end)
 
 -- Actions en jeu
 local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
+	armer = Combat.armer,
+	relacher = Combat.relacher,
 	frapper = Combat.frapper,
+	mur = Joueurs.mur,
+	arme = Joueurs.armer,
+	lance = Lances.tirer,
+	gaz = Joueurs.gaz,
 	liberer = Combat.liberer,
 	recharger = Joueurs.recharger,
 	ravitailler = Joueurs.ravitailler,
@@ -212,6 +219,9 @@ Reseau.Cable.OnServerEvent:Connect(function(j: Player, cote: any, quoi: any, poi
 		if not p or (quoi == "lance" and (p - e.racine.Position).Magnitude > limite) or (quoi == "accroche" and type(titan) ~= "number" and (p - e.racine.Position).Magnitude > limite) then
 			return
 		end
+	end
+	if quoi == "lance" and e.vivant then
+		Joueurs.depenser(e, Vol.GazCable)
 	end
 	local id = if type(titan) == "number" then titan else nil
 	local n = if type(os_) == "number" and os_ >= 1 and os_ <= 25 then os_ else nil

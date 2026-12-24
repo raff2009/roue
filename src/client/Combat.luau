@@ -5,13 +5,14 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Combat)
-local CV = require(Vertige.Config.Vol)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Contexte = require(script.Parent.Contexte)
 local Vol = require(script.Parent.Vol)
 local Camera = require(script.Parent.Camera)
 local Poses = require(script.Parent.Poses)
+local Equipement = require(script.Parent.Equipement)
+local Lances = require(script.Parent.Lances)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
@@ -22,79 +23,216 @@ local rgb = Color3.fromRGB
 local ZONES: { [string]: number } = { nuque = 0.1, yeux = 0.09, jambeG = 0.13, jambeD = 0.13, brasG = 0.12, brasD = 0.12 }
 local PRIORITE: { [string]: number } = { nuque = 3, yeux = 1.6, jambeG = 1, jambeD = 1, brasG = 1, brasD = 1 }
 
-local dernier, voulu, sens = -9, -9, 1
+local dernier, sens = -9, 1
 local nomCoup = "fauche" -- le coup en cours
-local suiteCoups = 0 -- combien de coups se sont enchaînés
--- D'où part l'éclat de coupe, vu du joueur, pour chaque coup.
-local TRAIT: { [string]: Vector3 } = { fauche = V(1, 0.1, 0), remontee = V(1, -0.75, 0), croix = V(0.35, 1, 0), vrille = V(1, 0, 0), marteau = V(0.08, 1, 0) }
+local precedent = "" -- jamais deux fois le même coup d'affilée
 local fin, touche = 0, true
+local debutFenetre = 0 -- la lame ne coupe qu'à partir de l'impact du geste
 local avant: Vector3? = nil
 local pointe = 0 -- vitesse la plus haute des derniers instants
 local rechargeFin = 0
+local force = 0 -- charge du coup en cours, de 0 à 1
+local murDit = false
+-- Clic maintenu : { debut, prete }. Le coup part seulement quand on relâche.
+local arme: any = nil
+local executions = 0
+Combat.cible = nil :: any -- titan fixé pendant la préparation
+Combat.charge = 0 -- pour le viseur
+-- D'où part l'éclat de coupe, vu du joueur, pour chaque coup.
+local TRAIT: { [string]: Vector3 } = { fauche = V(1, 0.1, 0), remontee = V(1, -0.75, 0), descente = V(1, 0.75, 0), croix = V(0.35, 1, 0), marteau = V(0.08, 1, 0), tourbillon = V(1, 0, 0) }
 
 local function avis(texte: string)
 	Contexte.dire("avis", texte)
 end
 
--- Le coup suivant dépend de l'élan : on tombe -> marteau, on file -> vrille au troisième coup.
-local function choisir(): (string, number)
-	local n = if os.clock() - dernier > 1.3 then 0 else suiteCoups
+-- Le coup suit le mouvement : on tombe -> piqué, on file à gauche -> de droite à gauche, on monte -> remontée.
+local function choisir(charge: number): (string, number)
 	local v = Vol.moteur.vitesse
-	if Vol.mode == "air" and v.Y < -58 and Maths.plat(v).Magnitude < -v.Y * 1.5 then
-		return "marteau", 1
+	local r = Contexte.racine
+	local cote = if r then v:Dot((CFrame.Angles(0, Camera.lacet, 0)).RightVector) else 0
+	local vite = v.Magnitude
+	-- Sens : celui du déplacement. Tout droit, on alterne.
+	local s = if math.abs(cote) > 22 then (if cote > 0 then -1 else 1) else -sens
+	if charge >= 0.95 and Vol.mode == "air" and vite > C.VitesseTourbillon then
+		return "tourbillon", s
 	end
-	local k = n % 3
-	if k == 0 then
-		return "fauche", 1
-	elseif k == 1 then
-		return "remontee", 1
+	local noms: { string }
+	if Vol.mode == "air" and v.Y < -52 and Maths.plat(v).Magnitude < -v.Y * 1.6 then
+		noms = { "marteau", "descente" }
+	elseif v.Y > 34 then
+		noms = { "remontee", "croix", "fauche" }
+	elseif v.Y < -30 then
+		noms = { "descente", "croix", "fauche" }
+	else
+		noms = { "fauche", "croix", "descente", "remontee" }
 	end
-	return if Vol.mode == "air" and v.Magnitude > 95 then "vrille" else "croix", if n % 2 == 0 then 1 else -1
+	for _, n in noms do
+		if n ~= precedent then
+			return n, s
+		end
+	end
+	return noms[1], s
 end
 
-local function partir()
+-- Le titan que l'on vise : le soldat garde les yeux sur lui, même en volant.
+local function viserCible(r: BasePart): any
+	local dir = Camera.regard()
+	local mieux, note = nil, 0.55
+	for _, t in RenduTitans.liste do
+		if not t.mort then
+			local p = t.corps:point("nuque")
+			local d = p - r.Position
+			local n = d.Magnitude
+			if n < C.PorteeFixe + t.taille then
+				local k = dir:Dot(d / math.max(n, 0.1)) * (1.15 - 0.3 * n / (C.PorteeFixe + t.taille))
+				if k > note then
+					mieux, note = t, k
+				end
+			end
+		end
+	end
+	return mieux
+end
+
+local function partir(charge: number)
 	local r = Contexte.racine :: BasePart
-	if os.clock() - dernier > 1.3 then
-		suiteCoups = 0
-	end
-	nomCoup, sens = choisir()
-	suiteCoups += 1
+	nomCoup, sens = choisir(charge)
+	precedent = nomCoup
+	force = charge
 	dernier = os.clock()
-	voulu = -9
-	fin = dernier + C.FenetreCoup
-	touche = false
+	local temps = Poses.frapper(Contexte.perso, nomCoup, sens, charge)
+	debutFenetre = dernier + temps - 0.07
+	fin = debutFenetre + C.FenetreCoup + (if nomCoup == "tourbillon" then 0.35 else 0)
+	touche, murDit = false, false
 	avant = r.Position
-	Poses.frapper(Contexte.perso, nomCoup, sens)
-	Sons.jouer("lame", r, 1, 0.92 + math.random() * 0.16)
+	Poses.arme = 0
+	Camera.charge = 0
+	Combat.cible, Combat.charge = nil, 0
+	task.delay(math.max(0, temps - 0.09), function()
+		Sons.jouer(if charge > 0.6 then "lame_lourde" else "lame", r, 1, 0.9 + math.random() * 0.2)
+		Camera.recul = if charge > 0.6 then 7 else 3 -- la caméra recule d'un coup à la frappe
+	end)
 end
 
+local dernierTir = 0
+local function tirerLance()
+	local r = Contexte.racine :: BasePart
+	local a = Contexte.armes
+	local t = os.clock()
+	if t < rechargeFin or t - dernierTir < C.DelaiLance then
+		return
+	end
+	local cote = if a.D then "D" elseif a.G then "G" else nil
+	if not cote then
+		if a.lances > 0 then
+			Reseau.Action:FireServer("lance", r.Position, Camera.regard()) -- demande la recharge
+		else
+			avis("PLUS DE LANCES : va te ravitailler")
+		end
+		Sons.jouer("lame_rebond", nil, 0.3)
+		return
+	end
+	dernierTir = t
+	-- La lance part du bras et vise ce que montre le viseur.
+	local origine, dir = Camera.rayon()
+	origine += dir * math.max(0, (r.Position - origine):Dot(dir))
+	local x = workspace:Raycast(origine, dir * C.PorteeLance, Vol.solide)
+	local _, dt = RenduTitans.viser(origine, dir, if x then x.Distance else C.PorteeLance, 2)
+	local but = origine + dir * (dt or (if x then x.Distance else C.PorteeLance * 0.7))
+	local depart = r.Position + r.CFrame.RightVector * (if cote == "D" then 1.6 else -1.6) + V(0, 1.2, 0)
+	local d = Maths.unite(but - depart, dir)
+	-- On vise un peu plus haut : la lance retombe en chemin.
+	local vol = (but - depart).Magnitude / C.VitesseLance
+	d = Maths.unite(d + V(0, 0.5 * C.ChuteLance * vol / C.VitesseLance, 0))
+	a[cote] = false
+	Poses.lancer(Contexte.perso, cote)
+	Reseau.Action:FireServer("lance", depart, d)
+	Camera.secouer(0.4)
+	Camera.recul = 8
+	if Vol.mode == "air" then
+		Vol.moteur.vitesse -= d * C.Recul
+	end
+	Contexte.dire("armes")
+end
+
+local function recharger()
+	local a = Contexte.armes
+	if a.arme == "lances" then
+		if a.lances > 0 and not (a.D and a.G) and os.clock() > rechargeFin then
+			Reseau.Action:FireServer("lance", (Contexte.racine :: BasePart).Position, Camera.regard())
+		end
+		return
+	end
+	if a.paires <= 0 then
+		avis("PLUS DE LAMES : va te ravitailler")
+	elseif a.lame < C.SoliditeLame and os.clock() > rechargeFin then
+		Reseau.Action:FireServer("recharger")
+	end
+end
+
+-- Clic enfoncé : position d'attaque. Rien ne part encore.
 function Combat.appuyer()
 	if Contexte.pris then
 		local p = Contexte.pris
 		p.reste = math.max(0, p.reste - 1)
 		Reseau.Action:FireServer("liberer")
 		Camera.secouer(0.35)
+		Poses.frapperMain(Contexte.perso)
 		Contexte.dire("clicPrise")
 		return
 	end
-	if Contexte.armes.lame <= 0 then
-		avis(if Contexte.armes.paires > 0 then "LAMES BRISÉES : change de lames" else "PLUS DE LAMES : trouve une caisse")
-		Sons.jouer("lame_rebond", nil, 0.4)
+	if Contexte.armes.arme == "lances" then
+		tirerLance()
 		return
 	end
-	voulu = os.clock()
+	if Contexte.armes.lame <= 0 then
+		recharger() -- lames cassées : le clic lance directement le changement
+		return
+	end
+	if os.clock() < rechargeFin then
+		return
+	end
+	arme = { debut = os.clock(), prete = false }
+	Reseau.Action:FireServer("armer")
+end
+
+-- Clic relâché : le coup part. Un clic très court donne quand même une petite préparation.
+function Combat.relacher()
+	local a = arme
+	arme = nil
+	if not a then
+		return
+	end
+	Reseau.Action:FireServer("relacher")
+	local charge = Maths.plage(os.clock() - a.debut, 0.14, C.TempsCharge)
+	local attente = C.Delai - (os.clock() - dernier)
+	if attente > 0.16 then
+		Poses.arme, Camera.charge = 0, 0
+		return
+	end
+	task.delay(math.max(0, attente), function()
+		if Contexte.enJeu() and not Contexte.forme and not Contexte.pris and Contexte.armes.lame > 0 then
+			partir(charge)
+		end
+	end)
+end
+function Combat.abandonner()
+	arme = nil
+	Poses.arme, Camera.charge = 0, 0
+	Combat.cible, Combat.charge = nil, 0
 end
 
 local function chercher(r: BasePart)
 	local a, b = avant or r.Position, r.Position
 	local ici, vitesse = b, pointe
 	local mieux, mt, mz, mp = 0, nil, nil, nil
+	local large = if nomCoup == "tourbillon" then 1.35 else 1
 	for _, t in RenduTitans.liste do
 		if not t.mort and (t.pos - b).Magnitude < t.taille * 1.4 + 40 then
 			for zone, rayon in ZONES do
 				local p = t.corps:point(zone)
 				local d = Maths.distanceSegment(p, a, b)
-				local portee = C.Portee + rayon * t.taille
+				local portee = C.Portee * large + rayon * t.taille
 				if d < portee then
 					local note = PRIORITE[zone] * (1.15 - d / portee * 0.6)
 					if note > mieux then
@@ -112,6 +250,18 @@ local function chercher(r: BasePart)
 	end
 	avant = b
 	if not mt or not mz or not mp then
+		-- La lame rencontre un mur : étincelles et un peu d'usure.
+		if not murDit then
+			local devant = Maths.unite(Vol.moteur.vitesse, r.CFrame.LookVector)
+			local x = workspace:Raycast(b, devant * 7, Vol.solide) or workspace:Raycast(b, r.CFrame.RightVector * -sens * 6, Vol.solide)
+			if x then
+				murDit = true
+				Reseau.Action:FireServer("mur")
+				Effets.souffle("etincelle", x.Position, 16, 1, x.Normal)
+				Sons.jouer("lame_rebond", x.Position, 0.7, 1.1)
+				Camera.secouer(0.2)
+			end
+		end
 		return
 	end
 	local mur = workspace:Raycast(ici, (mp - ici) * 0.94, Vol.solide)
@@ -120,51 +270,56 @@ local function chercher(r: BasePart)
 	end
 	touche = true
 	Reseau.Action:FireServer("frapper", { id = mt.id, zone = mz, position = ici, vitesse = math.min(255, vitesse) })
-	-- Effet immédiat : arrêt visuel très court, trait de coupe, éclats.
-	Vol.ralenti = if mz == "nuque" then C.ArretNuque else C.ArretCoup
+	-- Effet immédiat, en quatre temps : contact, arrêt sur image, éclat, vapeur.
+	Vol.ralenti = if mz == "nuque" then C.ArretNuque elseif force > 0.6 then C.ArretCharge else C.ArretCoup
 	mt.corps.anim:figer(Vol.ralenti)
-	local trait = TRAIT[nomCoup]
+	local trait = TRAIT[nomCoup] or TRAIT.fauche
 	local dir = r.CFrame.RightVector * (-sens * trait.X) - V(0, trait.Y, 0)
-	Effets.coupe(mp, dir, if mz == "nuque" then 30 else 15, nil, mz == "nuque")
+	Effets.coupe(mp, dir, if mz == "nuque" then 32 else 15 + 8 * force, nil, mz == "nuque" or force > 0.8)
 	Effets.souffle("eclat", mp, if mz == "nuque" then 18 else 9, 1)
+	Effets.souffle("etincelle", mp, 8, 1, dir)
+	Effets.souffle("vapeur", mp, 4, math.clamp(mt.taille / 40, 0.5, 2), dir)
 	Camera.recul = if mz == "nuque" then -9 else -4
-	Camera.secouer(if mz == "nuque" then 0.45 else 0.25)
+	Camera.choquer(dir, if mz == "nuque" then 0.7 else 0.35 + 0.25 * force)
 	Sons.jouer("lame_touche", mp, 1)
 end
 
--- À l'approche d'une nuque, le corps s'arme déjà : on voit venir le coup, et il part sans délai.
-local prochaineMenace = 0
-local function armer(r: BasePart)
-	local t = os.clock()
-	if t < prochaineMenace then
+-- Position d'attaque : les lames partent en arrière, le regard suit le titan, la caméra se rapproche.
+local function preparer(r: BasePart)
+	local a = arme
+	if not a then
+		Combat.cible, Poses.cible = nil, nil
 		return
 	end
-	prochaineMenace = t + 0.06
-	local v = Vol.moteur.vitesse
-	local proche = 0
-	if Vol.mode == "air" and v.Magnitude > 45 and Contexte.armes.lame > 0 then
-		for _, x in RenduTitans.liste do
-			if not x.mort and (x.pos - r.Position).Magnitude < 90 + x.taille then
-				local d = x.corps:point("nuque") - r.Position
-				-- Temps avant d'y être, seulement si on va vraiment vers elle.
-				local avance = v:Dot(d) / math.max(1, d.Magnitude)
-				if avance > 35 then
-					proche = math.max(proche, Maths.plage(d.Magnitude / avance, 0.75, 0.32))
-				end
-			end
-		end
+	local depuis = os.clock() - a.debut
+	local charge = Maths.plage(depuis, 0.14, C.TempsCharge)
+	Poses.arme = Maths.doux(depuis / 0.13)
+	Poses.prochain, Poses.sens = choisir(charge)
+	Combat.cible = viserCible(r)
+	Poses.cible = if Combat.cible then Combat.cible.corps:point("nuque") else nil
+	Combat.charge = charge
+	Camera.charge = 0.35 + 0.65 * charge
+	if charge >= 1 and not a.prete then
+		-- Prête : un reflet court file le long des lames.
+		a.prete = true
+		Equipement.reflet(Contexte.perso)
+		Sons.jouer("lame_prete", r, 0.8)
 	end
-	Poses.arme = proche
-	Poses.prochain, Poses.sens = choisir()
 end
 
 local prochaineCaisse = 0
+Combat.caisse = nil :: Vector3? -- point de ravitaillement à portée
+Combat.ravitaille = nil :: any -- { debut, duree } pendant qu'on se ravitaille
+function Combat.besoin(): boolean
+	local a = Contexte.armes
+	return a.lame < C.SoliditeLame or a.paires < C.Paires or a.lances + (if a.G then 1 else 0) + (if a.D then 1 else 0) < C.Lances or Vol.moteur.gaz < Contexte.gazMax * 0.98
+end
 local function caisses(r: BasePart)
 	local t = os.clock()
 	if t < prochaineCaisse then
 		return
 	end
-	prochaineCaisse = t + 0.4
+	prochaineCaisse = t + 0.2
 	local pres, d = nil, C.RayonCaisse
 	for _, c in CollectionService:GetTagged("Ravitaillement") do
 		local p = if c:IsA("BasePart") then c.Position elseif c:IsA("Model") then c:GetPivot().Position else nil
@@ -173,19 +328,14 @@ local function caisses(r: BasePart)
 		end
 	end
 	Combat.caisse = pres
-	if pres and (Contexte.armes.lame < 70 or Contexte.armes.paires < C.Paires or Vol.moteur.gaz < Contexte.gazMax * 0.75) then
-		Reseau.Action:FireServer("ravitailler")
-		prochaineCaisse = t + 1
-	end
 end
-Combat.caisse = nil :: Vector3?
 
 function Combat.avancer(dt: number)
 	local r = Contexte.racine
 	local t = os.clock()
 	if not Contexte.enJeu() or not r or Contexte.forme or Contexte.enScene then
-		voulu, touche = -9, true
-		Poses.arme = 0
+		touche = true
+		Combat.abandonner()
 		return
 	end
 	local vite = (if Vol.mode == "sol" then r.AssemblyLinearVelocity else Vol.moteur.vitesse).Magnitude
@@ -207,14 +357,22 @@ function Combat.avancer(dt: number)
 		end
 		return
 	end
-	if t - voulu < CV.MemoireTouche + 0.05 and t - dernier >= C.Delai and t > rechargeFin and Contexte.armes.lame > 0 then
-		partir()
-	end
-	if not touche and t < fin then
+	if not touche and t < fin and t >= debutFenetre then
 		chercher(r)
 	end
-	armer(r)
+	preparer(r)
 	caisses(r)
+	local g = Poses.de(Contexte.perso)
+	Vol.occupe = arme ~= nil or (g ~= nil and g.geste ~= nil)
+	-- Un titan tout près : la caméra descend pour le montrer immense.
+	local pres = 0
+	for _, x in RenduTitans.liste do
+		if not x.mort then
+			local d = (x.corps:point("nuque") - r.Position).Magnitude
+			pres = math.max(pres, 1 - Maths.plage(d, x.taille * 0.5, x.taille * 1.4))
+		end
+	end
+	Camera.pres = pres
 end
 
 -------------------------------------------------------------- Réponses du serveur
@@ -226,10 +384,23 @@ local TEXTES: { [string]: { any } } = {
 local MOTS: { [string]: string } = { mort = "NUQUE TRANCHÉE", aveugle = "AVEUGLÉ", genoux = "À GENOUX", bras = "BRAS TRANCHÉ", fissure = "FISSURE", rebond = "TROP DUR" }
 
 local MESSAGES: { [string]: (...any) -> () } = {
-	armes = function(lame: number, paires: number, jauge: number)
+	armes = function(d: any)
 		local a = Contexte.armes
-		local montee = jauge >= 0.999 and a.jauge < 0.999
-		a.lame, a.paires, a.jauge = lame, paires, jauge
+		local montee = d.jauge >= 0.999 and a.jauge < 0.999
+		local casse = d.lame <= 0 and a.lame > 0
+		for cle, v in d do
+			a[cle] = v
+		end
+		if casse and Contexte.enJeu() then
+			-- La casse : claquement, éclats d'acier, très court ralenti.
+			local r = Contexte.racine :: BasePart
+			Combat.abandonner()
+			Vol.ralenti = math.max(Vol.ralenti, 0.1)
+			Effets.souffle("etincelle", r.Position + Camera.regard() * 3, 26, 1.4)
+			Sons.jouer("lame_casse", r, 1)
+			Camera.secouer(0.5)
+			Contexte.dire("lameCassee")
+		end
 		Contexte.dire("armes")
 		if montee then
 			Contexte.dire("jaugePleine")
@@ -251,8 +422,17 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			Effets.souffle("eclat", point, 40, math.clamp(taille / 24, 1, 3))
 			Effets.souffle("vapeur", point, 16, math.clamp(taille / 22, 1, 4))
 			Sons.jouer("nuque_tranchee", point, 1)
-			Vol.moteur.gaz = math.min(Contexte.gazMax, Vol.moteur.gaz + CV.GazNuque)
-			Contexte.dire("nuque", degats)
+			-- Exécution : une des cinq, puis on repart. Le ralenti ne vient qu'une fois sur trois.
+			local n = Poses.executer(Contexte.perso, sens)
+			executions += 1
+			if executions % 3 == 1 and Contexte.options.ralentis ~= false then
+				Vol.lent = C.RalentiExecution
+				Camera.recul = -14
+			end
+			if n == 5 then
+				Effets.coupe(point, (Contexte.racine :: BasePart).CFrame.RightVector * sens, 26, nil, false)
+			end
+			Contexte.dire("nuque", degats, force, nomCoup)
 		elseif effet == "rebond" then
 			Effets.souffle("etincelle", point, 22, 1.4)
 			Sons.jouer("lame_rebond", point, 1)
@@ -269,26 +449,80 @@ local MESSAGES: { [string]: (...any) -> () } = {
 		Sons.jouer(if effet == "mort" then "nuque_tranchee" else "lame_touche", point, 0.5)
 		local j = userId and Players:GetPlayerByUserId(userId)
 		if j then
-			Poses.frapper(j.Character, ({ "fauche", "remontee", "vrille" })[math.random(1, 3)], if math.random() < 0.5 then 1 else -1)
+			if effet == "mort" then
+				Poses.executer(j.Character)
+			else
+				Poses.frapper(j.Character, ({ "fauche", "remontee", "descente", "croix" })[math.random(1, 4)], if math.random() < 0.5 then 1 else -1, 0.3)
+			end
 		end
 		local _, _ = id, zone
 	end,
 	recharge = function(duree: number)
 		rechargeFin = os.clock() + duree
+		Combat.abandonner()
 		Poses.recharger(Contexte.perso)
-		Sons.jouer("lame_change", nil, 1)
+		Contexte.dire("recharge", duree)
 	end,
-	ravitaille = function()
-		Vol.moteur.gaz = Contexte.gazMax
-		Sons.jouer("caisse", nil, 1)
-		avis("RAVITAILLÉ : gaz et lames")
+	rechargeLances = function(duree: number)
+		rechargeFin = os.clock() + duree
+		Poses.rechargerLances(Contexte.perso, duree)
+		Sons.jouer("lance_recharge", nil, 1)
 	end,
+	gesteAllie = function(userId: number, quoi: string)
+		local j = Players:GetPlayerByUserId(userId)
+		if j and quoi == "recharge" then
+			Poses.recharger(j.Character)
+		elseif j then
+			Poses.ravitailler(j.Character, C.TempsRavitaillement)
+		end
+	end,
+	ravitaillement = function(oui: boolean, duree: number)
+		Contexte.immobile = oui
+		if oui then
+			Combat.ravitaille = { debut = os.clock(), duree = duree }
+			Combat.abandonner()
+			Poses.ravitailler(Contexte.perso, duree)
+			Sons.jouer("valve", nil, 1)
+			Equipement.jeterBonbonne(Contexte.perso)
+		else
+			Combat.ravitaille = nil
+			Poses.ravitailler(Contexte.perso, 0)
+		end
+		Contexte.dire("ravitaillement", oui)
+	end,
+	ravitaille = function(etape: number)
+		if etape == 1 then
+			Vol.moteur.gaz = Contexte.gazMax
+			Sons.jouer("gaz_plein", nil, 1)
+			local r = Contexte.racine
+			if r then
+				Effets.souffle("gaz", r.Position - V(0, 1, 0), 18, 1, V(0, 0.3, 1))
+			end
+		elseif etape < 6 then
+			Sons.jouer("fourreau", nil, 1, 0.94 + etape * 0.03)
+		else
+			Sons.jouer("caisse", nil, 1)
+			avis("RAVITAILLÉ")
+		end
+		Contexte.dire("plein", etape)
+	end,
+	lance = function(id: number, userId: number, cote: string, origine: Vector3, v: Vector3)
+		local j = Players:GetPlayerByUserId(userId)
+		Lances.voler(id, origine, v)
+		if j and j ~= Contexte.joueur then
+			Poses.lancer(j.Character, cote)
+		end
+	end,
+	lancePlante = Lances.planter,
+	lanceExplose = Lances.exploser,
 	degats = function(degats: number, dir: Vector3, _source: string?)
 		Sons.jouer("degats", nil, 1)
 		Camera.secouer(0.6 + degats / 70)
 		Contexte.dire("degats", degats, dir)
 		if not Contexte.forme and Contexte.vivant and typeof(dir) == "Vector3" then
+			Combat.abandonner()
 			Vol.pousser(Maths.unite(dir) * 58 + V(0, 34, 0))
+			Vol.pose, Vol.finPose = "projete", os.clock() + 0.75 -- il tournoie ; un câble le rattrape
 		end
 	end,
 	pris = function(id: number, cote: string, clics: number, temps: number)
@@ -301,6 +535,11 @@ local MESSAGES: { [string]: (...any) -> () } = {
 		if Contexte.pris then
 			Contexte.pris = nil
 			local loin = V(0, 0, 0)
+			if not broye then
+				-- Il se libère d'un coup de lame, et la main du titan s'ouvre.
+				Poses.frapper(Contexte.perso, "croix", 1, 1)
+				Sons.jouer("lame_lourde", nil, 1)
+			end
 			local r = Contexte.racine
 			if r and not broye then
 				loin = Camera.regard() * -46 + V(0, 58, 0)
@@ -373,38 +612,35 @@ function Combat.demarrer()
 			return
 		end
 		if action == "frapper" then
-			Combat.appuyer()
-		elseif action == "recharger" and not Contexte.pris then
-			if Contexte.armes.paires <= 0 then
-				avis("PLUS DE LAMES : trouve une caisse")
-			elseif Contexte.armes.lame < C.SoliditeLame and os.clock() > rechargeFin then
-				Reseau.Action:FireServer("recharger")
+			if not Contexte.immobile then
+				Combat.appuyer()
+			end
+		elseif Contexte.pris then
+			return
+		elseif action == "recharger" then
+			recharger()
+		elseif action == "lames" or action == "lances" then
+			if Contexte.armes.arme ~= action and os.clock() > rechargeFin then
+				Combat.abandonner()
+				rechargeFin = os.clock() + C.TempsArme
+				Reseau.Action:FireServer("arme", action)
+				Poses.changerArme(Contexte.perso, action)
+				Sons.jouer(if action == "lames" then "lame_change" else "lance_recharge", nil, 0.8)
+			end
+		elseif action == "ravitailler" or (action == "serum" and Combat.caisse) then
+			if Combat.caisse and Combat.besoin() then
+				Reseau.Action:FireServer("ravitailler", true)
 			end
 		end
 	end)
-	-- Lames cachées quand elles sont brisées, pour tous les joueurs.
-	Contexte.sur("image", function()
-		for _, j in Players:GetPlayers() do
-			local perso = j.Character
-			local eq = perso and perso:FindFirstChild("Equipement")
-			if eq and perso then
-				local casse = perso:GetAttribute("LameCassee") == true
-				if eq:GetAttribute("Cassee") ~= casse then
-					eq:SetAttribute("Cassee", casse)
-					for _, n in { "LameG", "LameD" } do
-						local l = eq:FindFirstChild(n)
-						if l then
-							for i, q in l:GetChildren() do
-								if q:IsA("BasePart") then
-									q.Transparency = if casse and i > 4 then 1 else 0
-								end
-							end
-						end
-					end
-				end
-			end
+	Contexte.sur("relache", function(action: string)
+		if action == "frapper" then
+			Combat.relacher()
+		elseif (action == "ravitailler" or action == "serum") and Combat.ravitaille then
+			Reseau.Action:FireServer("ravitailler", false)
 		end
 	end)
+	Equipement.demarrer()
 end
 
 return Combat

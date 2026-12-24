@@ -37,7 +37,16 @@ return function(): any
 			end
 		end
 	end
-	function b.surCoup(t: any, zone: string, degats: number, _e: any): (number, string, boolean)
+	function b.surCoup(t: any, zone: string, degats: number, _e: any, lance: boolean?): (number, string, boolean)
+		if lance and zone ~= "yeux" then
+			-- Une lance fait sauter une plaque d'armure, où qu'elle explose.
+			for _, z in ARTICULATIONS do
+				if usure[z] < Combat.ResistanceArticulation and (zone == z or zone == "corps" or zone == "nuque") then
+					zone, degats = z, math.max(degats, Combat.ResistanceArticulation * 0.55)
+					break
+				end
+			end
+		end
 		local ouverte = os.clock() < ouverteJusqua
 		if zone == "yeux" then
 			return degats, "touche", false

@@ -1,16 +1,18 @@
 --!strict
 -- Le cœur du vol, en calcul pur : aucune instance Roblox ici, donc testable et identique partout.
--- Le câble est une corde : tendu, il annule seulement la vitesse qui éloigne de l'accroche
--- et garde toute la vitesse de côté. C'est ce qui crée le balancier.
+-- Un câble accroché tire tout de suite. Un seul câble : le corps file en arc autour du point.
+-- Deux câbles : il est propulsé tout droit, entre les deux points. Le gaz s'ajoute par-dessus.
 local MoteurVol = {}
 
-export type Cable = { accroche: boolean, point: Vector3, longueur: number, vitessePoint: Vector3? }
+export type Cable = { accroche: boolean, point: Vector3, longueur: number, vitessePoint: Vector3?, age: number, cote: number, fini: boolean }
 export type Etat = {
 	position: Vector3, vitesse: Vector3, gaz: number,
 	gauche: Cable, droite: Cable,
 	bonus: number, -- secondes restantes du bonus de vitesse
 	mur: number, -- secondes restantes de course sur un mur
 	normaleMur: Vector3?,
+	economie: number, -- multiplicateur du gaz dépensé (moins de 1 quand la mission a beaucoup de titans)
+	tension: number, -- 0 à 1 : à quel point les câbles tirent, pour les poses et la caméra
 }
 export type Entrees = { direction: Vector3, regard: Vector3, gaz: boolean }
 
@@ -20,16 +22,28 @@ local HAUT = Vector3.new(0, 1, 0)
 function MoteurVol.nouvelEtat(position: Vector3, gaz: number): Etat
 	return {
 		position = position, vitesse = ZERO, gaz = gaz,
-		gauche = { accroche = false, point = ZERO, longueur = 0 },
-		droite = { accroche = false, point = ZERO, longueur = 0 },
-		bonus = 0, mur = 0, normaleMur = nil,
+		gauche = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = -1, fini = false },
+		droite = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = 1, fini = false },
+		bonus = 0, mur = 0, normaleMur = nil, economie = 1, tension = 0,
 	}
+end
+
+-- Combien coûte chaque action dans une mission de `total` titans.
+function MoteurVol.economie(total: number?, C: any): number
+	local n = if total and total > 0 then total else C.TitansInconnus
+	return math.min(1, C.TitansReference / n)
+end
+
+function MoteurVol.depenser(etat: Etat, cout: number)
+	etat.gaz = math.max(0, etat.gaz - cout * etat.economie)
 end
 
 function MoteurVol.accrocher(etat: Etat, cable: Cable, point: Vector3, C: any)
 	cable.accroche = true
+	cable.fini = false
 	cable.point = point
 	cable.vitessePoint = nil
+	cable.age = 0
 	cable.longueur = math.max(C.LongueurMin, (etat.position - point).Magnitude)
 end
 
@@ -52,16 +66,53 @@ function MoteurVol.decrocher(etat: Etat, cable: Cable, C: any): boolean
 	return false
 end
 
-local function corde(etat: Etat, cable: Cable, vitesseTreuil: number, h: number, C: any)
+-- Départ du boost : un coup sec, avec ou sans câble.
+function MoteurVol.coupDeGaz(etat: Etat, direction: Vector3, regard: Vector3, C: any)
+	local dir = MoteurVol.directionGaz(etat, direction, regard, C)
+	local v = etat.vitesse
+	-- Le coup de gaz donne moins quand on file déjà très vite dans ce sens.
+	local deja = math.max(0, v:Dot(dir)) / C.VitesseMaxBonus
+	etat.vitesse = v + dir * C.CoupDeGaz * math.clamp(1.25 - deja, 0.25, 1)
+	MoteurVol.depenser(etat, C.GazCoup)
+end
+
+local function milieu(etat: Etat): Vector3?
+	local G, D = etat.gauche, etat.droite
+	if G.accroche and D.accroche then
+		return (G.point + D.point) / 2
+	elseif G.accroche then
+		return G.point
+	elseif D.accroche then
+		return D.point
+	end
+	return nil
+end
+
+-- Où pousse le gaz : le regard, un peu le câble, et les touches Z, Q, S, D.
+function MoteurVol.directionGaz(etat: Etat, direction: Vector3, regard: Vector3, C: any): Vector3
+	local dir = regard
+	if direction.Magnitude > 0.05 then
+		dir = dir * 0.6 + direction * 0.8
+	end
+	local point = milieu(etat)
+	if point then
+		local vers = point - etat.position
+		if vers.Magnitude > 1 then
+			dir = dir.Unit * C.PartVisee + vers.Unit * (1 - C.PartVisee)
+		end
+	end
+	dir += HAUT * 0.14
+	return if dir.Magnitude > 1e-3 then dir.Unit else HAUT
+end
+
+-- Le câble comme limite de distance : il ne laisse pas s'éloigner, et garde toute la vitesse de côté.
+local function corde(etat: Etat, cable: Cable, h: number, C: any)
 	local rel = etat.position - cable.point
 	local dist = rel.Magnitude
 	if dist < 1e-3 then
 		return
 	end
-	if vitesseTreuil > 0 then
-		cable.longueur = math.max(C.LongueurMin, math.min(cable.longueur, dist + 1) - vitesseTreuil * h)
-	elseif cable.longueur > dist then
-		-- Le tambour avale le mou : le câble reste prêt, sans tirer.
+	if cable.longueur > dist then
 		cable.longueur = math.max(C.LongueurMin, dist, cable.longueur - C.Enrouleur * h)
 	end
 	if dist <= cable.longueur then
@@ -75,35 +126,97 @@ local function corde(etat: Etat, cable: Cable, vitesseTreuil: number, h: number,
 	if sortie > 0 then
 		local tangente = v - n * sortie
 		local mt = tangente.Magnitude
-		-- Tension progressive : on garde toute la vitesse. Choc brutal : la part qui s'éloigne est perdue.
-		if mt > 1e-3 and sortie < avant * 0.35 then
+		-- Virage propre : on garde toute la vitesse. Choc brutal : la part qui s'éloigne est perdue.
+		if mt > 1e-3 and sortie < avant * 0.5 then
 			tangente = tangente * (avant / mt)
 		end
 		v = tangente
 	end
-	-- Le câble ramène doucement sur sa longueur, sans à-coup.
 	local depasse = dist - cable.longueur
-	local rappel = math.min(depasse * 12, math.max(vitesseTreuil, 60))
-	local rentree = -v:Dot(n)
-	if rentree < rappel then
-		if vitesseTreuil > 0 then
-			v = v - n * (rappel - rentree)
-		else
-			etat.position = etat.position - n * math.min(depasse, rappel * h)
-		end
-	end
+	etat.position = etat.position - n * math.min(depasse, math.max(60, avant) * h)
 	etat.vitesse = v + vp
 end
 
+-- Un câble accélère jusqu'à sa vitesse, et tourne l'élan vers là où il tire, sans le freiner.
+local function tirerVers(v: Vector3, dir: Vector3, force: number, max: number, guide: number): Vector3
+	local m = v.Magnitude
+	local dans = v:Dot(dir)
+	local vite = if dans > 0 then math.max(dans, m * 0.95) else dans
+	local acc = dir * (force * math.clamp((max - vite) / 40, 0, 1))
+	if dans > 0 and m > 1 then
+		acc += (dir * m - v) * guide
+	end
+	return acc
+end
+
+-- Traction d'un seul câble : on vise un peu à côté du point, donc on passe en arc autour de lui.
+local function tirerUn(etat: Etat, cable: Cable, e: Entrees, C: any, force: number): Vector3
+	local vers = cable.point - etat.position
+	local dist = vers.Magnitude
+	if dist < 1e-2 then
+		return ZERO
+	end
+	local dir = vers / dist
+	local plat = Vector3.new(dir.X, 0, dir.Z)
+	-- Le câble gauche laisse le point à gauche, le câble droit à droite.
+	local cote = if plat.Magnitude > 0.05 then plat.Unit:Cross(HAUT) else ZERO
+	local ecart = math.min(C.DecalageArc / dist, 0.7) * -cable.cote
+	local vise = dir + cote * ecart + HAUT * math.min(6 / dist, 0.25)
+	vise = vise.Unit
+	local v = etat.vitesse - (cable.vitessePoint or ZERO)
+	local vitesse = v.Magnitude
+	-- Près du point : la traction devient un virage, on garde l'élan et on tourne autour.
+	local loin = math.clamp((dist - C.DecalageArc) / 30, 0, 1)
+	local acc = tirerVers(v, vise, force, C.VitesseTraction, C.Guidage * force / C.Traction) * loin
+	if loin < 1 and vitesse > 1 then
+		local tangente = v - dir * v:Dot(dir)
+		if tangente.Magnitude > 1 then
+			acc += tangente.Unit * (force * 0.6 * (1 - loin) * math.clamp((C.VitesseArc - vitesse) / 30, 0, 1))
+		else
+			acc += (cote * -cable.cote + e.regard * 0.5) * force * 0.4 * (1 - loin)
+		end
+	end
+	return acc
+end
+
 local function pas(etat: Etat, e: Entrees, h: number, C: any)
-	local acc = Vector3.new(0, -C.Gravite, 0)
 	local G, D = etat.gauche, etat.droite
 	local accroche = G.accroche or D.accroche
-	local pousse = e.gaz and accroche and etat.gaz > 0
+	local pousse = e.gaz and etat.gaz > 0
+	local gravite = C.Gravite
+	local faible = if etat.gaz <= 0 then C.SansGaz else 1
+	local acc = ZERO
 
+	if accroche then
+		local age = math.max(if G.accroche then G.age else 0, if D.accroche then D.age else 0)
+		local u = math.clamp(age / C.Montee, 0, 1)
+		local rampe = u * u * (3 - 2 * u) -- accélération rapide mais progressive
+		local force = C.Traction * rampe * faible
+		gravite *= 1 - C.Allegement * rampe * faible
+		if G.accroche and D.accroche then
+			local a, b = G.point - etat.position, D.point - etat.position
+			local dir = ZERO
+			if a.Magnitude > 1 then
+				dir += a.Unit
+			end
+			if b.Magnitude > 1 then
+				dir += b.Unit
+			end
+			if dir.Magnitude > 0.25 then
+				-- Entre les deux points : presque tout droit, un peu vers le haut et vers le regard.
+				dir = (dir.Unit + e.regard * 0.35 + HAUT * 0.06).Unit
+				acc += tirerVers(etat.vitesse, dir, force * C.ForceDouble, C.VitesseDouble, C.Guidage * 1.6 * rampe * faible)
+			end
+		else
+			acc += tirerUn(etat, if G.accroche then G else D, e, C, force)
+		end
+		etat.tension = etat.tension + (rampe - etat.tension) * math.min(1, h * 12)
+	else
+		etat.tension = etat.tension * math.exp(-6 * h)
+	end
 	if etat.mur > 0 and etat.normaleMur then
 		-- Course sur le mur : presque plus de gravité, on reste collé à la paroi.
-		acc = acc * 0.12
+		gravite *= 0.12
 		etat.mur -= h
 		local n = etat.normaleMur
 		local vn = etat.vitesse:Dot(n)
@@ -114,46 +227,62 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 			etat.normaleMur = nil
 		end
 	end
+	acc -= HAUT * gravite
 
 	if e.direction.Magnitude > 0.05 then
 		acc += e.direction * C.ControleAir
+		-- Les touches tournent aussi l'élan : on vire sans perdre de vitesse.
+		local v = etat.vitesse
+		local plat = Vector3.new(v.X, 0, v.Z)
+		local m = plat.Magnitude
+		if m > 25 then
+			local u = plat / m
+			local croix = u.X * e.direction.Z - u.Z * e.direction.X
+			local a = math.clamp(croix, -1, 1) * C.Virage * h
+			local c, s = math.cos(a), math.sin(a)
+			etat.vitesse = Vector3.new(v.X * c - v.Z * s, v.Y, v.X * s + v.Z * c)
+		end
 	end
 
 	if pousse then
-		local point = if G.accroche and D.accroche then (G.point + D.point) / 2 elseif G.accroche then G.point else D.point
-		local vers = point - etat.position
-		if vers.Magnitude > 1 then
-			local dir = vers.Unit * (1 - C.PartVisee) + e.regard * C.PartVisee
-			acc += dir.Unit * C.Poussee
-		end
-		etat.gaz = math.max(0, etat.gaz - C.GazPoussee * h)
+		acc += MoteurVol.directionGaz(etat, e.direction, e.regard, C) * C.Poussee
+		etat.gaz = math.max(0, etat.gaz - C.GazPoussee * etat.economie * h)
 	end
 
 	local v = etat.vitesse + acc * h
 	v = v * math.exp(-C.Trainee * h)
 
 	-- Plafond doux : près de la limite, on ralentit au lieu de buter.
-	local plafond = if etat.bonus > 0 then C.VitesseMaxBonus else C.VitesseMax
+	local plafond = if etat.bonus > 0 or pousse then C.VitesseMaxBonus else C.VitesseMax
 	local m = v.Magnitude
 	if m > plafond then
-		v = v * ((plafond + (m - plafond) * math.exp(-24 * h)) / m)
+		v = v * ((plafond + (m - plafond) * math.exp(-16 * h)) / m)
 	end
 	etat.bonus = math.max(0, etat.bonus - h)
 	etat.vitesse = v
 	etat.position += v * h
 
-	local treuil = if pousse then C.Treuil else 0
-	if G.accroche then
-		if G.vitessePoint then
-			G.point += G.vitessePoint * h
+	local deux = G.accroche and D.accroche
+	for _, c in { G, D } do
+		if c.accroche then
+			c.age += h
+			if c.vitessePoint then
+				c.point += c.vitessePoint * h
+			end
+			local vers = c.point - etat.position
+			local dist = vers.Magnitude
+			if deux then
+				-- On a dépassé les points : les grappins se décrochent, l'élan reste.
+				if c.age > 0.12 and etat.vitesse.Magnitude > 40 and vers:Dot(etat.vitesse) < 0 then
+					c.fini = true
+				end
+			else
+				corde(etat, c, h, C)
+				if dist < C.DistanceArrivee and etat.vitesse.Magnitude < C.VitesseArc * 0.6 and c.age > 0.25 then
+					c.fini = true
+				end
+			end
 		end
-		corde(etat, G, treuil, h, C)
-	end
-	if D.accroche then
-		if D.vitessePoint then
-			D.point += D.vitessePoint * h
-		end
-		corde(etat, D, treuil, h, C)
 	end
 	-- Bord de la map : la Brume ramène vers le centre, sans mur invisible.
 	local plat = Vector3.new(etat.position.X, 0, etat.position.Z)
@@ -172,7 +301,7 @@ function MoteurVol.avancer(etat: Etat, e: Entrees, dt: number, C: any)
 	end
 end
 
--- Bond en arrière : s'ajoute à l'élan, ne le remet jamais à zéro.
+-- Saut arrière : s'ajoute à l'élan, ne le remet jamais à zéro.
 function MoteurVol.bond(etat: Etat, regard: Vector3, C: any)
 	local arriere = Vector3.new(-regard.X, 0, -regard.Z)
 	arriere = if arriere.Magnitude > 1e-3 then arriere.Unit else Vector3.new(0, 0, 1)

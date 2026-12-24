@@ -304,16 +304,17 @@ if partie == "titan" then
 	end
 end
 if partie == "coups" then
-	-- Planche des coups de lame : une ligne par coup, vue de dos et de côté.
+	-- Planche des mouvements du soldat : une ligne par mouvement (coups, exécutions, figures, gestes, poses de vol).
 	demande("essai"); Faux.avancer(6)
 	Etat.joueurs[a].protege = 1e12; Titans.vider(); Partie.active.prochain = 1e12
 	local r = Contexte.racine
+	local Mv = require("./charge").module("Config/Mouvements")
+	local vitesse = V3.new(0, 6, -110)
 	local function image()
 		local l = {}
-		local base = CF.new(r.Position) * (r.CFrame - r.CFrame.Position)
 		for _, d in Contexte.perso:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 0.97 and d ~= r then
-				local cf, t = base:Inverse() * d.CFrame, d.Size
+				local cf, t = CF.new(-r.Position) * d.CFrame, d.Size
 				local forme = if d.ClassName == "WedgePart" then "coin" else "bloc"
 				if d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Cylinder then forme = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z) elseif d.ClassName == "Part" and d.Shape == roblox.Enum.PartType.Ball then forme = "boule" end
 				table.insert(l, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
@@ -322,23 +323,86 @@ if partie == "coups" then
 		return l
 	end
 	local planche = {}
-	for _, nom in { "fauche", "remontee", "croix", "vrille", "marteau" } do
-		Vol.reprendre(V3.new(0, 0, 0)); Vol.passer("air")
-		r.CFrame = CF.new(0, 260, 0); Vol.moteur.position = r.Position; Vol.moteur.vitesse = V3.new(0, 30, -110)
-		Faux.avancer(0.15)
-		Poses.arme, Poses.prochain, Poses.sens = 1, nom, 1
-		local ligne = { nom = nom, images = {} }
-		for _ = 1, 12 do Poses.prochaineArme = 1; Poses.arme, Poses.prochain = 1, nom; Vol.moteur.vitesse = V3.new(0, 6, -110); Faux.image(1 / 60) end
-		table.insert(ligne.images, { t = -1, p = image() })
-		Poses.frapper(Contexte.perso, nom, 1); Poses.arme = 0
-		for i = 1, 32 do
-			Vol.moteur.vitesse = V3.new(0, 6, -110)
-			Faux.image(1 / 60)
-			if table.find({ 3, 5, 6, 7, 9, 13, 18, 28 }, i) then table.insert(ligne.images, { t = i / 60, p = image() }) end
+	local plus = 0 -- plus grand saut d'une articulation entre deux images, en degrés
+	local avantT = {}
+	local function suivre(nom)
+		local po = Poses.tous[Contexte.perso]
+		for n, j in po.joints do
+			local t = j.j.Transform
+			local av = avantT[n]
+			if av then
+				local _, angle = (av:Inverse() * t):ToAxisAngle()
+				local d = math.deg(math.abs(angle))
+				if d > plus and n ~= "mainG" and n ~= "mainD" then plus = d; planche.pire = `{nom} {n} {math.round(d)}°` end
+			end
+			avantT[n] = t
 		end
-		table.insert(planche, ligne)
 	end
-	ok("cinq coups différents", #planche == 5)
+	local cables, depart = nil, r.CFrame
+	local function pas(nom)
+		if cables then
+			for _, c in { "G", "D" } do
+				Vol.cables[c].etat = if cables[c] then "accroche" else "range"
+				local mc = if c == "G" then Vol.moteur.gauche else Vol.moteur.droite
+				local p = V3.new(if cables.G and cables.D then (if c == "G" then -50 else 50) elseif c == "G" then -70 else 70, 320, -130)
+				mc.accroche, mc.point, mc.longueur, mc.fini = cables[c] == true, p, 90, false
+				Vol.cables[c].prise = if cables[c] then { point = p, distance = 100 } else nil
+			end
+			Vol.moteur.tension = 1
+			if cables.v then Vol.virage = cables.v end
+		end
+		if vitesse == nil then Faux.image(1 / 60); suivre(nom) return end
+		Vol.moteur.vitesse = vitesse; Vol.moteur.position = V3.new(0, 260, 0); Vol.pousse = false; Faux.image(1 / 60); suivre(nom) end
+	local function ligne(nom, duree, faire, n, avant)
+		Contexte.armes.arme = if nom == "lance" or nom == "rechargeLances" then "lances" else "lames"
+		if string.find("regarde verifie ajuste salut ravitaillement", nom, 1, true) then
+			vitesse = nil; r.CFrame = depart; Vol.passer("sol"); for _ = 1, 40 do pas(nom) end
+			local l = { nom = nom, images = {} }
+			faire()
+			for i = 1, math.floor(duree * 60) do pas(nom); if i % math.floor(duree * 60 / 8) == 0 then table.insert(l.images, { t = i / 60, p = image() }) end end
+			table.insert(planche, l)
+			return
+		end
+		Vol.reprendre(V3.new(0, 0, 0)); Vol.passer("air"); vitesse = V3.new(0, 6, -110)
+		r.CFrame = CF.new(0, 260, 0); Vol.moteur.position = r.Position
+		Vol.pose = nil
+		for _ = 1, 30 do pas(nom) end
+		if avant then avant(); for _ = 1, 16 do avant(); pas(nom) end end
+		local l = { nom = nom, images = {} }
+		table.insert(l.images, { t = -1, p = image() })
+		faire()
+		local total = math.floor(duree * 60 + 0.5)
+		local k = 1
+		for i = 1, total do
+			pas(nom)
+			if i >= k * total / (n or 8) - 0.01 then k += 1; table.insert(l.images, { t = i / 60, p = image() }) end
+		end
+		table.insert(planche, l)
+	end
+	local voulu = process.args[3] or ""
+	local function veut(n) return voulu == "" or string.find("," .. voulu .. ",", "," .. n .. ",", 1, true) ~= nil end
+	for _, nom in { "fauche", "remontee", "descente", "croix", "marteau", "tourbillon" } do
+		if veut(nom) then ligne(nom, if nom == "tourbillon" then 0.9 else 0.56, function() Poses.frapper(Contexte.perso, nom, 1, if nom == "tourbillon" then 1 else 0); Poses.arme = 0 end, 8, function() Poses.arme, Poses.prochain, Poses.sens = 1, nom, 1 end) end
+	end
+	for i, e in Mv.Executions do if veut("ex" .. i) then ligne("ex" .. i, e.duree, function() Poses.executerNumero(Contexte.perso, i) end, 8) end end
+	for nom, f in Mv.Figures do if veut(nom) then ligne(nom, f.duree, function() Vol.pose, Vol.finPose = nom, Faux.temps + f.duree end, 8) end end
+	for nom, g in Mv.Gestes do if veut(nom) then ligne(nom, g.duree, function() Poses.geste(Contexte.perso, nom) end, 8) end end
+	local VOLS = { cableD = { V3.new(20, 10, -100), D = true }, cableG = { V3.new(-20, 10, -100), G = true }, duo = { V3.new(0, 10, -170), G = true, D = true }, montee = { V3.new(0, 110, -50), D = true }, plongee = { V3.new(0, -110, -60) }, libre = { V3.new(0, -8, -70) }, virage = { V3.new(0, 0, -120), D = true, v = 1 } }
+	for nom, x in VOLS do if veut(nom) then
+		ligne(nom, 0.1, function() end, 1, nil)
+		table.remove(planche)
+		local l = { nom = nom, images = {} }
+		cables, vitesse = x, x[1]
+		for i = 1, 60 do
+			pas(nom)
+			if i % 12 == 0 then table.insert(l.images, { t = i / 60, p = image() }) end
+		end
+		cables = nil
+		for _, c in { "G", "D" } do Vol.cables[c].etat = "range"; (if c == "G" then Vol.moteur.gauche else Vol.moteur.droite).accroche = false end
+		table.insert(planche, l)
+	end end
+	ok("mouvements joués", #planche >= 1, #planche)
+	ok("aucune articulation ne saute", plus < 75, planche.pire); planche.pire = nil
 	-- Un son importé et glissé dans ReplicatedStorage > Sons remplace le son provisoire, à sa vraie vitesse.
 	ok("sons chargés d'avance", Faux.precharges and #Faux.precharges >= 30, Faux.precharges and #Faux.precharges)
 	local mien = Faux.nouvelle("Sound"); mien.Name = "nuque_tranchee"; mien.SoundId = "rbxassetid://123"; mien.Parent = Faux.jeu:GetService("ReplicatedStorage").Sons

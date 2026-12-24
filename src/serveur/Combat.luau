@@ -4,7 +4,6 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Combat)
 local CT = require(Vertige.Config.Titans)
 local Formes = require(Vertige.Config.Formes)
-local Progression = require(Vertige.Commun.Progression)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Donnees = require(script.Parent.Donnees)
@@ -20,13 +19,6 @@ local ZONES: { [string]: number } = { nuque = 0.1, yeux = 0.09, jambeG = 0.16, j
 -- Dégâts d'un coup selon la vitesse.
 function Combat.degats(vitesse: number): number
 	return math.clamp(C.DegatsBase * (vitesse / C.VitesseReference) ^ C.Exposant, C.DegatsMin, C.DegatsMax)
-end
-
-local function user(e: Etat.Joueur, dur: boolean)
-	local p = Donnees.de(e.joueur)
-	local u = if dur then C.UsureDur else C.UsureCoup
-	e.lame = math.max(0, e.lame - u / (1 + Progression.effet(p and p.equipe, "lames")))
-	Joueurs.envoyerArmes(e)
 end
 
 local function reponse(e: Etat.Joueur, t: any, zone: string, effet: string, degats: number, point: Vector3)
@@ -77,13 +69,30 @@ function Combat.blesser(t: any, degats: number, e: Etat.Joueur?, mortel: boolean
 	return false
 end
 
+-- Le clic est enfoncé : le serveur retient l'heure, pour mesurer lui-même la charge.
+function Combat.armer(e: Etat.Joueur)
+	if e.vivant and not e.forme and e.arme == "lames" then
+		e.charge = os.clock()
+	end
+end
+function Combat.relacher(e: Etat.Joueur)
+	if e.charge and e.charge > 0 then
+		e.charge = -(os.clock() - e.charge) -- négatif : durée de la charge, prête à servir
+	end
+end
+local function charge(e: Etat.Joueur): number
+	local c = e.charge
+	e.charge = nil
+	return if c and c < 0 then math.clamp(-c / C.TempsCharge, 0, 1) else 0
+end
+
 function Combat.frapper(e: Etat.Joueur, d: any)
 	local maintenant = os.clock()
 	local r = e.racine
 	if type(d) ~= "table" or not r or not Etat.actif(e) or e.pris or e.forme then
 		return
 	end
-	if maintenant - e.dernierCoup < C.Delai * 0.85 or e.lame <= 0 or e.recharge > maintenant then
+	if maintenant - e.dernierCoup < C.Delai * 0.8 or e.lame <= 0 or e.recharge > maintenant or e.arme ~= "lames" then
 		return
 	end
 	local t = type(d.id) == "number" and Titans.liste[d.id]
@@ -110,14 +119,22 @@ function Combat.frapper(e: Etat.Joueur, d: any)
 		return
 	end
 	e.dernierCoup = maintenant
-	local degats = Combat.degats(math.min(v, mesuree * 1.45 + 25))
+	local degats = Combat.degats(math.min(v, mesuree * 1.45 + 25)) * (1 + C.BonusCharge * charge(e))
+	Combat.toucher(e, t, zone, degats, point, false)
+end
+
+-- Applique un coup vérifié. `lance` : l'explosion d'une lance, qui perce les armures.
+function Combat.toucher(e: Etat.Joueur, t: any, zone: string, degats: number, point: Vector3, lance: boolean)
+	local maintenant = os.clock()
 	local effet, dur = "touche", false
 	if t.boss then
-		degats, effet, dur = t.boss.surCoup(t, zone, degats, e)
+		degats, effet, dur = t.boss.surCoup(t, zone, degats, e, lance)
 	elseif zone == "nuque" then
 		effet = "nuque"
 	end
-	user(e, dur)
+	if not lance then
+		Joueurs.user(e, if dur then C.UsureDur elseif zone == "nuque" then C.UsureNuque else C.UsureCorps)
+	end
 	if effet == "rebond" then
 		reponse(e, t, zone, effet, 0, point)
 		return

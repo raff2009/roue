@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Combat)
+local CV = require(Vertige.Config.Vol)
 local Formes = require(Vertige.Config.Formes)
 local Butin = require(Vertige.Config.Butin)
 local General = require(Vertige.Config.General)
@@ -21,9 +22,48 @@ Joueurs.surPerdu = function(_e: any) end -- rempli par Partie
 Joueurs.infini = false -- vies sans limite à l'entraînement
 
 function Joueurs.envoyerArmes(e: Etat.Joueur)
-	Reseau.Combat:FireClient(e.joueur, "armes", e.lame, e.paires, e.jauge)
-	if e.perso then
-		e.perso:SetAttribute("LameCassee", e.lame <= 0)
+	Reseau.Combat:FireClient(e.joueur, "armes", { lame = e.lame, paires = e.paires, jauge = e.jauge, lances = e.lances, G = e.bras.G, D = e.bras.D, arme = e.arme })
+	-- Tous les joueurs voient l'état des lames, les fourreaux et les lances sur les bras.
+	local perso = e.perso
+	if perso then
+		perso:SetAttribute("Lame", if e.lame <= 0 then 3 elseif e.lame <= C.Ebrechee then 2 elseif e.lame <= C.Rayee then 1 else 0)
+		perso:SetAttribute("Paires", e.paires)
+		perso:SetAttribute("Arme", e.arme)
+		perso:SetAttribute("LanceG", e.bras.G)
+		perso:SetAttribute("LanceD", e.bras.D)
+	end
+end
+
+-------------------------------------------------------------- Gaz : le serveur garde la vraie valeur
+local function corrigerGaz(e: Etat.Joueur)
+	e.gazDit = e.gaz
+	e.gazEnvoi = os.clock()
+	Reseau.Combat:FireClient(e.joueur, "gaz", e.gaz)
+end
+Joueurs.corrigerGaz = corrigerGaz
+function Joueurs.depenser(e: Etat.Joueur, cout: number)
+	e.gaz = math.max(0, e.gaz - cout * Etat.economie)
+end
+local COUTS: { [string]: number } = { saut = CV.GazDoubleSaut, bond = CV.GazBond, coup = CV.GazCoup }
+-- Le client annonce ce qu'il fait ; le serveur compte lui-même ce que ça coûte.
+function Joueurs.gaz(e: Etat.Joueur, quoi: any)
+	if not e.vivant or type(quoi) ~= "string" then
+		return
+	end
+	if quoi == "fin" then
+		if e.boost then
+			Joueurs.depenser(e, (os.clock() - e.boost) * CV.GazPoussee)
+			e.boost = nil
+		end
+	elseif COUTS[quoi] then
+		if e.gaz <= 0 then
+			corrigerGaz(e) -- il croit en avoir encore : on le remet d'accord
+			return
+		end
+		Joueurs.depenser(e, COUTS[quoi])
+		if quoi == "coup" then
+			e.boost = os.clock()
+		end
 	end
 end
 
@@ -65,6 +105,11 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	e.lame = C.SoliditeLame
 	e.paires = C.Paires
 	e.recharge = 0
+	e.change += 1
+	e.arme, e.lances, e.bras = "lames", C.Lances - 2, { G = true, D = true }
+	e.charge, e.ravitaille, e.boost = nil, nil, nil
+	e.gazMax = CV.Gaz * (1 + Progression.effet(profil and profil.equipe, "reservoir"))
+	e.gaz = e.gazMax
 	e.protege = os.clock() + 3
 	e.dernierDegat = 0
 	if RunService:IsStudio() and General.JaugePleineDansStudio then
@@ -78,7 +123,7 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	Reseau.Combat:FireClient(j, "vivant", {
 		gaz = 1 + Progression.effet(profil and profil.equipe, "reservoir"),
 		portee = 1 + Progression.effet(profil and profil.equipe, "bobine"),
-		vies = e.vies, regard = select(2, map.depart:ToOrientation()),
+		vies = e.vies, economie = Etat.economie, regard = select(2, map.depart:ToOrientation()),
 	})
 	Joueurs.envoyerArmes(e)
 end
@@ -123,19 +168,31 @@ function Joueurs.blesser(e: Etat.Joueur, degats: number, dir: Vector3, source: s
 		return
 	end
 	e.dernierDegat = os.clock()
+	Joueurs.arreterRavitaillement(e, "touché")
 	Reseau.Combat:FireClient(e.joueur, "degats", degats, dir, source)
 	hum:TakeDamage(degats)
 end
 
+-- Changer de lames. Une seule à la fois ; un coup reçu ou une transformation n'en fait perdre aucune.
 function Joueurs.recharger(e: Etat.Joueur)
 	local t = os.clock()
-	if not e.vivant or e.forme or e.recharge > t or e.paires <= 0 or e.lame >= C.SoliditeLame then
+	if not e.vivant or e.forme or e.enScene or e.pris or e.recharge > t or e.paires <= 0 or e.lame >= C.SoliditeLame or e.arme ~= "lames" then
 		return
 	end
 	e.recharge = t + C.TempsRechange
+	e.charge = nil
+	e.change += 1
+	local jeton = e.change
+	Joueurs.arreterRavitaillement(e, "lames")
 	Reseau.Combat:FireClient(e.joueur, "recharge", C.TempsRechange)
-	task.delay(C.TempsRechange, function()
-		if e.vivant and e.paires > 0 then
+	for j in Etat.joueurs do
+		if j ~= e.joueur then
+			Reseau.Combat:FireClient(j, "gesteAllie", e.joueur.UserId, "recharge")
+		end
+	end
+	-- Les lames neuves sortent des fourreaux aux deux tiers du geste.
+	task.delay(C.TempsRechange * 0.68, function()
+		if e.change == jeton and e.vivant and not e.forme and e.paires > 0 then
 			e.paires -= 1
 			e.lame = C.SoliditeLame
 			Joueurs.envoyerArmes(e)
@@ -143,21 +200,134 @@ function Joueurs.recharger(e: Etat.Joueur)
 	end)
 end
 
-function Joueurs.ravitailler(e: Etat.Joueur)
+-- Lames ou lances en main.
+function Joueurs.armer(e: Etat.Joueur, arme: any)
 	local t = os.clock()
-	local r = e.racine
-	if not e.vivant or not r or e.forme or e.caisse > t then
+	if (arme ~= "lames" and arme ~= "lances") or arme == e.arme or not e.vivant or e.forme or e.enScene or e.recharge > t then
 		return
 	end
-	for _, c in CollectionService:GetTagged("Ravitaillement") do
-		if c:IsA("BasePart") and (c.Position - r.Position).Magnitude < C.RayonCaisse + 8 then
-			e.caisse = t + C.DelaiCaisse
-			e.lame = C.SoliditeLame
-			e.paires = C.Paires
-			Joueurs.envoyerArmes(e)
-			Reseau.Combat:FireClient(e.joueur, "ravitaille")
+	if arme == "lances" and e.lances <= 0 and not e.bras.G and not e.bras.D then
+		Reseau.Combat:FireClient(e.joueur, "avis", "PLUS DE LANCES : va te ravitailler")
+		return
+	end
+	e.arme = arme
+	e.charge = nil
+	e.recharge = t + C.TempsArme
+	Joueurs.envoyerArmes(e)
+end
+
+-- Remet une lance sur chaque bras vide, tant qu'il en reste.
+function Joueurs.rechargerLances(e: Etat.Joueur)
+	local t = os.clock()
+	if e.recharge > t or e.lances <= 0 or (e.bras.G and e.bras.D) or not e.vivant or e.forme then
+		return
+	end
+	e.recharge = t + C.RechargeLances
+	e.change += 1
+	local jeton = e.change
+	Reseau.Combat:FireClient(e.joueur, "rechargeLances", C.RechargeLances)
+	task.delay(C.RechargeLances * 0.8, function()
+		if e.change ~= jeton or not e.vivant or e.forme then
 			return
 		end
+		for _, c in { "D", "G" } do
+			if not (e.bras :: any)[c] and e.lances > 0 then
+				(e.bras :: any)[c] = true
+				e.lances -= 1
+			end
+		end
+		Joueurs.envoyerArmes(e)
+	end)
+end
+
+-- Une lame a frappé la pierre.
+function Joueurs.mur(e: Etat.Joueur)
+	local t = os.clock()
+	if e.vivant and not e.forme and e.arme == "lames" and e.lame > 0 and t - e.dernierMur > C.Delai * 0.8 then
+		e.dernierMur = t
+		Joueurs.user(e, C.UsureMur)
+	end
+end
+function Joueurs.user(e: Etat.Joueur, usure: number)
+	local p = Donnees.de(e.joueur)
+	e.lame = math.max(0, e.lame - usure / (1 + Progression.effet(p and p.equipe, "lames")))
+	Joueurs.envoyerArmes(e)
+end
+
+-------------------------------------------------------------- Ravitaillement : F maintenu, étape par étape
+function Joueurs.caisse(e: Etat.Joueur): BasePart?
+	local r = e.racine
+	if not r then
+		return nil
+	end
+	for _, c in CollectionService:GetTagged("Ravitaillement") do
+		if c:IsA("BasePart") and (c.Position - r.Position).Magnitude < C.RayonCaisse + 6 then
+			return c
+		end
+	end
+	return nil
+end
+function Joueurs.ravitailler(e: Etat.Joueur, oui: any)
+	if oui ~= true then
+		Joueurs.arreterRavitaillement(e, "lâché")
+		return
+	end
+	if not e.vivant or e.forme or e.enScene or e.pris or e.ravitaille or not Joueurs.caisse(e) then
+		return
+	end
+	e.ravitaille = { debut = os.clock(), etape = 0 }
+	e.boost = nil
+	Reseau.Combat:FireClient(e.joueur, "ravitaillement", true, C.TempsRavitaillement)
+	for j in Etat.joueurs do
+		if j ~= e.joueur then
+			Reseau.Combat:FireClient(j, "gesteAllie", e.joueur.UserId, "ravitaille")
+		end
+	end
+end
+function Joueurs.arreterRavitaillement(e: Etat.Joueur, _raison: string)
+	if e.ravitaille then
+		e.ravitaille = nil
+		Reseau.Combat:FireClient(e.joueur, "ravitaillement", false, 0)
+	end
+end
+-- Le gaz d'abord, puis les lames neuves, puis chaque paire, puis les lances. Ce qui est fait est gardé.
+local ETAPES: { { any } } = {
+	{ 0.45, function(e: Etat.Joueur)
+		e.gaz = e.gazMax
+		corrigerGaz(e)
+	end }, { 0.58, function(e: Etat.Joueur)
+		e.lame = C.SoliditeLame
+	end },
+	{ 0.68, function(e: Etat.Joueur)
+		e.paires = math.max(e.paires, 1)
+	end }, { 0.78, function(e: Etat.Joueur)
+		e.paires = math.max(e.paires, 2)
+	end }, { 0.88, function(e: Etat.Joueur)
+		e.paires = C.Paires
+	end }, { 1, function(e: Etat.Joueur)
+		e.bras = { G = true, D = true }
+		e.lances = math.max(0, C.Lances - 2)
+	end },
+}
+local function avancerRavitaillement(e: Etat.Joueur)
+	local q = e.ravitaille
+	local r = e.racine
+	if not q or not r then
+		return
+	end
+	if r.AssemblyLinearVelocity.Magnitude > C.BougeRavitaillement or not Joueurs.caisse(e) then
+		Joueurs.arreterRavitaillement(e, "bouge")
+		return
+	end
+	local u = (os.clock() - q.debut) / C.TempsRavitaillement
+	while q.etape < #ETAPES and u >= ETAPES[q.etape + 1][1] do
+		q.etape += 1
+		ETAPES[q.etape][2](e)
+		Joueurs.envoyerArmes(e)
+		Reseau.Combat:FireClient(e.joueur, "ravitaille", q.etape)
+	end
+	if q.etape >= #ETAPES then
+		Joueurs.arreterRavitaillement(e, "fini")
 	end
 end
 
@@ -181,6 +351,15 @@ function Joueurs.avancer(dt: number)
 		local r, hum = e.racine, e.humanoide
 		if e.vivant and r and hum and r.Parent then
 			Gardien.surveiller(j, r)
+			local t = os.clock()
+			if e.boost then
+				Joueurs.depenser(e, (t - e.boost) * CV.GazPoussee)
+				e.boost = t
+			end
+			if t - e.gazEnvoi > 2 and math.abs(e.gaz - e.gazDit) > 0.01 then
+				corrigerGaz(e)
+			end
+			avancerRavitaillement(e)
 			if os.clock() - e.dernierDegat > C.DelaiRegeneration and hum.Health > 0 and hum.Health < hum.MaxHealth then
 				hum.Health = math.min(hum.MaxHealth, hum.Health + C.Regeneration * pas)
 			end

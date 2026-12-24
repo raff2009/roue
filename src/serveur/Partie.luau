@@ -15,6 +15,9 @@ local Combat = require(script.Parent.Combat)
 local Joueurs = require(script.Parent.Joueurs)
 local Serums = require(script.Parent.Serums)
 local Recompenses = require(script.Parent.Recompenses)
+local Lances = require(script.Parent.Lances)
+local MoteurVol = require(Vertige.Commun.MoteurVol)
+local CV = require(Vertige.Config.Vol)
 local Partie = {}
 
 Partie.active = nil :: any
@@ -282,6 +285,9 @@ function Partie.lancer(r: any, joueurs: { Player })
 	end
 	p.map = map
 	Joueurs.infini = r.mode == "essai"
+	-- Le prix du gaz est fixé une seule fois, d'après le nombre de titans de la mission.
+	local prevus = if r.mode == "raid" then CV.ValeurBoss elseif r.mode == "mission" then CM.Rangs[r.rang].titans else nil
+	Etat.economie = MoteurVol.economie(prevus, CV)
 	local pretes = 0
 	local nombre = 0
 	for _, e in Etat.joueurs do
@@ -345,6 +351,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 			return
 		end
 		Titans.avancer(dt)
+		Lances.avancer(dt)
 		Joueurs.avancer(dt)
 		Serums.avancer(dt)
 		cumul += dt
@@ -397,6 +404,7 @@ function Partie.nettoyer()
 	end
 	Partie.active = nil
 	Titans.vider()
+	Lances.vider()
 	for j, e in table.clone(Etat.joueurs) do
 		Joueurs.retirer(e)
 		Etat.joueurs[j] = nil

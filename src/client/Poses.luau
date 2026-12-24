@@ -7,7 +7,7 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Maths = require(Vertige.Commun.Maths)
 local Squelette = require(Vertige.Commun.Squelette)
 local CV = require(Vertige.Config.Vol)
-local CF_ = require(Vertige.Config.Combat)
+local Mv = require(Vertige.Config.Mouvements)
 local Contexte = require(script.Parent.Contexte)
 local Vol = require(script.Parent.Vol)
 local Camera = require(script.Parent.Camera)
@@ -27,19 +27,22 @@ local PIECES: { { any } } = {
 local HAUT_DU_CORPS: { [string]: boolean } = { haut = true, tete = true, brasG = true, avantG = true, mainG = true, brasD = true, avantD = true, mainD = true }
 
 type Pose = { [string]: Vector3 }
--- Écrit une pose en degrés. Ce qui manque à gauche est copié de la droite, en miroir.
-local function pose(p: Pose): Pose
+local DEG = math.pi / 180
+local function radians(p: Pose): Pose
 	local r: Pose = {}
 	for nom, a in p do
-		if nom == "racine" then
-			r.racine = a
-			continue
-		end
-		r[nom] = a * (math.pi / 180)
+		r[nom] = if nom == "racine" then a else a * DEG
+	end
+	return r
+end
+-- Une pose écrite en degrés. Ce qui manque à gauche est copié de la droite, en miroir.
+local function pose(p: Pose): Pose
+	local r = radians(p)
+	for nom, a in p do
 		if string.sub(nom, -1) == "D" then
 			local g = string.sub(nom, 1, -2) .. "G"
 			if not p[g] then
-				r[g] = V(a.X, -a.Y, -a.Z) * (math.pi / 180)
+				r[g] = V(a.X, -a.Y, -a.Z) * DEG
 			end
 		end
 	end
@@ -47,39 +50,25 @@ local function pose(p: Pose): Pose
 end
 Poses.pose = pose
 
-local P: { [string]: Pose } = {
-	-- X positif : un bras ou une cuisse va vers l'avant, le buste se cambre. Z : le bras s'écarte.
-	chute = pose({ haut = V(10, 0, 0), tete = V(6, 0, 0), brasD = V(-30, 0, 40), avantD = V(30, 0, 0), mainD = V(-58, 0, 0), cuisseD = V(-12, 0, 6), tibiaD = V(-30, 0, 0), piedD = V(-28, 0, 0), cuisseG = V(20, 0, -5), tibiaG = V(-66, 0, 0) }),
-	accroche = pose({ haut = V(4, 0, 0), tete = V(4, 0, 0), brasD = V(18, 0, 20), avantD = V(74, 0, 0), mainD = V(-24, 14, 0), cuisseD = V(14, 0, 5), tibiaD = V(-34, 0, 0), piedD = V(-26, 0, 0), cuisseG = V(40, 0, -5), tibiaG = V(-76, 0, 0) }),
-	depart = pose({ haut = V(30, 0, 0), tete = V(-14, 0, 0), brasD = V(-62, 0, 34), avantD = V(18, 0, 0), mainD = V(-66, 0, 0), cuisseD = V(-26, 0, 6), tibiaD = V(-22, 0, 0), piedD = V(-40, 0, 0), cuisseG = V(-8, 0, -6), tibiaG = V(-46, 0, 0) }),
-	poussee = pose({ haut = V(12, 0, 0), tete = V(24, 0, 0), brasD = V(-50, 0, 22), avantD = V(12, 0, 0), mainD = V(-74, 0, 0), cuisseD = V(-10, 0, 4), tibiaD = V(-14, 0, 0), piedD = V(-42, 0, 0), cuisseG = V(12, 0, -4), tibiaG = V(-50, 0, 0) }),
-	bond = pose({ haut = V(-20, 0, 0), tete = V(12, 0, 0), brasD = V(58, 0, 26), avantD = V(34, 0, 0), mainD = V(-20, 0, 0), cuisseD = V(64, 0, 6), tibiaD = V(-86, 0, 0), piedD = V(-20, 0, 0), cuisseG = V(38, 0, -8), tibiaG = V(-58, 0, 0) }),
-	saut = pose({ haut = V(-4, 0, 0), brasD = V(-24, 0, 34), avantD = V(52, 0, 0), mainD = V(-30, 0, 0), cuisseD = V(54, 0, 4), tibiaD = V(-78, 0, 0), piedD = V(-18, 0, 0), cuisseG = V(-10, 0, -4), tibiaG = V(-24, 0, 0) }),
-	glisse = pose({ racine = V(0, -1.35, 0), haut = V(-16, -18, 0), tete = V(12, 14, 0), brasD = V(34, 0, 52), avantD = V(40, 0, 0), mainD = V(-40, 0, 0), brasG = V(-64, 0, -34), avantG = V(8, 0, 0), mainG = V(-60, 0, 0), cuisseD = V(74, 0, 10), tibiaD = V(-22, 0, 0), piedD = V(8, 0, 0), cuisseG = V(38, 0, -16), tibiaG = V(-112, 0, 0) }),
-	roulade = pose({ racine = V(0, -1.1, 0), haut = V(-44, 0, 0), tete = V(-34, 0, 0), brasD = V(72, 0, 12), avantD = V(92, 0, 0), mainD = V(-30, 0, 0), cuisseD = V(106, 0, 4), tibiaD = V(-120, 0, 0) }),
-	mur = pose({ haut = V(-6, 0, 0), tete = V(8, 0, 0), brasD = V(-30, 0, 34), avantD = V(60, 0, 0), mainD = V(-60, 0, 0) }),
-	pris = pose({ haut = V(-6, 0, 0), tete = V(16, 0, 0), brasD = V(30, 0, 62), avantD = V(70, 0, 0), mainD = V(0, 0, 0), cuisseD = V(18, 0, 8), tibiaD = V(-46, 0, 0) }),
-	mort = pose({ racine = V(0, -1.9, 0), bas = V(-78, 0, 0), haut = V(-10, 14, 0), tete = V(-14, 32, 0), brasD = V(38, 0, 46), avantD = V(24, 0, 0), brasG = V(-24, 0, -30), cuisseD = V(4, 0, 12), tibiaD = V(-10, 0, 0), cuisseG = V(26, 0, -14), tibiaG = V(-62, 0, 0) }),
-	reception = pose({ racine = V(0, -0.75, 0), haut = V(-26, 0, 0), tete = V(18, 0, 0), brasD = V(-34, 0, 36), avantD = V(26, 0, 0), mainD = V(-50, 0, 0), cuisseD = V(66, 0, 8), tibiaD = V(-92, 0, 0), piedD = V(20, 0, 0), cuisseG = V(34, 0, -8), tibiaG = V(-74, 0, 0) }),
-	-- Mains au sol : les lames pointent vers le bas et l'extérieur.
-	sol = pose({ mainD = V(-22, -26, 0) }),
-	range1 = pose({ haut = V(-10, 0, 0), brasD = V(-34, 0, 16), avantD = V(22, 0, 0), mainD = V(-10, 0, 0) }),
-	range2 = pose({ haut = V(8, 0, 0), brasD = V(44, 0, 34), avantD = V(40, 0, 0), mainD = V(-34, 0, 0) }),
-}
+local P: { [string]: Pose } = {}
+for nom, p in Mv.Poses do
+	P[nom] = pose(p)
+end
 Poses.Poses = P
 
 type Joint = { j: any, c0: CFrame, c1: CFrame, moteur: boolean }
 export type Poseur = any
 Poses.tous = {} :: { [Model]: Poseur }
--- Remplis par Combat : à quel point une nuque est proche (0 à 1), le coup suivant et son côté.
+-- Remplis par Combat : à quel point les lames sont armées (0 à 1), le coup suivant, son côté, et le point fixé.
 Poses.arme = 0
 Poses.prochain = "fauche"
 Poses.sens = 1
+Poses.cible = nil :: Vector3?
 
 function Poses.nouveau(perso: Model): Poseur
 	local self: any = {
 		perso = perso, racine = perso:FindFirstChild("HumanoidRootPart"), joints = {} :: { [string]: Joint }, ressorts = {} :: { [string]: any },
-		poids = 0, poidsHaut = 0, lisse = Vector3.zero, decalage = Maths.ressort(Vector3.zero, 4), regard = Vector2.new(), attaque = nil :: any, recharge = 0,
+		poids = 0, poidsHaut = 0, lisse = Vector3.zero, decalage = Maths.ressort(Vector3.zero, 4), regard = Vector2.new(), geste = nil :: any, demande = nil :: any, importee = nil :: any, repos = os.clock() + 6 + math.random() * 5, dernierRepos = 0,
 		cape = {} :: { any }, phase = math.random() * 9, etat = "", depuis = 0, scene = nil :: any, poidsScene = 0, monde = {} :: { [string]: CFrame }, traine = {} :: { Trail }, rapide = 0,
 	}
 	for _, l in PIECES do
@@ -144,115 +133,240 @@ function Poses.de(perso: Model?): Poseur?
 	return if perso then Poses.tous[perso] else nil
 end
 
--- Lance un coup de lame. nom : un des coups de COUPS. sens = 1 : de droite à gauche, -1 : l'inverse.
-function Poses.frapper(perso: Model?, nom: string, sens: number)
-	local p = Poses.de(perso)
-	if p then
-		p.attaque = { t = 0, nom = nom, sens = sens, depart = nil }
-	end
-end
-function Poses.recharger(perso: Model?)
-	local p = Poses.de(perso)
-	if p then
-		p.recharge = CF_.TempsRechange
-	end
-end
+-------------------------------------------------------------- Gestes : des poses clés et leurs instants
+local PARTIES = { "bas", "haut", "tete", "brasD", "avantD", "mainD", "brasG", "avantG", "mainG", "cuisseD", "tibiaD", "piedD", "cuisseG", "tibiaG", "piedG" }
+type Cle = { t: number, p: Pose, allure: string? }
+type Geste = { nom: string, cles: { Cle }, duree: number, tours: { any }, coupes: { any }, haut: boolean, impact: number, fondu: number, fige: number?, bas: number? }
 
-local DEG = math.pi / 180
--- Les coups de lame. Chaque coup passe par quatre poses : l'élan, l'impact, la suite et la fin tenue.
--- Bras : V(inclinaison du geste, direction, hauteur). Direction : 0 = sur le côté, 90 = devant, 180 = côté opposé,
--- négatif = derrière. Hauteur : 90 = à l'horizontale, plus = levé, moins = baissé.
--- Mains : -20 = lame en travers du bras, -80 = lame dans l'axe du bras.
-type Coup = { elan: Pose, impact: Pose, suite: Pose, vrille: Vector3?, miroir: boolean? }
-local function coup(p: Pose): Pose
+-- L'autre côté du corps.
+local function retourner(p: Pose): Pose
 	local r: Pose = {}
 	for nom, a in p do
-		r[nom] = a * DEG
+		local fin = string.sub(nom, -1)
+		local n = if fin == "D" then string.sub(nom, 1, -2) .. "G" elseif fin == "G" then string.sub(nom, 1, -2) .. "D" else nom
+		r[n] = V(a.X, -a.Y, -a.Z)
+	end
+	if p.racine then
+		r.racine = p.racine
 	end
 	return r
 end
-local COUPS: { [string]: Coup } = {
-	-- 1. La fauche : les deux lames partent de derrière l'épaule et traversent à l'horizontale.
-	fauche = {
-		elan = coup({ bas = V(0, -14, 0), haut = V(4, -58, 0), tete = V(0, 44, 0), brasD = V(-8, -74, 96), avantD = V(38, 0, 0), mainD = V(-26, 0, 0), brasG = V(10, -128, -96), avantG = V(62, 0, 0), mainG = V(-30, 0, 0), cuisseD = V(-22, 0, 8), tibiaD = V(-34, 0, 0), cuisseG = V(34, 0, -8), tibiaG = V(-70, 0, 0) }),
-		impact = coup({ bas = V(0, 8, 0), haut = V(-10, 26, 0), tete = V(6, -14, 0), brasD = V(-4, 62, 90), avantD = V(4, 0, 0), mainD = V(-82, 0, 0), brasG = V(4, -8, -90), avantG = V(6, 0, 0), mainG = V(-82, 0, 0), cuisseD = V(16, 0, 10), tibiaD = V(-46, 0, 0), cuisseG = V(2, 0, -14), tibiaG = V(-40, 0, 0) }),
-		suite = coup({ bas = V(0, 18, 0), haut = V(-14, 62, 0), tete = V(6, -44, 0), brasD = V(6, 134, 78), avantD = V(34, 0, 0), mainD = V(-64, 0, 0), brasG = V(-6, 62, -78), avantG = V(10, 0, 0), mainG = V(-70, 0, 0), cuisseD = V(38, 0, 8), tibiaD = V(-64, 0, 0), cuisseG = V(-20, 0, -12), tibiaG = V(-24, 0, 0) }),
-	},
-	-- 2. La remontée : de la hanche opposée jusqu'au-dessus de l'épaule, en diagonale.
-	remontee = {
-		elan = coup({ bas = V(0, 16, 0), haut = V(-26, 54, 0), tete = V(20, -38, 0), brasD = V(14, 138, 44), avantD = V(30, 0, 0), mainD = V(-34, 0, 0), brasG = V(-10, 66, -44), avantG = V(24, 0, 0), mainG = V(-34, 0, 0), cuisseD = V(48, 0, 6), tibiaD = V(-82, 0, 0), cuisseG = V(20, 0, -8), tibiaG = V(-60, 0, 0) }),
-		impact = coup({ bas = V(0, -6, 0), haut = V(2, -14, 0), tete = V(4, 10, 0), brasD = V(6, 46, 96), avantD = V(4, 0, 0), mainD = V(-84, 0, 0), brasG = V(6, -70, -96), avantG = V(6, 0, 0), mainG = V(-84, 0, 0), cuisseD = V(4, 0, 10), tibiaD = V(-36, 0, 0), cuisseG = V(24, 0, -10), tibiaG = V(-54, 0, 0) }),
-		suite = coup({ bas = V(0, -18, 0), haut = V(20, -52, 0), tete = V(-6, 40, 0), brasD = V(0, -34, 142), avantD = V(22, 0, 0), mainD = V(-66, 0, 0), brasG = V(0, -122, -146), avantG = V(40, 0, 0), mainG = V(-60, 0, 0), cuisseD = V(-26, 0, 10), tibiaD = V(-20, 0, 0), cuisseG = V(30, 0, -8), tibiaG = V(-62, 0, 0) }),
-	},
-	-- 3. La croix : les lames s'ouvrent en haut, puis se croisent devant et finissent aux hanches.
-	croix = {
-		elan = coup({ haut = V(26, 0, 0), tete = V(-10, 0, 0), brasD = V(0, -26, 152), avantD = V(58, 0, 0), mainD = V(-18, 0, 0), brasG = V(0, 26, -152), avantG = V(58, 0, 0), mainG = V(-18, 0, 0), cuisseD = V(62, 0, 14), tibiaD = V(-98, 0, 0), cuisseG = V(62, 0, -14), tibiaG = V(-98, 0, 0) }),
-		impact = coup({ haut = V(-16, 0, 0), tete = V(12, 0, 0), brasD = V(0, 104, 84), avantD = V(8, 0, 0), mainD = V(-78, 0, 0), brasG = V(0, -104, -84), avantG = V(8, 0, 0), mainG = V(-78, 0, 0), cuisseD = V(10, 0, 10), tibiaD = V(-38, 0, 0), cuisseG = V(10, 0, -10), tibiaG = V(-38, 0, 0) }),
-		suite = coup({ haut = V(-34, 0, 0), tete = V(26, 0, 0), brasD = V(0, 146, 40), avantD = V(20, 0, 0), mainD = V(-70, 0, 0), brasG = V(0, -146, -40), avantG = V(20, 0, 0), mainG = V(-70, 0, 0), cuisseD = V(-26, 0, 12), tibiaD = V(-30, 0, 0), cuisseG = V(-14, 0, -12), tibiaG = V(-44, 0, 0) }),
-		miroir = false,
-	},
-	-- 4. La vrille : le corps se resserre et tourne sur lui-même, les lames sortent à la fin du tour.
-	vrille = {
-		elan = coup({ haut = V(-14, -34, 0), tete = V(10, 26, 0), brasD = V(20, 108, 40), avantD = V(96, 0, 0), mainD = V(-40, 0, 0), brasG = V(20, -108, -40), avantG = V(96, 0, 0), mainG = V(-40, 0, 0), cuisseD = V(46, 0, 4), tibiaD = V(-96, 0, 0), cuisseG = V(58, 0, -4), tibiaG = V(-104, 0, 0) }),
-		impact = coup({ haut = V(-4, 22, 0), tete = V(4, -12, 0), brasD = V(0, 34, 92), avantD = V(4, 0, 0), mainD = V(-84, 0, 0), brasG = V(0, 24, -92), avantG = V(4, 0, 0), mainG = V(-84, 0, 0), cuisseD = V(-8, 0, 16), tibiaD = V(-24, 0, 0), cuisseG = V(12, 0, -16), tibiaG = V(-40, 0, 0) }),
-		suite = coup({ haut = V(-8, 56, 0), tete = V(6, -40, 0), brasD = V(0, 112, 84), avantD = V(24, 0, 0), mainD = V(-70, 0, 0), brasG = V(0, 74, -82), avantG = V(10, 0, 0), mainG = V(-74, 0, 0), cuisseD = V(28, 0, 14), tibiaD = V(-52, 0, 0), cuisseG = V(-22, 0, -14), tibiaG = V(-26, 0, 0) }),
-		vrille = V(0, 2 * math.pi, 0),
-	},
-	-- 5. Le marteau : tout le corps se cambre, puis les deux lames tombent ensemble.
-	marteau = {
-		elan = coup({ haut = V(40, 0, 0), tete = V(-26, 0, 0), brasD = V(196, 0, 14), avantD = V(74, 0, 0), mainD = V(-8, 0, 0), brasG = V(196, 0, -14), avantG = V(74, 0, 0), mainG = V(-8, 0, 0), cuisseD = V(-40, 0, 6), tibiaD = V(-84, 0, 0), cuisseG = V(-22, 0, -6), tibiaG = V(-96, 0, 0) }),
-		impact = coup({ haut = V(-22, 0, 0), tete = V(20, 0, 0), brasD = V(84, 0, -4), avantD = V(4, 0, 0), mainD = V(-74, 0, 0), brasG = V(84, 0, 4), avantG = V(4, 0, 0), mainG = V(-74, 0, 0), cuisseD = V(28, 0, 8), tibiaD = V(-40, 0, 0), cuisseG = V(40, 0, -8), tibiaG = V(-56, 0, 0) }),
-		suite = coup({ haut = V(-52, 0, 0), tete = V(40, 0, 0), brasD = V(20, 0, 2), avantD = V(12, 0, 0), mainD = V(-84, 0, 0), brasG = V(20, 0, -2), avantG = V(12, 0, 0), mainG = V(-84, 0, 0), cuisseD = V(66, 0, 8), tibiaD = V(-78, 0, 0), cuisseG = V(78, 0, -8), tibiaG = V(-92, 0, 0) }),
-		miroir = false,
-	},
-}
-Poses.Coups = COUPS
-local T_ELAN, T_IMPACT, T_SUITE, T_TENU, DUREE_COUP = 0.045, 0.115, 0.215, 0.33, 0.52
-local MEMBRES_COUP = { "bas", "haut", "tete", "brasD", "avantD", "mainD", "brasG", "avantG", "mainG", "cuisseD", "tibiaD", "cuisseG", "tibiaG" }
--- Le buste part le premier, les bras suivent, les mains claquent en dernier.
-local AVANCE: { [string]: number } = { bas = 0.028, haut = 0.022, tete = 0.01, cuisseD = 0.012, cuisseG = 0.012, avantD = -0.006, avantG = -0.006, mainD = -0.014, mainG = -0.014 }
+Poses.retourner = retourner
 
--- L'articulation d'un coup, retournée quand il part de l'autre côté.
-local function lire(p: Pose, nom: string, miroir: boolean): Vector3
-	if not miroir then
-		return p[nom] or Vector3.zero
+-- Prépare un geste écrit dans Config/Mouvements (en degrés), dans un sens ou dans l'autre.
+local prets: { [string]: Geste } = {}
+local function preparer(cle: string, d: any, miroir: boolean, entiere: boolean): Geste
+	local k = cle .. (if miroir then "-" else "+")
+	local g = prets[k]
+	if g then
+		return g
 	end
-	local fin = string.sub(nom, -1)
-	local n = if fin == "D" then string.sub(nom, 1, -2) .. "G" elseif fin == "G" then string.sub(nom, 1, -2) .. "D" else nom
-	local a = p[n] or Vector3.zero
-	return V(a.X, -a.Y, -a.Z)
+	local cles: { Cle } = {}
+	for _, c in d.cles do
+		local p = if entiere then pose(c[2]) else radians(c[2])
+		if not entiere and c[2].brasD and not c[2].brasG then
+			p = pose(c[2])
+		end
+		-- Quatrième valeur : cette pose est jouée de l'autre côté.
+		if (c[4] == true) ~= miroir then
+			p = retourner(p)
+		end
+		table.insert(cles, { t = c[1], p = p, allure = c[3] })
+	end
+	local tours = {}
+	for _, x in d.tours or {} do
+		table.insert(tours, { axe = x[1], a = x[2], b = x[3], n = x[4] * (if miroir and x[1] ~= "X" then -1 else 1) * math.pi * 2 })
+	end
+	local pret: Geste = { nom = d.nom or cle, cles = cles, duree = d.duree, tours = tours, coupes = d.coupes or {}, haut = d.haut == true, impact = 0, fondu = math.min(0.22, d.duree * 0.3), bas = d.bas }
+	prets[k] = pret
+	return pret
 end
 
-local function poserCoup(a: any, avant: (string) -> Vector3, sortie: Pose): number
-	local c = COUPS[a.nom] or COUPS.fauche
-	local miroir = a.sens < 0 and c.miroir ~= false
-	if not a.depart then
-		a.depart = {}
-		for _, n in MEMBRES_COUP do
-			a.depart[n] = avant(n)
+-- Un coup de lames, du plus rapide (charge = 0) au plus chargé (charge = 1).
+local function preparerCoup(nom: string, sens: number, charge: number): Geste
+	local c = Mv.Coups[nom] or Mv.Coups.fauche
+	local plein = charge > 0.35
+	local k = `{nom}{if plein then "!" else ""}{if sens < 0 and not c.symetrique then "-" else "+"}`
+	local g = prets[k]
+	if g then
+		return g
+	end
+	local d = if plein then Mv.Durees.charge else Mv.Durees.rapide
+	local miroir = sens < 0 and not c.symetrique
+	local function lire(p: Pose): Pose
+		local r = radians(p)
+		return if miroir then retourner(r) else r
+	end
+	local plus = c.allonge or 0
+	local te, ti = d.preparation, d.preparation + d.frappe * 0.62
+	local ts = d.preparation + d.frappe + 0.05 + plus
+	local fin = ts + d.recuperation
+	local suite = lire(c.suite)
+	local tenue: Pose = {}
+	for n, a in suite do
+		tenue[n] = a * 0.94
+	end
+	local cles: { Cle } = { { t = te, p = lire(c.elan), allure = "frein" }, { t = ti, p = lire(c.impact), allure = "vif" } }
+	if plus > 0 then
+		table.insert(cles, { t = ti + plus, p = lire(c.impact) })
+	end
+	table.insert(cles, { t = ts, p = suite, allure = "frein" })
+	table.insert(cles, { t = fin, p = tenue })
+	local tours = {}
+	if c.tours then
+		table.insert(tours, { axe = "Y", a = te * 0.5, b = ts, n = c.tours * math.pi * 2 * (if miroir then -1 else 1) })
+	end
+	local pret: Geste = { nom = nom, cles = cles, duree = fin, tours = tours, coupes = { { te, ts + 0.03 } }, haut = false, impact = ti, fondu = d.recuperation * 0.62, fige = ti - 0.03 }
+	prets[k] = pret
+	return pret
+end
+
+local ALLURES: { [string]: (number) -> number } = {
+	vif = function(u)
+		return u * u
+	end,
+	frein = Maths.freine, doux = Maths.doux,
+}
+-- La pose d'un geste à l'instant t : chaque partie a son avance ou son retard, des hanches vers la lame.
+local function evaluer(g: any, sortie: Pose)
+	local def: Geste = g.def
+	for _, n in PARTIES do
+		local t = g.t + (Mv.Avance[n] or 0)
+		local avant: Vector3 = g.depart[n]
+		local t0 = 0
+		local dedans = false
+		for _, c in def.cles do
+			local p = c.p[n]
+			if p then
+				dedans = true
+				if t < c.t then
+					local u = math.clamp((t - t0) / math.max(0.001, c.t - t0), 0, 1)
+					local f = c.allure and ALLURES[c.allure]
+					sortie[n] = avant:Lerp(p, if f then f(u) else u)
+					break
+				end
+				sortie[n] = p
+				avant, t0 = p, c.t
+			end
+		end
+		if not dedans then
+			sortie[n] = nil :: any
 		end
 	end
-	for _, n in MEMBRES_COUP do
-		local t = a.t + (AVANCE[n] or 0)
-		local elan, impact, suite = lire(c.elan, n, miroir), lire(c.impact, n, miroir), lire(c.suite, n, miroir)
-		if t < T_ELAN then
-			sortie[n] = (a.depart[n] :: Vector3):Lerp(elan, Maths.freine(math.clamp(t / T_ELAN, 0, 1)))
-		elseif t < T_IMPACT then
-			local u = (t - T_ELAN) / (T_IMPACT - T_ELAN)
-			sortie[n] = elan:Lerp(impact, u * u) -- la vitesse monte jusqu'à l'impact
-		elseif t < T_SUITE then
-			sortie[n] = impact:Lerp(suite, Maths.freine((t - T_IMPACT) / (T_SUITE - T_IMPACT)))
-		else
-			-- Fin tenue : à peine un relâchement, pour que l'image se lise.
-			sortie[n] = suite * (1 - 0.06 * Maths.plage(t, T_SUITE, DUREE_COUP))
+	-- Hauteur du bassin (accroupi, roulade)
+	local y: Vector3? = nil
+	local ya, yt = Vector3.zero, 0
+	for _, c in def.cles do
+		local p = c.p.racine
+		if p then
+			if g.t < c.t then
+				y = ya:Lerp(p, Maths.doux(math.clamp((g.t - yt) / math.max(0.001, c.t - yt), 0, 1)))
+				break
+			end
+			y, ya, yt = p, p, c.t
 		end
 	end
-	if c.vrille then
-		-- Le tour se termine à l'impact : on coupe au bout de la rotation, pas pendant.
-		local u = Maths.doux(math.clamp(a.t / (T_IMPACT + 0.02), 0, 1))
-		sortie.bas = (sortie.bas or Vector3.zero) + (c.vrille :: Vector3) * (u - 1) * (if miroir then -1 else 1)
+	sortie.racine = y or (if def.bas then V(0, def.bas, 0) else nil :: any)
+end
+
+local function lancer(perso: Model?, def: Geste, id: string?)
+	local p = Poses.de(perso)
+	if not p then
+		return
 	end
-	return 1 - Maths.doux(Maths.plage(a.t, T_TENU, DUREE_COUP))
+	local depart: Pose = {}
+	for _, n in PARTIES do
+		depart[n] = p.ressorts[n].valeur
+	end
+	p.geste = { t = 0, def = def, depart = depart }
+	Poses.importer(p, id or def.nom, def.duree)
+end
+
+-- Une animation importée (Config/Mouvements) prend la place du mouvement d'origine.
+function Poses.importer(p: Poseur, nom: string, duree: number)
+	if p.importee then
+		p.importee:Stop(0.12)
+		p.importee = nil
+	end
+	local id = Mv.Importees[nom]
+	if not id or id == "" then
+		return
+	end
+	local h = p.perso:FindFirstChildOfClass("Humanoid")
+	local animateur = h and h:FindFirstChildOfClass("Animator")
+	if not animateur then
+		return
+	end
+	p.pistes = p.pistes or {}
+	local piste = p.pistes[id]
+	if not piste then
+		local a = Instance.new("Animation")
+		a.AnimationId = if string.find(id, "^%d+$") then "rbxassetid://" .. id else id
+		local bon, r = pcall(animateur.LoadAnimation, animateur, a)
+		if not bon then
+			return
+		end
+		piste = r
+		piste.Priority = Enum.AnimationPriority.Action4
+		p.pistes[id] = piste
+	end
+	if piste.Length > 0 then
+		piste:Play(0.05, 1, piste.Length / duree)
+		p.importee = piste
+	end
+end
+
+-- Lance un coup de lames. sens = 1 : de droite à gauche, -1 : l'inverse. Renvoie les secondes avant l'impact.
+function Poses.frapper(perso: Model?, nom: string, sens: number, charge: number?): number
+	local def = preparerCoup(nom, sens, charge or 0)
+	lancer(perso, def, nom)
+	return def.impact
+end
+-- La nuque est tranchée : une des cinq exécutions, jamais deux fois la même d'affilée.
+local derniere = 0
+function Poses.executer(perso: Model?, sens: number?): number
+	local n = math.random(1, #Mv.Executions - 1)
+	if n >= derniere and derniere > 0 then
+		n += 1
+	end
+	derniere = n
+	Poses.executerNumero(perso, n, sens)
+	return n
+end
+function Poses.executerNumero(perso: Model?, n: number, sens: number?)
+	local d = Mv.Executions[n]
+	lancer(perso, preparer(d.nom, d, (sens or 1) < 0, false))
+end
+local function geste(perso: Model?, nom: string, miroir: boolean?, id: string?)
+	lancer(perso, preparer(nom, Mv.Gestes[nom], miroir == true, false), id or nom)
+end
+Poses.geste = geste
+function Poses.recharger(perso: Model?)
+	geste(perso, "recharge")
+end
+function Poses.lancer(perso: Model?, cote: string)
+	geste(perso, "lance", cote == "G", "lance" .. cote)
+end
+function Poses.rechargerLances(perso: Model?, _duree: number)
+	geste(perso, "rechargeLances")
+end
+function Poses.changerArme(perso: Model?, arme: string)
+	geste(perso, if arme == "lances" then "armeLances" else "armeLames")
+end
+function Poses.frapperMain(perso: Model?)
+	geste(perso, "frappeMain", math.random() < 0.5)
+end
+function Poses.saluer(perso: Model?)
+	geste(perso, "salut")
+end
+-- duree = 0 : le ravitaillement s'arrête.
+function Poses.ravitailler(perso: Model?, duree: number)
+	local p = Poses.de(perso)
+	if duree > 0 then
+		geste(perso, "ravitaillement")
+	elseif p and p.geste and p.geste.def.nom == "ravitaillement" then
+		p.geste.t = math.max(p.geste.t, p.geste.def.duree - 0.3)
+	end
 end
 
 -- Pliage d'un bras ou d'une jambe vers un point du monde.
@@ -281,6 +395,11 @@ local function appliquer(self: any, pose_: Pose, dt: number, poids: number, poid
 		end
 		local t = CFrame.Angles(a.X, a.Y, a.Z)
 		if nom == "bas" then
+			-- Les tours complets s'ajoutent après le ressort : sinon il se déroulerait à l'envers à la fin.
+			local tour = self.tour
+			if tour then
+				t = CFrame.Angles(tour.X, tour.Y, tour.Z) * t
+			end
 			t = CFrame.new(Maths.avancerRessort(self.decalage, pose_.racine or Vector3.zero, dt)) * t
 		end
 		local w = if HAUT_DU_CORPS[nom] then poidsHaut else poids
@@ -373,20 +492,14 @@ local function cape(self: any, dt: number, v: Vector3)
 	end
 end
 
-type Entree = { mode: string, vitesse: Vector3, etat: string, pousse: boolean, debutGaz: number, forcee: string?, finForcee: number, regard: Vector3?, accroche: boolean, mur: boolean, arme: number?, coup: string?, sens: number?, fige: boolean? }
+type Entree = { mode: string, vitesse: Vector3, etat: string, pousse: boolean, debutGaz: number, forcee: string?, finForcee: number, regard: Vector3?, gauche: boolean, droite: boolean, mur: boolean, arme: number?, coup: string?, sens: number?, fige: boolean?, virage: number? }
 
+local cableG = retourner(P.cable)
+local virageG = retourner(P.virage)
+-- La pose tenue selon la situation, et son poids (0 : ce sont les animations de Roblox).
 local function choisir(self: any, e: Entree, t: number): (Pose, number)
-	if e.forcee == "roulade" then
-		local u = 1 - math.clamp((e.finForcee - t) / 0.55, 0, 1)
-		self.direct = { bas = V(-2 * math.pi * Maths.doux(u), 0, 0) }
-		return P.roulade, 1
-	elseif e.forcee == "double" then
-		local u = 1 - math.clamp((e.finForcee - t) / 0.45, 0, 1)
-		self.direct = { bas = V(0, 2 * math.pi * Maths.freine(u), 0) }
-		return P.saut, 1
-	elseif e.forcee == "bond" then
-		return P.bond, 1
-	elseif e.mode == "mort" then
+	local vite = e.vitesse.Magnitude
+	if e.mode == "mort" then
 		return P.mort, 1
 	elseif e.mode == "pris" then
 		local s = t * 11
@@ -400,8 +513,13 @@ local function choisir(self: any, e: Entree, t: number): (Pose, number)
 	elseif e.mode == "glisse" then
 		return P.glisse, 1
 	elseif e.mode == "sol" then
-		local u = math.clamp((self.rapide - t) / 0.3, 0, 1)
-		return P.reception, Maths.doux(u)
+		-- Réception souple, puis Roblox marche ; en sprint le buste plonge et les lames filent derrière.
+		if self.rapide > t then
+			return P.leger, Maths.doux(math.clamp((self.rapide - t) / 0.3, 0, 1))
+		elseif (self.freine or 0) > t then
+			return P.freine, Maths.doux(math.clamp((self.freine - t) / 0.2, 0, 1)) * 0.9
+		end
+		return P.sprint, 0
 	elseif e.mur then
 		self.phaseMur = (self.phaseMur or 0) + 0.32
 		local s = self.phaseMur
@@ -411,42 +529,93 @@ local function choisir(self: any, e: Entree, t: number): (Pose, number)
 		p.tibiaD = V(-0.9 + math.cos(s) * 0.6, 0, 0)
 		p.tibiaG = V(-0.9 - math.cos(s) * 0.6, 0, 0)
 		return p, 1
-	elseif e.pousse then
-		-- Le corps part en arrière, buste cambré, puis se remet dans l'axe.
-		return melanger(P.depart, P.poussee, Maths.doux((t - e.debutGaz) / 0.34)), 1
-	elseif e.accroche then
-		return melanger(P.accroche, P.poussee, Maths.plage(e.vitesse.Magnitude, 90, 210) * 0.6), 1
-	elseif e.etat == "Saut" and e.vitesse.Y > 8 then
-		return P.saut, 1
 	end
-	return P.chute, 1
+	-- En l'air : on mélange les poses selon la vitesse, la pente et les câbles.
+	local pente = e.vitesse.Y / math.max(40, vite)
+	local base: Pose
+	if e.gauche and e.droite then
+		base = melanger(P.chute, P.duo, Maths.plage(vite, 20, 110))
+	elseif e.gauche or e.droite then
+		base = melanger(P.chute, if e.droite then P.cable else cableG, Maths.plage(vite, 15, 80))
+		base = melanger(base, P.duo, Maths.plage(vite, 150, 230) * 0.45)
+	elseif e.etat == "Saut" and e.vitesse.Y > 8 then
+		base = P.saut
+	else
+		base = P.chute
+	end
+	base = melanger(base, P.montee, Maths.plage(pente, 0.32, 0.85) * 0.75)
+	base = melanger(base, P.descente, Maths.plage(-pente, 0.3, 0.85) * 0.85)
+	local tour = e.virage or 0
+	base = melanger(base, if tour > 0 then P.virage else virageG, Maths.plage(math.abs(tour), 0.45, 1) * 0.7)
+	if e.pousse then
+		-- Le gaz pousse le bassin d'abord ; le buste et les bras suivent en retard, puis tout se tend.
+		local depuis = t - e.debutGaz
+		local g = melanger(P.gaz1, P.gaz2, Maths.doux(depuis / 0.36))
+		base = melanger(base, g, if depuis < 0.36 then 0.9 else 0.62)
+	end
+	return base, 1
 end
 
+-- Rotations complètes d'un geste (vrilles, saltos), ajoutées au bassin.
+local function tourner(tours: { any }, t: number): Vector3
+	local r = Vector3.zero
+	for _, x in tours do
+		local u = Maths.doux(math.clamp((t - x.a) / (x.b - x.a), 0, 1))
+		-- Un tour fini vaut zéro : aucun saut quand le geste s'arrête.
+		local angle = if u >= 1 then 0 else x.n * u
+		r += V(if x.axe == "X" then angle else 0, if x.axe == "Y" then angle else 0, if x.axe == "Z" then angle else 0)
+	end
+	return r
+end
+
+local ATTENTES = { "regarde", "verifie", "ajuste" }
 local function avancerUn(self: any, dt: number, e: Entree)
 	local t = os.clock()
 	local racine = self.racine :: BasePart
-	self.direct = nil
+	self.direct, self.tour = nil, nil
+	local vite = e.vitesse.Magnitude
 	if e.mode == "sol" and self.avantMode and self.avantMode ~= "sol" and (self.chute or 0) < -24 then
 		self.rapide = t + math.clamp(-self.chute / 130, 0.2, 0.5)
 	end
+	-- Arrêt en glissade après une course
+	if e.mode == "sol" and (self.avantVite or 0) > CV.VitesseSprint * 0.85 and vite < (self.avantVite or 0) * 0.55 then
+		self.freine = t + 0.34
+	end
+	self.avantVite = if vite > (self.avantVite or 0) then vite else Maths.versNombre(self.avantVite or 0, vite, 6, dt)
 	self.avantMode = e.mode
 	self.chute = e.vitesse.Y
 	local p, w = choisir(self, e, t)
 	p = table.clone(p)
-	-- Les jambes et les bras traînent derrière les changements de vitesse.
+	-- Les jambes et les bras traînent derrière les changements de vitesse : rien n'est jamais raide.
 	self.lisse = self.lisse:Lerp(e.vitesse, Maths.lissage(5, dt))
 	local retard = racine.CFrame:VectorToObjectSpace(e.vitesse - self.lisse)
-	if e.mode == "air" and not e.forcee then
+	if e.mode == "air" then
 		local x, z = math.clamp(retard.Z * 0.011, -0.6, 0.6), math.clamp(-retard.X * 0.009, -0.45, 0.45)
 		local souffle = math.sin(t * 2.1 + self.phase) * 0.05
-		for _, c in { "G", "D" } do
+		local vent = Maths.plage(vite, 60, 200) * 0.035
+		for i, c in { "G", "D" } do
+			local fremit = math.sin(t * 23 + i * 2) * vent
 			p["cuisse" .. c] = (p["cuisse" .. c] or Vector3.zero) + V(x + souffle, 0, z)
-			p["tibia" .. c] = (p["tibia" .. c] or Vector3.zero) - V(math.abs(x) * 0.5, 0, 0)
-			p["bras" .. c] = (p["bras" .. c] or Vector3.zero) + V(x * 0.55 - souffle, 0, z * 0.6)
+			p["tibia" .. c] = (p["tibia" .. c] or Vector3.zero) - V(math.abs(x) * 0.5 + fremit, 0, 0)
+			p["bras" .. c] = (p["bras" .. c] or Vector3.zero) + V(x * 0.55 - souffle + fremit, 0, z * 0.6)
 		end
-		p.haut = (p.haut or Vector3.zero) + V(0, 0, -z * 0.35)
+		p.haut = (p.haut or Vector3.zero) + V(x * 0.25, 0, -z * 0.35)
 	end
-	-- La tête regarde le point visé, dans la limite du cou.
+	local poidsHaut = nil :: number?
+	if e.mode == "sol" and w < 0.05 then
+		-- Sprint : le haut du corps plonge, les jambes restent à Roblox.
+		local s = Maths.plage(vite, CV.VitesseMarche * 1.1, CV.VitesseSprint * 0.95)
+		self.sprint = Maths.versNombre(self.sprint or 0, s, 7, dt)
+		if self.sprint > 0.02 then
+			local b = math.sin(t * 15) * 0.12
+			p.haut = P.sprint.haut + V(math.abs(b) * 0.3, b * 0.5, 0)
+			p.brasD, p.brasG = P.sprint.brasD + V(b, 0, 0), P.sprint.brasG + V(-b, 0, 0)
+			poidsHaut = self.sprint * 0.85
+		end
+	else
+		self.sprint = 0
+	end
+	-- La tête regarde le point visé (ou le titan fixé), dans la limite du cou.
 	if e.regard and e.mode ~= "mort" then
 		local base = self.monde.haut or racine.CFrame
 		local l = base:VectorToObjectSpace(e.regard)
@@ -456,55 +625,121 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		p.tete = V(self.regard.Y, self.regard.X, 0)
 	end
 	for _, c in { "G", "D" } do
-		if e.mode == "sol" and w < 0.5 then
+		if e.mode == "sol" and w < 0.5 and (self.sprint or 0) < 0.1 then
 			p["main" .. c] = P.sol["main" .. c]
 		end
 	end
 	self.poids = Maths.versNombre(self.poids, w, if w > self.poids then 14 else 9, dt)
-	local poidsHaut = self.poids
-	-- Changement de lames : les mains descendent aux fourreaux puis remontent.
-	if self.recharge > 0 then
-		self.recharge -= dt
-		local u = 1 - self.recharge / CF_.TempsRechange
-		local r = if u < 0.5 then P.range1 else P.range2
-		for _, n in { "haut", "brasG", "brasD", "avantG", "avantD", "mainG", "mainD" } do
-			p[n] = r[n] or p[n]
-		end
-		poidsHaut = math.max(poidsHaut, math.min(1, u * 8, (1 - u) * 6))
-	end
-	-- Une nuque approche : les lames s'arment toutes seules, le coup part sans attendre.
-	local arme = if self.recharge > 0 or e.mode ~= "air" or e.forcee then 0 else e.arme or 0
-	self.arme = Maths.versNombre(self.arme or 0, arme, if arme > 0 then 9 else 6, dt)
+	local pH = math.max(self.poids, poidsHaut or 0)
+
+	-- Position d'attaque, clic maintenu : lames en arrière, épaules tournées, on attend le bon moment.
+	self.arme = Maths.versNombre(self.arme or 0, if e.forcee then 0 else e.arme or 0, if (e.arme or 0) > 0 then 16 else 9, dt)
 	if self.arme > 0.01 and e.coup then
-		local c = COUPS[e.coup]
-		local miroir = (e.sens or 1) < 0 and c.miroir ~= false
-		for _, n in MEMBRES_COUP do
-			local jambe = string.sub(n, 1, 6) == "cuisse" or string.sub(n, 1, 5) == "tibia"
-			if n ~= "tete" and n ~= "bas" then
-				p[n] = (p[n] or Vector3.zero):Lerp(lire(c.elan, n, miroir), self.arme * (if jambe then 0.35 else 0.78))
+		local c = Mv.Coups[e.coup]
+		local cle = `elan{e.coup}{if (e.sens or 1) < 0 and not c.symetrique then "-" else "+"}`
+		local elan = self.elans and self.elans[cle]
+		if not elan then
+			self.elans = self.elans or {}
+			elan = radians(c.elan)
+			if (e.sens or 1) < 0 and not c.symetrique then
+				elan = retourner(elan)
+			end
+			self.elans[cle] = elan
+		end
+		local tremble = math.sin(t * 34) * 0.012 * self.arme
+		for _, n in PARTIES do
+			local x = elan[n]
+			if x and n ~= "tete" then
+				local jambe = string.sub(n, 1, 6) == "cuisse" or string.sub(n, 1, 5) == "tibia"
+				if not jambe or e.mode == "air" then
+					p[n] = (p[n] or Vector3.zero):Lerp(x + V(tremble, 0, 0), self.arme * (if jambe then 0.45 else 0.94))
+				end
 			end
 		end
+		pH = math.max(pH, self.arme)
 	end
-	local a = self.attaque
-	if a then
+
+	-- Attente : après quelques secondes sans bouger, un petit geste.
+	if e.mode == "sol" and vite < 1.5 and not self.geste and self.arme < 0.05 and not self.scene then
+		if t > self.repos then
+			self.repos = t + 8 + math.random() * 7
+			self.dernierRepos = self.dernierRepos % #ATTENTES + 1
+			lancer(self.perso, preparer(ATTENTES[self.dernierRepos], Mv.Gestes[ATTENTES[self.dernierRepos]], false, false))
+		end
+	elseif vite > 3 or e.mode ~= "sol" then
+		self.repos = math.max(self.repos, t + 5)
+		if self.geste and table.find(ATTENTES, self.geste.def.nom) then
+			self.geste.t = math.max(self.geste.t, self.geste.def.duree - 0.18)
+		end
+	end
+
+	-- Figure ou réception : tout le corps.
+	local f = if e.forcee then Mv.Figures[e.forcee] else nil
+	if f then
+		if self.figure == nil or self.figure.nom ~= e.forcee or self.figure.fin ~= e.finForcee then
+			local depart: Pose = {}
+			for _, n in PARTIES do
+				depart[n] = self.ressorts[n].valeur
+			end
+			self.figure = { nom = e.forcee, fin = e.finForcee, t = 0, depart = depart, def = preparer("figure" .. e.forcee :: string, f, math.random() < 0.5, true) }
+		end
+		local g = self.figure
+		g.t = math.max(0, f.duree - (e.finForcee - t))
+		local c: Pose = {}
+		evaluer(g, c)
+		for n, x in c do
+			if n ~= "tete" or not e.regard then
+				p[n] = x
+			end
+		end
+		self.poids = math.max(self.poids, Maths.plage(g.t, 0, 0.08))
+		pH = math.max(pH, self.poids)
+		if #g.def.tours > 0 then
+			self.tour = tourner(g.def.tours, g.t)
+		end
+	else
+		self.figure = nil
+	end
+
+	-- Geste en cours : coup, exécution, recharge, lance, ravitaillement...
+	local g = self.geste
+	local coupe = false
+	if g then
+		local def: Geste = g.def
 		-- Sur un impact, le geste se fige avec l'image : le poids du coup se lit là.
-		a.t += if e.fige and a.t > T_IMPACT - 0.03 then dt * 0.12 else dt
-		if a.t >= DUREE_COUP then
-			self.attaque = nil
+		g.t += if e.fige and def.fige and g.t > def.fige then dt * 0.1 else dt
+		if g.t >= def.duree or (e.mode == "mort") then
+			self.geste = nil
 		else
 			local c: Pose = {}
-			local k = poserCoup(a, function(n: string): Vector3
-				return self.ressorts[n].valeur
-			end, c)
-			local direct: Pose = {}
+			evaluer(g, c)
+			local k = 1 - Maths.doux(math.clamp((g.t - (def.duree - def.fondu)) / def.fondu, 0, 1))
+			local vaut = if self.importee and self.importee.IsPlaying then 0 else k
+			local direct: Pose = self.direct or {}
 			for n, x in c do
-				direct[n] = if n == "bas" and COUPS[a.nom].vrille then x else (p[n] or Vector3.zero):Lerp(x, k)
+				local jambe = not HAUT_DU_CORPS[n]
+				if n == "racine" then
+					p.racine = (p.racine or Vector3.zero):Lerp(x, vaut)
+				elseif not (def.haut and jambe) then
+					if e.mode == "sol" and jambe and def.fige then
+						continue -- au sol, les jambes continuent de courir pendant un coup
+					end
+					direct[n] = (p[n] or Vector3.zero):Lerp(x, vaut)
+				end
+			end
+			if #def.tours > 0 and e.mode ~= "sol" then
+				self.tour = tourner(def.tours, g.t)
 			end
 			self.direct = direct
-			poidsHaut = math.max(poidsHaut, k)
+			pH = math.max(pH, vaut)
+			if not def.haut and not def.fige then
+				self.poids = math.max(self.poids, vaut)
+			end
+			for _, x in def.coupes do
+				coupe = coupe or (g.t > x[1] and g.t < x[2])
+			end
 		end
 	end
-	local coupe = a ~= nil and a.t > T_ELAN and a.t < T_SUITE + 0.02
 	for _, tr in self.traine do
 		tr.Enabled = coupe
 	end
@@ -515,9 +750,9 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		p = s.pose
 		self.direct = nil
 		self.poids = math.max(self.poids, self.poidsScene)
-		poidsHaut = math.max(poidsHaut, self.poidsScene)
+		pH = math.max(pH, self.poidsScene)
 	end
-	appliquer(self, p, dt, self.poids, poidsHaut, if s then s.ik else nil, self.poidsScene)
+	appliquer(self, p, dt, self.poids, pH, if s then s.ik else nil, self.poidsScene)
 	cape(self, dt, e.vitesse)
 end
 
@@ -537,7 +772,8 @@ end)
 local sol = RaycastParams.new()
 sol.FilterType = Enum.RaycastFilterType.Include
 sol.RespectCanCollide = true
-function Poses.avancer(dt: number)
+function Poses.avancer(brut: number)
+	local dt = brut
 	local map = workspace:FindFirstChild("Map")
 	sol.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
 	for perso, self in Poses.tous do
@@ -552,30 +788,34 @@ function Poses.avancer(dt: number)
 		local h = perso:FindFirstChildOfClass("Humanoid")
 		local mort = h ~= nil and h.Health <= 0
 		if perso == Contexte.perso then
+			dt = if Vol.lent > 0 then brut * 0.42 else brut -- ralenti d'exécution : seulement chez celui qui la fait
 			local m = Vol.moteur
 			avancerUn(self, dt, {
 				mode = if mort then "mort" elseif Contexte.pris then "pris" elseif Vol.mode == "arret" then "air" else Vol.mode,
 				vitesse = if Vol.mode == "sol" or Vol.mode == "arret" then r.AssemblyLinearVelocity else m.vitesse,
 				etat = Vol.etat, pousse = Vol.pousse, debutGaz = Vol.debutGaz, forcee = Vol.pose, finForcee = Vol.finPose,
-				regard = if Contexte.enScene then nil else Camera.regard(), accroche = Vol.accroche(), mur = Vol.mode == "air" and m.mur > 0,
-				arme = Poses.arme, coup = Poses.prochain, sens = Poses.sens, fige = Vol.ralenti > 0,
+				regard = if Contexte.enScene then nil elseif Poses.cible then Maths.unite(Poses.cible - r.Position, Camera.regard()) else Camera.regard(),
+				gauche = Vol.cables.G.etat == "accroche", droite = Vol.cables.D.etat == "accroche", mur = Vol.mode == "air" and m.mur > 0,
+				arme = Poses.arme, coup = Poses.prochain, sens = Poses.sens, fige = Vol.ralenti > 0, virage = Vol.virage,
 			})
 		else
+			dt = brut
 			-- Les autres joueurs : on déduit la pose de leur mouvement et de leurs câbles.
 			local j = Players:GetPlayerFromCharacter(perso)
 			local v = r.AssemblyLinearVelocity
 			local id = if j then tostring(j.UserId) else ""
 			local g, d = Cables.liste[id .. "G"], Cables.liste[id .. "D"]
-			local accroche = (g ~= nil and g.etat == "tendu") or (d ~= nil and d.etat == "tendu")
+			local gauche, droite = g ~= nil and g.etat == "tendu", d ~= nil and d.etat == "tendu"
+			local accroche = gauche or droite
 			local bas = workspace:Raycast(r.Position, V(0, -4.2, 0), sol)
 			local vite = Maths.plat(v).Magnitude
-			local mode = if mort then "mort" elseif j and pris[j.UserId] then "pris" elseif bas and v.Y < 14 then (if vite > CV.VitesseMarche * 1.35 then "glisse" else "sol") else "air"
+			local mode = if mort then "mort" elseif j and pris[j.UserId] then "pris" elseif bas and v.Y < 14 then (if vite > CV.VitesseSprint * 1.25 then "glisse" else "sol") else "air"
 			local pousse = accroche and (v - self.lisse).Magnitude > 12 and v.Magnitude > 70
 			if pousse and not self.poussait then
 				self.debutGaz = os.clock()
 			end
 			self.poussait = pousse
-			avancerUn(self, dt, { mode = mode, vitesse = v, etat = "", pousse = pousse, debutGaz = self.debutGaz or 0, forcee = nil, finForcee = 0, regard = nil, accroche = accroche, mur = false })
+			avancerUn(self, dt, { mode = mode, vitesse = v, etat = "", pousse = pousse, debutGaz = self.debutGaz or 0, forcee = nil, finForcee = 0, regard = nil, gauche = gauche, droite = droite, mur = false })
 		end
 	end
 end

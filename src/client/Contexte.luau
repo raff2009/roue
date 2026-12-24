@@ -6,7 +6,7 @@ local Contexte = {}
 Contexte.joueur = Players.LocalPlayer :: Player
 Contexte.ecran = "menu" -- "menu", "chargement", "jeu" ou "resultats"
 Contexte.profil = nil :: any -- dernier profil reçu du serveur
-Contexte.options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inverser = false, qualite = "haute" } :: { [string]: any }
+Contexte.options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualite = "haute" } :: { [string]: any }
 Contexte.reglages = nil :: any -- réglages de la partie en cours
 Contexte.carte = nil :: any -- description de la map
 Contexte.idMap = "" -- identifiant de la map
@@ -14,7 +14,9 @@ Contexte.boss = nil :: any -- { id, taille } pendant un raid
 Contexte.fini = false -- la partie est terminée
 Contexte.resultats = nil :: any -- derniers résultats reçus
 Contexte.debut = 0 -- heure serveur du début de la partie
-Contexte.armes = { lame = 100, paires = 4, jauge = 0 }
+Contexte.armes = { lame = 100, paires = 3, jauge = 0, lances = 4, G = true, D = true, arme = "lames" } :: any
+Contexte.economie = 1 -- coût du gaz dans cette mission (0,5 = deux fois moins cher)
+Contexte.immobile = false -- pendant un ravitaillement ou une scène : les touches ne bougent plus le soldat
 Contexte.vies = 4
 Contexte.gazMax = 100
 Contexte.portee = 1

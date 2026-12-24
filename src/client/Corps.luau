@@ -11,8 +11,6 @@ local Effets = require(script.Parent.Effets)
 local Corps = {}
 Corps.__index = Corps
 
--- Un os porte souvent plusieurs fils : le bassin continue vers la colonne, le buste vers le cou.
-local SUITE: { [string]: string } = { bassin = "colonne", buste = "cou" }
 local squelettes: { [string]: any } = {}
 
 function Corps.nouveau(modele: string, taille: number, graine: number, racine: CFrame, style: string?): any
@@ -20,20 +18,6 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	local s = squelettes[cle]
 	if not s then
 		s = Squelette.creer(taille, Rigs[modele])
-		-- Bout de chaque capsule : l'os suivant, ou l'extrémité mesurée.
-		local bouts: { any } = {}
-		for i, o in s.os do
-			local fils: number? = nil
-			local suite = SUITE[o.nom]
-			for k, e in s.os do
-				if e.parent == i and (suite == nil or e.nom == suite) then
-					fils = k
-					break
-				end
-			end
-			bouts[i] = fils or (s.bouts[o.nom] or Vector3.new(0, if o.nom == "tete" then taille * 0.04 else -taille * 0.015, 0))
-		end
-		s.capsules = bouts
 		squelettes[cle] = s
 	end
 	local self = setmetatable({}, Corps) :: any
@@ -111,9 +95,7 @@ end
 
 -- Extrémités de la capsule d'un os, dans le monde.
 function Corps.capsule(self: any, i: number): (Vector3, Vector3, number)
-	local a = self.monde[i]
-	local b = self.s.capsules[i]
-	return a.Position, if type(b) == "number" then self.monde[b].Position else a * b, self.s.rayons[i]
+	return Squelette.capsule(self.s, self.monde, i)
 end
 
 local ZONES: { [string]: string } = { jambeG = "genouG", jambeD = "genouD", brasG = "coudeG", brasD = "coudeD", corps = "colonne" }

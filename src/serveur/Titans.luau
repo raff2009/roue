@@ -69,7 +69,7 @@ function Titans.creer(o: any): any
 		attaque = nil :: any, prochaine = os.clock() + Maths.tirer(h, 1.5, 3), cible = nil :: any, revoir = 0, vuDepuis = 0,
 		jambes = { G = 0, D = 0 }, bras = { G = 0, D = 0 }, brasCoupe = { G = 0, D = 0 }, pris = nil :: any, prisFin = 0,
 		but = nil :: Vector3?, bloque = 0, detour = nil :: Vector3?, detourFin = 0, fixe = o.fixe or false,
-		boss = o.boss, mort = false, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },
+		boss = o.boss, mort = false, os = nil :: { CFrame }?, aides = {} :: { [Player]: number }, pose = {} :: { [string]: CFrame },
 	}
 	Titans.liste[t.id] = t
 	Etat.diffuser(Reseau.Titan, "naitre", Titans.fiche(t))
@@ -106,6 +106,13 @@ end
 function Titans.os(t: any, nom: string, tg: number?): CFrame
 	local bas = Animateur.poseServeur(t.s, t.style, t.geste, tg or Titans.temps(t), t.pose, t.visee)
 	return Squelette.os(t.s, Titans.racine(t) * CFrame.new(0, -bas, 0), t.pose, nom)
+end
+
+-- Tous les os dans le monde, pour les capsules (lances, morsures).
+function Titans.monde(t: any): { CFrame }
+	local bas = Animateur.poseServeur(t.s, t.style, t.geste, Titans.temps(t), t.pose, t.visee)
+	t.os = Squelette.resoudre(t.s, Titans.racine(t) * CFrame.new(0, -bas, 0), t.pose, t.os or {})
+	return t.os
 end
 
 local ZONES: { [string]: string } = { jambeG = "genouG", jambeD = "genouD", brasG = "coudeG", brasD = "coudeD", corps = "colonne" }

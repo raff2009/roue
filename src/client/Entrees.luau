@@ -10,14 +10,16 @@ local Contexte = require(script.Parent.Contexte)
 local Entrees = {}
 local K = Enum.KeyCode
 
-Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
+Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, lames = K.One, lances = K.Two, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
 local ACTIONS: { [string]: string } = {
+	One = "lames", Two = "lances", KeypadOne = "lames", KeypadTwo = "lances", DPadLeft = "lames", DPadRight = "lances", DPadUp = "ravitailler",
 	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages", Tab = "menu",
 	ButtonL1 = "cableG", ButtonR1 = "cableD", ButtonA = "espace", ButtonX = "recharger", ButtonY = "serum",
 	ButtonB = "bond", ButtonStart = "menu", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
 }
 Entrees.tenues = {} :: { [string]: boolean }
 Entrees.tactile = Vector3.zero -- direction du joystick à l'écran
+Entrees.sprint = false -- manche poussé à fond : on court
 
 -- Nom de la touche sur le clavier du joueur.
 function Entrees.lettre(action: string): string
@@ -78,6 +80,7 @@ function Entrees.direction(): Vector3
 	if UserInputService:IsKeyDown(K.D) or UserInputService:IsKeyDown(K.Right) then
 		x += 1
 	end
+	Entrees.sprint = manette.Magnitude > 0.95 or Entrees.tactile.Magnitude > 0.95
 	local d = Vector3.new(x, 0, z) + manette + Entrees.tactile
 	return if d.Magnitude > 1 then d.Unit else d
 end

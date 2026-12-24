@@ -123,6 +123,30 @@ function Squelette.resoudre(s: Squelette, racine: CFrame, pose: Pose, sortie: { 
 	return sortie
 end
 
+-- Un os porte souvent plusieurs fils : le bassin continue vers la colonne, le buste vers le cou.
+local SUITE: { [string]: string } = { bassin = "colonne", buste = "cou" }
+-- Capsule d'un os dans le monde : deux extrémités et un rayon. C'est la zone que l'on touche.
+function Squelette.capsule(s: any, monde: { CFrame }, i: number): (Vector3, Vector3, number)
+	local bouts = s.capsules
+	if not bouts then
+		bouts = {}
+		for k, o in s.os do
+			local fils: number? = nil
+			local suite = SUITE[o.nom]
+			for n, e in s.os do
+				if e.parent == k and (suite == nil or e.nom == suite) then
+					fils = n
+					break
+				end
+			end
+			bouts[k] = fils or (s.bouts[o.nom] or Vector3.new(0, if o.nom == "tete" then s.taille * 0.04 else -s.taille * 0.015, 0))
+		end
+		s.capsules = bouts
+	end
+	local a, b = monde[i], bouts[i]
+	return a.Position, if type(b) == "number" then monde[b].Position else a * b, s.rayons[i]
+end
+
 -- Calcule seulement un os (utile au serveur, qui n'a pas besoin de tout le corps).
 function Squelette.os(s: Squelette, racine: CFrame, pose: Pose, nom: string): CFrame
 	local chaine = {}

@@ -4,6 +4,7 @@
 -- Le client contrôle son personnage : chaque touche agit dès l'image suivante.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Vol)
+local Mv = require(Vertige.Config.Mouvements)
 local MoteurVol = require(Vertige.Commun.MoteurVol)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
@@ -24,19 +25,28 @@ Vol.mode = "sol" -- "sol", "air", "glisse" ou "arret"
 Vol.moteur = MoteurVol.nouvelEtat(Vector3.zero, C.Gaz)
 Vol.pousse = false -- le gaz sort en ce moment
 Vol.debutGaz = -9 -- heure du départ de la poussée
+Vol.figurer = nil :: any -- lance une figure (vrille, salto...)
+Vol.occupe = false -- lames armées ou coup en cours : pas de figure
+Vol.lent = 0 -- ralenti d'une exécution, en secondes
 Vol.ralenti = 0 -- arrêt visuel après un coup, en secondes
-Vol.pose = nil :: string? -- pose forcée un court instant : "roulade", "bond", "double"
+Vol.pose = nil :: string? -- figure en cours : un des noms de Mouvements.Figures
 Vol.finPose = 0
 Vol.repere = { G = false, D = false } -- le câble peut-il s'accrocher ?
 Vol.virage = 0
 Vol.sol = true
-type Prise = { point: Vector3, titan: any?, os: number?, ancre: Vector3?, distance: number }
+Vol.depart = -9 -- heure du dernier câble lancé, pour la flexion du départ
+Vol.boost = false -- Espace demande du gaz (câble ou pas)
+Vol.finAppui = 0 -- jusqu'à quand le corps reste appuyé, pieds contre un mur
+Vol.normaleAppui = nil :: Vector3?
+type Prise = { point: Vector3, titan: any?, os: number?, ancre: Vector3?, distance: number, normale: Vector3?, matiere: Enum.Material? }
 type Cote = { etat: string, prise: Prise?, arrivee: number, avant: Vector3?, danger: number }
 Vol.cables = { G = { etat = "range", prise = nil, arrivee = 0, avant = nil, danger = 0 }, D = { etat = "range", prise = nil, arrivee = 0, avant = nil, danger = 0 } } :: { [string]: Cote }
 
 local anti: VectorForce, redresse: AlignOrientation
 local double = true -- double saut disponible
 local appuiEspace, quitteSol, finBond = -9, -9, 0
+local debutEspace = -9 -- heure du dernier appui sur Espace
+local espaceSol = false -- cet appui a commencé au sol : il faut le garder un instant avant le boost
 local attendue: Vector3? = nil -- vitesse demandée à l'image d'avant
 local hauteur = 3
 local corpsHaut, corpsAvant = HAUT, V(0, 0, -1)
@@ -90,11 +100,13 @@ function Vol.preparer(perso: Model, racine: BasePart, humanoide: Humanoid, gazMa
 	redresse.Parent = racine
 	hauteur = humanoide.HipHeight + racine.Size.Y / 2
 	humanoide.WalkSpeed = C.VitesseMarche
+	Vol.boost, Vol.finAppui, Vol.normaleAppui = false, 0, nil
 	humanoide.AutoRotate = true
 	for _, e in { "Climbing", "Swimming", "FallingDown", "Ragdoll", "Seated", "Jumping", "PlatformStanding" } do
 		humanoide:SetStateEnabled((Enum.HumanoidStateType :: any)[e], false)
 	end
 	Vol.moteur = MoteurVol.nouvelEtat(racine.Position, gazMax)
+	Vol.moteur.economie = Contexte.economie
 	Vol.mode, Vol.etat = "sol", "Sol"
 	Vol.cables = { G = { etat = "range", prise = nil, arrivee = 0, avant = nil, danger = 0 }, D = { etat = "range", prise = nil, arrivee = 0, avant = nil, danger = 0 } }
 	Vol.ralenti, Vol.pousse = 0, false
@@ -119,15 +131,19 @@ function Vol.preparer(perso: Model, racine: BasePart, humanoide: Humanoid, gazMa
 	end
 end
 
+-- Le jet de gaz : franc d'habitude, petit et irrégulier quand la réserve est presque vide.
 local function jets(oui: boolean)
 	local perso = Contexte.perso
 	local eq = perso and perso:FindFirstChild("Equipement")
+	local part = Vol.moteur.gaz / math.max(1, Contexte.gazMax) * 100
+	local crachote = part < C.UrgenceGaz
 	for _, n in { "GazG", "GazD" } do
 		local g = eq and eq:FindFirstChild(n)
 		local a = g and g:FindFirstChild("Jet")
 		local e = a and a:FindFirstChildOfClass("ParticleEmitter")
 		if e then
-			e.Enabled = oui
+			e.Enabled = oui and (not crachote or math.noise(os.clock() * 9, if n == "GazG" then 3 else 8) > -0.08)
+			e.Rate = if crachote then 26 else 70
 		end
 	end
 end
@@ -171,6 +187,7 @@ Vol.applique = applique
 -- Coupe ou rend la main (scène, titan, prise).
 function Vol.arreter()
 	Vol.lacherTout()
+	Vol.finirBoost()
 	passer("arret")
 	Vol.pousse = false
 	jets(false)
@@ -201,49 +218,77 @@ function Vol.pousser(v: Vector3)
 end
 
 -------------------------------------------------------------- Câbles
--- Cherche une prise pour un côté : droit devant, puis de plus en plus large autour du viseur.
+-- Où chaque câble cherche, en degrés : le gauche à gauche du viseur, le droit à droite,
+-- du plus près du viseur au plus écarté, et un peu vers le haut.
+local ECARTS: { { number } } = { { 5, 2 }, { 11, 4 }, { 18, 7 }, { 26, 10 }, { 14, 16 }, { 36, 12 }, { 26, 24 }, { 8, -6 }, { 48, 16 } }
 function Vol.viser(cote: string): Prise?
 	local r = Contexte.racine
 	if not r then
 		return nil
 	end
 	local origine, dir = Camera.rayon()
-	local a = math.rad(C.EcartVisee) * (if cote == "G" then 1 else -1)
-	local cf = CFrame.lookAt(Vector3.zero, dir)
-	dir = (cf * CFrame.Angles(0, a, 0)).LookVector
 	local portee = C.Portee * Contexte.portee
 	local ici = r.Position
 	-- Le rayon part à hauteur du joueur, pas derrière lui.
-	local debut = math.max(0, (ici - origine):Dot(dir))
-	origine += dir * debut
-	local function essayer(large: number): Prise?
-		local x = if large == 0 then workspace:Raycast(origine, dir * portee, filtre) else workspace:Spherecast(origine, large, dir * portee, filtre)
-		local t, dt, os_, ancre = RenduTitans.viser(origine, dir, portee, large)
-		local sauf = Contexte.pris
-		if t and dt and (not x or dt < x.Distance) and not (sauf and sauf.id == t.id) then
-			local p = t.corps.monde[os_] * (ancre :: Vector3)
-			return { point = p, titan = t, os = os_, ancre = ancre, distance = (p - ici).Magnitude }
-		elseif x then
-			return { point = x.Position, titan = nil, os = nil, ancre = nil, distance = (x.Position - ici).Magnitude }
+	origine += dir * math.max(0, (ici - origine):Dot(dir))
+	local function depuis(p: Prise): Prise?
+		if p.distance > portee or p.distance < C.DistanceMini then
+			return nil
 		end
-		return nil
-	end
-	for _, large in { 0, C.RayonAide * 0.25, C.RayonAide * 0.5, C.RayonAide } do
-		local p = essayer(large)
-		if p and p.distance <= portee and p.distance > 7 then
-			-- Un mur entre le joueur et la prise ? Le grappin se plante dedans.
-			local vers = p.point - ici
-			local gene = workspace:Raycast(ici, vers * 0.97, filtre)
-			if gene and gene.Distance < p.distance - 6 then
-				if gene.Distance > 7 then
-					return { point = gene.Position, titan = nil, os = nil, ancre = nil, distance = gene.Distance }
-				end
-				continue
+		-- Un mur entre le joueur et la prise ? Le grappin se plante dedans.
+		local vers = p.point - ici
+		local gene = workspace:Raycast(ici, vers * 0.97, filtre)
+		if gene and gene.Distance < p.distance - 6 then
+			if gene.Distance > C.DistanceMini then
+				return { point = gene.Position, titan = nil, os = nil, ancre = nil, distance = gene.Distance, normale = gene.Normal, matiere = gene.Material }
 			end
-			return p
+			return nil
+		end
+		return p
+	end
+	-- 1. Un titan sous le viseur : on l'accroche, c'est lui qu'on veut.
+	local sauf = Contexte.pris
+	for _, large in { 0, C.RayonAide * 0.5 } do
+		local t, dt, os_, ancre = RenduTitans.viser(origine, dir, portee, large)
+		if t and dt and not (sauf and sauf.id == t.id) then
+			local p = t.corps.monde[os_] * (ancre :: Vector3)
+			local mur = workspace:Raycast(origine, dir * dt, filtre)
+			if not mur then
+				local prise = depuis({ point = p, titan = t, os = os_, ancre = ancre, distance = (p - ici).Magnitude })
+				if prise then
+					return prise
+				end
+			end
 		end
 	end
-	return nil
+	-- 2. Le décor, du bon côté.
+	local cf = CFrame.lookAt(Vector3.zero, dir)
+	local s = if cote == "G" then 1 else -1
+	local mieux: Prise?, note = nil, math.huge
+	for i, e in ECARTS do
+		local d = (cf * CFrame.Angles(0, math.rad(e[1]) * s, 0) * CFrame.Angles(math.rad(e[2]), 0, 0)).LookVector
+		local x = workspace:Raycast(origine, d * portee, filtre)
+		if x then
+			local distance = (x.Position - ici).Magnitude
+			-- Pas le sol sous les pieds : le corps doit pouvoir filer. Et pas trop près.
+			local n = i + (if distance < 45 then 6 else 0) + (if x.Normal.Y > 0.8 and x.Position.Y < ici.Y + 4 then 12 else 0)
+			if n < note then
+				local prise = depuis({ point = x.Position, titan = nil, os = nil, ancre = nil, distance = distance, normale = x.Normal, matiere = x.Material })
+				if prise then
+					mieux, note = prise, n
+					if n <= i then
+						break
+					end
+				end
+			end
+		end
+	end
+	if mieux then
+		return mieux
+	end
+	-- 3. Rien de franc : un balayage plus large, droit devant.
+	local x = workspace:Spherecast(origine, C.RayonAide, dir * portee, filtre)
+	return if x then depuis({ point = x.Position, titan = nil, os = nil, ancre = nil, distance = (x.Position - ici).Magnitude, normale = x.Normal, matiere = x.Material }) else nil
 end
 
 function Vol.tirer(cote: string)
@@ -254,9 +299,12 @@ function Vol.tirer(cote: string)
 	end
 	local prise = Vol.viser(cote)
 	local hanche = Cables.hanche(perso, cote)
+	MoteurVol.depenser(Vol.moteur, C.GazCable)
+	Vol.depart = os.clock()
 	if not prise then
 		local _, dir = Camera.rayon()
-		local but = hanche() + dir * math.min(200, C.Portee * 0.6)
+		local cotes = CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(0, if cote == "G" then 0.12 else -0.12, 0)
+		local but = hanche() + cotes.LookVector * math.min(200, C.Portee * 0.6)
 		c.etat = "rate"
 		c.arrivee = os.clock() + 0.75
 		Cables.lancer(moi(cote), hanche, function()
@@ -327,14 +375,23 @@ local function suivreCables(dt: number)
 			local p = Vol.pointPrise(c)
 			MoteurVol.accrocher(Vol.moteur, m, p, C)
 			double = true
+			-- Au sol, les câbles arrachent le corps tout de suite.
+			if Vol.mode == "sol" or Vol.mode == "glisse" then
+				passer("air")
+				Vol.moteur.vitesse += HAUT * 34
+				Vol.pose, Vol.finPose = "depart", os.clock() + 0.28
+				Effets.souffle("poussiere", (Contexte.racine :: BasePart).Position - HAUT * hauteur, 5, 0.7)
+			end
 			Cables.accrocher(moi(cote), Cables.hanche(perso, cote), function()
 				return if c.prise then Vol.pointPrise(c) else p
-			end)
+			end, if prise.titan then "titan" else Cables.matiere(prise.matiere))
 			if prise.titan then
 				Reseau.Cable:FireServer(cote, "accroche", prise.ancre, prise.titan.id, prise.os)
 			else
 				Reseau.Cable:FireServer(cote, "accroche", p)
 			end
+		elseif c.etat == "accroche" and m.fini then
+			Vol.lacher(cote) -- point dépassé ou atteint : le grappin se décroche, l'élan reste
 		elseif c.etat == "accroche" and prise and prise.titan then
 			-- Le point d'accroche bouge avec le titan.
 			local p = Vol.pointPrise(c)
@@ -365,12 +422,19 @@ local function atterrir(r: BasePart, x: RaycastResult)
 		Effets.souffle("poussiere", x.Position, if chute > 90 then 8 else 4, 0.6 + chute / 160)
 	end
 	if chute > C.VitesseRoulade then
-		Camera.secouer(0.5)
+		Camera.secouer(if chute > C.VitesseHeros then 0.9 else 0.5)
 	end
+	Vol.finirBoost()
 	if plat.Magnitude > C.VitesseGlissade or chute > C.VitesseRoulade then
 		m.vitesse = plat * C.GardeReception
-		if chute > C.VitesseRoulade then
-			Vol.pose, Vol.finPose = "roulade", os.clock() + 0.55
+		if chute > C.VitesseHeros and plat.Magnitude < 70 then
+			-- Très grande chute : un genou et une lame au sol.
+			Vol.pose, Vol.finPose = "heros", os.clock() + Mv.Figures.heros.duree
+			m.vitesse = plat * 0.3
+			Effets.onde(x.Position, 11, nil, 0.4)
+			Effets.gravats(x.Position, 7, 0.9, 26, Color3.fromRGB(150, 140, 126))
+		elseif chute > C.VitesseRoulade then
+			Vol.pose, Vol.finPose = "roulade", os.clock() + Mv.Figures.roulade.duree
 			if plat.Magnitude < 30 then
 				m.vitesse = Maths.unite(Maths.plat(Camera.regard())) * 34
 			end
@@ -419,6 +483,15 @@ local function glisseSur(delta: Vector3, r: BasePart, m: any): (Vector3, Raycast
 		if not MoteurVol.toucherMur(m, n, C) then
 			local vn = m.vitesse:Dot(n)
 			if vn < 0 then
+				if vn < -34 and math.abs(n.Y) < 0.5 and os.clock() > Vol.finAppui + 0.3 then
+					-- De face : il se reçoit les pieds contre le mur, prêt à repartir.
+					Vol.finAppui, Vol.normaleAppui = os.clock() + 0.42, n
+					Vol.pose, Vol.finPose = "appui", Vol.finAppui
+					m.vitesse = V(m.vitesse.X, math.max(m.vitesse.Y, 0) * 0.5, m.vitesse.Z)
+					vn = m.vitesse:Dot(n)
+					Sons.jouer("reception", x.Position, 0.7)
+					Effets.souffle("poussiere", x.Position, 5, 0.6, n)
+				end
 				m.vitesse -= n * vn
 			end
 		end
@@ -440,28 +513,50 @@ local function orienter(dt: number, m: any)
 	local taux = math.clamp(Maths.ecartAngle(lacetAvant, lacet) / math.max(dt, 1e-3), -3, 3)
 	lacetAvant = lacet
 	Vol.virage = Maths.versNombre(Vol.virage, taux * part, 6, dt)
+	-- Figures automatiques : dans un virage serré, le corps roule sur lui-même. La vitesse ne change pas.
+	if math.abs(Vol.virage) > 0.82 and v.Magnitude > 95 and Vol.mode == "air" then
+		Vol.figurer("tonneau")
+	end
 	Camera.virage = Vol.virage * 0.55
 	local cote = av:Cross(HAUT)
 	local haut = HAUT
+	local souple = 11
 	local depuis = os.clock() - Vol.debutGaz
-	if m.mur > 0 and m.normaleMur then
+	local axe = Maths.unite(v, av)
+	if os.clock() < Vol.finAppui and Vol.normaleAppui then
+		-- Pieds contre le mur, regard vers la rue.
+		haut = HAUT * 0.75 + Vol.normaleAppui * 0.65
+		av = Maths.unite(-Maths.plat(Vol.normaleAppui), av)
+		souple = 16
+	elseif m.mur > 0 and m.normaleMur then
 		haut = HAUT * 0.8 + m.normaleMur * 0.6
-	elseif Vol.pousse then
-		-- Départ : le corps part en arrière, puis se remet dans l'axe du vol en 0,3 seconde.
-		local axe = Maths.unite(v, av)
-		local u = Maths.doux(depuis / 0.3)
-		haut = (HAUT - axe * 0.75):Lerp(HAUT * 0.42 + axe * (0.5 + 0.5 * part), u)
 	elseif Vol.accroche() then
 		local G, D = m.gauche, m.droite
-		local pt = if G.accroche and D.accroche then (G.point + D.point) / 2 elseif G.accroche then G.point else D.point
-		haut = HAUT * 0.5 + Maths.unite(pt - m.position) * 0.6 + av * 0.25 * part
-	elseif Vol.mode == "glisse" then
-		haut = HAUT - av * 0.34
+		local k = m.tension
+		if G.accroche and D.accroche then
+			-- Deux câbles : presque à l'horizontale, comme une flèche.
+			haut = HAUT * (1 - 0.72 * part * k) + axe * (0.35 + 0.75 * part) * k
+		else
+			-- Un câble : l'épaule de ce côté s'ouvre vers le point, le corps se couche dans l'arc.
+			local pt = if G.accroche then G.point else D.point
+			local vers = Maths.unite(pt - m.position)
+			local s = if G.accroche then -1 else 1
+			haut = HAUT * (1 - 0.3 * k) + vers * 0.55 * k + axe * 0.5 * part + cote * s * 0.34 * k
+		end
+		-- En montant le buste se redresse, en descendant il plonge.
+		haut += HAUT * math.clamp(v.Y / 150, -0.25, 0.45)
 	else
-		haut = HAUT + av * 0.6 * part - HAUT * math.clamp(-v.Y / 260, 0, 0.35)
+		haut = HAUT + axe * 0.62 * part - HAUT * math.clamp(-v.Y / 240, 0, 0.45)
 	end
-	haut = Maths.unite(haut - cote * Vol.virage * 0.28, HAUT)
-	local k = Maths.lissage(11, dt)
+	if Vol.mode == "glisse" then
+		haut = HAUT - av * 0.34
+	elseif Vol.pousse and os.clock() >= Vol.finAppui then
+		-- Départ du gaz : le bassin part d'abord, le buste reste en retard, puis tout se remet dans l'axe.
+		local u = Maths.doux(depuis / 0.34)
+		haut = (haut - axe * 0.95):Lerp(haut * 0.7 + axe * (0.35 + 0.35 * part), u)
+	end
+	haut = Maths.unite(haut - cote * Vol.virage * 0.34, HAUT)
+	local k = Maths.lissage(souple, dt)
 	corpsHaut = Maths.unite(corpsHaut:Lerp(haut, k), HAUT)
 	corpsAvant = Maths.unite(corpsAvant:Lerp(av, k), av)
 	local x = corpsAvant:Cross(corpsHaut)
@@ -490,15 +585,30 @@ function Vol.avancer(dt: number)
 	if Vol.ralenti > 0 then
 		Vol.ralenti -= dt
 		pas = dt * 0.18
+	elseif Vol.lent > 0 then
+		Vol.lent -= dt
+		pas = dt * 0.42
 	end
 	suivreCables(dt)
 	local tient = Entrees.tenues.espace == true and not Contexte.bloque
-	local gazVeut = tient and Vol.accroche() and m.gaz > 0
+	-- Un appui commencé au sol fait d'abord sauter ; gardé un instant, il devient un boost.
+	if tient and espaceSol and t - debutEspace > C.MaintienBoost and Vol.mode == "air" then
+		espaceSol = false
+		Vol.lancerBoost(dir)
+	end
+	if Vol.boost and (not tient or m.gaz <= 0) then
+		if m.gaz <= 0 then
+			Contexte.dire("gazVide")
+		end
+		Vol.finirBoost()
+	end
+	local gazVeut = Vol.boost and m.gaz > 0
 
 	if Vol.mode == "sol" then
 		m.position = r.Position
-		m.gaz = math.min(Contexte.gazMax, m.gaz + C.GazSol * dt)
-		h:Move(dir, false)
+		local sprint = Entrees.tenues.course == true or Entrees.sprint
+		h.WalkSpeed = Maths.versNombre(h.WalkSpeed, if Contexte.immobile then 0 elseif sprint then C.VitesseSprint else C.VitesseMarche, 7, dt)
+		h:Move(if Contexte.immobile then Vector3.zero else dir, false)
 		local x = dessous(r.Position, 0.9)
 		Vol.sol = x ~= nil
 		if x then
@@ -568,9 +678,7 @@ function Vol.avancer(dt: number)
 		local etaitPousse = Vol.pousse
 		MoteurVol.avancer(m, { direction = dir, regard = Camera.regard(), gaz = gazVeut }, pas, C)
 		Vol.pousse = gazVeut and m.gaz > 0
-		if Vol.pousse and not etaitPousse then
-			Vol.debutGaz = t
-		end
+		local _ = etaitPousse
 		-- On glisse le long du corps des titans.
 		local n, prof = RenduTitans.repousser(r.Position, 1.4)
 		if n then
@@ -606,57 +714,106 @@ function Vol.avancer(dt: number)
 
 	local vite = if Vol.mode == "sol" then r.AssemblyLinearVelocity else m.vitesse
 	Camera.vitesse = vite
-	Camera.ajout = Maths.versNombre(Camera.ajout, if Vol.pousse then 5 else 0, 8, dt)
+	Camera.ajout = Maths.versNombre(Camera.ajout, if Vol.pousse then 9 else 0, 8, dt)
+	Camera.tension = m.tension
 	jets(Vol.pousse)
-	boucleGaz.regler(if Vol.pousse then 1 else 0, 1 + math.min(0.3, vite.Magnitude / 700))
+	local reste = m.gaz / math.max(1, Contexte.gazMax) * 100
+	-- Réserve presque vide : le souffle crachote.
+	local souffle = if reste < C.UrgenceGaz and math.noise(t * 9, 3) < -0.08 then 0.15 else 1
+	boucleGaz.regler(if Vol.pousse then souffle else 0, 1 + math.min(0.3, vite.Magnitude / 700) - (if reste < C.UrgenceGaz then 0.2 else 0))
 	boucleVent.regler(Maths.plage(vite.Magnitude, 40, 210), 0.8 + vite.Magnitude / 500)
-	-- Reculs : chaque image d'une approche d'un titan au bout du câble compte, donc rien d'autre ici.
+end
+
+-- Lance une figure si aucune n'est en cours. Elles restent rares : jamais deux en moins de quelques secondes.
+local prochaineFigure = 0
+Vol.figurer = function(nom: string, toujours: boolean?)
+	local t = os.clock()
+	if not toujours and (t < prochaineFigure or Vol.pose ~= nil or Vol.occupe) then
+		return
+	end
+	prochaineFigure = t + 4 + math.random() * 3
+	Vol.pose, Vol.finPose = nom, t + Mv.Figures[nom].duree
+end
+-------------------------------------------------------------- Gaz
+function Vol.lancerBoost(dir: Vector3)
+	local m, r = Vol.moteur, Contexte.racine
+	if Vol.boost or not r then
+		return
+	end
+	if m.gaz <= 0 then
+		Contexte.dire("gazVide")
+		return
+	end
+	if os.clock() < Vol.finAppui and Vol.normaleAppui then
+		-- Appuyé contre un mur : il se propulse avec les jambes.
+		m.vitesse += Vol.normaleAppui * 62 + HAUT * 44
+		Vol.finAppui = 0
+		Vol.pose = nil
+	end
+	Vol.boost = true
+	Vol.debutGaz = os.clock()
+	MoteurVol.coupDeGaz(m, dir, Camera.regard(), C)
+	Reseau.Action:FireServer("gaz", "coup")
+	local axe = Maths.unite(m.vitesse, HAUT)
+	Effets.souffle("gaz", r.Position - HAUT * 1.2 - axe * 1.5, 16, 1.5, -axe)
+	Sons.jouer("gaz_depart", r, 1)
+	Camera.recul = 6
+	if m.vitesse.Magnitude > 105 then
+		Vol.figurer(if m.vitesse.Y > 40 then "saltoArriere" elseif math.random() < 0.5 then "vrille" else "salto")
+	end
+	Contexte.dire("boost")
+end
+function Vol.finirBoost()
+	if Vol.boost then
+		Vol.boost = false
+		Reseau.Action:FireServer("gaz", "fin")
+	end
 end
 
 -------------------------------------------------------------- Touches
 function Vol.demarrer()
 	Contexte.sur("appui", function(action: string)
-		if not Contexte.enJeu() or Contexte.enScene or Contexte.forme or Contexte.pris or Contexte.bloque then
+		if not Contexte.enJeu() or Contexte.enScene or Contexte.forme or Contexte.pris or Contexte.bloque or Contexte.immobile then
 			return
 		end
 		local r = Contexte.racine :: BasePart
 		local m = Vol.moteur
+		local dir = CFrame.Angles(0, Camera.lacet, 0) * Entrees.direction()
 		if action == "cableG" then
 			Vol.tirer("G")
 		elseif action == "cableD" then
 			Vol.tirer("D")
 		elseif action == "espace" then
-			if Vol.accroche() then
-				if Vol.mode ~= "air" then
-					passer("air")
-					m.vitesse += HAUT * 16
-				end
-				if m.gaz <= 0 then
-					Contexte.dire("gazVide")
-				end
-				return
-			end
-			local auSol = Vol.mode ~= "air" or os.clock() - quitteSol < C.Coyote
+			local t = os.clock()
+			local deuxFois = t - debutEspace < C.DoubleAppui
+			debutEspace = t
+			local auSol = Vol.mode ~= "air" or t - quitteSol < C.Coyote
 			if auSol then
-				appuiEspace = os.clock()
-			elseif double and m.gaz >= C.GazDoubleSaut then
+				appuiEspace = t
+				espaceSol = true
+			elseif deuxFois and double and m.gaz > 0 then
 				double = false
-				m.gaz -= C.GazDoubleSaut
-				MoteurVol.doubleSaut(m, CFrame.Angles(0, Camera.lacet, 0) * Entrees.direction(), C)
-				Vol.pose, Vol.finPose = "double", os.clock() + 0.45
+				MoteurVol.depenser(m, C.GazDoubleSaut)
+				Reseau.Action:FireServer("gaz", "saut")
+				MoteurVol.doubleSaut(m, dir, C)
+				Vol.figurer(if dir.Magnitude > 0.1 then "salto" else "double", true)
 				Vol.etat = "Saut"
 				Effets.souffle("gaz", r.Position - HAUT * 2, 14, 1.5, -HAUT)
 				Sons.jouer("double_saut", r, 1)
+				espaceSol = false
 			else
-				appuiEspace = os.clock() -- gardé : il partira en touchant le sol
+				espaceSol = false
+				appuiEspace = t -- gardé : s'il touche le sol tout de suite, il saute
+				Vol.lancerBoost(dir)
 			end
 		elseif action == "bond" then
-			if m.gaz >= C.GazBond then
-				m.gaz -= C.GazBond
+			if m.gaz > 0 then
+				MoteurVol.depenser(m, C.GazBond)
+				Reseau.Action:FireServer("gaz", "bond")
 				passer("air")
 				MoteurVol.bond(m, Camera.regard(), C)
 				finBond = os.clock() + 0.4
-				Vol.pose, Vol.finPose = "bond", os.clock() + 0.5
+				Vol.figurer("bond", true)
 				Vol.etat = "Bond arrière"
 				Effets.souffle("gaz", r.Position, 16, 1.5, Camera.regard())
 				Sons.jouer("double_saut", r, 1, 0.85)
@@ -670,6 +827,15 @@ function Vol.demarrer()
 			Vol.lacher("G")
 		elseif action == "cableD" then
 			Vol.lacher("D")
+		elseif action == "espace" then
+			espaceSol = false
+		end
+	end)
+	-- La vraie réserve vient du serveur : on ne corrige que si l'écart se voit.
+	Contexte.sur("combat_gaz", function(vrai: number)
+		local m = Vol.moteur
+		if math.abs(m.gaz - vrai) > C.EcartGaz or vrai <= 0 or vrai >= Contexte.gazMax then
+			m.gaz = vrai
 		end
 	end)
 	-- Repères du viseur : un côté par image, pour rester léger.
