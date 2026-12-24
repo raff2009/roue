@@ -261,18 +261,45 @@ function RenduTitans.avancer(dt: number)
 		elseif d > General.DistanceSimple or (d > 120 and v:Dot(avant) < 0) then
 			pas = math.max(pas, 1 / 24)
 		end
+		if t.attache or t.lache then
+			pas = 0
+		end
 		if t.retard >= pas then
 			local h = t.retard
 			t.retard = 0
 			local p, l, r = interpoler(t, instant)
+			-- Tenu par un titan jouable : il suit ses mains. Lâché, il rejoint sa vraie place en douceur.
+			local racine: CFrame
+			if t.attache then
+				racine = t.attache()
+				local _, lacet = racine:ToOrientation()
+				t.tenu = racine
+				p, l = racine.Position, lacet
+			else
+				racine = CFrame.new(p) * CFrame.Angles(0, l, 0)
+				if t.tenu then
+					t.lache = { cf = t.tenu, debut = os.clock() }
+					t.tenu = nil
+				end
+				local x = t.lache
+				if x then
+					local u = (os.clock() - x.debut) / 0.28
+					if u < 1 then
+						racine = x.cf:Lerp(racine, Maths.doux(u))
+						p = racine.Position
+					else
+						t.lache = nil
+					end
+				end
+			end
 			if (p - t.pos).Magnitude > 90 then
 				t.pos = p
 			end
 			local vit = (p - t.pos) / math.max(h, 1e-3)
 			t.vit = t.vit:Lerp(Maths.plat(vit), Maths.lissage(12, h))
 			t.pos, t.lacet, t.regard = p, l, r
-			t.corps:avancer(h, CFrame.new(p) * CFrame.Angles(0, l, 0), if t.mort then Vector3.zero else t.vit, {
-				sol = t.sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee, detail = if t.look and t.corps.niveau > 1 then 1 else 0,
+			t.corps:avancer(h, racine, if t.mort or t.tenu then Vector3.zero else t.vit, {
+				sol = if t.tenu then nil else t.sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee, detail = if t.look and t.corps.niveau > 1 then 1 else 0,
 			})
 			if t.mort then
 				local age = os.clock() - t.tMort

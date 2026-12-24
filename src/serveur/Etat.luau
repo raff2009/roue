@@ -1,7 +1,13 @@
 --!strict
 -- Ce que le serveur sait de chaque joueur en jeu. Partagé par tous les autres fichiers du serveur.
 local Etat = {}
-export type Forme = { id: string, fin: number, vie: number, taille: number, dernierCoup: number, p1: number, p2: number, reduction: number?, reductionFin: number, durci: number, debut: number, charge: number, rythme: number, serie: number, bloc: boolean }
+export type Forme = {
+	id: string, e: any, taille: number, debut: number, fin: number, vie: number, energie: number, armure: number, rythme: number,
+	dernierCoup: number, charge: number, attentes: { [string]: number }, -- charge : heure jusqu'à laquelle une capacité l'occupe
+	garde: boolean, gardeDebut: number, gardeFin: number, contre: number,
+	durci: number, rage: number, fatigue: number, reductionFin: number, vapeur: number, hypnose: number, porteFin: number,
+	serie: number, serieId: any, tient: any, arme: string?, direction: Vector3?, point: Vector3?,
+}
 export type Joueur = {
 	joueur: Player, numero: number, perso: Model?, racine: BasePart?, humanoide: Humanoid?,
 	vivant: boolean, vies: number, protege: number, pris: any, clics: number, forme: Forme?, enScene: boolean,
@@ -15,6 +21,7 @@ export type Joueur = {
 	bruit: { t: number, p: Vector3, r: number, vif: boolean }?, -- dernier bruit fait, que les titans peuvent entendre
 }
 Etat.joueurs = {} :: { [Player]: Joueur }
+Etat.mode = "" -- essai, mission ou raid
 Etat.economie = 1 -- coût du gaz dans la partie en cours, fixé une seule fois au début de la mission
 
 local numero = 0

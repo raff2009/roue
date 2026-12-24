@@ -28,16 +28,16 @@ return {
 
 	Types = { normal = "Titan", deviant = "Déviant", boss = "Boss" }, -- familles de titans
 
-	-- Un titan par modèle 3D fourni. pouvoir1 et pouvoir2 : quand un joueur se transforme.
+	-- Les titans jouables : leur nom, leur point fort, leur point faible, et le nom de leurs capacités (touches A, E et R).
 	Titans = {
-		assaillant = { nom = "Titan Assaillant", pouvoir1 = "Poing durci", pouvoir2 = "Charge" }, -- rapide au corps à corps
-		feminin = { nom = "Titan Féminin", pouvoir1 = "Enchaînement", pouvoir2 = "Bond-coup de pied" }, -- souple
-		cuirasse = { nom = "Titan Cuirassé", pouvoir1 = "Blindage", pouvoir2 = "Rugissement" }, -- protégé
-		colossal = { nom = "Titan Colossal", pouvoir1 = "Grande explosion", pouvoir2 = "Jet de vapeur" }, -- immense
-		bestial = { nom = "Titan Bestial", pouvoir1 = "Rocher", pouvoir2 = "Cri" }, -- longs bras
-		marteau = { nom = "Titan Marteau d'armes", pouvoir1 = "Changer d'arme", pouvoir2 = "Attaque spéciale" }, -- armes blanches
-		machoire = { nom = "Titan Mâchoire", pouvoir1 = "Bond", pouvoir2 = "Morsure" }, -- petit et rapide
-	} :: { [string]: { nom: string, pouvoir1: string, pouvoir2: string } },
+		assaillant = { nom = "Titan Assaillant", fort = "Le plus complet au poing", faible = "Épuisé après sa rage", A = "Poings de diamant", E = "Mode enragé", R = "Charge" },
+		feminin = { nom = "Titan Féminin", fort = "Souple, contre les coups", faible = "Encaisse mal", A = "Enchaînement", E = "Projection", R = "Bond coup de pied" },
+		cuirasse = { nom = "Titan Cuirassé", fort = "Armure, saisit et jette", faible = "Lent, fragile sans armure", A = "Saisir et jeter", E = "Charge d'épaule", R = "Blindage" },
+		colossal = { nom = "Titan Colossal", fort = "Immense, dévaste tout", faible = "Très lent", A = "Vapeur brûlante", E = "Coup de pied", R = "Grande explosion" },
+		bestial = { nom = "Titan Bestial", fort = "Frappe de loin, commande", faible = "Lent à la course", A = "Pluie de rochers", E = "Cri", R = "Grand fauchage" },
+		marteau = { nom = "Titan Marteau d'armes", fort = "Crée ses armes", faible = "Faible les mains vides", A = "Épée", E = "Grand marteau", R = "Attaque spéciale" },
+		machoire = { nom = "Titan Mâchoire", fort = "Le plus rapide, brise les nuques", faible = "Petit, peu de vie", A = "Brise-nuque", E = "Détente", R = "Rafale de griffes" },
+	} :: { [string]: any },
 
 	Raids = {
 		assaillant = "Il enchaîne les coups de poing. Sous 30 % de vie, il enrage : tourne autour de lui.", -- conseil affiché

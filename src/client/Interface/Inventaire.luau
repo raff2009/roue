@@ -57,7 +57,7 @@ local function serums(parent: Frame): any
 		local v = Inventaire.fiole(c, id, D2(6, 6), D(1, -12, 1, -164))
 		Kit.texte(c, Noms.Titans[id].nom, 18, { titre = true, x = "c", pos = D(0, 6, 1, -156), dim = D(1, -12, 0, 24), coupe = true })
 		Kit.texte(c, Noms.Raretes[f.rarete], 14, { x = "c", couleur = rarete, pos = D(0, 6, 1, -133), dim = D(1, -12, 0, 18) })
-		Kit.texte(c, `{Noms.Titans[id].pouvoir1}\n{Noms.Titans[id].pouvoir2}`, 14, { x = "c", y = "h", couleur = C.TexteDoux, pos = D(0, 6, 1, -112), dim = D(1, -12, 0, 38) })
+		Kit.texte(c, `{Noms.Titans[id].fort}\n{Noms.Titans[id].A}, {Noms.Titans[id].E}`, 14, { x = "c", y = "h", couleur = C.TexteDoux, pos = D(0, 6, 1, -112), dim = D(1, -12, 0, 38) })
 		local b = Kit.bouton(c, { nom = "Equiper", texte = "ÉQUIPER", taille = 16, marge = 4, pos = D(0, 8, 1, -8), ancre = V2(0, 1), dim = D(1, -16, 0, 42), action = function()
 			Reseau.Demande:FireServer("serum", id)
 		end })

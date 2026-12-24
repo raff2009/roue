@@ -1,6 +1,6 @@
 --!strict
--- Le joueur en titan : marche lourde, coups enchaînés, prise, pouvoirs, puis l'effondrement et l'éjection.
--- Affiche aussi les autres joueurs transformés.
+-- Le joueur en titan : ce qui est commun aux sept. Marche, course, sauts, grimpe, garde, combos, énergie, capacités, coups reçus, sortie.
+-- Ce que chaque titan a en propre est dans le dossier Formes, un fichier par titan. Affiche aussi les autres joueurs transformés.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
@@ -19,21 +19,66 @@ local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Transformation = require(script.Parent.Transformation)
+local Commun = require(script.Parent.Formes.Commun)
 local Forme = {}
 local V = Vector3.new
 local HAUT = V(0, 1, 0)
 local rgb = Color3.fromRGB
-local P = C.Pouvoirs
-local GRAVITE = 130
+
+-- Un module par titan. Il peut avoir : pouvoirs, avancer, fin, appui, relache, combos, allure, rythme, etat, surCoup, surImpact.
+local Modules: { [string]: any } = {
+	assaillant = require(script.Parent.Formes.Assaillant),
+	feminin = require(script.Parent.Formes.Feminin),
+	cuirasse = require(script.Parent.Formes.Cuirasse),
+	colossal = require(script.Parent.Formes.Colossal),
+	bestial = require(script.Parent.Formes.Bestial),
+	marteau = require(script.Parent.Formes.Marteau),
+	machoire = require(script.Parent.Formes.Machoire),
+}
 
 Forme.actives = {} :: { [number]: any }
-Forme.serie = nil :: any -- l'enchaînement en rythme : { n, parfaits, prochain }
-Forme.fronde = nil :: any -- visée de la fronde : { debut, force }
+Forme.serie = nil :: any -- l'enchaînement en rythme du Féminin : { n, parfaits, prochain }
+Forme.Modules = Modules
+Commun.F = Forme
 
 local memoire: { [string]: number } = {} -- touches appuyées à la fin de la scène
-local function sol(p: Vector3): number
-	return RenduTitans.sol(p)
+
+local filtre = RaycastParams.new()
+filtre.FilterType = Enum.RaycastFilterType.Include
+filtre.IgnoreWater = true
+filtre.RespectCanCollide = true
+local function map(): Instance?
+	local m = workspace:FindFirstChild("Map")
+	if m then
+		filtre.FilterDescendantsInstances = { m }
+	end
+	return m
 end
+local function maison(i: Instance): Instance?
+	local x: Instance? = i
+	while x and x ~= workspace do
+		if CollectionService:HasTag(x, "Maison") then
+			return x
+		end
+		x = x.Parent
+	end
+	return nil
+end
+
+-------------------------------------------------------------- Le sol
+-- Un titan qui grimpe peut se tenir sur un toit ou en haut du mur : on cherche ce qu'il a vraiment sous les pieds.
+local function solSous(f: any, p: Vector3): (number, Instance?)
+	local y = RenduTitans.sol(p)
+	if f.forme.grimpe and p.Y > y + 3 and map() then
+		local haut = if f.forme.toits then f.taille * 0.24 else 7
+		local x = workspace:Raycast(V(p.X, p.Y + haut, p.Z), V(0, -(haut + 400), 0), filtre)
+		if x and x.Position.Y > y and x.Normal.Y > 0.35 then
+			return x.Position.Y, x.Instance
+		end
+	end
+	return y, nil
+end
+Forme.sol = solSous
 
 -------------------------------------------------------------- Début et fin
 local function debuter(userId: number, id: string, duree: number)
@@ -63,14 +108,28 @@ local function debuter(userId: number, id: string, duree: number)
 	Transformation.cacher(perso, true)
 	local f: any = {
 		userId = userId, id = id, forme = forme, taille = forme.taille, corps = corps, perso = perso, racine = racine, moi = moi, pos = pos, lacet = lacet, vit = Vector3.zero,
-		vy = 0, enAir = false, fin = os.clock() + duree, duree = duree, vie = 1, rythme = C.Rythme[id] or 1, visee = 0, coup = 0, geste = nil :: string?, tGeste = 0, attente1 = 0, attente2 = 0,
-		demande = 0, charge = nil :: any, cristaux = nil :: any, tFin = 0, vapeur = 0,
+		vy = 0, enAir = false, fin = os.clock() + duree, duree = duree, vie = 1, visee = 0, coup = 0, geste = nil :: string?, tGeste = 0, rythmeGeste = forme.rythme, demande = 0, dernierCoup = 0,
+		charge = nil :: any, vapeur = 0, effets = {},
+		energie = C.Energie, attentes = { A = 0, E = 0, R = 0 }, armure = if forme.armure then 1 else nil, stade = 2,
+		garde = false, gardeServeur = false, gardeEnvoi = 0, gardeBloque = 0,
+		arme = nil :: string?, rage = 0, fatigue = 0, durci = 0, hypnose = 0, porteFin = 0, projete = nil :: any, grimpe = nil :: any, attache = nil :: any,
 	}
+	f.sol = function(p: Vector3): number
+		if forme.grimpe then
+			local y = solSous(f, V(p.X, math.max(p.Y, f.pos.Y), p.Z))
+			-- Au bord d'un toit, un pied ne descend pas jusqu'à la rue.
+			return if f.pos.Y - y > f.taille * 0.16 then f.pos.Y - f.taille * 0.03 else y
+		end
+		return RenduTitans.sol(p)
+	end
 	corps.surPas = function(p: Vector3)
 		local k = f.taille / 40
 		Effets.souffle("poussiere", p, 4, math.clamp(k * 1.1, 0.6, 5))
 		Sons.jouer("pas_titan", p, math.clamp(0.4 + k * 0.4, 0.3, 1), math.clamp(1.2 - k * 0.25, 0.5, 1.3))
 		Contexte.dire("tremble", p, if moi then 0.22 + 0.12 * k else 0.14 + 0.24 * k, f.taille * 4 + 40)
+		if f.surToit then
+			Effets.gravats(p, 2, 1.1, 14, rgb(150, 78, 58)) -- des tuiles se décrochent
+		end
 	end
 	Forme.actives[userId] = f
 	if moi then
@@ -82,7 +141,7 @@ local function debuter(userId: number, id: string, duree: number)
 		Contexte.dire("forme", true)
 		-- Les touches de la dernière demi-seconde comptent.
 		for a, t in memoire do
-			if os.clock() - t < T.Memoire + 0.2 and (a ~= "cableG" and a ~= "cableD") then
+			if os.clock() - t < T.Memoire + 0.2 and (a ~= "cableG" and a ~= "cableD" and a ~= "recharger") then
 				Contexte.dire("appui", a)
 			end
 		end
@@ -134,33 +193,32 @@ local function effondrer(f: any)
 	end)
 end
 
+-- Range tout ce que le titan avait en propre : armes, diamants, yeux rouges, visée…
+local function ranger(f: any)
+	local m = Modules[f.id]
+	if m.fin then
+		m.fin(f)
+	end
+	Commun.finirEffets(f)
+end
+
 local function finir(userId: number, raison: string)
 	local f = Forme.actives[userId]
 	Transformation.fermer(userId)
 	if not f then
 		return
 	end
+	ranger(f)
 	Forme.actives[userId] = nil
-	if f.cristaux then
-		for _, c in f.cristaux do
-			c.p:Destroy()
-		end
-	end
-	if f.anneau then
-		f.anneau:Destroy()
-	end
-	if f.jetVisuel then
-		f.jetVisuel:Destroy()
-	end
 	effondrer(f)
 	local nuque = f.corps:point("nuque")
 	if f.moi then
-		Forme.serie, Forme.fronde = nil, nil
+		Forme.serie = nil
 		Contexte.forme = nil
 		Contexte.dire("forme", false, raison)
 		local r = f.racine :: BasePart
 		if r.Parent and Contexte.vivant then
-			-- Éjecté vers le haut, avec l'élan : on repart en vol.
+			-- Il sort par la nuque, éjecté vers le haut, avec l'élan : on repart en vol.
 			local haut = nuque + HAUT * 4
 			r.CFrame = CFrame.lookAt(haut, haut + Maths.unite(Maths.plat(Camera.regard()), V(0, 0, -1)))
 			Camera.fondre(0.6)
@@ -175,32 +233,248 @@ local function finir(userId: number, raison: string)
 	Effets.souffle("vapeur", nuque, 24, 3, HAUT)
 end
 
--------------------------------------------------------------- Déplacement du joueur titan
-local filtre = RaycastParams.new()
-filtre.FilterType = Enum.RaycastFilterType.Include
-filtre.IgnoreWater = true
-filtre.RespectCanCollide = true
-
-local function maison(i: Instance): Instance?
-	local x: Instance? = i
-	while x and x ~= workspace do
-		if CollectionService:HasTag(x, "Maison") then
-			return x
-		end
-		x = x.Parent
-	end
-	return nil
+-------------------------------------------------------------- Gestes
+function Forme.rythme(f: any): number
+	local m = Modules[f.id]
+	return f.forme.rythme * (if m.rythme then m.rythme(f, os.clock()) else 1)
 end
 
+local ECRASE = { ecraser = true, marteau = true, masse_haut = true } :: { [string]: boolean }
+function Forme.jouer(f: any, nom: string?, rythme: number?, visee: number?, retard: number?)
+	if not nom then
+		f.geste = nil
+		f.corps.anim:jouer(nil)
+		return
+	end
+	local ici = os.clock() - (retard or 0)
+	f.geste, f.tGeste = nom, ici
+	f.rythmeGeste = rythme or Forme.rythme(f)
+	f.visee = visee or 0
+	f.corps.anim:jouer(nom, (retard or 0) * f.rythmeGeste)
+	local g = Gestes.Liste[nom]
+	local impact = g.impacts[1]
+	if not impact or g.tenu then
+		return
+	end
+	local dans = impact / f.rythmeGeste - (retard or 0)
+	task.delay(math.max(0, dans - 0.12), function()
+		if f.geste == nom and f.tGeste == ici then
+			Sons.jouer("coup_titan", f.corps:os("buste").Position, 0.4, 0.8)
+		end
+	end)
+	local base = string.gsub(nom, "_g$", "")
+	if ECRASE[base] then
+		task.delay(math.max(0, dans), function()
+			if f.geste == nom and f.tGeste == ici and Commun.actif(f) then
+				Commun.fracas(Forme.pointCoup(f, g.main or "poignetD"), f.taille * 0.36, 1.1 + f.taille / 70)
+			end
+		end)
+	end
+	local m = Modules[f.id]
+	if m.surCoup and C.Force[base] then
+		m.surCoup(f, nom, function(): Vector3
+			return Forme.pointCoup(f, g.main or "poignetD")
+		end, math.max(0, dans))
+	end
+end
+-- Le bout du bras, du pied ou de l'arme qui frappe.
+function Forme.pointCoup(f: any, os_: string): Vector3
+	local l = f.corps.s.longueurs.main
+	local o = f.corps:os(os_)
+	local arme = f.arme and f.forme.armes[f.arme]
+	if arme and os_ == "poignetD" then
+		return o * V(0, -l * 0.6, -arme.longueur * f.taille * 0.8)
+	end
+	return o * V(0, -l * 0.6, 0)
+end
+
+-- Un geste en cours empêche le suivant jusqu'à juste après son impact.
+local function occupe(f: any): boolean
+	local g = f.geste and Gestes.Liste[f.geste]
+	if not g or g.tenu then
+		return false
+	end
+	local t = (os.clock() - f.tGeste) * f.rythmeGeste
+	return t < (g.impacts[1] or g.duree) + 0.12 and t < g.duree
+end
+Forme.occupe = occupe
+
+local function impuissant(f: any, t: number): boolean
+	return t < f.hypnose or t < f.porteFin or f.projete ~= nil
+end
+local function charger(f: any, nom: string, mode: string, duree: number, o: any?): any
+	local t = os.clock()
+	local c: any = { nom = nom, mode = mode, debut = t, fin = t + duree }
+	for k, v in (o or {}) :: any do
+		c[k] = v
+	end
+	f.charge = c
+	return c
+end
+Forme.charger = charger
+
+-------------------------------------------------------------- Frapper
+-- Cible la plus proche devant soi, pour aider à viser : un titan, ou un autre joueur transformé quand les duels sont permis.
+function Forme.cible(f: any, portee: number?): any
+	local avant = Maths.unite(Maths.plat(Camera.regard()), V(0, 0, -1))
+	local mieux, choix = -math.huge, nil
+	local function voir(x: any)
+		local v = Maths.plat(x.pos - f.pos)
+		local d = v.Magnitude - x.taille * 0.14
+		local face = Maths.unite(v, avant):Dot(avant)
+		if d < (portee or f.taille * 1.15) and face > 0.35 then
+			local note = face * 40 - d
+			if note > mieux then
+				mieux, choix = note, x
+			end
+		end
+	end
+	for _, t in RenduTitans.liste do
+		if not t.mort then
+			voir(t)
+		end
+	end
+	local g = Contexte.reglages
+	if C.Duel[g and g.mode or "mission"] then
+		for _, x in Forme.actives do
+			if x ~= f then
+				voir(x)
+			end
+		end
+	end
+	return choix
+end
+
+-- Le combo dépend de la touche tenue : rien, avancer, côté ou reculer.
+local function combo(f: any): { string }
+	local m = Modules[f.id]
+	local q = (m.combos and m.combos(f, os.clock())) or (f.arme and f.forme.armes[f.arme]) or f.forme
+	local d = Entrees.direction()
+	local cle = "coups"
+	if d.Magnitude > 0.2 then
+		cle = if math.abs(d.X) > math.abs(d.Z) then "cote" elseif d.Z < 0 then "avant" else "arriere"
+	end
+	return q[cle] or q.coups
+end
+
+local function frapper(f: any)
+	local t = os.clock()
+	if f.charge or f.enAir or f.grimpe or impuissant(f, t) or occupe(f) then
+		return
+	end
+	f.demande = 0
+	local nom: string
+	local s = Forme.serie
+	local final = false
+	local rythme = Forme.rythme(f)
+	if s then
+		local K = C.Capacites.feminin.A
+		s.n += 1
+		nom = s.gestes[s.n]
+		local bon = s.n == 1 or math.abs(t - s.prochain) < K.tolerance
+		if bon then
+			s.parfaits += 1
+		end
+		s.prochain = t + math.max(K.tempo, (Gestes.Liste[nom].impacts[1] + 0.14) / rythme)
+		final = s.n >= K.coups and s.parfaits >= K.coups
+		Contexte.dire("rythme", bon, s.n, final)
+		if s.n >= K.coups then
+			Forme.serie = nil
+		end
+	else
+		local coups = combo(f)
+		if t - f.dernierCoup > 1.6 / math.max(0.6, rythme) then
+			f.coup = 0
+		end
+		f.coup += 1
+		nom = coups[(f.coup - 1) % #coups + 1]
+	end
+	f.dernierCoup = t
+	f.garde = false
+	local x = Forme.cible(f)
+	local visee = math.clamp(Camera.tangage * 0.9, -0.95, 0.95)
+	if x then
+		local v = Maths.plat(x.pos - f.pos)
+		f.vise = Maths.lacet(Maths.unite(v))
+		local haut = x.pos.Y + x.taille * (if x.taille > f.taille * 1.3 then 0.45 else 0.72) - (f.pos.Y + f.taille * 0.8)
+		visee = math.clamp(math.atan2(haut, math.max(6, v.Magnitude)), -0.95, 0.95)
+	else
+		f.vise = Camera.lacet
+	end
+	Forme.jouer(f, nom, rythme, visee)
+	Reseau.Action:FireServer("coupForme", nom, visee, final)
+	-- Le poids du corps part avec le coup, sans dépasser la cible.
+	local pousse = f.taille * 0.42 * rythme
+	if x then
+		pousse = math.min(pousse, math.max(0, (Maths.plat(x.pos - f.pos).Magnitude - (x.taille * 0.14 + f.taille * 0.3)) * 3.4))
+	end
+	f.elan = CFrame.Angles(0, f.vise, 0).LookVector * pousse
+end
+
+-------------------------------------------------------------- Capacités
+local LETTRES = { cableG = "A", cableD = "E", recharger = "R" } :: { [string]: string }
+-- Ce que vise le centre de l'écran.
+function Forme.point(f: any): Vector3
+	local o, dir = Camera.rayon()
+	local mieux = 260
+	local m = map()
+	if m then
+		filtre.FilterDescendantsInstances = { m, workspace.Terrain }
+		local x = workspace:Raycast(o, dir * 900, filtre)
+		mieux = if x then x.Distance else 900
+	end
+	local tt, d = RenduTitans.viser(o, dir, mieux, 6)
+	if tt and d then
+		mieux = d
+	end
+	for _, a in Forme.actives do
+		if a ~= f then
+			local e = a.corps:viser(o, dir, mieux, 4)
+			if e then
+				mieux = e
+			end
+		end
+	end
+	return o + dir * mieux
+end
+function Forme.envoyer(f: any, touche: string, point: Vector3?)
+	f.attentes[touche] = math.max(f.attentes[touche], os.clock() + 0.45) -- en attendant la réponse du serveur
+	Reseau.Action:FireServer("pouvoir", touche, point or Forme.point(f))
+end
+local function lancer(f: any, touche: string)
+	local t = os.clock()
+	local k = C.Capacites[f.id][touche]
+	local m = Modules[f.id]
+	if impuissant(f, t) then
+		return
+	end
+	-- Deuxième appui sur la même touche (jeter celui qu'on tient, par exemple).
+	if m.encore and m.encore(f, touche) then
+		return
+	end
+	if f.charge then
+		return
+	elseif t < f.attentes[touche] then
+		Contexte.dire("refus", touche, "attente")
+		return
+	elseif f.energie < k.cout then
+		Contexte.dire("refus", touche, "energie")
+		return
+	end
+	if m.appui and m.appui(f, touche) then
+		return
+	end
+	Forme.envoyer(f, touche)
+end
+
+-------------------------------------------------------------- Déplacement
 -- Avance le long des murs. Assez vite, il passe à travers les maisons (le serveur les fait tomber).
 local function avancerSol(f: any, delta: Vector3, vite: number): Vector3
-	local map = workspace:FindFirstChild("Map")
-	if not map then
+	if not map() then
 		return delta
 	end
-	filtre.FilterDescendantsInstances = { map }
 	local rayon = f.taille * 0.07
-	local p = f.pos + HAUT * (f.taille * 0.2)
+	local p = f.pos + HAUT * (f.taille * (if f.forme.toits then 0.36 else 0.2))
 	for _ = 1, 3 do
 		local l = delta.Magnitude
 		if l < 1e-3 then
@@ -210,7 +484,7 @@ local function avancerSol(f: any, delta: Vector3, vite: number): Vector3
 		if not x or x.Distance > l + 0.8 then
 			break
 		end
-		if maison(x.Instance) and vite > C.SeuilMaisons * math.min(1, 48 / f.taille) then
+		if not f.forme.toits and maison(x.Instance) and vite > C.SeuilMaisons * math.min(1, 48 / f.taille) then
 			break
 		end
 		local n = Maths.plat(x.Normal)
@@ -221,193 +495,231 @@ local function avancerSol(f: any, delta: Vector3, vite: number): Vector3
 		delta -= n * math.min(0, delta:Dot(n))
 	end
 	-- Les autres titans ne se traversent pas.
+	local function ecarter(x: any)
+		local e = Maths.plat(f.pos + delta - x.pos)
+		local mini = (f.taille + x.taille) * 0.13
+		if e.Magnitude < mini and math.abs(f.pos.Y - x.pos.Y) < x.taille * 0.8 then
+			delta += Maths.unite(e, V(1, 0, 0)) * math.min(mini - e.Magnitude, 1.5)
+		end
+	end
 	for _, t in RenduTitans.liste do
-		if not t.mort then
-			local e = Maths.plat(f.pos + delta - t.pos)
-			local mini = (f.taille + t.taille) * 0.13
-			if e.Magnitude < mini then
-				delta += Maths.unite(e, V(1, 0, 0)) * math.min(mini - e.Magnitude, 1.5)
-			end
+		if not t.mort and not t.attache then
+			ecarter(t)
+		end
+	end
+	for _, x in Forme.actives do
+		if x ~= f and not x.attache then
+			ecarter(x)
 		end
 	end
 	return delta
 end
-
--- Titan le plus proche devant soi, pour aider à viser.
-local function cible(f: any): any
-	local avant = Maths.unite(Maths.plat(Camera.regard()), V(0, 0, -1))
-	local mieux, mt = -math.huge, nil
-	for _, t in RenduTitans.liste do
-		if not t.mort then
-			local v = Maths.plat(t.pos - f.pos)
-			local d = v.Magnitude - t.taille * 0.14
-			local face = Maths.unite(v, avant):Dot(avant)
-			if d < f.taille * 1.15 and face > 0.35 then
-				local note = face * 40 - d
-				if note > mieux then
-					mieux, mt = note, t
-				end
-			end
-		end
+local function border(p: Vector3): Vector3
+	local carte = Contexte.carte
+	local bord = Maths.plat(p)
+	if carte and bord.Magnitude > carte.rayonJeu then
+		bord = bord.Unit * carte.rayonJeu
+		return V(bord.X, p.Y, bord.Z)
 	end
-	return mt
+	return p
 end
 
-function Forme.jouer(f: any, nom: string, rythme: number?, visee: number?, retard: number?)
-	f.geste, f.tGeste = nom, os.clock() - (retard or 0)
-	f.rythmeGeste = rythme or f.rythme
-	f.visee = visee or 0
-	f.corps.anim:jouer(nom, (retard or 0) * f.rythmeGeste)
-	local g = Gestes.Liste[nom]
-	if g.impacts[1] and not g.tenu then
-		local dans = g.impacts[1] / f.rythmeGeste - (retard or 0)
-		task.delay(math.max(0, dans - 0.12), function()
-			if f.geste == nom then
-				Sons.jouer("coup_titan", f.corps:os("buste").Position, 0.4, 0.8)
-			end
-		end)
-		if nom == "ecraser" or nom == "marteau" or nom == "reception" then
-			task.delay(math.max(0, dans), function()
-				if f.geste == nom and Forme.actives[f.userId] == f then
-					local m = f.corps:os(g.main or "poignetD").Position
-					local p = V(m.X, sol(m), m.Z)
-					Effets.onde(p, f.taille * 0.4)
-					Effets.gravats(p, 9, f.taille * 0.03, 40, rgb(146, 134, 118))
-					Sons.jouer("coup_titan", p, 1, 0.6)
-					Contexte.dire("tremble", p, 0.8, 300)
-				end
-			end)
-		end
+-- Un mur presque droit devant lui, assez haut pour s'y accrocher.
+local function murDevant(f: any, dir: Vector3, portee: number, haut: number): RaycastResult?
+	if not map() then
+		return nil
 	end
+	local x = workspace:Raycast(f.pos + HAUT * f.taille * haut, dir * portee, filtre)
+	return if x and math.abs(x.Normal.Y) < 0.45 then x else nil
 end
-
-local function occupe(f: any): boolean
-	-- Un geste en cours empêche le suivant jusqu'à juste après son impact.
-	local g = f.geste and Gestes.Liste[f.geste]
-	if not g then
-		return false
+local function accrocher(f: any, x: RaycastResult)
+	f.grimpe = { n = Maths.unite(Maths.plat(x.Normal), -Commun.avant(f)), point = x.Position, debut = os.clock() }
+	f.enAir, f.vy, f.vit, f.elan = false, 0, Vector3.zero, nil
+	f.garde = false
+	Forme.jouer(f, "grimper", 1)
+	for _, c in { "G", "D" } do
+		Effets.gravats(f.corps:main(c), 3, f.taille * 0.02, 14, rgb(150, 142, 132))
 	end
-	local t = (os.clock() - f.tGeste) * f.rythmeGeste
-	if g.tenu then
-		return false
-	end
-	return t < (g.impacts[1] or g.duree) + 0.12 and t < g.duree
+	Sons.jouer("coup_titan", x.Position, 0.5, 1.3)
 end
-
-local function frapper(f: any)
-	if f.charge or occupe(f) then
+local function decrocher(f: any, vit: Vector3, vy: number)
+	f.grimpe = nil
+	f.enAir, f.vit, f.vy, f.sauteMur = true, vit, vy, os.clock()
+	Forme.jouer(f, "saut_lourd", 1.4)
+end
+local function grimper(f: any, dt: number, dir: Vector3)
+	local g = f.grimpe
+	local vite = f.forme.grimpe * (if Entrees.tenues.course then 1.35 else 1)
+	-- Haut et bas avec avancer et reculer, les côtés avec gauche et droite.
+	local cote = HAUT:Cross(g.n)
+	local d = Entrees.direction()
+	local monte = V(cote.X, 0, cote.Z) * -d.X * vite * 0.7 + HAUT * -d.Z * vite
+	g.vit = (g.vit or Vector3.zero):Lerp(monte, Maths.lissage(9, dt))
+	local p = f.pos + g.vit * dt
+	local x = workspace:Raycast(p + HAUT * f.taille * 0.42 + g.n * 3, -g.n * f.taille * 0.5, filtre)
+	if x and math.abs(x.Normal.Y) < 0.45 then
+		g.n = Maths.unite(g.n:Lerp(Maths.unite(Maths.plat(x.Normal), g.n), Maths.lissage(8, dt)), g.n)
+		local colle = V(x.Position.X, p.Y, x.Position.Z) + g.n * f.taille * 0.12
+		p = V(p.X + (colle.X - p.X) * Maths.lissage(14, dt), p.Y, p.Z + (colle.Z - p.Z) * Maths.lissage(14, dt))
+	elseif d.Z < 0.1 and g.vit.Y > -1 then
+		-- Plus de mur devant la poitrine : il est en haut, il se hisse et passe par-dessus.
+		decrocher(f, -g.n * f.taille * 0.62, math.sqrt(2 * C.Gravite * f.taille * 0.34))
+		return
+	else
+		decrocher(f, Vector3.zero, 0)
 		return
 	end
-	f.demande = 0
-	local nom: string
-	local s = Forme.serie
-	local final = false
-	if s then
-		s.n += 1
-		nom = C.Serie[s.n] or "direct"
-		local ecart = math.abs(os.clock() - s.prochain)
-		local bon = s.n == 1 or ecart < P.Enchainement.tolerance
-		if bon then
-			s.parfaits += 1
+	local y = RenduTitans.sol(p)
+	if p.Y <= y then
+		p = V(p.X, y, p.Z)
+		if g.vit.Y < -1 then
+			f.grimpe = nil
+			Forme.jouer(f, nil)
 		end
-		s.prochain = os.clock() + math.max(P.Enchainement.tempo, (Gestes.Liste[nom].impacts[1] + 0.14) / f.rythme)
-		final = s.n >= P.Enchainement.coups and s.parfaits >= P.Enchainement.coups
-		Contexte.dire("rythme", bon, s.n, final)
-		if s.n >= P.Enchainement.coups then
-			Forme.serie = nil
-		end
-	else
-		local coups = f.forme.coups
-		if os.clock() - (f.dernierCoup or 0) > 1.6 then
-			f.coup = 0
-		end
-		f.coup = f.coup % #coups + 1
-		nom = coups[f.coup]
 	end
-	f.dernierCoup = os.clock()
-	local t = cible(f)
-	local visee = math.clamp(Camera.tangage * 0.9, -0.95, 0.95)
-	if t then
-		local v = Maths.plat(t.pos - f.pos)
-		f.vise = Maths.lacet(Maths.unite(v))
-		local haut = t.pos.Y + t.taille * (if t.taille > f.taille * 1.3 then 0.45 else 0.72) - (f.pos.Y + f.taille * 0.8)
-		visee = math.clamp(math.atan2(haut, math.max(6, v.Magnitude)), -0.95, 0.95)
-	else
-		f.vise = Camera.lacet
+	f.pos = border(p)
+	f.vit = Vector3.zero
+	f.rythmeGeste = math.clamp(g.vit.Magnitude / (f.taille * 0.42), 0, 3)
+	f.lacet += math.clamp(Maths.ecartAngle(f.lacet, Maths.lacet(-g.n)), -9 * dt, 9 * dt)
+	g.pas = (g.pas or 0) + g.vit.Magnitude * dt
+	if g.pas > f.taille * 0.2 then
+		g.pas = 0
+		g.main = if g.main == "D" then "G" else "D"
+		local m = f.corps:main(g.main)
+		Effets.gravats(m, 2, f.taille * 0.016, 10, rgb(150, 142, 132))
+		Effets.souffle("poussiere", m, 2, 1)
+		Sons.jouer("pas_titan", m, 0.5, 1.5)
 	end
-	Forme.jouer(f, nom, f.rythme, visee)
-	Reseau.Action:FireServer("coupForme", nom, visee, final)
-	-- Le poids du corps part avec le coup.
-	f.elan = CFrame.Angles(0, f.vise, 0).LookVector * f.taille * 0.42 * f.rythme
+	local _ = dir
 end
 
-local function lancerPouvoir(f: any, n: number)
+local function sauter(f: any)
 	local t = os.clock()
-	if f.charge or t < (if n == 1 then f.attente1 else f.attente2) then
-		Contexte.dire("avis", "POUVOIR EN RECHARGE")
+	if f.charge or impuissant(f, t) or occupe(f) or t < f.fatigue and t > f.rage then
 		return
 	end
-	local o, dir = Camera.rayon()
-	local point = o + dir * 260
-	local map = workspace:FindFirstChild("Map")
-	if map then
-		filtre.FilterDescendantsInstances = { map, workspace.Terrain }
-		local x = workspace:Raycast(o, dir * 700, filtre)
-		if x then
-			point = x.Position
-		end
-	end
-	local tt, d = RenduTitans.viser(o, dir, 700, 6)
-	if tt and d then
-		point = o + dir * d
-	end
-	if f.id == "bestial" and n == 2 then
-		Forme.fronde = { debut = t, point = point }
+	if f.grimpe then
+		-- Depuis un mur : il bondit loin de lui, ou plus haut s'il avance.
+		local d = Entrees.direction()
+		local n = f.grimpe.n
+		decrocher(f, if d.Z < -0.2 then n * 12 else n * f.taille * 1.1 + Maths.plat(Camera.regard()) * f.taille * 0.6, math.sqrt(2 * C.Gravite * f.taille * 0.5))
+		f.sauteMur = t
+		return
+	elseif f.enAir then
 		return
 	end
-	Reseau.Action:FireServer("pouvoir", n, point)
+	f.enAir = true
+	f.garde = false
+	f.vy = math.sqrt(2 * C.Gravite * f.taille * (f.forme.saut or C.Saut))
+	Forme.jouer(f, "saut_lourd", if f.forme.toits then 1.6 else 1)
+	Effets.onde(f.pos, f.taille * 0.35)
+	Effets.souffle("poussiere", f.pos, 6, 3)
+	Sons.jouer("coup_titan", f.pos, 0.6, 0.8)
 end
 
+local function atterrir(f: any, y: number, objet: Instance?)
+	local chute = -f.vy
+	f.enAir, f.vy = false, 0
+	f.pos = V(f.pos.X, y, f.pos.Z)
+	local leger = f.forme.toits and chute < 190
+	if leger then
+		-- Il retombe en souplesse et garde toute sa vitesse.
+		Forme.jouer(f, nil)
+		Effets.souffle("poussiere", f.pos, 5, 2.4)
+		if objet and maison(objet) then
+			Effets.gravats(f.pos, 7, 1.4, 26, rgb(150, 78, 58))
+			Sons.jouer("coup_titan", f.pos, 0.5, 1.6)
+		end
+		Contexte.dire("tremble", f.pos, 0.35, 160)
+	else
+		Forme.jouer(f, nil)
+		f.corps.anim:jouer("reception")
+		f.rythmeGeste = 1
+		f.vit *= 0.35
+		Commun.fracas(f.pos, f.taille * 0.45, 1 + math.clamp(chute / 160, 0, 1.4))
+	end
+end
+
+-- Tenu par un autre titan : on suit ses mains.
+function Forme.suivreMains(f: any)
+	local cf: CFrame = f.attache()
+	local _, l = cf:ToOrientation()
+	f.tenu, f.pos, f.lacet, f.vit = cf, cf.Position, l, Vector3.zero
+end
+
+local errance = { cap = 0, prochain = 0 }
 local envoiDirection = 0
 local function controler(f: any, dt: number)
 	local forme = f.forme
 	local r = f.racine :: BasePart
 	local t = os.clock()
+	local m = Modules[f.id]
 	local dir = CFrame.Angles(0, Camera.lacet, 0) * Entrees.direction()
 	local charge = f.charge
 	if charge and t > charge.fin then
 		f.charge, charge = nil, nil
-		f.corps.anim:jouer(nil)
-		f.geste = nil
+		Forme.jouer(f, nil)
 	end
-	local vmax = if Entrees.tenues.course then forme.course else forme.vitesse
+	f.energie = math.min(C.Energie, f.energie + (if f.garde then 0 else C.EnergieRegain) * dt)
+	local tenu = t < f.porteFin
+	if tenu then
+		dir = Vector3.zero
+	elseif t < f.hypnose then
+		-- Il n'écoute plus : ses jambes vont où elles veulent.
+		if t > errance.prochain then
+			errance.prochain = t + 0.5 + math.random()
+			errance.cap = math.random() * math.pi * 2
+		end
+		dir = CFrame.Angles(0, errance.cap, 0).LookVector * 0.7
+	end
+
+	-- La garde : tant que le bouton est tenu, dès que c'est possible.
+	local veut = Entrees.tenues.saisir == true and not Contexte.bloque and not charge and not f.enAir and not f.grimpe and not impuissant(f, t) and not occupe(f) and t > f.gardeBloque and f.energie > 4 and Forme.serie == nil
+	if veut ~= f.garde or (veut and not f.gardeServeur and t - f.gardeEnvoi > 0.6) then
+		if f.garde ~= veut then
+			Forme.jouer(f, if veut then (if f.arme then forme.gardeArme else forme.garde) else nil, 1.3)
+		end
+		f.garde = veut
+		f.gardeEnvoi = t
+		Reseau.Action:FireServer("garde", veut)
+	end
+
+	local vmax = (if Entrees.tenues.course or Entrees.sprint then forme.course else forme.vitesse) * (if m.allure then m.allure(f, t) else 1)
 	local lourd = 54 / f.taille
 	local attaque = occupe(f)
 	if attaque then
 		vmax *= 0.3
+	elseif f.garde then
+		vmax = forme.vitesse * C.GardeVitesse * (if f.id == "feminin" then 1.5 else 1) -- elle tourne autour, sur la pointe des pieds
 	end
 	local voulue = dir * vmax
 	local prise = 3.6 * math.sqrt(lourd)
-	if charge and charge.nom == "Charge" then
+	local mode = charge and charge.mode
+	if mode == "foncer" then
 		-- Buste baissé, à travers les maisons.
 		f.lacet += math.clamp(Maths.ecartAngle(f.lacet, Camera.lacet), -1.3 * dt, 1.3 * dt)
-		voulue = CFrame.Angles(0, f.lacet, 0).LookVector * P.Charge.vitesse
+		voulue = Commun.avant(f) * charge.vitesse
 		prise = 7
-	elseif charge and charge.nom ~= "Bond" then
+	elseif mode == "libre" then
+		voulue = dir * forme.vitesse * (charge.part or 0.5)
+	elseif mode == "elan" then
+		voulue = charge.vitesse
+		prise = 30
+	elseif charge then
 		voulue = Vector3.zero
 	end
-	f.vit = f.vit:Lerp(voulue, Maths.lissage(if f.enAir then 1.2 else prise, dt))
-	-- Orientation : vers la marche, ou vers la cible quand il frappe.
+	f.vit = f.vit:Lerp(Maths.plat(voulue), Maths.lissage(if f.enAir and mode ~= "elan" then 1.2 else prise, dt))
+	-- Orientation : vers la marche, vers la cible quand il frappe, vers la caméra quand il se protège ou qu'il vise.
 	local cap: number? = nil
 	if attaque and f.vise then
 		cap = f.vise
-	elseif charge and charge.nom == "Jet" then
+	elseif f.garde or (charge and charge.cap) then
 		cap = Camera.lacet
-	elseif dir.Magnitude > 0.1 and not charge then
+	elseif dir.Magnitude > 0.1 and (not charge or mode == "libre") then
 		cap = Maths.lacet(dir)
 	end
 	if cap then
-		local vitesse = (if attaque then 6 else 2.7) * math.sqrt(lourd)
+		local vitesse = (if attaque then 6 elseif charge and charge.cap then 3.4 else 2.7) * math.sqrt(lourd) * (if forme.toits then 1.7 else 1)
 		f.lacet += math.clamp(Maths.ecartAngle(f.lacet, cap), -vitesse * dt, vitesse * dt)
 	end
 	local delta = f.vit * dt
@@ -418,59 +730,93 @@ local function controler(f: any, dt: number)
 			f.elan = nil
 		end
 	end
-	if charge and charge.nom == "Bond" then
+	local vyEnvoi = 0
+	if f.projete then
+		-- Jeté : il vole, puis reste un moment au sol avant de se relever.
+		local x = f.projete
+		x.v -= HAUT * C.Gravite * dt
+		local p = border(f.pos + x.v * dt)
+		local y = RenduTitans.sol(p)
+		f.lacet += math.clamp(Maths.ecartAngle(f.lacet, Maths.lacet(Maths.unite(-Maths.plat(x.v), V(0, 0, 1)))), -8 * dt, 8 * dt)
+		f.vit = Vector3.zero
+		if p.Y <= y and x.v.Y < 0 then
+			f.pos = V(p.X, y, p.Z)
+			Forme.auSol(f)
+		else
+			f.pos = p
+			vyEnvoi = x.v.Y
+		end
+	elseif f.attache then
+		Forme.suivreMains(f)
+	elseif mode == "bond" then
 		local u = math.clamp((t - charge.debut) / (charge.fin - charge.debut), 0, 1)
-		local p = charge.de:Lerp(charge.vers, u) + HAUT * math.sin(u * math.pi) * f.taille * 0.55
-		f.pos = p
+		f.pos = charge.de:Lerp(charge.vers, u) + HAUT * math.sin(u * math.pi) * charge.haut
 		f.lacet += math.clamp(Maths.ecartAngle(f.lacet, Maths.lacet(Maths.unite(Maths.plat(charge.vers - charge.de), V(0, 0, -1)))), -8 * dt, 8 * dt)
 		f.enAir = u < 1
 		f.vit = Maths.plat(charge.vers - charge.de) * 0.3 / math.max(0.3, charge.fin - charge.debut)
+		vyEnvoi = 1
+	elseif mode == "suivre" then
+		local cf = charge.suivre(t, dt)
+		if cf then
+			f.pos = cf.Position
+			local _, l = cf:ToOrientation()
+			f.lacet += Maths.ecartAngle(f.lacet, l) * Maths.lissage(16, dt)
+		end
+		f.enAir, f.vy, f.vit = true, 0, Vector3.zero
+	elseif f.grimpe then
+		if map() then
+			grimper(f, dt, dir)
+		end
 	else
-		delta = avancerSol(f, delta, f.vit.Magnitude)
-		local p = f.pos + Maths.plat(delta)
-		local carte = Contexte.carte
-		if carte then
-			local bord = Maths.plat(p)
-			if bord.Magnitude > carte.rayonJeu then
-				bord = bord.Unit * carte.rayonJeu
-				p = V(bord.X, p.Y, bord.Z)
+		if mode == "elan" then
+			f.vy = charge.vitesse.Y
+			f.enAir = f.enAir or f.vy > 1
+		end
+		-- Un mur devant lui : il s'y accroche.
+		if forme.grimpe and not charge and dir.Magnitude > 0.3 and not attaque and t - (f.sauteMur or 0) > 0.35 then
+			local dans = Maths.unite(dir)
+			local x = murDevant(f, dans, f.taille * 0.24 + f.vit.Magnitude * 0.04, 0.5)
+			local seul = x and (forme.toits or not maison(x.Instance))
+			if x and seul and Maths.unite(Maths.plat(x.Normal)):Dot(-dans) > 0.55 and (forme.toits or f.enAir or Entrees.tenues.espace) then
+				accrocher(f, x)
 			end
 		end
-		local y = sol(p)
-		if f.enAir then
-			f.vy -= GRAVITE * dt
-			local h = p.Y + f.vy * dt
-			if h <= y then
-				h = y
-				f.enAir = false
-				f.corps.anim:jouer("reception")
-				f.geste = nil
-				Effets.onde(V(p.X, y, p.Z), f.taille * 0.7)
-				Effets.gravats(V(p.X, y, p.Z), 12, f.taille * 0.03, 44, rgb(146, 134, 118))
-				Sons.jouer("coup_titan", p, 1, 0.55)
-				Contexte.dire("tremble", p, 1.1, 420)
+		if not f.grimpe then
+			delta = avancerSol(f, delta, f.vit.Magnitude)
+			local p = border(f.pos + Maths.plat(delta))
+			local y, objet = solSous(f, p)
+			f.surToit = objet ~= nil and maison(objet :: Instance) ~= nil
+			if not f.enAir and f.pos.Y - y > math.max(6, f.taille * 0.15) then
+				f.enAir, f.vy = true, 0 -- plus rien sous les pieds : il tombe en gardant sa vitesse
 			end
-			p = V(p.X, h, p.Z)
-		else
-			p = V(p.X, f.pos.Y + (y - f.pos.Y) * Maths.lissage(14, dt), p.Z)
+			if f.enAir then
+				f.vy -= (if mode == "elan" then 0 else C.Gravite) * dt
+				local h = p.Y + f.vy * dt
+				f.pos = V(p.X, math.max(h, y), p.Z)
+				if h <= y and f.vy <= 0 then
+					atterrir(f, y, objet)
+				end
+				vyEnvoi = f.vy
+			else
+				f.pos = V(p.X, f.pos.Y + (y - f.pos.Y) * Maths.lissage(14, dt), p.Z)
+			end
 		end
-		f.pos = p
 	end
 	-- Le corps humain, caché, suit les pieds du titan : c'est lui que voit le serveur.
-	local but = CFrame.new(f.pos + HAUT * 3) * CFrame.Angles(0, f.lacet, 0)
-	r.CFrame = but
-	Vol.applique(r, if charge and charge.nom == "Bond" then f.vit * 3 else V(f.vit.X, if f.enAir then f.vy else 0, f.vit.Z))
+	r.CFrame = CFrame.new(f.pos + HAUT * 3) * CFrame.Angles(0, f.lacet, 0)
+	Vol.applique(r, if mode == "bond" then f.vit * 3 else V(f.vit.X, vyEnvoi, f.vit.Z))
 	r.AssemblyAngularVelocity = Vector3.zero
 	Camera.vitesse = f.vit
 	Camera.virage = 0
 	if f.demande > 0 and t - f.demande < 0.35 then
 		frapper(f)
 	end
-	if charge and charge.nom == "Jet" then
+	-- Pendant qu'il vise ou qu'il porte quelqu'un, le serveur sait où il regarde.
+	if charge and charge.cap then
 		envoiDirection += dt
 		if envoiDirection > 0.12 then
 			envoiDirection = 0
-			Reseau.Action:FireServer("direction", Camera.regard())
+			Reseau.Action:FireServer("direction", Camera.regard(), Forme.point(f))
 		end
 	end
 	-- L'enchaînement s'arrête si on attend trop.
@@ -478,249 +824,204 @@ local function controler(f: any, dt: number)
 	if s and t > s.prochain + 0.8 then
 		Forme.serie = nil
 	end
-	local arc = Forme.fronde
-	if arc then
-		arc.force = math.clamp(0.25 + (t - arc.debut) / 1.4, 0.25, 1)
-	end
 end
 
--------------------------------------------------------------- Pouvoirs, vus par tous
-local function placerCristaux(f: any)
-	local liste = f.cristaux
-	if not liste then
-		return
-	end
-	local t = os.clock()
-	for _, c in liste do
-		local u = Maths.elastique(math.clamp((t - c.debut) / 0.45, 0, 1)) * (1 - Maths.plage(t, c.fin - 0.3, c.fin))
-		c.p.CFrame = f.corps:os(c.os) * c.cf
-		c.p.Size = c.taille * math.max(0.02, u)
-	end
-	if t > liste[1].fin then
-		for _, c in liste do
-			c.p:Destroy()
-		end
-		f.cristaux = nil
-	end
-end
-local function faireCristaux(f: any, oss: { string }, nombre: number, duree: number, taille: number)
-	if f.cristaux then
-		for _, c in f.cristaux do
-			c.p:Destroy()
-		end
-	end
-	f.cristaux = {}
-	for _, nom in oss do
-		local r = f.corps.s.rayons[f.corps.s.index[nom]]
-		for i = 1, nombre do
-			local a = i / nombre * math.pi * 2 + math.random()
-			local k = taille * (0.6 + math.random() * 0.8)
-			local p = Effets.piece(V(k * 0.3, k, k * 0.3), CFrame.new(), rgb(176, 226, 250), Enum.Material.Glass, 0.12)
-			local d = V(math.cos(a), (math.random() - 0.6) * 1.2, math.sin(a)).Unit
-			table.insert(f.cristaux, { p = p, os = nom, cf = CFrame.new(d * r * 0.8 - HAUT * r * 0.6) * CFrame.lookAt(Vector3.zero, d) * CFrame.Angles(math.pi / 2, 0, 0), taille = V(k * 0.3, k, k * 0.3), debut = os.clock() + math.random() * 0.15, fin = os.clock() + duree })
-		end
-	end
+-- Fin d'une projection : couché, puis il se relève.
+function Forme.auSol(f: any)
+	local P = C.Projection
+	f.projete = nil
+	f.enAir, f.vy = false, 0
+	f.porteFin = os.clock() + P.ausol + P.releve
+	Forme.jouer(f, "au_sol", 1)
+	Commun.fracas(f.pos, f.taille * 0.5, 2)
+	Commun.apres(f, P.ausol, function()
+		Forme.jouer(f, "releve", 1.5 / P.releve)
+	end)
+	Commun.apres(f, P.ausol + P.releve, function()
+		Forme.jouer(f, nil)
+	end)
 end
 
-local POUVOIRS: { [string]: (any, number, ...any) -> () } = {
-	PoingDurci = function(f, _retard, duree: number)
-		Forme.jouer(f, "durcir", 1.2)
-		faireCristaux(f, { "poignetG", "poignetD", "doigtsG", "doigtsD" }, 6, duree + P.PoingDurci.montee, f.taille * 0.075)
-		Sons.jouer("cristaux", f.corps:os("buste").Position, 1)
-		Effets.souffle("cristal", f.corps:os("poignetD").Position, 24, 2)
-		Effets.souffle("cristal", f.corps:os("poignetG").Position, 24, 2)
-	end,
-	Charge = function(f, retard, duree: number)
-		f.charge = { nom = "Charge", debut = os.clock(), fin = os.clock() + duree - retard }
-		Forme.jouer(f, "charge", 1)
-		Sons.jouer("cri_titan", f.corps:os("tete").Position, 0.9, 1.2)
-	end,
-	Enchainement = function(f, _retard, _coups)
-		if f.moi then
-			Forme.serie = { n = 0, parfaits = 0, prochain = os.clock() + 0.3 }
-			Contexte.dire("rythme", true, 0, false)
-		end
-		Effets.souffle("eclat", f.corps:os("poignetD").Position, 14, 2)
-	end,
-	Bond = function(f, retard, vers: Vector3, duree: number)
-		f.charge = { nom = "Bond", debut = os.clock() - retard, fin = os.clock() + duree - retard, de = f.pos, vers = vers }
-		Forme.jouer(f, "plongeon", 1)
-		Effets.onde(f.pos, f.taille * 0.4)
-		Sons.jouer("double_saut", f.pos, 1, 0.5)
-		task.delay(duree - retard, function()
-			if Forme.actives[f.userId] == f then
-				f.corps.anim:jouer("reception")
-				Effets.onde(vers, P.Bond.rayon * 1.3)
-				Effets.gravats(vers, 14, f.taille * 0.035, 50, rgb(146, 134, 118))
-				Sons.jouer("coup_titan", vers, 1, 0.55)
-				Contexte.dire("tremble", vers, 1.1, 420)
-			end
-		end)
-	end,
-	Blindage = function(f, _retard, duree: number)
-		Forme.jouer(f, "durcir", 1)
-		faireCristaux(f, { "buste", "epauleG", "epauleD", "coudeG", "coudeD", "genouG", "genouD" }, 4, duree, f.taille * 0.07)
-		f.corps:teinter(rgb(190, 220, 240))
-		Sons.jouer("cristaux", f.corps:os("buste").Position, 1, 0.7)
-		task.delay(duree, function()
-			if not f.corps.detruit then
-				f.corps:teinter(rgb(255, 255, 255))
-			end
-		end)
-	end,
-	Rugissement = function(f, _retard, rayon: number)
-		f.charge = { nom = "Rugissement", debut = os.clock(), fin = os.clock() + 1.1 }
-		Forme.jouer(f, "rugir", 1.4)
-		task.delay(0.4, function()
-			if Forme.actives[f.userId] ~= f then
-				return
-			end
-			local p = f.corps:os("tete").Position
-			Sons.jouer("cri_titan", p, 1, 0.9)
-			Contexte.dire("tremble", p, 1.2, 500)
-			for i = 0, 2 do
-				task.delay(i * 0.14, function()
-					Effets.onde(f.pos, rayon, f.forme.couleur, 0.7)
-				end)
-			end
-		end)
-	end,
-	Explosion = function(f, retard, charge: number, rayon: number)
-		f.charge = { nom = "Explosion", debut = os.clock(), fin = os.clock() + charge - retard + 0.4 }
-		Forme.jouer(f, "explosion", 3 / charge)
-		-- Cercle qui prévient les alliés.
-		local a = Effets.piece(V(1, rayon * 2, rayon * 2), CFrame.new(f.pos + HAUT * 1.2) * CFrame.Angles(0, 0, math.pi / 2), rgb(255, 110, 50), Enum.Material.Neon, 0.86)
-		a.Shape = Enum.PartType.Cylinder
-		f.anneau = a
-		Contexte.dire("annonce", if f.moi then "EXPLOSION..." else "GRANDE EXPLOSION : ÉLOIGNE-TOI")
-		Sons.jouer("serum_gronde", f.corps:os("buste").Position, 1)
-		task.spawn(function()
-			local t0 = os.clock()
-			while os.clock() - t0 < charge - retard and Forme.actives[f.userId] == f do
-				local u = (os.clock() - t0) / charge
-				a.Transparency = 0.88 - 0.3 * u * (0.5 + 0.5 * math.sin(u * u * 60))
-				Effets.souffle("braise", f.corps:os("buste").Position, 6, 3)
-				Effets.souffle("vapeur", f.pos, 3, 4, V(math.random() - 0.5, 0.5, math.random() - 0.5))
-				task.wait(0.08)
-			end
-			a:Destroy()
-			f.anneau = nil
-			if Forme.actives[f.userId] ~= f then
-				return
-			end
-			local c = f.corps:os("buste").Position
-			local boule = Effets.piece(V(4, 4, 4), CFrame.new(c), rgb(255, 214, 150), Enum.Material.Neon, 0.1)
-			boule.Shape = Enum.PartType.Ball
-			local reduit = Contexte.options.flashs == true
-			Effets.flash((if reduit then T.OpaciteReduite else T.Opacite) * math.clamp(1.2 - (c - Camera.dernier.Position).Magnitude / 900, 0, 1), 0.4, rgb(255, 226, 190))
-			Sons.jouer("explosion", c, 1)
-			Contexte.dire("tremble", c, 1.6, 1600)
-			Effets.onde(f.pos, rayon, rgb(255, 190, 120), 0.9)
-			Effets.gravats(f.pos, 40, 4, 120, rgb(120, 104, 92))
-			for i = 1, 16 do
-				local k = i / 16 * math.pi * 2
-				Effets.souffle("fumeeNoire", f.pos + V(math.cos(k), 0, math.sin(k)) * rayon * 0.3, 4, 3, V(math.cos(k), 0.7, math.sin(k)))
-			end
-			local b0 = os.clock()
-			while os.clock() - b0 < 0.7 do
-				local u = (os.clock() - b0) / 0.7
-				local d = math.min(rayon * 1.5, 2000) * Maths.freine(u)
-				boule.Size = V(d, d, d)
-				boule.Transparency = 0.15 + 0.85 * u
-				task.wait()
-			end
-			boule:Destroy()
-		end)
-	end,
-	Jet = function(f, retard, duree: number)
-		f.charge = { nom = "Jet", debut = os.clock(), fin = os.clock() + duree - retard }
-		Forme.jouer(f, "jet", 1)
-		Sons.jouer("vapeur", f.corps:os("tete").Position, 1)
-		local cone = Effets.piece(V(1, 1, 1), CFrame.new(), rgb(255, 240, 224), Enum.Material.Neon, 0.72)
-		cone.Shape = Enum.PartType.Cylinder
-		f.jetVisuel = cone
-		f.jetFin = os.clock() + duree - retard
-	end,
-	Arrachage = function(f, _retard, _rayon)
-		f.charge = { nom = "Arrachage", debut = os.clock(), fin = os.clock() + 1 }
-		Forme.jouer(f, "arracher", 1.5)
-		Effets.onde(f.pos, f.taille * 0.5)
-		Effets.gravats(f.pos, 12, f.taille * 0.04, 40, rgb(140, 128, 114))
-	end,
-	Fronde = function(f, retard, depart: Vector3, vitesse: Vector3)
-		Forme.jouer(f, "lancer", 1.6)
-		local k = f.taille * 0.12
-		local p = Effets.piece(V(k, k * 0.8, k), CFrame.new(depart), rgb(132, 122, 110), Enum.Material.Slate)
-		task.spawn(function()
-			local x, v = depart + vitesse * retard, vitesse
-			f.pierre = p
-			while p.Parent and x.Y > sol(x) - 4 and (x - depart).Magnitude < P.Fronde.portee do
-				local dt = task.wait()
-				x += v * dt
-				v -= HAUT * 110 * dt
-				p.CFrame = CFrame.new(x) * p.CFrame.Rotation * CFrame.Angles(dt * 5, dt * 3, 0)
-				Effets.souffle("poussiere", x, 1, 2)
-			end
-			p:Destroy()
-		end)
-	end,
-}
-
+-------------------------------------------------------------- Messages du serveur
+local function retardDe(t0: number): number
+	return math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5)
+end
 local MESSAGES: { [string]: (...any) -> () } = {
 	debut = debuter,
 	fin = finir,
 	geste = function(userId: number, geste: string, t0: number, rythme: number, visee: number)
 		local f = Forme.actives[userId]
 		if f then
-			Forme.jouer(f, geste, rythme, visee, math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5))
+			Forme.jouer(f, geste, rythme, visee, retardDe(t0))
+			f.garde = false
 		end
 	end,
-	impact = function(userId: number, point: Vector3)
+	impact = function(userId: number, point: Vector3, force: number?)
 		local f = Forme.actives[userId]
-		Effets.souffle("eclat", point, 26, 3)
-		Effets.onde(point, 14, nil, 0.35)
-		Effets.gravats(point, 6, 1.6, 40, rgb(170, 156, 140))
-		Sons.jouer("coup_titan", point, 1)
-		Contexte.dire("tremble", point, 0.8, 360)
+		local k = force or 1
+		Commun.impact(point, k)
 		if f then
-			-- Arrêt visuel : le coup s'écrase, puis repart.
-			f.corps.anim:figer(if f.taille > 80 then 0.15 else 0.1)
+			local m = Modules[f.id]
+			if m.surImpact then
+				m.surImpact(f, point, k)
+			end
+			-- Petit arrêt : le coup s'écrase, puis repart.
+			f.corps.anim:figer(math.clamp(0.05 + 0.04 * k, 0.05, 0.16) * (if f.taille > 80 then 1.4 else 1))
 			if f.moi then
-				Camera.recul = -6
+				Camera.recul = -4 - 2 * math.min(k, 3)
+				Camera.choquer(Commun.avant(f), 0.25 * math.min(k, 3))
 			end
 		end
 	end,
 	pouvoir = function(userId: number, nom: string, t0: number, ...)
 		local f = Forme.actives[userId]
-		local action = POUVOIRS[nom]
-		if f and action then
-			action(f, math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5), ...)
+		if not f then
+			return
+		end
+		local action = Modules[f.id].pouvoirs[nom]
+		if action then
+			f.garde = false
+			action(f, retardDe(t0), ...)
 			if f.moi then
 				Contexte.dire("pouvoirLance", nom)
 			end
 		end
 	end,
-	vie = function(part: number)
+	etat = function(userId: number, cle: string, valeur: any)
+		local f = Forme.actives[userId]
+		if not f then
+			return
+		end
+		if cle == "garde" then
+			f.gardeServeur = valeur
+			if not f.moi then
+				f.garde = valeur
+				if valeur then
+					Forme.jouer(f, if f.arme then f.forme.gardeArme else f.forme.garde, 1.3)
+				elseif f.geste == f.forme.garde or f.geste == f.forme.gardeArme then
+					Forme.jouer(f, nil)
+				end
+			end
+		end
+		local m = Modules[f.id]
+		if m.etat then
+			m.etat(f, cle, valeur)
+		end
+	end,
+	energie = function(valeur: number)
+		local f = Contexte.forme
+		if f then
+			f.energie = valeur
+		end
+	end,
+	vie = function(part: number, armure: number?)
 		local f = Contexte.forme
 		if f then
 			f.vie = part
+			f.armure = armure or f.armure
 		end
 	end,
-	attentes = function(p1: number, p2: number)
+	attentes = function(touche: string, secondes: number)
 		local f = Contexte.forme
 		if f then
-			f.attente1, f.attente2 = os.clock() + p1, os.clock() + p2
+			f.attentes[touche] = os.clock() + secondes
 		end
 	end,
-	encaisse = function(userId: number, _dir: Vector3)
+	encaisse = function(userId: number, dir: Vector3, genre: string, force: number)
+		local f = Forme.actives[userId]
+		if not f then
+			return
+		end
+		local p = f.corps:os("buste").Position - Maths.unite(dir, V(0, 0, 1)) * f.taille * 0.08
+		if genre == "garde" then
+			f.corps.anim:figer(0.05)
+			Effets.souffle("etincelle", p, 14, 2.4, -dir)
+			Effets.onde(p, f.taille * 0.18, nil, 0.25)
+			Sons.jouer("coup_titan", p, 0.6, 1.5)
+		else
+			f.corps.anim:figer(if genre == "nuque" then 0.14 else 0.07)
+			Effets.souffle("eclat", p, if genre == "coup" then 12 else 24, 3)
+			Effets.souffle("poussiere", p, 4, 2.4, dir)
+			Sons.jouer("coup_titan", p, 0.9, if genre == "brise" then 0.6 else 1)
+			-- Il plie sous le coup, sauf s'il est déjà lancé dans un geste.
+			if not f.charge and not occupe(f) and not f.grimpe and not f.enAir and not f.attache and not f.projete and genre ~= "garde" then
+				Forme.jouer(f, "touche", if genre == "coup" then 1.4 else 0.9)
+			end
+		end
+		if f.moi then
+			Camera.secouer(if genre == "garde" then 0.4 else 0.9)
+			Camera.choquer(dir, if genre == "garde" then 0.3 else 0.8)
+			if not f.projete and not f.attache and not f.grimpe then
+				f.elan = (f.elan or Vector3.zero) + Maths.plat(dir) * force
+			end
+			if genre == "brise" then
+				f.gardeBloque = os.clock() + 1.2
+				Contexte.dire("avis", "GARDE BRISÉE")
+			elseif genre == "nuque" then
+				Contexte.dire("avis", "TOUCHÉ À LA NUQUE")
+			end
+		end
+	end,
+	-- Un autre le tient : il ne peut plus que se débattre.
+	porte = function(userId: number, porteur: number, geste: string, duree: number)
+		local f = Forme.actives[userId]
+		if not f then
+			return
+		end
+		f.porteFin = os.clock() + duree
+		f.charge, f.grimpe, f.garde, f.projete = nil, nil, false, nil
+		f.attache = nil
+		local p = porteur ~= 0 and Forme.actives[porteur] or nil
+		if p and Modules[p.id].porter then
+			Modules[p.id].porter(p, f)
+		end
+		Forme.jouer(f, if Gestes.Liste[geste] then geste else "saisi", 1)
+		if f.moi and porteur ~= 0 then
+			Contexte.dire("avis", "TU ES SAISI")
+		end
+	end,
+	projete = function(userId: number, p: Vector3, v: Vector3, vol: number)
+		local f = Forme.actives[userId]
+		if not f then
+			return
+		end
+		f.attache = nil
+		f.porteFin = os.clock() + vol + C.Projection.ausol + C.Projection.releve
+		Forme.jouer(f, "projete", 1)
+		if f.moi then
+			f.pos, f.enAir = p, true
+			f.projete = { v = v }
+		else
+			Commun.apres(f, vol, function()
+				Forme.auSol(f)
+			end)
+		end
+	end,
+	hypnose = function(userId: number, duree: number)
 		local f = Forme.actives[userId]
 		if f then
-			f.corps.anim:figer(0.07)
-			Effets.souffle("eclat", f.corps:os("buste").Position, 12, 3)
-			Sons.jouer("coup_titan", f.corps:os("buste").Position, 0.8, 1.1)
+			f.hypnose = os.clock() + duree
+			f.garde, f.charge = false, nil
+			Forme.jouer(f, "fixer", 1)
+			Commun.halo(f, "hypnose", rgb(236, 206, 96), f.hypnose, function(t: number): number
+				return 0.5 + 0.4 * math.sin(t * 6)
+			end)
 			if f.moi then
-				Camera.secouer(0.8)
+				Contexte.dire("avis", "TU NE CONTRÔLES PLUS TON TITAN")
 			end
+		end
+	end,
+	-- Un titan du jeu qui obéit au cri du Bestial.
+	obeit = function(titanId: number, duree: number)
+		Modules.bestial.obeir(titanId, duree)
+	end,
+	-- Le souffle repousse un soldat et arrache ses câbles.
+	souffle = function(p: Vector3, force: number)
+		local r = Contexte.racine
+		if r and not Contexte.forme and Contexte.enJeu() then
+			Vol.lacherTout()
+			Vol.pousser(Maths.unite(Maths.plat(r.Position - p), V(0, 0, 1)) * force + HAUT * force * 0.45)
+			Contexte.dire("tremble", r.Position, 1, 100)
 		end
 	end,
 }
@@ -738,6 +1039,7 @@ function Forme.avancer(dt: number)
 	for userId, f in Forme.actives do
 		local r = f.racine :: BasePart
 		if not r.Parent then
+			ranger(f)
 			f.corps:detruire()
 			Forme.actives[userId] = nil
 			if f.moi then
@@ -747,32 +1049,35 @@ function Forme.avancer(dt: number)
 		end
 		if not f.moi then
 			local but = r.Position - HAUT * 3
-			f.pos = if (but - f.pos).Magnitude > 120 then but else f.pos:Lerp(but, Maths.lissage(16, dt))
-			local _, lacet = r.CFrame:ToOrientation()
-			f.lacet += Maths.ecartAngle(f.lacet, lacet) * Maths.lissage(12, dt)
-			f.vit = Maths.plat(r.AssemblyLinearVelocity)
+			if f.attache then
+				Forme.suivreMains(f)
+			else
+				f.pos = if (but - f.pos).Magnitude > 120 then but else f.pos:Lerp(but, Maths.lissage(16, dt))
+				local _, lacet = r.CFrame:ToOrientation()
+				f.lacet += Maths.ecartAngle(f.lacet, lacet) * Maths.lissage(12, dt)
+				f.vit = Maths.plat(r.AssemblyLinearVelocity)
+				f.enAir = f.pos.Y - solSous(f, f.pos) > math.max(5, f.taille * 0.12)
+			end
 			if f.charge and t > f.charge.fin then
 				f.charge = nil
-				f.corps.anim:jouer(nil)
+				Forme.jouer(f, nil)
 			end
 		end
-		local regard = if f.moi then f.corps:os("tete").Position + Camera.regard() * 300 else nil
-		f.corps:avancer(dt, CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0), f.vit, { sol = if f.enAir then nil else sol, cible = regard, rythme = f.rythmeGeste or f.rythme, visee = f.visee })
-		placerCristaux(f)
-		local jet = f.jetVisuel
-		if jet then
-			if t > f.jetFin then
-				jet:Destroy()
-				f.jetVisuel = nil
-			else
-				local o = f.corps:os("tete").Position
-				local d = if f.moi then Camera.regard() else CFrame.Angles(0, f.lacet, 0).LookVector
-				local l = P.Jet.portee * math.min(1, (P.Jet.duree - (f.jetFin - t)) / 0.4)
-				jet.Size = V(l, 16 + math.sin(t * 40) * 2, 16 + math.sin(t * 40) * 2)
-				jet.CFrame = CFrame.lookAt(o + d * (l / 2 + 8), o + d * (l + 9)) * CFrame.Angles(0, math.pi / 2, 0)
-				Effets.souffle("vapeur", o + d * (10 + math.random() * l), 3, 4, d)
-			end
+		if f.attache and t > f.porteFin then
+			f.attache = nil
 		end
+		if not f.attache then
+			f.tenu = nil
+		end
+		local impuissante = t < f.hypnose or f.attache ~= nil or f.projete ~= nil
+		local regard = if f.moi and not impuissante then f.corps:os("tete").Position + Camera.regard() * 300 else nil
+		local colle = f.enAir or f.grimpe or f.attache or f.projete
+		f.corps:avancer(dt, (if f.attache and f.tenu then f.tenu else CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0)), if f.grimpe then Vector3.zero else f.vit, { sol = if colle then nil else f.sol, cible = regard, rythme = f.rythmeGeste, visee = f.visee, colere = if t < f.rage then 1 else nil })
+		local m = Modules[f.id]
+		if m.avancer then
+			m.avancer(f, dt, t)
+		end
+		Commun.avancerEffets(f, t, dt)
 		f.vapeur += dt
 		if f.vapeur > 0.18 then
 			f.vapeur = 0
@@ -805,26 +1110,10 @@ function Forme.demarrer()
 		if action == "frapper" then
 			f.demande = os.clock()
 			frapper(f)
-		elseif action == "saisir" then
-			if not f.charge and not occupe(f) then
-				local t = cible(f)
-				if t then
-					f.vise = Maths.lacet(Maths.unite(Maths.plat(t.pos - f.pos)))
-				end
-				Reseau.Action:FireServer("saisir")
-			end
-		elseif action == "cableG" then
-			lancerPouvoir(f, 1)
-		elseif action == "cableD" then
-			lancerPouvoir(f, 2)
+		elseif LETTRES[action] then
+			lancer(f, LETTRES[action])
 		elseif action == "espace" then
-			if not f.enAir and not f.charge then
-				f.enAir = true
-				f.vy = math.sqrt(2 * GRAVITE * f.taille * 0.42)
-				Forme.jouer(f, "saut_lourd", 1)
-				Effets.onde(f.pos, f.taille * 0.35)
-				Sons.jouer("coup_titan", f.pos, 0.6, 0.8)
-			end
+			sauter(f)
 		elseif action == "serum" then
 			-- F maintenu une demi-seconde : on quitte le titan avant la fin.
 			local ici = os.clock()
@@ -838,17 +1127,20 @@ function Forme.demarrer()
 	end)
 	Contexte.sur("relache", function(action: string)
 		local f = Contexte.forme
-		if f and action == "serum" then
+		if not f then
+			return
+		end
+		if action == "serum" then
 			f.quitter = nil
-		elseif f and action == "cableD" and Forme.fronde then
-			Reseau.Action:FireServer("pouvoir", 2, Forme.fronde.point, Forme.fronde.force)
-			Forme.fronde = nil
+		elseif LETTRES[action] and Modules[f.id].relache then
+			Modules[f.id].relache(f, LETTRES[action])
 		end
 	end)
 end
 
 function Forme.vider()
 	for userId, f in Forme.actives do
+		ranger(f)
 		f.corps:detruire()
 		Transformation.cacher(f.perso, false)
 		Forme.actives[userId] = nil
@@ -857,7 +1149,7 @@ function Forme.vider()
 		Transformation.fermer(userId)
 	end
 	Contexte.forme = nil
-	Forme.serie, Forme.fronde = nil, nil
+	Forme.serie = nil
 end
 
 return Forme

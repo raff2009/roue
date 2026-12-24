@@ -607,7 +607,7 @@ METHODES.Sound = {
 	Play = function(s) s.__p.__joue = true; Faux.stats["♪" .. s.__nom] = (Faux.stats["♪" .. s.__nom] or 0) + 1; if not s.Looped then task_.delay(0.5, function() s.__p.__joue = false; emettre(s.Ended, nil, "") end) end end,
 	Stop = function(s) s.__p.__joue = false end, Pause = function(s) s.__p.__joue = false end, Resume = function(s) s.__p.__joue = true end,
 }
-METHODES.ParticleEmitter = { Emit = function(p, n) if n ~= nil and type(n) ~= "number" then vraiErreur("Emit attend un nombre", 3) end end, Clear = function() end }
+METHODES.ParticleEmitter = { Emit = function(p, n) if n ~= nil and type(n) ~= "number" then vraiErreur("Emit attend un nombre", 3) end if Faux.surEmit then Faux.surEmit(p, n or 16) end end, Clear = function() end }
 METHODES.Debris = { AddItem = function(_, o, t) task_.delay(t or 10, function() if o then o:Destroy() end end) end }
 -- Tweens : la valeur finale est posée à la fin.
 METHODES.TweenService = {
@@ -677,7 +677,7 @@ local function publier(o, sorte, d)
 	local panne = Faux.panne and Faux.panne(d.Name, Faux.envois)
 	if panne then error(panne, 0) end
 	Faux.env.task.wait(0.2)
-	table.insert(Faux.compte, { nom = d.Name, sorte = sorte.Name, os = o.__p.__os, px = o.__p.__px })
+	table.insert(Faux.compte, { nom = d.Name, sorte = sorte.Name, os = o.__p.__os, px = o.__p.__px, min = o.__p.__min, max = o.__p.__max })
 	return #Faux.compte
 end
 local function adresse(c) -- objet ou adresse derrière un Content
@@ -686,7 +686,7 @@ local function adresse(c) -- objet ou adresse derrière un Content
 	local n = tonumber(string.match(tostring(c.Uri or ""), "^rbxassetid://(%d+)$"))
 	local x = n and Faux.compte[n]
 	if not x then vraiErreur("contenu introuvable : " .. tostring(c.Uri), 3) end
-	return { __p = { __os = x.os } }, false, x.sorte
+	return { __p = { __os = x.os, __min = x.min, __max = x.max } }, false, x.sorte
 end
 METHODES.AssetService = {
 	CreatePlatformContentAsync = function(_, o, s, d) if Faux.ancien then vraiErreur("CreatePlatformContentAsync is not a valid member of AssetService", 3) end return { Uri = "rbxassetid://" .. publier(o, s, d) .. "&version=1" } end,
@@ -694,18 +694,19 @@ METHODES.AssetService = {
 	CreateEditableMesh = function() if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
 	CreateEditableImage = function(_, o) if Faux.refus then vraiErreur("EditableImage APIs are not enabled for this experience", 3) end if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
 	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end local n = table.clone(getmetatable(c) or {}); n.__fige = true; return Enum.CreateContentResult.Success, setmetatable({}, n) end,
-	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m, fige, sorte = adresse(c); if sorte and sorte ~= "Mesh" then vraiErreur("CreateMeshPartAsync : ce n'est pas un maillage", 3) end p.__p.Size = V3.new(1, 1, 1); p.__p.MeshSize = V3.new(1, 1, 1); p.__p.__maillage = m; p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not fige and not Faux.sansOs; return p end,
+	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m, fige, sorte = adresse(c); if sorte and sorte ~= "Mesh" then vraiErreur("CreateMeshPartAsync : ce n'est pas un maillage", 3) end local t = if m.__p.__min then m.__p.__max - m.__p.__min else V3.new(1, 1, 1); p.__p.Size, p.__p.MeshSize = t, t; p.__p.__maillage = m; -- la taille du maillage, comme dans Roblox
+		 p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not fige and not Faux.sansOs; return p end,
 	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end local a = Faux.nouvelle("SurfaceAppearance"); a.__p.__cartes = d; return a end,
 }
 METHODES.EditableMesh = {
-	AddVertex = function(m, v) if typeDe(v) ~= "Vector3" then vraiErreur("AddVertex attend un Vector3", 3) end m.__p.__v += 1; return m.__p.__v end,
+	AddVertex = function(m, v) if typeDe(v) ~= "Vector3" then vraiErreur("AddVertex attend un Vector3", 3) end m.__p.__v += 1; local a, b = m.__p.__min or v, m.__p.__max or v; m.__p.__min = V3.new(math.min(a.X, v.X), math.min(a.Y, v.Y), math.min(a.Z, v.Z)); m.__p.__max = V3.new(math.max(b.X, v.X), math.max(b.Y, v.Y), math.max(b.Z, v.Z)); return m.__p.__v end,
 	AddTriangle = function(m, a, b, c) for _, i in { a, b, c } do if type(i) ~= "number" or i < 1 or i > m.__p.__v then vraiErreur("AddTriangle : sommet inconnu", 3) end end m.__p.__t += 1; return m.__p.__t end,
 	AddUV = function(m, v) if typeDe(v) ~= "Vector2" then vraiErreur("AddUV attend un Vector2", 3) end m.__p.__uv += 1; return m.__p.__uv end,
 	SetFaceUVs = function(m, f, l) if #l ~= 3 or f < 1 or f > m.__p.__t then vraiErreur("SetFaceUVs : mauvais arguments", 3) end for _, i in l do if i < 1 or i > m.__p.__uv then vraiErreur("SetFaceUVs : uv inconnue", 3) end end end,
 	AddBone = function(m, o) if type(o.Name) ~= "string" or typeDe(o.CFrame) ~= "CFrame" then vraiErreur("AddBone : Name et CFrame attendus", 3) end if type(o.Virtual) ~= "boolean" or Faux.refusOs then vraiErreur(if Faux.refusOs then "os refusés" else "Missing bone Virtual value", 3) end if o.ParentId and (o.ParentId < 1 or o.ParentId > #m.__p.__os) then vraiErreur("AddBone : parent inconnu", 3) end table.insert(m.__p.__os, o); return #m.__p.__os end,
 	SetVertexBones = function(m, v, l) for _, b in l do if b < 1 or b > #m.__p.__os then vraiErreur("SetVertexBones : os inconnu", 3) end end m.__p.__n = #l end,
 	SetVertexBoneWeights = function(m, v, l) local s = 0; for _, w in l do s += w end; if math.abs(s - 1) > 0.02 or #l ~= m.__p.__n then vraiErreur("SetVertexBoneWeights : somme " .. s, 3) end m.__p.__po += 1 end,
-	GetCenter = function() return V3.new() end, GetSize = function() return V3.new(1, 1, 1) end,
+	GetCenter = function(m) return if m.__p.__min then (m.__p.__min + m.__p.__max) / 2 else V3.new() end, GetSize = function(m) return if m.__p.__min then m.__p.__max - m.__p.__min else V3.new(1, 1, 1) end,
 }
 METHODES.EditableImage = { WritePixelsBuffer = function(i, p, t, b) if buffer.len(b) ~= t.X * t.Y * 4 then vraiErreur("WritePixelsBuffer : taille du buffer", 3) end i.__p.__ecrits = (i.__p.__ecrits or 0) + t.X * t.Y; i.__p.__px = i.__p.__px or {}; i.__p.__px[p.Y] = b end }
 

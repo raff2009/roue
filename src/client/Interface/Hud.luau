@@ -332,36 +332,44 @@ end
 local titan: any
 local blocTitan: any
 local vieTitan: Kit.Barre
-local tempsTitan: Kit.Barre
+local armureTitan: Kit.Barre
+local energieTitan: Kit.Barre
 local texteTitan: any
 local secondes: any
-local pouvoirs: { { o: any, voile: any, texte: any, nom: any, touche: any, bord: UIStroke, pret: boolean? } } = {}
+type Case = { o: any, icone: any, voile: any, texte: any, nom: any, touche: any, cout: any, bord: UIStroke, etat: string?, secoue: number }
+local cases: { [string]: Case } = {}
+local LETTRES = { "A", "E", "R" }
+local ACTIONS = { A = "cableG", E = "cableD", R = "recharger" } :: { [string]: string }
+local BLEU = Color3.fromRGB(118, 190, 236)
 local rythme: any
 local cercle: any
 local texteRythme: any
 local function construireTitan()
 	titan = Kit.cadre(racine, nil, nil, { Name = "Titan", Visible = false })
-	local b = plaque(D(0.5, 0, 1, -20), D2(420, 66), V2(0.5, 1), "VieTitan")
+	local b = plaque(D(0.5, 0, 1, -20), D2(420, 76), V2(0.5, 1), "VieTitan")
 	b.Parent = titan
 	blocTitan = b
 	texteTitan = Kit.texte(b, "", 19, { titre = true, pos = D2(16, 5), dim = D(1, -100, 0, 24), coupe = true })
-	secondes = Kit.texte(b, "45", 22, { titre = true, x = "d", pos = D(1, -16, 0, 4), ancre = V2(1, 0), dim = D2(70, 26) })
-	vieTitan = Kit.barre(b, D2(16, 32), D(1, -32, 0, 13), C.Or, { rayon = 3 })
-	tempsTitan = Kit.barre(b, D2(16, 50), D(1, -32, 0, 7), C.Rouge, { rayon = 2 })
-	for i = 1, 2 do
-		local s = if i == 1 then -1 else 1
-		local p = plaque(D(0.5, s * 222, 1, -20), D2(112, 86), V2(if i == 1 then 1 else 0, 1), "Pouvoir" .. i)
+	secondes = Kit.texte(b, "60", 22, { titre = true, x = "d", pos = D(1, -16, 0, 4), ancre = V2(1, 0), dim = D2(70, 26) })
+	vieTitan = Kit.barre(b, D2(16, 33), D(1, -32, 0, 14), C.Or, { rayon = 3 })
+	armureTitan = Kit.barre(b, D2(16, 33), D(1, -32, 0, 5), Color3.fromRGB(222, 226, 234), { rayon = 2 })
+	armureTitan.o.ZIndex = 3
+	energieTitan = Kit.barre(b, D2(16, 54), D(1, -32, 0, 9), BLEU, { rayon = 3 })
+	-- Les trois capacités : icône, touche, coût en énergie, recharge.
+	for i, l in LETTRES do
+		local p = plaque(D(0.5, (i - 2) * 112, 1, -106), D2(104, 82), V2(0.5, 1), "Capacite" .. l)
 		p.Parent = titan
 		p.ClipsDescendants = true
 		local bord = Kit.bord(p, C.Rouge, 1.8, 0)
-		local nom = Kit.texte(p, "", 15, { titre = true, x = "c", plis = true, pos = D2(6, 42), dim = D(1, -12, 1, -44) })
-		local voile = Kit.fond(p, UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), Kit.NOIR, 0.3, { AnchorPoint = V2(0, 1), ZIndex = 3 })
-		local texte = Kit.texte(p, "", 30, { titre = true, x = "c", pos = D2(0, 4), dim = D(1, 0, 0, 38) })
+		local nom = Kit.texte(p, "", 13, { x = "c", pos = D(0, 4, 1, -22), dim = D(1, -8, 0, 18), coupe = true })
+		local voile = Kit.fond(p, UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), Kit.NOIR, 0.35, { AnchorPoint = V2(0, 1), ZIndex = 3 })
+		local texte = Kit.texte(p, "", 30, { titre = true, x = "c", pos = D2(0, 14), dim = D(1, 0, 0, 40), contour = 0.4 })
 		texte.ZIndex = 4
-		local touche = Kit.touche(p, "A", { pos = D(0.5, 0, 0, 7), ancre = V2(0.5, 0), h = 24, taille = 15 })
-		pouvoirs[i] = { o = p, voile = voile, texte = texte, nom = nom, touche = touche, bord = bord }
+		local touche = Kit.touche(p, l, { pos = D2(6, 6), h = 22, taille = 14 })
+		local cout = Kit.texte(p, "", 14, { titre = true, x = "d", couleur = BLEU, pos = D(1, -8, 0, 6), ancre = V2(1, 0), dim = D2(30, 18) })
+		cases[l] = { o = p, icone = nil, voile = voile, texte = texte, nom = nom, touche = touche, cout = cout, bord = bord, secoue = 0 }
 	end
-	rythme = Kit.cadre(titan, UDim2.fromScale(0.5, 0.66), D2(120, 120), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Rythme" })
+	rythme = Kit.cadre(titan, UDim2.fromScale(0.5, 0.58), D2(120, 120), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Rythme" })
 	local but = Kit.cadre(rythme, UDim2.fromScale(0.5, 0.5), D2(52, 52), { AnchorPoint = V2(0.5, 0.5) })
 	Kit.coins(but, 26)
 	Kit.bord(but, BLANC, 3, 0)
@@ -370,6 +378,28 @@ local function construireTitan()
 	Kit.bord(cercle, C.RougeClair, 3, 0)
 	texteRythme = Kit.texte(rythme, "", 18, { titre = true, x = "c", pos = D(0.5, 0, 1, 4), ancre = V2(0.5, 0), dim = D2(200, 24), contour = 0.45 })
 end
+-- Les cases prennent les icônes et les noms du titan qu'on vient de devenir.
+local function habillerTitan(f: any)
+	ecrire(texteTitan, Kit.maj(Noms.Titans[f.id].nom))
+	for l, p in cases do
+		local k = CF.Capacites[f.id][l]
+		if p.icone then
+			p.icone:Destroy()
+		end
+		p.icone = Kit.icone(p.o, k.icone, 36, BLANC, 2, D(0.5, 0, 0, 17), V2(0.5, 0))
+		ecrire(p.nom, Noms.Titans[f.id][l])
+		ecrire(p.cout, tostring(k.cout))
+		p.etat = nil
+	end
+	local a = f.armure ~= nil
+	armureTitan.o.Visible = a
+	if a then
+		armureTitan.mettre(1, true)
+	end
+	energieTitan.mettre(1, true)
+	vieTitan.mettre(1, true)
+end
+local basse = false
 local function avancerTitan()
 	local f = Contexte.forme
 	if not f then
@@ -378,19 +408,36 @@ local function avancerTitan()
 	local t = os.clock()
 	local reste = math.max(0, f.fin - t)
 	vieTitan.mettre(f.vie)
-	tempsTitan.mettre(reste / math.max(1, f.duree), true)
+	vieTitan.teinter(if f.vie < 0.3 then C.RougeClair else C.Or)
+	if f.armure then
+		armureTitan.mettre(f.armure)
+	end
+	energieTitan.mettre(f.energie / CF.Energie, true)
+	local peu = f.energie < 15
+	if peu ~= basse then
+		basse = peu
+		energieTitan.teinter(if peu then C.RougeClair else BLEU)
+	end
 	ecrire(secondes, tostring(math.ceil(reste)))
-	for i, p in pouvoirs do
-		local attente = (if i == 1 then f.attente1 else f.attente2) - t
-		local duree = if i == 1 then CF.Pouvoir1 else CF.Pouvoir2
-		local pret = attente <= 0
-		p.voile.Size = UDim2.fromScale(1, math.clamp(attente / duree, 0, 1))
-		ecrire(p.texte, if pret then "" else tostring(math.ceil(attente)))
-		if p.pret ~= pret then
-			p.pret = pret
-			p.bord.Color = if pret then C.Rouge else C.Bord
-			p.nom.TextTransparency = if pret then 0 else 0.4
-			p.touche.Visible = pret
+	secondes.TextColor3 = if reste < 10 then C.RougeClair else BLANC
+	for l, p in cases do
+		local k = CF.Capacites[f.id][l]
+		local attente = f.attentes[l] - t
+		p.voile.Size = UDim2.fromScale(1, math.clamp(attente / k.attente, 0, 1))
+		ecrire(p.texte, if attente <= 0.5 then "" else tostring(math.ceil(attente)))
+		local etat = if attente > 0.5 then "attente" elseif f.energie < k.cout then "energie" else "pret"
+		if p.etat ~= etat then
+			p.etat = etat
+			p.bord.Color = if etat == "pret" then C.Rouge else C.Bord
+			p.nom.TextTransparency = if etat == "pret" then 0 else 0.4
+			p.cout.TextColor3 = if etat == "energie" then C.RougeClair else BLEU
+			if p.icone then
+				Kit.colorer(p.icone, if etat == "pret" then BLANC else C.TexteDoux)
+			end
+		end
+		if p.secoue > 0 then
+			p.secoue = math.max(0, p.secoue - 0.06)
+			p.o.Rotation = math.sin(t * 60) * 4 * p.secoue
 		end
 	end
 	local s = Forme.serie
@@ -487,11 +534,8 @@ local function disposer()
 		echelle.Scale = 0.8
 		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 0), D(1, -332, 0, 44)
 		blocBoss.Size = D2(460, 62)
-		-- En titan : les pouvoirs passent à gauche, au-dessus du manche.
-		blocTitan.Size = D2(300, 66)
-		for i, p in pouvoirs do
-			p.o.AnchorPoint, p.o.Position = V2(0, 0), D2(16 + (i - 1) * 122, 82)
-		end
+		-- En titan : les capacités sont sur les boutons ronds, sous le pouce (voir Tactile).
+		blocTitan.Size = D2(300, 76)
 	else
 		blocVie.AnchorPoint, blocVie.Position = V2(0, 1), D(0, 20, 1, -20)
 		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 1), D(0, 20, 1, -92)
@@ -499,11 +543,10 @@ local function disposer()
 		echelle.Scale = if Kit.compact then 0.86 else 1
 		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 1), D(1, -348, 1, -20)
 		blocBoss.Size = D2(math.min(620, Kit.large - 420), 62)
-		blocTitan.Size = D2(420, 66)
-		for i, p in pouvoirs do
-			local s = if i == 1 then -1 else 1
-			p.o.AnchorPoint, p.o.Position = V2(if i == 1 then 1 else 0, 1), D(0.5, s * 222, 1, -20)
-		end
+		blocTitan.Size = D2(420, 76)
+	end
+	for _, p in cases do
+		p.o.Visible = not Hud.tactile
 	end
 	Materiel.lettres(Hud.tactile)
 end
@@ -512,11 +555,8 @@ local function lettres()
 	for cote, a in { G = "cableG", D = "cableD" } :: { [string]: string } do
 		crochets[cote].lettre.Text = Entrees.lettre(a)
 	end
-	-- Sans clavier, on montre la lettre écrite sur le bouton à l'écran.
-	pouvoirs[1].touche.Lettre.Text = if Hud.tactile then "G" else Entrees.lettre("cableG")
-	pouvoirs[2].touche.Lettre.Text = if Hud.tactile then "D" else Entrees.lettre("cableD")
-	for _, p in pouvoirs do
-		p.pret = nil -- les touches se remontrent toutes seules
+	for l, p in cases do
+		p.touche.Lettre.Text = Entrees.lettre(ACTIONS[l])
 	end
 	toucheF.Lettre.Text = Entrees.lettre("serum")
 	Materiel.lettres(Hud.tactile)
@@ -597,10 +637,18 @@ function Hud.demarrer()
 	Contexte.sur("forme", function(oui: boolean)
 		local f = Contexte.forme
 		if oui and f then
-			ecrire(texteTitan, Kit.maj(Noms.Titans[f.id].nom))
-			ecrire(pouvoirs[1].nom, Noms.Titans[f.id].pouvoir1)
-			ecrire(pouvoirs[2].nom, Noms.Titans[f.id].pouvoir2)
+			habillerTitan(f)
 			Kit.entrer(titan, 0, 40)
+		end
+	end)
+	-- Capacité demandée trop tôt, ou sans assez d'énergie : la case tremble.
+	Contexte.sur("refus", function(l: string, raison: string)
+		local p = cases[l]
+		if p then
+			p.secoue = 1
+		end
+		if raison == "energie" then
+			Contexte.dire("avis", "PAS ASSEZ D'ÉNERGIE")
 		end
 	end)
 	Contexte.sur("rythme", function(bon: boolean, n: number, final: boolean)

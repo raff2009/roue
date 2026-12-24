@@ -4,7 +4,7 @@
 --
 --     require(game.ServerStorage.INSTALLER)()
 --
--- Elle enregistre tes 6 titans, tes 7 sérums, les titans ennemis et les images des menus sur ton compte Roblox, puis les range dans le jeu.
+-- Elle enregistre tes 6 titans, tes 7 sérums, les titans ennemis, leurs pièces et les images des menus sur ton compte Roblox, puis les range dans le jeu.
 -- Suis l'avancement dans Fenêtre > Sortie. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
 local AssetService: any = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ local Config = ReplicatedStorage.Vertige.Config
 local TITANS = (require(Config.Titans) :: any).Fournis
 local SERUMS = (require(Config.Formes) :: any).Ordre
 local Pieces = require(ReplicatedStorage.Vertige.Commun.PiecesEnnemis) :: any
+local PIECES = require(ReplicatedStorage.Vertige.Commun.PiecesTitans)
 local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
 
 local function dire(texte: string)
@@ -142,7 +143,7 @@ return function()
 
 	local rates: { string } = {}
 	local ENNEMIS = Pieces.toutes()
-	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS
+	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux
 	local function etape(nom: string, f: () -> ())
 		local ok, e = pcall(function(): any
 			f()
@@ -221,7 +222,9 @@ return function()
 				error(`Roblox n'a pas gardé son squelette : les titans marchent quand même. Pour publier, active « Allow Mesh / Image APIs » dans les paramètres de l'expérience, onglet Sécurité.`, 0)
 			end
 		end
-		AssetService:CreateSurfaceAppearanceAsync(carte).Parent = p
+		if next(carte) then
+			AssetService:CreateSurfaceAppearanceAsync(carte).Parent = p
+		end
 		p.Anchored = true
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 		p.Material = Enum.Material.SmoothPlastic
@@ -266,6 +269,38 @@ return function()
 				p.Name = nom
 				p:SetAttribute("Centre", centre)
 				p.Parent = ennemis
+			end
+		end)
+	end
+	-- Les os de la transformation, les armes du Marteau d'armes, et les autres peaux (muscles, armure fissurée, rage).
+	local pieces = dossier:FindFirstChild("Pieces") or Instance.new("Folder")
+	pieces.Name = "Pieces"
+	pieces.Parent = dossier
+	for _, nom in PIECES.Formes do
+		etape("pièce " .. string.gsub(nom, "_", " "), function()
+			local cle = "objet_" .. nom
+			if not pieces:FindFirstChild(cle) then
+				local p, centre = piece(cle, PIECES.Taille, nil)
+				p.Name = cle
+				p:SetAttribute("Centre", centre)
+				p.Parent = pieces
+			end
+		end)
+	end
+	for _, nom in PIECES.Peaux do
+		etape("peau " .. string.gsub(nom, "_", " "), function()
+			local cle = "peau_" .. nom
+			if not pieces:FindFirstChild(cle) then
+				local carte: { [string]: Content } = {}
+				for sorte, donnees in { ColorMap = cle, EmissiveMask = if PIECES.Lueurs[nom] then "peau_" .. PIECES.Lueurs[nom] else nil } :: { [string]: string } do
+					carte[sorte] = Content.fromUri(envoyer(function(): any
+						return Images.construire(Images.lire(donnees .. "_image"))
+					end, donnees, Enum.AssetType.Image))
+				end
+				local boite = Instance.new("Folder")
+				boite.Name = cle
+				AssetService:CreateSurfaceAppearanceAsync(carte).Parent = boite
+				boite.Parent = pieces
 			end
 		end)
 	end

@@ -635,6 +635,43 @@ local function frapperAuHasard(t: any)
 	Titans.attaquer(t, C.Attaques[Maths.choisir(h, noms)], t.pos + Vector3.new(math.cos(a), 0.5, math.sin(a)) * t.taille * 0.5, 1.1)
 end
 
+-- Le Cri du Titan Bestial : pendant quelques secondes, ce titan attaque les autres titans.
+local COUPS_OBEIS = { "balayage", "coup_pied", "crochet", "griffe", "marteau", "direct" }
+local function obeir(t: any, dt: number)
+	local maintenant = os.clock()
+	t.cible = nil
+	local mieux, x = math.huge, nil
+	for _, o in Titans.liste do
+		if o ~= t and not o.mort and not o.obeit then
+			local d = Maths.plat(o.pos - t.pos).Magnitude - (o.taille + t.taille) * 0.12
+			if d < mieux then
+				mieux, x = d, o
+			end
+		end
+	end
+	if not x then
+		t.vitesse = Maths.versNombre(t.vitesse, 0, 5, dt)
+		return
+	end
+	if mieux > t.taille * 0.28 then
+		Titans.marcher(t, x.pos, t.course, dt, "obeit" .. x.id)
+		return
+	end
+	t.vitesse = Maths.versNombre(t.vitesse, 0, 7, dt)
+	local ecart = Titans.tourner(t, Maths.plat(x.pos - t.pos), dt, 1.4)
+	if ecart < 0.45 and maintenant > t.prochaine then
+		local frapper = t.obeit.frapper
+		local q = Titans.attaquer(t, { geste = Maths.choisir(h, COUPS_OBEIS), rayon = 0, degats = 0 }, x.pos + HAUT * x.taille * 0.6, 1.1)
+		q.quand = function()
+			if not x.mort and Maths.plat(x.pos - t.pos).Magnitude < (x.taille + t.taille) * 0.55 then
+				frapper(x, 150 * t.degats, Maths.unite(Maths.plat(x.pos - t.pos)))
+				Etat.diffuser(Reseau.Titan, "choc", t.id, x.pos + HAUT * x.taille * 0.6, t.taille * 0.2)
+			end
+		end
+		q.repos = 0.5
+	end
+end
+
 local function penser(t: any, dt: number)
 	local maintenant = os.clock()
 	if t.etat == "mort" then
@@ -682,6 +719,13 @@ local function penser(t: any, dt: number)
 			Titans.tourner(t, Maths.plat((Etat.corps(t.cible)) - t.pos), dt, 0.45)
 		end
 		return
+	end
+	if t.obeit then
+		if maintenant < t.obeit.fin then
+			obeir(t, dt)
+			return
+		end
+		t.obeit = nil
 	end
 	if t.cerveau then
 		t.cerveau.penser(t, dt)

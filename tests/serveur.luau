@@ -247,39 +247,71 @@ end
 -- Sérums : toutes les formes
 if partie == "serums" then
 de(a, "Demande", "essai"); Faux.avancer(5)
-for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do
-	ea = Etat.joueurs[a]
+local CF7 = Monde.config("Formes")
+for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "bestial", "machoire" } do
+	ea = Etat.joueurs[a]; ea.protege = 0
 	de(a, "Demande", "serum", id); Faux.avancer(0.2)
-	if id == "bestial" then
-		ok("sérum bestial verrouillé", Donnees.de(a).serum ~= "bestial")
-		break
-	end
 	ea.jauge = 1
 	poser(ea, V3.new(60, sol(60, -100) + 3, -100)); Faux.avancer(0.3)
 	de(a, "Action", "serum", false, V3.new(0, 0, -1)); de(a, "Action", "serum", false, V3.new(0, 0, -1))
-	Faux.avancer(6)
+	Faux.avancer(2)
+	local vies = ea.vies
+	ok(id .. " : invulnérable pendant la scène", ea.forme == nil and ea.vivant and ea.vies == vies)
+	Faux.avancer(Monde.config("Transformation").Duree - 1.5)
 	ok("transformation " .. id, ea.forme ~= nil and ea.forme.id == id)
-	if ea.forme then
-		local forme = Monde.config("Formes").Formes[id]
-		local x = Titans.creer({ modele = "colossal", type = "normal", taille = 36, vie = 300, marche = 1, course = 1, rotation = 1, position = ea.racine.Position + V3.new(0, 0, -forme.taille * 0.35), attaques = {}, fixe = true })
+	local f = ea.forme
+	if f then
+		local forme, K = CF7.Formes[id], CF7.Capacites[id]
+		local function cible(dist, vie) local x = Titans.creer({ modele = "colossal", type = "normal", taille = 36, vie = vie or 90000, marche = 1, course = 1, rotation = 1, position = ea.racine.Position + V3.new(0, 0, -forme.taille * dist), attaques = {}, fixe = true }); Faux.avancer(0.4); return x end
 		ea.racine.CFrame = roblox.CFrame.new(ea.racine.Position); ea.racine.Anchored = true
-		Faux.avancer(1)
+		local x = cible(0.35)
 		local v = x.vie
 		for _, coup in forme.coups do de(a, "Action", "coupForme", coup, -0.2, false); Faux.avancer(1.6) end
 		ok("coups " .. id, x.vie < v or x.mort, v .. " -> " .. x.vie)
-		de(a, "Action", "saisir"); Faux.avancer(2)
-		de(a, "Action", "pouvoir", 2, ea.racine.Position + V3.new(0, 20, -120), 1); Faux.avancer(5)
-		de(a, "Action", "pouvoir", 1, ea.racine.Position + V3.new(0, 0, -60), 1); Faux.avancer(4)
-		if ea.forme then de(a, "Action", "finirForme"); Faux.avancer(1) end
+		-- La garde arrête une partie des dégâts.
+		de(a, "Action", "garde", true); Faux.avancer(0.4)
+		ok("garde " .. id, f.garde == true or (f.garde ~= nil and f.garde ~= false), tostring(f.garde))
+		de(a, "Action", "garde", false); Faux.avancer(0.3)
+		-- Chaque capacité : part, coûte de l'énergie, a une recharge, et fait quelque chose.
+		for _, t in { "A", "E", "R" } do
+			if not ea.forme then break end
+			Titans.vider(); Faux.avancer(0.3)
+			x = cible(if id == "bestial" and t == "A" then 2 else 0.45)
+			f.energie, f.attentes = 100, { A = 0, E = 0, R = 0 }
+			if id == "marteau" and t == "R" then f.arme = f.arme or "epee" end
+			local v0, e0 = x.vie, f.energie
+			de(a, "Action", "pouvoir", t, x.pos + V3.new(0, x.taille * 0.6, 0), 1); Faux.avancer(0.1)
+			ok(id .. " " .. t .. " (" .. K[t].nom .. ") part et coûte", f.energie < e0 - K[t].cout * 0.5, e0 .. " -> " .. math.floor(f.energie))
+			local e1 = f.energie
+			f.energie = 100
+			if not (id == "cuirasse" and t == "A") then
+				de(a, "Action", "pouvoir", t, x.pos, 1); Faux.avancer(0.1)
+				ok(id .. " " .. t .. " : recharge respectée", f.energie >= 99, f.energie .. " / " .. e1)
+			end
+			Faux.avancer(1.4)
+			if id == "cuirasse" and t == "A" then de(a, "Action", "pouvoir", "A", ea.racine.Position + V3.new(0, 0, -300), 1) end
+			Faux.avancer(3.6)
+			local degats = not ({ ["assaillant A"] = 1, ["assaillant E"] = 1, ["cuirasse R"] = 1, ["feminin A"] = 1, ["marteau A"] = 1, ["marteau E"] = 1, ["bestial E"] = 1 })[id .. " " .. t]
+			if degats then ok(id .. " " .. t .. " touche", x.vie < v0 or x.mort, v0 .. " -> " .. x.vie) end
+			if id == "colossal" and t == "R" then ok("l'explosion met fin à la forme", ea.forme == nil and ea.vivant); break end
+			f.energie = 5; f.attentes = { A = 0, E = 0, R = 0 }
+			de(a, "Action", "pouvoir", t, x.pos, 1); Faux.avancer(0.1)
+			if not ({ ["cuirasse A"] = 1 })[id .. " " .. t] then ok(id .. " " .. t .. " : refusé sans énergie", f.energie >= 5, f.energie) end
+			Faux.avancer(1)
+		end
+		Titans.vider()
+		if id == "assaillant" then Faux.avancer(5) end -- la fatigue après la rage
+		if ea.forme then de(a, "Action", "finirForme"); Faux.avancer(2.5) end
 		ok("fin de forme " .. id, ea.forme == nil and ea.vivant)
 		ea.racine.Anchored = false
+		Faux.avancer(1)
 	end
 end
 end
 -- Messages idiots : rien ne doit casser
 for _ = 1, 3 do
 	for _, canal in { "Demande", "Action", "Cable", "Reglage" } do
-		for _, x in { { 1 }, { "frapper" }, { "frapper", { id = 0 / 0, zone = {}, vitesse = "a" } }, { "creer", { mode = "mission", id = "x" } }, { "coupForme", 3, 0 / 0 }, { "pouvoir", 1 }, { "G", "accroche", "x" }, { "option", "volume", 1 / 0 }, { "rejoindre", 5 }, { "serum", {}, 5 }, { "direction", 3 } } do
+		for _, x in { { 1 }, { "frapper" }, { "frapper", { id = 0 / 0, zone = {}, vitesse = "a" } }, { "creer", { mode = "mission", id = "x" } }, { "coupForme", 3, 0 / 0 }, { "pouvoir", 1 }, { "pouvoir", "A", 0 / 0 }, { "pouvoir", "Z" }, { "garde", "x" }, { "coupForme", "explosion" }, { "G", "accroche", "x" }, { "option", "volume", 1 / 0 }, { "rejoindre", 5 }, { "serum", {}, 5 }, { "direction", 3 } } do
 			de(a, canal, table.unpack(x))
 		end
 		Faux.avancer(0.5)

@@ -149,6 +149,62 @@ function Effets.onde(centre: Vector3, rayon: number, couleur: Color3?, duree: nu
 	end
 end
 
+-- Anneau creux, dessiné au trait, qui grandit et avance : l'air qui se déforme devant un cri ou un coup.
+-- `cf` regarde dans le sens où il part ; r0, r1 : rayons de départ et d'arrivée ; avance : distance parcourue.
+local K4 = 0.5523 -- courbe d'un quart de cercle
+function Effets.anneau(cf: CFrame, r0: number, r1: number, duree: number, couleur: Color3?, epais: number?, avance: number?)
+	local p = piece(V(0.2, 0.2, 0.2), cf, rgb(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+	local bouts: { Attachment } = {}
+	for i = 1, 4 do
+		local a = Instance.new("Attachment")
+		a.Parent = p
+		bouts[i] = a
+	end
+	local traits: { Beam } = {}
+	for i = 1, 4 do
+		local b = Instance.new("Beam")
+		b.Attachment0, b.Attachment1 = bouts[i], bouts[i % 4 + 1]
+		b.FaceCamera, b.Segments = true, 8
+		b.LightEmission, b.LightInfluence = 0.8, 0
+		b.Color = ColorSequence.new(couleur or rgb(255, 250, 238))
+		b.Parent = p
+		traits[i] = b
+	end
+	local t0 = os.clock()
+	local c: RBXScriptConnection
+	c = RunService.PreRender:Connect(function()
+		local u = (os.clock() - t0) / duree
+		if u >= 1 then
+			c:Disconnect()
+			p:Destroy()
+			return
+		end
+		local e = 1 - (1 - u) ^ 2
+		local r = r0 + (r1 - r0) * e
+		p.CFrame = cf * CFrame.new(0, 0, -(avance or 0) * e)
+		for i, a in bouts do
+			local g = i / 4 * math.pi * 2
+			-- L'axe X de chaque point suit le cercle : le trait est bien rond.
+			a.CFrame = CFrame.fromMatrix(V(math.cos(g) * r, math.sin(g) * r, 0), V(-math.sin(g), math.cos(g), 0), V(0, 0, 1))
+		end
+		local w = (epais or r1 * 0.12) * (1 - 0.7 * u)
+		for _, b in traits do
+			b.CurveSize0, b.CurveSize1 = r * K4, r * K4
+			b.Width0, b.Width1 = w, w
+			b.Transparency = NumberSequence.new(0.35 + 0.65 * u)
+		end
+	end)
+end
+-- Un cri : des anneaux partent de la gueule, droit devant, de plus en plus larges.
+function Effets.cri(gueule: Vector3, dir: Vector3, taille: number, couleur: Color3?, nombre: number?)
+	local cf = CFrame.lookAt(gueule, gueule + dir)
+	for i = 0, (nombre or 4) - 1 do
+		task.delay(i * 0.1, function()
+			Effets.anneau(cf, taille * 0.05, taille * 0.6, 0.5, couleur, taille * 0.018, taille * 1.2)
+		end)
+	end
+end
+
 -- Morceaux qui volent puis retombent. Calculés à la main, sans la physique du moteur.
 type Gravat = { p: Part, v: Vector3, r: Vector3, fin: number, sol: number, aspire: Vector3? }
 local gravats: { Gravat } = {}
@@ -202,6 +258,171 @@ function Effets.eclair(bas: Vector3, haut: Vector3, couleur: Color3, epaisseur: 
 			p:Destroy()
 		end
 	end)
+end
+
+-- Un éclair qui dure : tronc, branches et arcs au sol changent de forme sans cesse. À avancer à chaque image.
+-- `o` : epaisseur, branches, arcs, rafale (secondes entre deux formes), couleur.
+function Effets.foudre(bas: Vector3, haut: Vector3, o: any): any
+	local reduit = Contexte.options.flashs == true
+	local q = qualite()
+	local nT, nB, nA = 15, math.round(o.branches * (0.5 + 0.5 * q)), math.round(o.arcs * (0.5 + 0.5 * q))
+	local axe = haut - bas
+	local l = axe.Magnitude
+	local traits: { { p: Part, k: number, sorte: number } } = {}
+	local function trait(k: number, sorte: number)
+		local coeur = sorte == 1
+		table.insert(traits, { p = piece(V(1, 1, 1), CFrame.new(bas), if coeur then rgb(255, 253, 240) else o.couleur, Enum.Material.Neon, 1), k = k, sorte = sorte })
+	end
+	for _ = 1, nT do
+		trait(0.8, 1)
+		trait(2.3, 2)
+	end
+	for _ = 1, nT do
+		trait(0.26, 1) -- un second trait plus fin s'enroule autour du premier
+	end
+	for _ = 1, nB * 4 do
+		trait(0.2, 3)
+	end
+	for _ = 1, nA * 5 do
+		trait(0.11, 3)
+	end
+	local lampes: { PointLight } = {}
+	for i = 1, 3 do
+		local x = Instance.new("PointLight")
+		x.Color, x.Range, x.Shadows, x.Brightness = o.couleur, 60, false, 0
+		x.Parent = traits[1 + (i - 1) * 2].p
+		table.insert(lampes, x)
+	end
+	local cfs: { CFrame }, pieces: { BasePart } = {}, {}
+	for i, t in traits do
+		pieces[i], cfs[i] = t.p, CFrame.new(bas)
+	end
+	local function hasard(e: number): Vector3
+		return V((math.random() - 0.5) * 2 * e, (math.random() - 0.5) * 2 * e, (math.random() - 0.5) * 2 * e)
+	end
+	local n = 0
+	local function segment(a: Vector3, b: Vector3, part: number)
+		n += 1
+		local t = traits[n]
+		local e = o.epaisseur * t.k * part
+		local d = (b - a).Magnitude
+		if d < 0.05 then
+			b = a + V(0, 0.05, 0)
+		end
+		t.p.Size = V(e, e, math.max(0.1, d + e * 0.35))
+		cfs[n] = CFrame.lookAt((a + b) / 2, b)
+	end
+	local function reformer(force: number)
+		n = 0
+		-- Les cassures sont serrées près du sol, là où on regarde, et plus espacées vers le ciel.
+		local function tronc(ecart: number): { Vector3 }
+			local points = { bas }
+			for i = 1, nT do
+				local u = (i / nT) ^ 2
+				local pas = l * (u - ((i - 1) / nT) ^ 2)
+				table.insert(points, bas + axe * u + (if i < nT then hasard(pas * ecart) else Vector3.zero))
+			end
+			return points
+		end
+		local points, second = tronc(0.34), tronc(0.62)
+		for i = 1, nT do
+			local k = force * (1.1 - 0.3 * i / nT)
+			segment(points[i], points[i + 1], k)
+			segment(points[i], points[i + 1], k)
+		end
+		for i = 1, nT do
+			segment(second[i], second[i + 1], force)
+		end
+		for _ = 1, nB do
+			local p = points[math.random(3, 9)]
+			local d = Maths.unite(V(math.random() - 0.5, (math.random() - 0.6) * 0.8, math.random() - 0.5)) * l * (0.018 + math.random() * 0.026)
+			for k = 1, 4 do
+				local suivant = p + d + hasard(d.Magnitude * 0.55)
+				segment(p, suivant, force * (1.3 - k * 0.27))
+				p = suivant
+				d *= 0.8
+			end
+		end
+		for _ = 1, nA do
+			-- Arc qui part du pied de l'éclair, saute, et retombe au sol un peu plus loin.
+			local a = math.random() * math.pi * 2
+			local r = o.epaisseur * (3 + math.random() * 7)
+			local p = bas
+			for k = 1, 5 do
+				local u = k / 5
+				local suivant = bas + V(math.cos(a) * r * u, math.sin(u * math.pi) * r * 0.32, math.sin(a) * r * u) + (if k < 5 then hasard(r * 0.09) else Vector3.zero)
+				segment(p, suivant, force)
+				p = suivant
+			end
+		end
+		workspace:BulkMoveTo(pieces, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	local attente, vu = 0, 0
+	local self = {}
+	-- force de 0 à 1 : largeur et éclat.
+	function self.avancer(dt: number, force: number)
+		attente -= dt
+		if attente <= 0 then
+			attente = (if reduit then 0.28 else o.rafale) * (0.7 + math.random() * 0.6)
+			reformer(math.max(0.05, force) * (if reduit then 0.9 else 0.75 + math.random() * 0.45))
+			vu = if reduit then 0.8 else 0.65 + math.random() * 0.35
+		end
+		vu = math.max(0.55, vu - dt * 2.2)
+		for _, t in traits do
+			t.p.Transparency = if force <= 0.01 then 1 elseif t.sorte == 1 then 1 - (0.55 + 0.45 * vu) * force elseif t.sorte == 2 then 1 - 0.36 * vu * force else 1 - 0.95 * vu * force
+		end
+		for _, x in lampes do
+			x.Brightness = (if reduit then 5 else 14) * force * vu
+		end
+	end
+	function self.detruire()
+		for _, t in traits do
+			t.p:Destroy()
+		end
+	end
+	return self
+end
+
+-- Sol fissuré : fentes sombres qui partent du centre et dalles soulevées. Nettoyé tout seul.
+local dalles: { { p: { Part }, fin: number } } = {}
+function Effets.fissurer(centre: Vector3, rayon: number, o: any)
+	local q: any = o or {}
+	local duree = q.duree or 9
+	local liste: { Part } = {}
+	local nb = math.round((5 + rayon / 9) * (0.5 + 0.5 * qualite()))
+	for i = 1, nb do
+		local a = (i + math.random() * 0.7) / nb * math.pi * 2
+		local p = centre + V(math.cos(a), 0, math.sin(a)) * rayon * 0.12
+		for k = 1, 3 do
+			local l = rayon * (0.36 - 0.06 * k) * (0.7 + math.random() * 0.5)
+			a += (math.random() - 0.5) * 0.8
+			local b = p + V(math.cos(a), 0, math.sin(a)) * l
+			local cf = CFrame.lookAt((p + b) / 2 + V(0, 0.08, 0), b + V(0, 0.08, 0))
+			table.insert(liste, piece(V(rayon * 0.035 * (1.25 - 0.28 * k), 0.3, l * 1.06), cf, rgb(26, 23, 22), Enum.Material.Slate))
+			if q.braise and k < 3 then
+				table.insert(liste, piece(V(rayon * 0.012, 0.36, l * 0.9), cf, q.braise, Enum.Material.Neon, 0.1))
+			end
+			p = b
+		end
+	end
+	-- Dalles : le sol se soulève en couronne, plus haut autour d'un cratère.
+	local nd = math.round((if q.cratere then 26 else 9 + rayon / 6) * (0.5 + 0.5 * qualite()))
+	for i = 1, nd do
+		local a = (i + math.random() * 0.5) / nd * math.pi * 2
+		local r = rayon * (if q.cratere then 0.78 + math.random() * 0.24 else 0.28 + math.random() * 0.5)
+		local t = rayon * (if q.cratere then 0.17 else 0.12) * (0.7 + math.random() * 0.7)
+		local cf = CFrame.new(centre + V(math.cos(a) * r, -t * 0.12, math.sin(a) * r)) * CFrame.Angles(0, math.pi / 2 - a, 0) * CFrame.Angles((if q.cratere then 0.75 else 0.42) + math.random() * 0.35, (math.random() - 0.5) * 0.7, (math.random() - 0.5) * 0.4)
+		table.insert(liste, piece(V(t * (0.9 + math.random() * 0.5), t * 0.42, t * (0.8 + math.random() * 0.4)), cf, rgb(112, 102, 92):Lerp(rgb(70, 64, 60), math.random()), Enum.Material.Slate))
+	end
+	if q.cratere then
+		local fond = piece(V(0.5, rayon * 1.5, rayon * 1.5), CFrame.new(centre + V(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2), rgb(38, 33, 31), Enum.Material.Slate)
+		fond.Shape = Enum.PartType.Cylinder
+		table.insert(liste, fond)
+	end
+	table.insert(dalles, { p = liste, fin = os.clock() + duree })
+	if #dalles > 10 then
+		dalles[1].fin = 0
+	end
 end
 
 -- Trait de coupe : contact (point blanc), pic (lame de lumière qui file), fondu. fort : pour une nuque.
@@ -288,6 +509,22 @@ end
 
 RunService.PreRender:Connect(function(dt: number)
 	local t = os.clock()
+	for i = #dalles, 1, -1 do
+		local d = dalles[i]
+		if t > d.fin then
+			-- Les dalles se renfoncent et s'effacent.
+			local u = (t - d.fin) / 1.2
+			for _, p in d.p do
+				p.Transparency = math.max(p.Transparency, math.min(1, u))
+			end
+			if u >= 1 or d.fin == 0 then
+				for _, p in d.p do
+					p:Destroy()
+				end
+				table.remove(dalles, i)
+			end
+		end
+	end
 	for i = #gravats, 1, -1 do
 		local g = gravats[i]
 		if g.aspire then

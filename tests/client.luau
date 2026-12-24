@@ -469,6 +469,20 @@ if partie == "titan" then
 		presser("Q"); Faux.avancer(2.4)
 		if id == "feminin" then for _ = 1, 5 do Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); Faux.avancer(0.45) end end
 		if Contexte.forme then presser("E"); Faux.avancer(4.5) end
+		-- La garde se lève et se baisse, R part, la visée du rocher apparaît puis disparaît.
+		if Contexte.forme then
+			Faux.touche("MouseButton2", true); Faux.avancer(0.5)
+			ok("garde levée", Contexte.forme and Contexte.forme.garde == true)
+			Faux.touche("MouseButton2", false); Faux.avancer(0.4)
+			ok("garde baissée", Contexte.forme and not Contexte.forme.garde)
+			e.forme.energie = 100
+			if id ~= "colossal" then presser("R"); Faux.avancer(3) end
+			if id == "bestial" then
+				e.forme.attentes = { A = 0, E = 0, R = 0 }; e.forme.energie = 100; Contexte.forme.attentes = { A = 0, E = 0, R = 0 }; Contexte.forme.energie = 100
+				Faux.avancer(1); Faux.touche("Q", true); Faux.avancer(0.5)
+				ok("visée du rocher", Contexte.forme.charge and Contexte.forme.charge.nom == "Viser"); Faux.touche("Q", false); Faux.avancer(4)
+			end
+		end
 		if Contexte.forme then presser("F", 0.8); Faux.avancer(0.6) end
 		ok("sorti du titan", Contexte.forme == nil and Contexte.enJeu())
 		ok("éjecté vers le haut puis de nouveau en vol", Contexte.perso.Head.LocalTransparencyModifier == 0, Vol.etat)

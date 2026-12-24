@@ -213,11 +213,7 @@ function Combat.brancher()
 		if e.pris then
 			return
 		end
-		Joueurs.blesser(e, degats, dir, "titan")
-		if e.forme then
-			Etat.diffuser(Reseau.Forme, "encaisse", e.joueur.UserId, dir)
-		end
-		local _ = t
+		Joueurs.blesser(e, degats, dir, "titan", t)
 	end
 	Titans.surPrise = function(e: any, t: any)
 		Gardien.libere(e.joueur, C.TempsPrise + 2)

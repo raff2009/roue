@@ -58,8 +58,10 @@ function Reglages.demarrer()
 		fichier.Text = `src/partage/Config/{nom}.luau : recopie-y les valeurs qui te plaisent`
 		local liste: { any } = {}
 		if nom == "Gestes" then
-			fichier.Text = "Vitesse des gestes par titan : src/partage/Config/Formes.luau, Rythme"
-			nombres((require(Vertige.Config.Formes) :: any).Rythme, { "Rythme" }, liste, 1)
+			fichier.Text = "Vitesse des gestes par titan : src/partage/Config/Formes.luau, « rythme » de chaque titan"
+			for id, f in (require(Vertige.Config.Formes) :: any).Formes do
+				nombres(f, { "Formes", id }, liste, 5) -- vie, vitesse, course, rythme… sans descendre plus bas
+			end
 		else
 			nombres(require(Vertige.Config:FindFirstChild(nom)) :: any, {}, liste, 1)
 		end

@@ -247,6 +247,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 	end
 	p.map = map
 	Joueurs.infini = r.mode == "essai"
+	Etat.mode = r.mode
 	-- Le prix du gaz est fixé une seule fois, d'après le nombre de titans de la mission.
 	local prevus = if r.mode == "raid" then CV.ValeurBoss elseif r.mode == "mission" then CM.Rangs[r.rang].titans else nil
 	Etat.economie = MoteurVol.economie(prevus, CV)

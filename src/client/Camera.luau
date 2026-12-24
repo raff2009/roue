@@ -84,6 +84,23 @@ function Camera.tourner(d: Vector2, sensibilite: number)
 	Camera.tangage = math.clamp(Camera.tangage - d.Y * k * sens, math.rad(C.AngleBas), math.rad(C.AngleHaut))
 end
 
+-- Place la caméra sans qu'un mur ne cache `regard`.
+function Camera.degager(oeil: Vector3, regard: Vector3): Vector3
+	local d = oeil - regard
+	if d.Magnitude < 0.05 then
+		return oeil
+	end
+	local r = workspace:Spherecast(regard, C.RayonMur, d, filtre)
+	if r and r.Normal.Y > 0.7 then
+		-- C'est le sol, pas un mur : la caméra passe un peu plus haut au lieu de se coller à ce qu'elle regarde.
+		oeil = V(oeil.X, math.max(oeil.Y, r.Position.Y + C.RayonMur + 0.6), oeil.Z)
+		regard = V(regard.X, math.max(regard.Y, r.Position.Y + C.RayonMur + 0.6), regard.Z)
+		d = oeil - regard
+		r = workspace:Spherecast(regard, C.RayonMur, d, filtre)
+	end
+	return if r then regard + d * math.max(0.12, (r.Distance - 0.5) / d.Magnitude) else oeil
+end
+
 local function jeu(dt: number): (CFrame, number)
 	local racine = if Camera.suivi and Camera.suivi.Parent then Camera.suivi else Contexte.racine
 	local forme = Contexte.forme
@@ -121,10 +138,10 @@ local function jeu(dt: number): (CFrame, number)
 	local penche = if Contexte.options.inclinaison == false then 0 else 1
 	roulis = Maths.versNombre(roulis, math.rad(C.InclinaisonMax) * math.clamp(Camera.virage, -1, 1) * penche, 5, dt)
 	local rot = CFrame.Angles(0, Camera.lacet, 0) * CFrame.Angles(Camera.tangage, 0, 0)
-	local tete = p + V(0, hauteur, 0) + rot.RightVector * epaule
-	-- Jamais à travers un mur : on avance la caméra si quelque chose gêne.
+	-- Jamais à travers un mur : l'épaule se rapproche, puis la caméra avance si quelque chose gêne.
 	local carte = workspace:FindFirstChild("Map")
 	filtre.FilterDescendantsInstances = { carte or workspace.Terrain, workspace.Terrain }
+	local tete = Camera.degager(p + V(0, hauteur, 0) + rot.RightVector * epaule, p + V(0, hauteur, 0))
 	local vers = -rot.LookVector * distance
 	local r = workspace:Spherecast(tete, C.RayonMur, vers, filtre)
 	local d = if r then math.max(1.5, r.Distance) else distance
@@ -138,15 +155,10 @@ end
 function Camera.vueTitan(pied: Vector3, taille: number): CFrame
 	local k = taille / 54
 	local rot = CFrame.Angles(0, Camera.lacet, 0) * CFrame.Angles(Camera.tangage, 0, 0)
-	return CFrame.new(pied + V(0, 3 + taille * 0.78, 0) + rot.RightVector * 12 * k - rot.LookVector * C.DistanceTitan * k) * rot
+	local cou = pied + V(0, 3 + taille * 0.78, 0)
+	local tete = Camera.degager(cou + rot.RightVector * 12 * k, cou)
+	return CFrame.new(Camera.degager(tete - rot.LookVector * C.DistanceTitan * k, tete)) * rot
 end
--- Place la caméra sans qu'un mur ne cache `regard`.
-function Camera.degager(oeil: Vector3, regard: Vector3): Vector3
-	local d = oeil - regard
-	local r = workspace:Spherecast(regard, C.RayonMur, d, filtre)
-	return if r then regard + d * math.max(0.12, (r.Distance - 0.5) / d.Magnitude) else oeil
-end
-
 local function avancer(dt: number)
 	local cam = workspace.CurrentCamera
 	if not cam then

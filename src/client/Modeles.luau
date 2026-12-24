@@ -278,14 +278,18 @@ local function habiller(p: MeshPart, peau: (MeshPart) -> ())
 end
 
 -- Prépare la texture une seule fois : la fonction renvoyée la pose sur autant de pièces qu'on veut.
-local function texture(bi: buffer): (MeshPart) -> ()
+-- `lueur` : une deuxième image, claire là où la peau doit briller toute seule.
+local function texture(bi: buffer, lueur: buffer?): (MeshPart) -> ()
 	-- L'image : d'abord figée, sinon directe.
 	local img = Images.construire(bi)
 	local peau, fige = figer(img)
 	local modele: SurfaceAppearance? = nil
-	for _, essai in { peau, Content.fromObject(img) } do
+	local eclat = if lueur then Content.fromObject(Images.construire(lueur)) else nil
+	local essais: { { Content? } } = { { peau, eclat }, { peau }, { Content.fromObject(img) } }
+	for _, x in essais do
+		local essai = x[1]
 		local ok, apparence = pcall(function()
-			return AssetService:CreateSurfaceAppearanceAsync({ ColorMap = essai })
+			return (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = essai, EmissiveMask = x[2] })
 		end)
 		if ok and apparence then
 			modele = apparence
@@ -529,14 +533,16 @@ local function creer(id: string, taille: number): Visuel
 	local mesure = (index.tete.WorldPosition - index.bassin.WorldPosition).Magnitude
 	local voulu = (rig.tete - rig.bassin).Magnitude * taille
 	m:ScaleTo(m:GetScale() * voulu / math.max(mesure, 1e-3))
-	-- Repère du modèle lu sur les os : le haut, la droite, puis l'avant (vers -Z).
-	local haut = (index.tete.WorldPosition - index.bassin.WorldPosition).Unit
-	local droite = index.epauleD.WorldPosition - index.epauleG.WorldPosition
-	droite = (droite - haut * droite:Dot(haut)).Unit
-	local repere = CFrame.fromMatrix(Vector3.zero, droite, haut, droite:Cross(haut))
-	-- Les vraies hanches sont légèrement devant ou derrière la tête : on corrige cette pente.
-	local a = rig.tete - rig.bassin
-	repere = repere * CFrame.Angles(math.atan2(a.Z, a.Y), 0, 0):Inverse()
+	-- Repère du modèle lu sur les os, comparé au même repère lu sur ses mesures : quel que soit le sens de l'import,
+	-- et même si ses épaules ne sont pas parfaitement droites, il regarde exactement devant lui.
+	local function repereDe(tete: Vector3, bassin: Vector3, epD: Vector3, epG: Vector3): CFrame
+		local haut = (tete - bassin).Unit
+		local droite = epD - epG
+		droite = (droite - haut * droite:Dot(haut)).Unit
+		return CFrame.fromMatrix(Vector3.zero, droite, haut, droite:Cross(haut))
+	end
+	local repere = repereDe(index.tete.WorldPosition, index.bassin.WorldPosition, index.epauleD.WorldPosition, index.epauleG.WorldPosition)
+		* repereDe(rig.tete, rig.bassin, rig.epauleD, rig.epauleG):Inverse()
 	local racine = index.bassin:FindFirstAncestorWhichIsA("BasePart") :: BasePart
 	v.pieces = { racine }
 	for _, d in m:GetDescendants() do
@@ -607,6 +613,40 @@ end
 function Modeles.transparence(v: Visuel, t: number)
 	for _, p in v.visibles do
 		p.Transparency = t
+	end
+end
+-- Change la peau du titan (muscles, armure fissurée...). Sans `poser`, il retrouve la sienne.
+function Modeles.peau(v: Visuel, poser: ((MeshPart) -> ())?)
+	local deja = (v :: any).propres
+	local propres: { [MeshPart]: { a: SurfaceAppearance?, t: Content } } = deja or {} :: any
+	if not deja then
+		(v :: any).propres = propres
+		for _, p in v.visibles do
+			if p:IsA("MeshPart") then
+				propres[p] = { a = p:FindFirstChildOfClass("SurfaceAppearance"), t = p.TextureContent }
+			end
+		end
+	end
+	table.clear(v.apparences)
+	for p, x in propres do
+		local ici = p:FindFirstChildOfClass("SurfaceAppearance")
+		if ici and ici ~= x.a then
+			ici:Destroy()
+		end
+		if poser then
+			if x.a then
+				(x.a :: any).Parent = nil
+			end
+			poser(p)
+		elseif x.a then
+			x.a.Parent = p
+		else
+			p.TextureContent = x.t
+		end
+		local neuve = p:FindFirstChildOfClass("SurfaceAppearance")
+		if neuve then
+			table.insert(v.apparences, neuve)
+		end
 	end
 end
 function Modeles.teinter(v: Visuel, c: Color3)

@@ -55,6 +55,9 @@ function Corps.prendre(self: any, v: any)
 	local module: any = if self.look then Ennemis else Modeles
 	module.poser(v, self.s, self.racine, self.monde, if self.niveau == 1 and self.vecu then self.anim else nil)
 	Modeles.transparence(v, 1 - self.opacite)
+	if self.peau then
+		Modeles.peau(v, self.peau)
+	end
 	if self.teinte then
 		module.teinter(v, self.teinte)
 	end
@@ -120,6 +123,16 @@ function Corps.montrer(self: any, opacite: number)
 		self.opacite = opacite
 		if self.v then
 			Modeles.transparence(self.v, 1 - opacite)
+		end
+	end
+end
+-- Titan jouable : une autre peau (voir Pieces.peau), ou la sienne si rien n'est donné.
+function Corps.habiller(self: any, poser: ((MeshPart) -> ())?)
+	self.peau = poser
+	if self.v then
+		Modeles.peau(self.v, poser)
+		if self.teinte then
+			Modeles.teinter(self.v, self.teinte)
 		end
 	end
 end

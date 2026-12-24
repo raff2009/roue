@@ -94,7 +94,8 @@ local TOUCHES: { { any } } = {
 	{ "Les deux câbles : tout droit", { "cableG", "cableD" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
 	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
 	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Sérum (maintenir : longue scène)", { "serum" } }, { "Menu", { "menu" } },
-	{ "En titan : pouvoirs", { "cableG", "cableD" } }, { "En titan : courir", { "course" } }, { "En titan : saisir", { "clicD" } },
+	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : capacités", { "cableG", "cableD", "recharger" } },
+	{ "En titan : courir", { "course" } }, { "En titan : redevenir humain (maintenir)", { "serum" } },
 }
 local FIXES = { clicG = "Clic gauche", clicD = "Clic droit" }
 

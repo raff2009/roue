@@ -1,0 +1,279 @@
+--!strict
+-- Titan Bestial, à l'écran : le rocher broyé puis lancé, le cri qui commande, le grand fauchage. La grimpe est dans Forme.
+local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local C = require(Vertige.Config.Formes)
+local Cailloux = require(Vertige.Commun.Cailloux)
+local Maths = require(Vertige.Commun.Maths)
+local Client = script.Parent.Parent
+local Contexte = require(Client.Contexte)
+local Effets = require(Client.Effets)
+local Sons = require(Client.Sons)
+local RenduTitans = require(Client.RenduTitans)
+local Commun = require(script.Parent.Commun)
+local K = C.Capacites.bestial
+local V = Vector3.new
+local HAUT = V(0, 1, 0)
+local rgb = Color3.fromRGB
+local M = { pouvoirs = {} } :: any
+local ROCHE = rgb(124, 116, 106)
+local OR = rgb(236, 196, 92)
+
+-- Un rocher : quatre blocs de pierre enchevêtrés.
+local function rocher(taille: number): any
+	local h = Random.new(math.random(1, 1e6))
+	local liste = {}
+	for i = 1, 4 do
+		local t = V(h:NextNumber(0.62, 0.9), h:NextNumber(0.55, 0.8), h:NextNumber(0.62, 0.9)) * taille * (if i == 1 then 1 else 0.78)
+		local cf = CFrame.new(V(h:NextNumber(-1, 1), h:NextNumber(-1, 1), h:NextNumber(-1, 1)) * taille * (if i == 1 then 0 else 0.2)) * CFrame.Angles(h:NextNumber(0, 3), h:NextNumber(0, 3), h:NextNumber(0, 3))
+		table.insert(liste, { p = Effets.piece(t, CFrame.new(), ROCHE:Lerp(rgb(70, 64, 58), h:NextNumber(0, 0.5)), Enum.Material.Slate), cf = cf })
+	end
+	local self = {}
+	function self.poser(cf: CFrame)
+		for _, x in liste do
+			x.p.CFrame = cf * x.cf
+		end
+	end
+	function self.detruire()
+		for _, x in liste do
+			x.p:Destroy()
+		end
+	end
+	return self
+end
+
+local function paume(f: any): Vector3
+	return f.corps:os("poignetD") * V(-f.taille * 0.03, -f.corps.s.longueurs.main * 0.7, 0)
+end
+
+-------------------------------------------------------------- A : on garde la touche appuyée pour viser, on relâche pour lancer
+local vise: any = nil
+local function finVisee()
+	if vise then
+		for _, p in vise.points do
+			p:Destroy()
+		end
+		vise = nil
+	end
+end
+function M.appui(f: any, touche: string): boolean
+	if touche ~= "A" then
+		return false
+	end
+	finVisee()
+	vise = { points = {}, f = f }
+	for i = 1, 22 do
+		local p = Effets.piece(V(1, 1, 1), CFrame.new(f.pos), OR, Enum.Material.Neon, 0.35 + i * 0.022)
+		p.Shape = Enum.PartType.Ball
+		vise.points[i] = p
+	end
+	f.charge = { nom = "Viser", mode = "libre", part = 0.45, cap = true, debut = os.clock(), fin = math.huge }
+	return true
+end
+function M.relache(f: any, touche: string)
+	if touche == "A" and vise and vise.f == f then
+		finVisee()
+		f.charge = nil
+		Commun.F.envoyer(f, "A")
+	end
+end
+-- Pointillés de lumière le long de la trajectoire, jusqu'au point d'impact.
+function M.avancer(f: any, _dt: number, t: number)
+	if not vise or vise.f ~= f then
+		return
+	end
+	if not f.charge or f.charge.nom ~= "Viser" then
+		finVisee()
+		return
+	end
+	local depart = f.corps:os("tete").Position + Commun.avant(f) * f.taille * 0.2
+	local vers = Commun.F.point(f)
+	local duree = math.min(3, (vers - depart).Magnitude / K.A.vitesse * 1.05)
+	for i, p in vise.points do
+		local u = ((i - (t * 2.2) % 1) / #vise.points)
+		local q = Cailloux.place(depart, vers, duree * u)
+		p.CFrame = CFrame.new(q)
+		local k = 1.1 + (q - depart).Magnitude * 0.006
+		p.Size = V(k, k, k)
+	end
+end
+
+function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
+	local t0 = os.clock() - retard
+	f.charge = { nom = "Rocher", mode = "fixe", cap = true, debut = t0, fin = t0 + 2.4 }
+	Commun.jouer(f, "rocher", 1, retard)
+	local gros: any = nil
+	local broye = false
+	Commun.effet(f, "rocher", function(t: number): boolean
+		local age = t - t0
+		if not gros and not broye and age > 0.52 then
+			-- Il l'arrache du sol.
+			gros = rocher(f.taille * 0.17)
+			local p = Commun.sol(paume(f))
+			Effets.gravats(p, 10, f.taille * 0.022, 34, ROCHE, Enum.Material.Slate)
+			Effets.souffle("poussiere", p, 12, 3.4)
+			Effets.fissurer(p, f.taille * 0.2, { duree = 9 })
+			Sons.jouer("maison_brisee", p, 0.7, 1.2)
+			Contexte.dire("tremble", p, 0.6, 260)
+		end
+		if gros then
+			gros.poser(f.corps:os("poignetD") * CFrame.new(-f.taille * 0.07, -f.corps.s.longueurs.main * 0.75, 0))
+			if age > 1.16 then
+				-- Les deux mains le broient.
+				local p = paume(f)
+				gros.detruire()
+				gros, broye = nil, true
+				Effets.gravats(p, 16, f.taille * 0.03, 16, ROCHE, Enum.Material.Slate)
+				Effets.souffle("poussiere", p, 18, 3)
+				Sons.jouer("maison_brisee", p, 1, 1.6)
+				Contexte.dire("tremble", p, 0.6, 260)
+			end
+		end
+		if broye and math.random() < 0.7 then
+			Effets.souffle("poussiere", paume(f), 1, 1.6)
+			Effets.gravats(paume(f), 1, f.taille * 0.012, 6, ROCHE, Enum.Material.Slate)
+		end
+		return age < 2.05
+	end, function()
+		if gros then
+			gros.detruire()
+		end
+	end)
+	Commun.apres(f, 1.9 - retard, function()
+		Commun.trainee(f, function()
+			local p = paume(f)
+			return p + HAUT * f.taille * 0.05, p - HAUT * f.taille * 0.05
+		end, 0.35, rgb(236, 226, 206), 0.5)
+	end)
+end
+-- La pluie : mêmes cailloux que ceux que compte le serveur.
+function M.pouvoirs.Pluie(f: any, retard: number, depart: Vector3, vers: Vector3, graine: number)
+	Sons.jouer("lance_part", depart, 1, 0.45)
+	Effets.onde(depart, f.taille * 0.5, nil, 0.3)
+	Effets.souffle("poussiere", depart, 14, 3, vers - depart)
+	Contexte.dire("tremble", depart, 0.9, 420)
+	local mapFiltre = RaycastParams.new()
+	mapFiltre.FilterType = Enum.RaycastFilterType.Include
+	mapFiltre.FilterDescendantsInstances = { workspace:FindFirstChild("Map") or workspace.Terrain }
+	local liste = {}
+	for i, v in Cailloux.eventail(depart, vers, graine) do
+		local k = f.taille * (0.028 + 0.022 * ((i * 7) % 5) / 5)
+		local p = Effets.piece(V(k, k * 0.8, k * 0.9), CFrame.new(depart), ROCHE, Enum.Material.Slate)
+		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+		a.Position, b.Position = V(0, k * 0.35, 0), V(0, -k * 0.35, 0)
+		a.Parent, b.Parent = p, p
+		local tr = Instance.new("Trail")
+		tr.Attachment0, tr.Attachment1, tr.FaceCamera = a, b, true
+		tr.Lifetime, tr.LightEmission = 0.4, 0.2
+		tr.Color, tr.Transparency = ColorSequence.new(rgb(226, 214, 196)), NumberSequence.new(0.45, 1)
+		tr.WidthScale = NumberSequence.new(1, 0.2)
+		tr.Parent = p
+		table.insert(liste, { p = p, x = depart + v * retard, v = v - HAUT * Cailloux.Chute * retard, r = V(math.random(), math.random(), math.random()) * 9 })
+	end
+	task.spawn(function()
+		local debut = os.clock()
+		while #liste > 0 do
+			local dt = task.wait()
+			for i = #liste, 1, -1 do
+				local c = liste[i]
+				local q = c.x + c.v * dt
+				c.v -= HAUT * Cailloux.Chute * dt
+				local mur = workspace:Raycast(c.x, q - c.x, mapFiltre)
+				local fin: Vector3? = if mur then mur.Position elseif q.Y < RenduTitans.sol(q) then V(q.X, RenduTitans.sol(q), q.Z) else nil
+				if not fin then
+					local dir = q - c.x
+					local x = RenduTitans.viser(c.x, Maths.unite(dir, HAUT), dir.Magnitude + 2, 3)
+					fin = if x then q else nil
+				end
+				if fin or os.clock() - debut > 3.2 then
+					if fin then
+						Effets.gravats(fin, 4, 1.6, 46, ROCHE, Enum.Material.Slate)
+						Effets.souffle("poussiere", fin, 6, 2.6)
+						if i % 2 == 0 then
+							Effets.onde(fin, 13, nil, 0.3)
+							Sons.jouer("coup_titan", fin, 0.6, 1.3)
+							Contexte.dire("tremble", fin, 0.5, 220)
+						end
+					end
+					c.p:Destroy()
+					table.remove(liste, i)
+				else
+					c.x = q
+					c.p.CFrame = CFrame.new(q) * c.p.CFrame.Rotation * CFrame.Angles(c.r.X * dt, c.r.Y * dt, c.r.Z * dt)
+				end
+			end
+		end
+	end)
+end
+
+function M.pouvoirs.Cri(f: any, retard: number, rayon: number)
+	f.charge = { nom = "Cri", mode = "fixe", debut = os.clock(), fin = os.clock() + 1.3 - retard }
+	Commun.jouer(f, "rugir", 1.4, retard)
+	Commun.apres(f, 0.5 - retard, function()
+		local p = f.corps:os("tete").Position
+		Sons.jouer("cri_titan", p, 1, 0.8)
+		Sons.jouer("cri_titan", p, 0.7, 1.7)
+		Contexte.dire("tremble", p, 1.3, rayon * 2.4)
+		Effets.cri(p, Commun.avant(f), f.taille * 1.4, OR, 6)
+		Commun.ondes(f.pos, rayon, 4, 0.13, OR, 0.8)
+		Effets.souffle("poussiere", f.pos, 20, 4)
+	end)
+end
+-- Un titan qui obéit : il a l'œil doré et un cercle au sol.
+function M.obeir(titanId: number, duree: number)
+	local t = RenduTitans.liste[titanId]
+	if not t or t.obeit then
+		return
+	end
+	t.obeit = true
+	local h = Instance.new("Highlight")
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillColor, h.OutlineColor, h.FillTransparency, h.OutlineTransparency = OR, OR, 0.86, 0.3
+	local cercle = Effets.piece(V(0.5, 1, 1), CFrame.new(t.pos), OR, Enum.Material.Neon, 0.75)
+	cercle.Shape = Enum.PartType.Cylinder
+	Effets.onde(t.pos, t.taille * 0.6, OR, 0.5)
+	task.spawn(function()
+		local fin = os.clock() + duree
+		while os.clock() < fin and not t.mort and RenduTitans.liste[titanId] == t do
+			local v = t.corps.v
+			if v and h.Adornee ~= v.modele then
+				h.Adornee, h.Parent = v.modele, v.modele
+			end
+			local d = t.taille * (0.5 + 0.03 * math.sin(os.clock() * 5))
+			cercle.Size = V(0.5, d, d)
+			cercle.CFrame = CFrame.new(t.pos.X, RenduTitans.sol(t.pos) + 0.5, t.pos.Z) * CFrame.Angles(0, 0, math.pi / 2)
+			task.wait()
+		end
+		t.obeit = nil
+		h:Destroy()
+		cercle:Destroy()
+	end)
+end
+
+function M.pouvoirs.Fauchage(f: any, retard: number)
+	local rythme = C.Formes.bestial.rythme / 0.9
+	Commun.jouer(f, "grand_bras", rythme, retard)
+	local dans = 0.76 / rythme - retard
+	f.charge = { nom = "Fauchage", mode = "fixe", debut = os.clock(), fin = os.clock() + dans + 0.4 }
+	Commun.apres(f, dans - 0.24, function()
+		Commun.trainee(f, function()
+			local p = paume(f)
+			return p + HAUT * f.taille * 0.06, p - HAUT * f.taille * 0.04
+		end, 0.55, rgb(236, 226, 206), 0.6)
+		Sons.jouer("lame_lourde", f.corps:os("buste").Position, 1, 0.4)
+	end)
+	Commun.apres(f, dans, function()
+		Commun.fracas(f.pos, K.R.rayon, 1.6)
+		for i = 1, 12 do
+			local a = i / 12 * math.pi * 2
+			local d = V(math.cos(a), 0, math.sin(a))
+			Effets.souffle("poussiere", f.pos + d * f.taille * 0.5, 4, 4, d + HAUT * 0.3)
+		end
+	end)
+end
+function M.fin(f: any)
+	if vise and vise.f == f then
+		finVisee()
+	end
+end
+
+return M

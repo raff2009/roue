@@ -98,6 +98,6 @@ return function(o)
 	local C = require("./monde").client
 	for _, n in { "Cables", "Camera", "Combat", "Transformation", "Formes", "Gestes" } do cliquer(n, "Reglages") end
 	dessiner("gestes"); local _ = C
-	o.cote(function() Faux.jeu:GetService("ReplicatedStorage").Messages.Reglage:FireServer("Formes", "Rythme.feminin", 1.5) end); Faux.avancer(0.3)
-	ok("réglage imbriqué reçu par le serveur", Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Formes, "serveur").Rythme.feminin == 1.5)
+	o.cote(function() Faux.jeu:GetService("ReplicatedStorage").Messages.Reglage:FireServer("Formes", "GardeVitesse", 0.6) end); Faux.avancer(0.3)
+	ok("réglage des titans reçu par le serveur", Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Formes, "serveur").GardeVitesse == 0.6)
 end

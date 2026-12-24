@@ -422,7 +422,12 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local garde = if geste then poidsGeste(g, self.t) else 0
 	local vise = if geste and e.visee then osVise(g) else nil
 	local premier, dernier = nil :: any, nil :: any
+	local leve = 0
 	if g then
+		-- Certains gestes redressent celui qui marche à quatre pattes (mordre la nuque, grimper, se réveiller).
+		if quatre and (g :: any).debout then
+			leve = garde
+		end
 		premier, dernier = (g :: any).cles[1].os, (g :: any).cles[math.max(1, #(g :: any).cles - 1)].os
 	end
 	for _, o in s.os do
@@ -430,6 +435,9 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		local b = base[nom] or ZERO
 		local p = posture[nom]
 		if p then
+			if leve > 0 then
+				p = p:Lerp(ZERO, leve)
+			end
 			b = p * b
 		end
 		if geste then
@@ -456,7 +464,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	elseif bas < -0.05 then
 		enfonce = hauteurs[-1] * -bas
 	else
-		enfonce = bas * H + self.posture.bas
+		enfonce = bas * H + self.posture.bas * (1 - leve)
 	end
 	-- En course, le corps rebondit : bas quand le pied porte, haut entre deux foulées.
 	enfonce += courir * ampleur * H * (0.012 + 0.016 * math.cos(4 * math.pi * (phase - appuiPart * 0.5))) * (if quatre then 1.6 else 1)

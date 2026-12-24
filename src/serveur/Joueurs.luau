@@ -18,7 +18,7 @@ local Carte = require(script.Parent.Carte)
 local RunService = game:GetService("RunService")
 
 local Joueurs = {}
-Joueurs.surForme = function(_e: any, _degats: number) end -- rempli par Serums
+Joueurs.surForme = function(_e: any, _degats: number, _dir: Vector3, _par: any) end -- rempli par Serums
 Joueurs.surPerdu = function(_e: any) end -- rempli par Partie
 Joueurs.infini = false -- vies sans limite à l'entraînement
 
@@ -158,13 +158,13 @@ function Joueurs.mourir(e: Etat.Joueur)
 	end
 end
 
--- Dégâts reçus. `dir` : sens du choc.
-function Joueurs.blesser(e: Etat.Joueur, degats: number, dir: Vector3, source: string?)
+-- Dégâts reçus. `dir` : sens du choc. `par` : le titan qui frappe.
+function Joueurs.blesser(e: Etat.Joueur, degats: number, dir: Vector3, source: string?, par: any)
 	if not e.vivant or e.enScene or e.protege > os.clock() then
 		return
 	end
 	if e.forme then
-		Joueurs.surForme(e, degats)
+		Joueurs.surForme(e, degats, dir, par)
 		return
 	end
 	local hum = e.humanoide

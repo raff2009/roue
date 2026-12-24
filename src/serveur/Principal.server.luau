@@ -195,7 +195,7 @@ local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
 		end
 	end,
 	coupForme = Serums.coup,
-	saisir = Serums.saisir,
+	garde = Serums.garde,
 	pouvoir = Serums.pouvoir,
 	direction = Serums.direction,
 }

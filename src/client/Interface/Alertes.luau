@@ -298,7 +298,7 @@ function Alertes.demarrer()
 		finAvis = os.clock() + 2.6
 	end)
 	Contexte.sur("forme", function(oui: boolean, raison: string?)
-		if not oui and raison == "vie" then
+		if not oui and raison == "vaincu" then
 			Contexte.dire("avis", "TON TITAN EST TOMBÉ")
 		end
 	end)
