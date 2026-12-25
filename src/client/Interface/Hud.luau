@@ -461,7 +461,7 @@ local function avancer(dt: number)
 	end
 	local en = Contexte.enJeu()
 	local enTitan = Contexte.forme ~= nil
-	local cache = Contexte.enScene
+	local cache = Contexte.enScene or Contexte.cinema
 	soldat.Visible = en and not enTitan and not cache
 	blocVie.Visible, blocAllies.Visible = not enTitan and not cache, not cache
 	titan.Visible = enTitan and not cache

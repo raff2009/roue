@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
+local Mv = require(Vertige.Config.Mouvements)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Decor = require(script.Parent.Parent.Decor)
@@ -393,7 +394,7 @@ end
 local function introduire()
 	vue, Accueil.intro = true, true
 	local g, r = Kit.page("Intro", 85, true)
-	local noir = Kit.fond(r, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Kit.NOIR, 0)
+	local noir = Kit.fond(r, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Color3.fromRGB(246, 228, 208), 0) -- le blanc des nuages
 	local passer = false
 	local zone = Kit.neuf("TextButton", r, { Name = "Passer", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = D(-0.5, 0, -0.5, 0), Size = UDim2.fromScale(2, 2), ZIndex = 5 })
 	zone.Activated:Connect(function()
@@ -411,24 +412,42 @@ local function introduire()
 		vues[n].Visible = false
 	end
 	vues.jouer.o.Visible = false
+	-- On attend, dans les nuages, que la ville soit construite.
+	local debut = os.clock()
+	while not Decor.pret and os.clock() - debut < 5 and not passer do
+		task.wait()
+	end
 	Decor.arriver()
+	local depart = os.clock()
+	local T = Mv.Scenes.arrivee
+	local function jusque(s: number)
+		attendre(depart + s - os.clock())
+	end
 	-- Le logo naît au centre de l'écran, puis monte à sa place.
 	local place, echelle = vues.logo.Position, vues.echelleLogo.Scale
 	vues.logo.Position = D(0.5, 0, 0.5, -90)
 	vues.echelleLogo.Scale = echelle * 1.5
 	vues.logo.Visible = false
-	attendre(0.5)
-	Kit.anime(mot, { TextTransparency = 0.2 }, 0.6)
-	Kit.anime(noir, { BackgroundTransparency = 0.45 }, 1.4, Enum.EasingStyle.Sine)
+	Kit.anime(noir, { BackgroundTransparency = 1 }, T * 0.34, Enum.EasingStyle.Sine)
+	Kit.anime(mot, { TextTransparency = 0.2 }, 0.9)
+	jusque(T * 0.14)
 	vues.logo.Visible = true
 	Sons.jouer("ui_annonce", nil, 0.9)
 	Kit.anime(vues.echelleLogo, { Scale = echelle * 1.32 }, 2.4, Enum.EasingStyle.Quint)
-	attendre(2.3)
+	jusque(T * 0.66)
 	mot.Visible = false
-	Kit.anime(noir, { BackgroundTransparency = 1 }, 0.8, Enum.EasingStyle.Sine)
+	if passer then
+		Decor.passer()
+		Kit.anime(noir, { BackgroundTransparency = 1 }, 0.3)
+	end
 	Kit.anime(vues.logo, { Position = place }, 0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
 	Kit.anime(vues.echelleLogo, { Scale = echelle }, 0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
-	attendre(0.6)
+	jusque(T * 0.9)
+	Decor.saluer() -- il t'accueille, le poing sur le cœur
+	jusque(T)
+	if passer then
+		Decor.passer()
+	end
 	Accueil.intro = false
 	if Contexte.ecran == "menu" then
 		disposer(false)

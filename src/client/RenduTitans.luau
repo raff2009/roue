@@ -142,14 +142,18 @@ function RenduTitans.mourir(id: number, _userId: number, numero: number?, rythme
 	local choc = Gestes.Liste[chute].impacts[1] or 1.15
 	t.rythme = rythme or 1
 	Contexte.dire("titanMort", t, _userId)
-	task.delay(choc / t.rythme + 1.4, function()
-		Sons.jouer("evaporation", t.pos, math.clamp(t.taille / 45, 0.5, 1), 1, t.taille / 40)
-	end)
-	task.delay(choc / t.rythme, function()
+	-- Le choc suit le geste, même quand la chute est au ralenti.
+	t.chute = 0
+	local suites: { { a: number, f: () -> () } } = {}
+	t.suites = suites
+	table.insert(suites, { a = choc, f = function()
 		Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
 		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 50, 0.5, 1), math.clamp(1.2 - t.taille / 200, 0.7, 1.15), math.clamp(t.taille / 45, 0.4, 2))
 		trembler(t.pos, 0.3 + t.taille / 70, t.taille * 5)
-	end)
+	end })
+	table.insert(suites, { a = choc + 1.4, f = function()
+		Sons.jouer("evaporation", t.pos, math.clamp(t.taille / 45, 0.5, 1), 1, t.taille / 40)
+	end })
 end
 
 function RenduTitans.retirer(id: number)
@@ -221,7 +225,7 @@ local function habiller(t: any, dt: number)
 		local m = t.corps.monde
 		local k = math.clamp(t.taille / 30, 0.5, 5)
 		if t.mort then
-			local age = maintenant - t.tMort
+			local age = t.chute
 			if age > 0.6 and age < CT.Evaporation then
 				for _ = 1, 2 do
 					Effets.souffle("vapeur", m[math.random(1, #m)].Position, 2, k * 1.2)
@@ -334,6 +338,12 @@ function RenduTitans.avancer(dt: number)
 				sol = if t.tenu then nil else t.sol, cible = if t.mort then nil else cibleDe(r), rythme = t.rythme, visee = t.visee, detail = if t.look and t.corps.niveau > 1 then 1 else 0,
 			})
 			if t.mort then
+				t.chute += h * t.rythme
+				while t.suites[1] and t.suites[1].a <= t.chute do
+					local f = t.suites[1].f
+					table.remove(t.suites, 1)
+					task.spawn(f)
+				end
 				local age = os.clock() - t.tMort
 				t.corps:montrer(1 - Maths.doux(Maths.plage(age, CT.Evaporation * 0.36, CT.Evaporation * 0.94)))
 			end

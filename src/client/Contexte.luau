@@ -28,6 +28,7 @@ Contexte.humanoide = nil :: Humanoid?
 Contexte.vivant = false
 Contexte.pris = nil :: any -- { id, cote, clics, reste, fin } quand un titan nous tient
 Contexte.enScene = false -- pendant la transformation
+Contexte.cinema = false -- le dernier titan tombe au ralenti : l'affichage se cache, mais on garde la main
 Contexte.forme = nil :: any -- { id, fin, vie, p1, p2 } quand on est en titan
 Contexte.sansTitans = false -- vrai si Roblox a refusé tes modèles : la partie ne se lance pas sans eux
 Contexte.bloque = false -- vrai quand un menu est ouvert en jeu

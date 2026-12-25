@@ -24,6 +24,7 @@ local Navigation = require(script.Parent.Navigation)
 local Ennemis = require(script.Parent.Ennemis.Commun)
 local MoteurVol = require(Vertige.Commun.MoteurVol)
 local CV = require(Vertige.Config.Vol)
+local Mv = require(Vertige.Config.Mouvements)
 local Partie = {}
 local V = Vector3.new
 
@@ -85,7 +86,7 @@ function Partie.terminer(victoire: boolean, raison: string)
 		end)
 		if gain.serum then
 			-- L'annonce part quand la mallette s'est ouverte chez le gagnant.
-			task.delay(14, function()
+			task.delay(14 + Mv.Scenes.victoire, function()
 				Reseau.Partie:FireAllClients("annonce", j.DisplayName, gain.serum, j.UserId)
 			end)
 		end
@@ -310,11 +311,15 @@ function Partie.lancer(r: any, joueurs: { Player })
 		local module: any = script.Parent.Boss:FindFirstChild(string.upper(string.sub(r.id, 1, 1)) .. string.sub(r.id, 2))
 		local comportement = (require :: any)(module)()
 		local vie = b.vie * rang.vie * (1 + CR.VieParJoueur * (nombre - 1))
+		-- Il arrive face aux soldats, et ne bouge pas tant que sa grande scène se joue.
+		local vers = (map.departRaid or map.depart).Position - map.boss
+		local lacet = math.atan2(-vers.X, -vers.Z)
 		p.boss = Titans.creer({
 			modele = r.id, type = "boss", taille = b.taille, vie = vie, degats = rang.degats, marche = b.vitesse, course = b.course, rotation = b.rotation,
-			vue = 2000, delai = b.delai, attaques = {}, position = map.boss, lacet = 0, boss = comportement, fixe = false,
+			vue = 2000, delai = b.delai, attaques = {}, position = map.boss, lacet = lacet, boss = comportement, fixe = false,
 		})
 		comportement.t = p.boss
+		p.boss.finEtat = p.debut + Mv.Scenes.raid + 0.3
 	elseif r.mode == "mission" then
 		if r.objectif == "defense" then
 			-- Les plus proches de la porte partent en premier.
@@ -333,6 +338,12 @@ function Partie.lancer(r: any, joueurs: { Player })
 			end
 			p.viePorte = CM.Defense.viePorte
 			Titans.porte = { position = porte, rayon = CM.Defense.rayon, interet = CM.Defense.interet }
+		end
+	end
+	-- Personne ne prend de coup pendant la scène de départ.
+	if r.mode ~= "essai" then
+		for _, e in Etat.joueurs do
+			e.protege = math.max(e.protege, p.debut + (if r.mode == "raid" then Mv.Scenes.raid else Mv.Scenes.lancement) + 2)
 		end
 	end
 	tous("debut", r, idMap, workspace:GetServerTimeNow(), if p.boss then { id = p.boss.id, taille = p.boss.taille } else nil)
@@ -372,7 +383,7 @@ function Partie.arriver(j: Player)
 	if Partie.active ~= p then
 		return
 	end
-	Reseau.Partie:FireClient(j, "debut", p.reglages, idMap, workspace:GetServerTimeNow(), if p.boss then { id = p.boss.id, taille = p.boss.taille } else nil)
+	Reseau.Partie:FireClient(j, "debut", p.reglages, idMap, workspace:GetServerTimeNow(), if p.boss then { id = p.boss.id, taille = p.boss.taille } else nil, true)
 	Titans.presenter(j)
 	etat(p)
 end

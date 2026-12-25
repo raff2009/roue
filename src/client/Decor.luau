@@ -15,7 +15,9 @@ local Effets = require(script.Parent.Effets)
 local Modeles = require(script.Parent.Modeles)
 local Soldat = require(script.Parent.Soldat)
 local Sons = require(script.Parent.Sons)
+local Mv = require(Vertige.Config.Mouvements)
 local Decor = {}
+Decor.pret = false -- vrai quand toute la ville est construite
 local V, CF, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local M = Enum.Material
 local rad, sin, cos = math.rad, math.sin, math.cos
@@ -464,6 +466,7 @@ function Decor.montrer()
 		table.insert(toits, p + V(0, -2, 0))
 	end
 	k.racine.Parent = workspace
+	Decor.pret = false
 	-- Une lumière douce de face : le joueur ne reste pas dans l'ombre du soleil couchant.
 	local l1 = k:bloc(nil, ORIGINE * CF(PLACE + V(-4, 6, 8)), V(1, 1, 1), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
 	local lampe = Instance.new("PointLight")
@@ -483,6 +486,7 @@ function Decor.montrer()
 			return monde == moi
 		end)
 		if fait then
+			Decor.pret = true
 			recruter(moi)
 		end
 	end)
@@ -527,9 +531,49 @@ local ici = { oeil = V(-2.95, 7.4, 24), x = 0.1, bas = rad(-3), champ = 56 }
 function Decor.regarder(nom: string)
 	vue = nom
 end
--- Au tout début, la caméra arrive de loin.
+-- L'entrée dans le jeu : la caméra sort des nuages, passe au-dessus du mur, découvre la ville, puis descend jusqu'au joueur.
+local DUREE = Mv.Scenes.arrivee
+local ARRIVEE: { { any } } = {
+	{ 0, V(-46, 82, 128), V(18, 40, -200), 62 },
+	{ DUREE * 0.3, V(-36, 62, 82), V(14, 8, -220), 62 },
+	{ DUREE * 0.58, V(-18, 33, 42), V(10, -28, -230), 60 },
+	{ DUREE, V(-5, 9, 20), V(4, -4, -60), 56 },
+}
+local arrivee = nil :: number?
 function Decor.arriver()
+	arrivee = os.clock()
 	ici = { oeil = V(-2.95, 9.5, 27), x = 0.05, bas = rad(-2), champ = 58 }
+	if not monde then
+		return
+	end
+	-- De vrais nuages à traverser.
+	local bancs: { { any } } = { { V(-44, 70, 96), V(90, 26, 60), 30 }, { V(-20, 44, 74), V(120, 10, 40), 18 }, { V(56, 56, 50), V(60, 20, 50), 12 } }
+	for i, n in bancs do
+		local b = kit:bloc(nil, ORIGINE * CF(n[1]), n[2], M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
+		local e = Effets.emetteur("vapeur", 5, b)
+		e.Color, e.LightEmission = ColorSequence.new(rgb(255, 236, 214), rgb(248, 214, 190)), 0.1
+		e.Speed, e.Acceleration, e.Lifetime = NumberRange.new(0.5, 2), V(1, 0.2, 0), NumberRange.new(5, 9)
+		e:Emit(if Contexte.options.qualite == "basse" then n[3] // 2 else n[3])
+		e.Rate, e.Enabled = if i == 1 then 5 else 2, true
+		task.delay(DUREE * 0.7, function()
+			e.Enabled = false
+		end)
+		task.delay(DUREE + 9, function()
+			b:Destroy()
+		end)
+	end
+end
+-- Un clic : la caméra va tout de suite au joueur.
+function Decor.passer()
+	arrivee = nil
+end
+function Decor.arrive(): boolean
+	return arrivee == nil
+end
+-- Le joueur salue, le poing sur le cœur.
+local salut = -1e9
+function Decor.saluer()
+	salut = os.clock()
 end
 local decalage = Vector2.zero
 function Decor.camera(dt: number, _cf: CFrame, _f: number): (CFrame, number)
@@ -552,7 +596,31 @@ function Decor.camera(dt: number, _cf: CFrame, _f: number): (CFrame, number)
 	local beta = math.atan(ici.x * math.tan(rad(ici.champ / 2)) * taille.X / math.max(1, taille.Y))
 	choc = math.max(0, choc - dt * 2.4)
 	local secousse = choc * choc * Contexte.confort() * 0.0042
-	return ORIGINE * CF(oeil) * A(0, beta - alpha - decalage.X * 0.02, 0) * A(ici.bas - decalage.Y * 0.015 + sin(t * 47) * secousse, 0, sin(t * 39) * secousse * 0.6), ici.champ
+	local vue = ORIGINE * CF(oeil) * A(0, beta - alpha - decalage.X * 0.02, 0) * A(ici.bas - decalage.Y * 0.015 + sin(t * 47) * secousse, 0, sin(t * 39) * secousse * 0.6)
+	if arrivee then
+		local a = t - arrivee
+		if a >= DUREE then
+			arrivee = nil
+		else
+			-- Une seule courbe, du ciel jusqu'à la vue de l'accueil.
+			local i = 1
+			while i < #ARRIVEE - 1 and a > ARRIVEE[i + 1][1] do
+				i += 1
+			end
+			local p, q = ARRIVEE[i], ARRIVEE[i + 1]
+			local avant, apres = ARRIVEE[math.max(1, i - 1)], ARRIVEE[math.min(#ARRIVEE, i + 2)]
+			local h = q[1] - p[1]
+			local u = (a - p[1]) / h
+			local u2, u3 = u * u, u * u * u
+			local function courbe(n: number): any
+				return p[n] * (2 * u3 - 3 * u2 + 1) + (q[n] - avant[n]) / (q[1] - avant[1]) * h * (u3 - 2 * u2 + u) + q[n] * (3 * u2 - 2 * u3) + (apres[n] - p[n]) / (apres[1] - p[1]) * h * (u3 - u2)
+			end
+			local o, r = ORIGINE * (courbe(2) :: Vector3), ORIGINE * (courbe(3) :: Vector3)
+			local rejoint = Maths.doux(Maths.plage(a, DUREE * 0.5, DUREE))
+			return CFrame.lookAt(o, r):Lerp(vue, rejoint), melange(courbe(4), ici.champ, rejoint)
+		end
+	end
+	return vue, ici.champ
 end
 
 function Decor.avancer(dt: number)
@@ -572,6 +640,20 @@ function Decor.avancer(dt: number)
 		for nom, a in { Waist = A(rad(0.9) * souffle, rad(2) * sin(t * 0.31), 0), Neck = A(rad(-0.8) * souffle, rad(7) * sin(t * 0.23 + 1), 0), RightShoulder = A(rad(1.4) * souffle, 0, rad(0.8) * souffle), LeftShoulder = A(rad(1.4) * souffle, 0, rad(-0.8) * souffle) } do
 			if j[nom] then
 				j[nom].Transform = a
+			end
+		end
+		-- Le salut : le bras part, le poing claque sur le cœur, tient, puis revient.
+		local s = t - salut
+		if s < 2.2 then
+			local k = Maths.doux(Maths.plage(s, 0.1, 0.34)) * (1 - Maths.doux(Maths.plage(s, 1.6, 2.1)))
+			local coup = 1 + 0.06 * math.exp(-(s - 0.34) * 9) * (if s > 0.34 then 1 else 0)
+			local gestes: { [string]: Vector3 } = { Waist = V(7, 4, 0), Neck = V(6, -3, 0), RightShoulder = V(33, 70, 12), RightElbow = V(97 * coup, 0, 0), RightWrist = V(0, 0, 0), LeftShoulder = V(-8, 0, -6), LeftElbow = V(0, 0, 0) }
+			for nom, b in gestes do
+				if j[nom] then
+					local pose = Soldat.HEROS[nom] or { 0, 0, 0 }
+					local but = A(rad(pose[1]), rad(pose[2]), rad(pose[3])):Inverse() * A(rad(b.X), rad(b.Y), rad(b.Z))
+					j[nom].Transform = (j[nom].Transform :: CFrame):Lerp(but, k)
+				end
 			end
 		end
 	end

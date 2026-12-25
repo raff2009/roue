@@ -231,6 +231,17 @@ function Equipement.jeterBonbonne(perso: Model?)
 		end
 	end)
 end
+-- Lames rangées dans leurs fourreaux (vrai) ou sorties (faux), avec leur son.
+function Equipement.rengainer(perso: Model?, rangees: boolean, son: boolean?)
+	local e = de(perso)
+	if not e or (e.rangees == true) == rangees then
+		return
+	end
+	e.rangees = rangees
+	if son and perso then
+		Sons.jouer(if rangees then "lame_ranger" else "lame_sortir", perso:FindFirstChild("HumanoidRootPart"), 1)
+	end
+end
 -- Un reflet court file le long des lames : le coup est chargé.
 function Equipement.reflet(perso: Model?)
 	local e = de(perso)
@@ -287,13 +298,13 @@ local function avancerUn(e: any, dt: number, camera: Vector3)
 	if moi then
 		arme = Contexte.armes.arme
 	end
-	local cachees = (e.sansLames or 0) > t
+	local cachees = (e.sansLames or 0) > t or e.rangees == true
 	if etat ~= e.etat or arme ~= e.arme or cachees ~= e.cachees then
 		if etat == 3 and e.etat >= 0 and e.etat < 3 and not cachees then
 			casser(e)
 		elseif etat < e.etat then
 			e.sansLames = 0
-			cachees = false
+			cachees = e.rangees == true
 		end
 		if arme ~= e.arme then
 			local lances = arme == "lances"

@@ -18,10 +18,23 @@ M.Durees = {
 -- Le corps se déroule des hanches vers la lame : avance (+) ou retard (-) de chaque partie, en secondes.
 M.Avance = { bas = 0.034, haut = 0.024, tete = 0.012, cuisseD = 0.014, cuisseG = 0.014, tibiaD = 0.006, tibiaG = 0.006, brasD = 0, brasG = 0, avantD = -0.01, avantG = -0.01, mainD = -0.02, mainG = -0.02 }
 
+-- Les grandes scènes, en secondes. Un clic les passe toujours.
+M.Scenes = {
+	arrivee = 6, -- entrée dans le jeu : les nuages, le mur, puis ton soldat
+	lancement = 5, -- début de mission : salut, lames sorties, saut du haut du mur
+	raid = 5, -- arrivée du titan de raid
+	dernier = 2, -- le dernier titan tombe au ralenti
+	victoire = 5, -- le toit au lever du jour
+	defaite = 4, -- à genoux devant la lame cassée
+}
+
+-- Marche et course : secondes pour une foulée complète (deux pas), et position des pieds à l'arrêt.
+M.Marche = { lent = 0.98, course = 0.54, sprint = 0.43, ecart = 0.05, garde = 0.17 }
+
 -- Identifiants d'animations importées (vide = le mouvement d'origine).
 M.Importees = {
 	fauche = "", remontee = "", descente = "", croix = "", marteau = "", tourbillon = "", execution1 = "", execution2 = "", execution3 = "", execution4 = "", execution5 = "",
-	recharge = "", ravitaillement = "", lanceD = "", lanceG = "", rechargeLances = "", armeLames = "", armeLances = "", salut = "", regarde = "", verifie = "", ajuste = "",
+	recharge = "", ravitaillement = "", lanceD = "", lanceG = "", rechargeLances = "", armeLames = "", armeLances = "", salut = "", degaine = "", rengaine = "", libere = "", genoux = "", aTerre = "", aide = "", releve = "", regarde = "", verifie = "", ajuste = "",
 } :: { [string]: string }
 
 -------------------------------------------------------------- Poses tenues : vol, câbles, sol
@@ -58,6 +71,9 @@ local P: { [string]: Pose } = {
 	-- Au sol
 	sol = { mainD = V(-22, -26, 0) }, -- les lames pointent vers le bas et l'extérieur
 	sprint = { haut = V(-26, 0, 0), brasD = V(-56, 0, 18), avantD = V(16, 0, 0), mainD = V(-76, 0, 0) }, -- penché, lames en arrière
+	repos = { bas = V(0, 6, 0), haut = V(-1, -14, 0), brasD = V(-4, 0, 13), avantD = V(20, 0, 0), mainD = V(-24, -16, 0), brasG = V(6, 0, -13), avantG = V(28, 0, 0), mainG = V(-24, 16, 0) }, -- debout, prêt : un pied devant, lames basses
+	demitour = { racine = V(0, -0.85, 0), haut = V(-22, 24, -8), brasD = V(34, 0, 64), avantD = V(30, 0, 0), mainD = V(-50, 0, 0), brasG = V(-40, 0, -52), avantG = V(24, 0, 0), mainG = V(-50, 0, 0), cuisseD = V(70, 0, 16), tibiaD = V(-86, 0, 0), piedD = V(14, 0, 0), cuisseG = V(-8, 0, -34), tibiaG = V(-18, 0, 0), piedG = V(-6, 0, 0) }, -- volte-face, une jambe tendue qui freine
+	aTerre = { racine = V(0, -1.7, 0), bas = V(12, 0, 0), haut = V(-22, 8, 0), tete = V(-14, 10, 0), brasD = V(-34, 0, 26), avantD = V(10, 0, 0), brasG = V(24, 0, -8), avantG = V(82, 0, 0), cuisseD = V(80, 0, 10), tibiaD = V(-34, 0, 0), piedD = V(4, 0, 0), cuisseG = V(96, 0, -12), tibiaG = V(-96, 0, 0), piedG = V(6, 0, 0) }, -- assis, une main au sol
 	freine = { racine = V(0, -0.5, 0), haut = V(16, -12, 0), brasD = V(30, 0, 58), avantD = V(30, 0, 0), mainD = V(-50, 0, 0), cuisseD = V(48, 0, 10), tibiaD = V(-26, 0, 0), piedD = V(16, 0, 0), cuisseG = V(14, 0, -12), tibiaG = V(-74, 0, 0) },
 	garde = { haut = V(-4, -10, 0), brasD = V(8, 0, 22), avantD = V(44, 0, 0), mainD = V(-40, 0, 0), brasG = V(18, 0, -18), avantG = V(58, 0, 0) },
 }
@@ -193,11 +209,50 @@ M.Gestes = {
 	frappeMain = { duree = 0.34, haut = true, cles = {
 		{ 0.1, { haut = V(16, 10, 0), brasD = V(138, 0, 12), avantD = V(60, 0, 0), mainD = V(-20, 0, 0) }, "frein" },
 		{ 0.19, { haut = V(-20, -10, 0), brasD = V(48, 0, -10), avantD = V(20, 0, 0), mainD = V(-60, 0, 0) }, "vif" }, { 0.34, P.pris, "doux" } } },
-	salut = { duree = 2, haut = true, cles = {
+	salut = { duree = 2.1, haut = true, cles = {
+		-- Le poing droit part sur le côté, puis claque sur le cœur. Le bras gauche reste droit, menton levé.
+		{ 0.16, { haut = V(-3, -10, 0), tete = V(-3, 6, 0), brasD = V(18, 10, 46), avantD = V(62, 0, 0), mainD = V(0, 0, 0), brasG = V(-6, 0, -9), avantG = V(4, 0, 0), mainG = V(0, 0, 0) }, "doux" },
+		{ 0.3, { haut = V(9, 5, 0), tete = V(5, -4, 0), brasD = V(35, 73, 13), avantD = V(103, 0, 0), mainD = V(0, 0, 0), brasG = V(-8, 0, -6), avantG = V(0, 0, 0), mainG = V(0, 0, 0) }, "vif" },
+		{ 0.42, { haut = V(6, 4, 0), tete = V(4, -3, 0), brasD = V(32, 69, 12), avantD = V(96, 0, 0), mainD = V(0, 0, 0), brasG = V(-8, 0, -6), avantG = V(0, 0, 0), mainG = V(0, 0, 0) }, "frein" },
+		{ 1.55, { haut = V(7, 4, 0), tete = V(6, -3, 0), brasD = V(33, 70, 12), avantD = V(98, 0, 0), mainD = V(0, 0, 0), brasG = V(-8, 0, -6), avantG = V(0, 0, 0), mainG = V(0, 0, 0) } },
+		{ 1.78, { haut = V(-3, 0, 0), tete = V(-4, 0, 0), brasD = V(8, 10, 20), avantD = V(40, 0, 0), mainD = V(-10, 0, 0), brasG = V(-4, 0, -9), avantG = V(10, 0, 0) }, "vif" }, { 2.1, P.repos, "doux" } } },
+	-- L'ancien salut : la lame dressée devant le visage.
+	salutLame = { duree = 2, haut = true, cles = {
 		-- La lame droite dressée devant le visage, puis abaissée d'un coup sec.
 		{ 0.24, { haut = V(4, 0, 0), brasD = V(44, 0, -12), avantD = V(116, 0, 0), mainD = V(-78, 0, 0), brasG = V(-8, 0, -14), avantG = V(6, 0, 0), mainG = V(-60, 0, 0) }, "vif" },
 		{ 1.25, { haut = V(6, 0, 0), brasD = V(44, 0, -12), avantD = V(118, 0, 0), mainD = V(-80, 0, 0), brasG = V(-8, 0, -14), avantG = V(6, 0, 0), mainG = V(-60, 0, 0) } },
 		{ 1.44, { haut = V(-2, -12, 0), brasD = V(6, 0, 62), avantD = V(6, 0, 0), mainD = V(-80, 0, 0), brasG = V(-8, 0, -14), avantG = V(6, 0, 0) }, "vif" }, { 1.7, { haut = V(-2, -12, 0), brasD = V(4, 0, 58), avantD = V(8, 0, 0), mainD = V(-80, 0, 0) } }, { 2, P.garde, "doux" } } },
+	-- Sortir les lames : les poignées s'emboîtent sur les fourreaux, puis tout s'ouvre d'un coup.
+	degaine = { duree = 1.05, haut = true, cles = {
+		{ 0.2, { haut = V(-14, 0, 0), tete = V(-6, 0, 0), brasD = V(-46, 0, 12), avantD = V(34, 0, 0), mainD = V(-6, 0, 0) }, "doux" },
+		{ 0.34, { haut = V(-20, 0, 0), tete = V(4, 0, 0), brasD = V(-56, 0, 9), avantD = V(26, 0, 0), mainD = V(0, 0, 0) }, "frein" },
+		{ 0.47, { haut = V(14, 0, 0), tete = V(2, 0, 0), brasD = V(30, 0, 58), avantD = V(20, 0, 0), mainD = V(-62, 0, 0) }, "vif" },
+		{ 0.62, { haut = V(8, 0, 0), brasD = V(12, 0, 72), avantD = V(12, 0, 0), mainD = V(-72, 0, 0) }, "frein" },
+		{ 0.78, { haut = V(6, 0, 0), brasD = V(10, 0, 66), avantD = V(14, 0, 0), mainD = V(-70, 0, 0) } }, { 1.05, P.garde, "doux" } } },
+	-- Les ranger : un tour de poignet, les lames retrouvent leur fourreau, un petit déclic.
+	rengaine = { duree = 1.25, haut = true, cles = {
+		{ 0.22, { haut = V(4, 0, 0), brasD = V(20, 0, 44), avantD = V(52, 0, 0), mainD = V(30, 0, 0) }, "doux" },
+		{ 0.5, { haut = V(-10, 0, 0), tete = V(-12, 0, 0), brasD = V(-18, 0, 22), avantD = V(60, 0, 0), mainD = V(-4, 0, 0) }, "doux" },
+		{ 0.68, { haut = V(-16, 0, 0), tete = V(-10, 0, 0), brasD = V(-54, 0, 10), avantD = V(28, 0, 0), mainD = V(0, 0, 0) }, "vif" },
+		{ 0.86, { haut = V(-14, 0, 0), tete = V(-6, 0, 0), brasD = V(-52, 0, 10), avantD = V(28, 0, 0), mainD = V(0, 0, 0) } }, { 1.25, P.repos, "doux" } } },
+	-- Libéré : il tranche les doigts qui le tenaient, un aller et un retour, et s'arrache.
+	libere = { duree = 0.8, cles = { { 0.1, co.croix.elan, "frein" }, { 0.2, co.croix.impact, "vif" }, { 0.36, co.croix.suite, "frein" }, { 0.62, FIN3, "doux" }, { 0.8, FIN3 } }, coupes = { { 0.1, 0.38 } } },
+	-- Tomber à genoux, la tête basse (défaite).
+	genoux = { duree = 60, cles = {
+		{ 0.32, { racine = V(0, -0.5, 0), haut = V(-14, 8, 4), tete = V(-10, 0, 0), brasD = V(20, 0, 26), avantD = V(30, 0, 0), mainD = V(-10, 0, 0), brasG = V(8, 0, -22), avantG = V(26, 0, 0), cuisseD = V(40, 0, 6), tibiaD = V(-64, 0, 0), piedD = V(18, 0, 0), cuisseG = V(26, 0, -6), tibiaG = V(-58, 0, 0) }, "doux" },
+		{ 0.62, { racine = V(0, -1.62, 0), haut = V(-26, 4, 0), tete = V(-24, 0, 0), brasD = V(22, 0, 14), avantD = V(20, 0, 0), mainD = V(0, 0, 0), brasG = V(16, 0, -14), avantG = V(22, 0, 0), cuisseD = V(8, 0, 9), tibiaD = V(-98, 0, 0), piedD = V(-52, 0, 0), cuisseG = V(8, 0, -9), tibiaG = V(-98, 0, 0), piedG = V(-52, 0, 0) }, "vif" },
+		{ 0.95, { racine = V(0, -1.52, 0), haut = V(-14, 2, 0), tete = V(-12, 0, 0), brasD = V(8, 0, 12), avantD = V(16, 0, 0), brasG = V(4, 0, -12), avantG = V(18, 0, 0), cuisseD = V(4, 0, 9), tibiaD = V(-96, 0, 0), piedD = V(-50, 0, 0), cuisseG = V(4, 0, -9), tibiaG = V(-96, 0, 0), piedG = V(-50, 0, 0) }, "frein" },
+		{ 1.9, { racine = V(0, -1.64, 0), haut = V(-32, 0, 0), tete = V(-34, 6, 0), brasD = V(26, 0, 9), avantD = V(24, 0, 0), brasG = V(24, 0, -9), avantG = V(26, 0, 0), cuisseD = V(10, 0, 9), tibiaD = V(-100, 0, 0), piedD = V(-52, 0, 0), cuisseG = V(10, 0, -9), tibiaG = V(-100, 0, 0), piedG = V(-52, 0, 0) }, "doux" } } },
+	-- Prêts pour plus tard (coéquipier à terre) : celui qui est tombé, celui qui aide, et le moment où il se relève.
+	aTerre = { duree = 60, cles = { { 0.5, P.aTerre, "doux" }, { 1.6, { haut = V(-6, 10, 0), tete = V(-20, 14, 0), racine = P.aTerre.racine }, "doux" } } },
+	aide = { duree = 2.4, cles = {
+		{ 0.35, { racine = V(0, -1.35, 0), haut = V(-28, 0, 0), tete = V(-8, 0, 0), brasD = V(58, 0, 4), avantD = V(28, 0, 0), brasG = V(52, 0, -6), avantG = V(34, 0, 0), cuisseD = V(4, 0, 8), tibiaD = V(-94, 0, 0), piedD = V(-44, 0, 0), cuisseG = V(88, 0, -8), tibiaG = V(-90, 0, 0), piedG = V(4, 0, 0) }, "doux" },
+		{ 1.5, { racine = V(0, -1.3, 0), haut = V(-22, 8, 0), brasD = V(64, 0, 0), avantD = V(20, 0, 0), brasG = V(46, 0, -4), avantG = V(44, 0, 0), cuisseD = V(4, 0, 8), tibiaD = V(-94, 0, 0), piedD = V(-44, 0, 0), cuisseG = V(88, 0, -8), tibiaG = V(-90, 0, 0), piedG = V(4, 0, 0) }, "doux" },
+		{ 2.05, { racine = V(0, -0.2, 0), haut = V(10, -6, 0), brasD = V(40, 0, 10), avantD = V(60, 0, 0), brasG = V(10, 0, -14), avantG = V(20, 0, 0), cuisseD = V(12, 0, 5), tibiaD = V(-20, 0, 0), piedD = V(8, 0, 0), cuisseG = V(20, 0, -5), tibiaG = V(-24, 0, 0), piedG = V(4, 0, 0) }, "vif" }, { 2.4, { racine = V(0, 0, 0), haut = V(0, 0, 0), brasD = V(6, 0, 12), avantD = V(20, 0, 0), cuisseD = V(0, 0, 3), tibiaD = V(-4, 0, 0), piedD = V(0, 0, 0) }, "doux" } } },
+	releve = { duree = 1.5, cles = {
+		{ 0.4, { racine = V(0, -1.35, 0), bas = V(0, 0, 0), haut = V(-26, 0, 0), tete = V(4, 0, 0), brasD = V(74, 0, 6), avantD = V(20, 0, 0), brasG = V(20, 0, -20), avantG = V(30, 0, 0), cuisseD = V(84, 0, 6), tibiaD = V(-96, 0, 0), piedD = V(10, 0, 0), cuisseG = V(6, 0, -8), tibiaG = V(-94, 0, 0), piedG = V(-44, 0, 0) }, "frein" },
+		{ 0.95, { racine = V(0, -0.35, 0), haut = V(-16, 0, 0), brasD = V(40, 0, 12), avantD = V(44, 0, 0), brasG = V(10, 0, -16), avantG = V(26, 0, 0), cuisseD = V(34, 0, 5), tibiaD = V(-46, 0, 0), piedD = V(12, 0, 0), cuisseG = V(4, 0, -6), tibiaG = V(-34, 0, 0), piedG = V(4, 0, 0) }, "vif" },
+		{ 1.5, { racine = V(0, 0, 0), haut = V(4, 0, 0), brasD = V(6, 0, 14), avantD = V(24, 0, 0), brasG = V(6, 0, -14), avantG = V(24, 0, 0), cuisseD = V(0, 0, 4), tibiaD = V(-4, 0, 0), piedD = V(0, 0, 0), cuisseG = V(0, 0, -4), tibiaG = V(-4, 0, 0), piedG = V(0, 0, 0) }, "doux" } } },
 	-- Trois attentes, quand on ne bouge plus.
 	regarde = { duree = 3, haut = true, cles = {
 		{ 0.6, { haut = V(2, 22, 0), tete = V(6, 44, 0), brasD = V(-6, 0, 12), avantD = V(20, 0, 0) }, "doux" }, { 1.2, { haut = V(2, 24, 0), tete = V(10, 48, 0), brasD = V(-6, 0, 12), avantD = V(20, 0, 0) } },

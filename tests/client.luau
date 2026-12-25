@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
+MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -230,12 +230,70 @@ if partie == "mission" then
 	ok("mort affichée", Contexte.vivant == false)
 	Faux.avancer(6)
 	ok("retour en jeu", Contexte.enJeu(), Contexte.vies)
-	Partie.terminer(true, "essai"); Faux.avancer(4)
+	Partie.terminer(true, "essai"); Faux.avancer(9)
 	ok("résultats", Contexte.ecran == "resultats", Contexte.ecran)
 	demande("retour"); Faux.avancer(1)
 	ok("retour à l'accueil", Contexte.ecran == "menu", Contexte.ecran)
 	local reste = 0; for _ in Rendu.liste do reste += 1 end
 	ok("plus de titans affichés", reste == 0)
+end
+if partie == "scenes" then
+	-- Les grandes scènes : elles se jouent, se passent d'un clic, et rendent toujours la main.
+	local Sc, Equip = M("Scenes"), M("Equipement")
+	local page = a.PlayerGui.Cinema
+	local function jusque(nom, max) local n = 0; while Sc.nom ~= nom and n < (max or 12) * 60 do Faux.image(1 / 60); n += 1 end return Sc.nom == nom end
+	local function cliquer() Faux.touche("MouseButton1", true); Faux.image(1 / 60); Faux.touche("MouseButton1", false) end
+	local function commencer()
+		demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.4)
+		demande("lancer")
+		return jusque("lancement", 20)
+	end
+	ok("la scène de départ commence", commencer(), Sc.nom)
+	local e = Etat.joueurs[a]
+	Faux.avancer(1)
+	ok("on ne bouge pas pendant la scène", Contexte.enScene and Vol.mode == "sol")
+	ok("les bandes noires sont là", page.Enabled and page:FindFirstChild("Haut", true).Size.Y.Scale > 0.05)
+	ok("personne ne peut nous toucher", e.protege > Faux.temps + 4, e.protege - Faux.temps)
+	local lame = Contexte.perso.Equipement:FindFirstChild("Segment1", true)
+	ok("lames rangées avant d'être dégainées", lame == nil or lame.Transparency > 0.9 or lame.LocalTransparencyModifier > 0.9)
+	Faux.avancer(2.2)
+	ok("lames sorties", lame ~= nil and lame.Transparency < 0.1 and lame.LocalTransparencyModifier < 0.1)
+	Faux.avancer(1.2)
+	ok("le saut est un vrai saut", Contexte.enScene == false and Vol.mode == "air", Vol.mode)
+	Faux.avancer(1.2)
+	ok("la scène se termine toute seule", Sc.nom == nil and Contexte.enJeu() and Camera.libre == nil)
+	Faux.avancer(0.5)
+	ok("plus de bandes noires", not page.Enabled)
+	-- Le dernier titan
+	local d; for _, x in Titans.liste do if not d then d = x else Titans.tuer(x, a) end end
+	Faux.avancer(6)
+	ok("il reste un titan", Sc.nom == nil and Contexte.ecran == "jeu")
+	Titans.tuer(d, a)
+	ok("le dernier tombe au ralenti", jusque("dernier", 2) and Rendu.liste[d.id].rythme < 0.6, Sc.nom)
+	ok("puis la victoire", jusque("victoire", 3), Sc.nom)
+	Faux.avancer(3)
+	ok("les récompenses attendent la fin de la scène", Contexte.ecran == "jeu")
+	local acteurs = 0; for _, x in Faux.workspace.Scene:GetChildren() do if x.Name == "Acteur" then acteurs += 1 end end
+	ok("le vrai personnage est sur le toit", acteurs == 1, acteurs)
+	cliquer(); Faux.avancer(0.3)
+	ok("un clic montre les récompenses", Contexte.ecran == "resultats" and Sc.nom == nil, Contexte.ecran)
+	demande("retour"); Faux.avancer(1)
+	ok("tout est rangé au retour", Contexte.ecran == "menu" and Faux.workspace:FindFirstChild("Scene") == nil and not Contexte.enScene)
+	-- Passer le départ, puis perdre
+	ok("deuxième mission", commencer(), Sc.nom)
+	Faux.avancer(0.6); cliquer(); Faux.avancer(0.1)
+	ok("un clic passe le départ", Sc.nom == nil and Contexte.enJeu() and Vol.mode == "sol", Vol.mode)
+	ok("lames en main", not (Equip.rangees and Equip.rangees(Contexte.perso)))
+	Faux.avancer(1)
+	Partie.terminer(false, "essai")
+	ok("la défaite", jusque("defaite", 2), Sc.nom)
+	Faux.avancer(5.5)
+	ok("elle mène aux résultats", Contexte.ecran == "resultats", Contexte.ecran)
+	demande("retour"); Faux.avancer(1)
+	-- Tomber ou quitter pendant une scène
+	ok("troisième mission", commencer(), Sc.nom)
+	Faux.avancer(0.5); demande("retour"); Faux.avancer(1.5)
+	ok("quitter pendant la scène ne bloque rien", Sc.nom == nil and Contexte.enScene ~= true and Camera.libre ~= nil and Contexte.ecran == "menu", Contexte.ecran)
 end
 if partie == "raid" then
 	demande("creer", { mode = "raid", id = "feminin", rang = "C" }, true); Faux.avancer(0.4)
@@ -251,7 +309,7 @@ if partie == "raid" then
 	for _, n in { "attraper", "saisir", "prendre" } do if Titans[n] and not e.pris then Titans[n](s, e, "D") end end
 	Faux.avancer(6)
 	ok("toujours cohérent", Contexte.racine.Position.Magnitude < 3000)
-	Partie.terminer(false, "essai"); Faux.avancer(4)
+	Partie.terminer(false, "essai"); Faux.avancer(6)
 	ok("résultats", Contexte.ecran == "resultats", Contexte.ecran)
 end
 if partie == "refus" then
@@ -466,7 +524,7 @@ if partie == "titan" then
 		Faux.avancer(0.4)
 		local v = x.vie
 		for _ = 1, 6 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.7) end
-		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}, titan {f.pos}, cible {x.position}, sol {Monde.module("Navigation").sol(x.position.X, x.position.Z)}`)
+		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}, titan {f.pos}, cible {x.pos}, sol {Monde.module("Navigation").sol(x.pos.X, x.pos.Z)}`)
 		presser("Space"); Faux.avancer(2.2)
 		presser("Q"); Faux.avancer(2.4)
 		if id == "feminin" then for _ = 1, 5 do Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); Faux.avancer(0.45) end end

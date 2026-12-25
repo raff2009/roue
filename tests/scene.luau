@@ -153,6 +153,20 @@ function ecrire(nom, vue)
 	-- Corps skinnés : titans, titans jouables, ennemis (corps de base seulement).
 	local function corps(c, halo)
 		local v = c.v
+		if c.look and (c.opacite or 1) > 0.02 then
+			-- Un ennemi : son corps est simplifié (un volume par membre), assez pour juger un cadrage.
+			local gros = { buste = 0.17, bassin = 0.14, tete = 0.12 }
+			for i, x in c.s.os do
+				local q = c.monde[i].Position
+				local p1 = if x.parent > 0 then c.monde[x.parent].Position else q
+				local d = q - p1
+				local e = c.taille * (gros[x.nom] or 0.055)
+				local long = math.max(d.Magnitude + e * 0.6, e)
+				local m = (p1 + q) / 2
+				local cf = if d.Magnitude > 0.05 then CF.lookAt(m, q) else CF.new(q)
+				table.insert(o.pieces, { f = "bloc", t = { e, e, long }, c = { cf:GetComponents() }, k = { 0.78, 0.58, 0.48 }, m = "SmoothPlastic", a = 1 - (c.opacite or 1), r = 0 })
+			end
+		end
 		if not v or c.look or (c.opacite or 1) < 0.02 or #v.os == 0 then return end
 		local p = v.pieces[1]
 		local base = CF.new(c.monde[1].Position) * (p.CFrame * v.appuis[1]:Inverse()).Rotation -- le bassin

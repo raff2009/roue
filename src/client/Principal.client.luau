@@ -36,6 +36,7 @@ local Passage = require(script.Parent.Passage)
 local Pluie = require(script.Parent.Pluie)
 local FondSonore = require(script.Parent.FondSonore)
 local Decor = require(script.Parent.Decor)
+local Scenes = require(script.Parent.Scenes)
 local Interface = require(script.Parent.Interface)
 
 -- Interface de Roblox : on garde la discussion et la liste des joueurs, on cache le reste.
@@ -63,6 +64,7 @@ local function ecran(nom: string)
 end
 
 local function nettoyer()
+	Scenes.vider()
 	Entrees.toutRelacher()
 	Forme.vider()
 	RenduTitans.vider()
@@ -129,6 +131,15 @@ Contexte.sur("combat_mort", function(vies: number, retour: number)
 	end
 end)
 
+local function montrerResultats(d: any)
+	Camera.visee = false
+	Entrees.toutRelacher()
+	Contexte.resultats = d
+	ecran("resultats")
+	if Sons.actuelle() ~= "victoire" and Sons.actuelle() ~= "defaite" then
+		Sons.musique("lobby")
+	end
+end
 local dejaJoue = false -- vrai après la première partie : l'accueil garde alors la musique du lobby
 local ECRANS: { [string]: (...any) -> () } = {
 	menu = function()
@@ -158,7 +169,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Sons.danger(0)
 		Sons.musique("lancement")
 	end,
-	debut = function(reglages: any, _idMap: string, t0: number, boss: any)
+	debut = function(reglages: any, _idMap: string, t0: number, boss: any, tard: boolean?)
 		Contexte.reglages = reglages
 		Contexte.debut = t0
 		Contexte.boss = boss
@@ -166,8 +177,16 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = true
 		Ambiance.voiler(0.8)
 		ecran("jeu")
-		if boss and SonsConfig.Musiques["raid_" .. boss.id] then
-			Sons.musique("raid_" .. boss.id) -- chaque titan de raid a la sienne
+		if boss then
+			Sons.musique(nil) -- le silence, jusqu'à son cri
+		end
+		Scenes.debut(reglages, tard, function()
+			if boss and not Contexte.fini then
+				Sons.musique(if SonsConfig.Musiques["raid_" .. boss.id] then "raid_" .. boss.id else "mission") -- chaque titan de raid a la sienne
+			end
+		end)
+		if boss then
+			return
 		elseif Sons.actuelle() == "lancement" and reglages.mode ~= "essai" then
 			Sons.musique("lancement", "mission") -- le départ se termine, puis la mission enchaîne
 		else
@@ -178,15 +197,18 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Contexte.fini = true
 		Contexte.dire("fin", victoire, raison)
 		Sons.musique(if victoire then "victoire" else "defaite", "lobby")
+		if Contexte.reglages and Contexte.reglages.mode ~= "essai" then
+			Scenes.fin(victoire)
+		end
 	end,
 	resultats = function(d: any)
-		Camera.visee = false
-		Entrees.toutRelacher()
-		Contexte.resultats = d
-		ecran("resultats")
-		if Sons.actuelle() ~= "victoire" and Sons.actuelle() ~= "defaite" then
-			Sons.musique("lobby")
-		end
+		-- La scène de fin va jusqu'au bout (ou jusqu'au clic), puis les récompenses arrivent.
+		local partie = Contexte.debut
+		Scenes.apres(function()
+			if Contexte.debut == partie and Contexte.ecran == "jeu" then
+				montrerResultats(d)
+			end
+		end)
 	end,
 }
 Reseau.Partie.OnClientEvent:Connect(function(nom: string, ...)
@@ -227,6 +249,7 @@ Combat.demarrer()
 Lances.demarrer()
 Transformation.demarrer()
 Forme.demarrer()
+Scenes.demarrer()
 Interface.demarrer()
 Camera.demarrer()
 
@@ -250,6 +273,7 @@ RunService:BindToRenderStep("VertigeTitans", Enum.RenderPriority.Camera.Value - 
 	dt = math.min(dt, 0.1)
 	etape("Titans", RenduTitans.avancer, dt)
 	etape("Forme", Forme.avancer, dt)
+	etape("Scenes", Scenes.avancer, dt)
 end)
 RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
 	etape("Qualite", Qualite.avancer, dt)

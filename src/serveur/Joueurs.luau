@@ -79,7 +79,9 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	-- Un groupe serré : le premier au centre devant, puis à droite, à gauche, et derrière.
 	local n = (e.numero - 1) % 9
 	local cote = if n % 3 == 0 then 0 elseif n % 3 == 1 then 1 else -1
-	local ici = map.depart * CFrame.new(cote * 5, 3.4, math.floor(n / 3) * 5)
+	-- En raid, on part du vieux mur, plus près du boss.
+	local depart: CFrame = if Etat.mode == "raid" and map.departRaid then map.departRaid else map.depart
+	local ici = depart * CFrame.new(cote * 5, 3.4, math.floor(n / 3) * 5)
 	pcall(function()
 		j:RequestStreamAroundAsync(ici.Position, 6)
 	end)
@@ -125,7 +127,7 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	Reseau.Combat:FireClient(j, "vivant", {
 		gaz = 1 + Progression.effet(profil and profil.equipe, "reservoir"),
 		portee = 1 + Progression.effet(profil and profil.equipe, "bobine"),
-		vies = e.vies, economie = Etat.economie, regard = select(2, map.depart:ToOrientation()),
+		vies = e.vies, economie = Etat.economie, regard = select(2, depart:ToOrientation()),
 	})
 	Joueurs.envoyerArmes(e)
 end

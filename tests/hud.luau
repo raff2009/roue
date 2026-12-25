@@ -32,7 +32,7 @@ return function(o)
 	ok("écran de chargement", pg.Chargement.Enabled)
 	partout("chargement", 0.03)
 	for _ = 1, 400 do Faux.image(1 / 30) if Contexte.ecran == "jeu" then break end end
-	Faux.avancer(1.2)
+	Faux.avancer(0.8); dessiner("depart"); M("Scenes").passer(); Faux.avancer(1.2)
 	ok("affichage en jeu", pg.Hud.Enabled and not pg.Accueil.Enabled and not pg.Chargement.Enabled)
 	local e = Etat.joueurs[o.joueur]; e.protege = 1e12
 	partout("hud")
@@ -72,12 +72,12 @@ return function(o)
 		g.avant, g.apres = { niveau = 1, xp = 40, demande = 120, pass = 0 }, { niveau = 2, xp = 95, demande = 150, pass = 200 }
 		g.etoiles = { nombre = 2, temps = true, titans = true, chutes = false }
 		g.bonus = { etoiles = 1.25, jour = 2 }
-		g.lots = { { genre = "serum", id = "assaillant", rarete = "epique" }, { genre = "objet", id = o.objet("commun"), rarete = "commun" }, { genre = "objet", id = o.objet("rare"), rarete = "rare", doublon = true } }
+		g.lots = { { genre = "serum", id = "assaillant", rarete = "epique" }, { genre = "objet", id = o.objet("commun"), rarete = "commun" }, { genre = "objet", id = o.objet("rare"), rarete = "rare", doublon = 60 } }
 		return g
 	end
 	Partie.terminer(true, "Tous les titans sont abattus"); Faux.avancer(1)
 	dessiner("victoire")
-	Faux.avancer(3.4); ok("résultats affichés", pg.Resultats.Enabled)
+	Faux.avancer(6.5); ok("résultats affichés", pg.Resultats.Enabled)
 	Faux.avancer(1.6); dessiner("resultats_debut")
 	for _ = 1, 200 do Faux.image(1 / 30) if M("Interface/Serum").enCours then break end end
 	ok("le sérum gagné a sa scène", M("Interface/Serum").enCours == true)
@@ -96,7 +96,7 @@ return function(o)
 	ok("retour à l'accueil", pg.Accueil.Enabled and not pg.Resultats.Enabled and not pg.Hud.Enabled)
 	-- Raid puis transformation
 	o.demande("creer", { mode = "raid", id = "assaillant", rang = "C" }, true); Faux.avancer(0.5)
-	o.demande("lancer"); Faux.avancer(7)
+	o.demande("lancer"); Faux.avancer(9)
 	ok("raid affiché", Contexte.boss ~= nil and voit("Boss", "Hud"))
 	e = Etat.joueurs[o.joueur]; e.protege = 1e12
 	partout("raid")

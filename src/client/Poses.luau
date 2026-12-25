@@ -1,6 +1,6 @@
 --!strict
 -- Les mouvements du corps des soldats : vol, accroche, poussée, glissade, roulade, coups de lame,
--- cape qui claque au vent, tête qui regarde le point visé. Au sol, ce sont les animations de Roblox.
+-- cape qui claque au vent, tête qui regarde le point visé, marche et course dont les pieds ne glissent jamais.
 -- Chaque articulation suit un ressort : le buste part d'abord, puis les bras, puis les mains.
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
@@ -24,6 +24,10 @@ local PIECES: { { any } } = {
 	{ "LeftUpperLeg", "cuisseG", "LowerTorso", 3.4 }, { "LeftLowerLeg", "tibiaG", "LeftUpperLeg", 2.8 }, { "LeftFoot", "piedG", "LeftLowerLeg", 3 },
 	{ "RightUpperLeg", "cuisseD", "LowerTorso", 3.6 }, { "RightLowerLeg", "tibiaD", "RightUpperLeg", 3 }, { "RightFoot", "piedD", "RightLowerLeg", 3 },
 }
+local COURT: { [string]: string } = { HumanoidRootPart = "racine" }
+for _, l in PIECES do
+	COURT[l[1]] = l[2]
+end
 local HAUT_DU_CORPS: { [string]: boolean } = { haut = true, tete = true, brasG = true, avantG = true, mainG = true, brasD = true, avantD = true, mainD = true }
 
 type Pose = { [string]: Vector3 }
@@ -94,6 +98,27 @@ function Poses.nouveau(perso: Model): Poseur
 					end
 				end
 			end
+		end
+	end
+	-- Où sont les chevilles et les pieds quand le corps est droit : la marche part de là.
+	local h = perso:FindFirstChildOfClass("Humanoid")
+	self.auSol = (if h then h.HipHeight else 2) + (self.racine :: BasePart).Size.Y / 2
+	self.pied, self.dy = {}, { G = 0, D = 0 }
+	for _, c in { "G", "D" } do
+		local cf = CFrame.identity
+		local bon = true
+		for _, n in { "bas", "cuisse" .. c, "tibia" .. c, "pied" .. c } do
+			local jt = self.joints[n]
+			if jt then
+				cf = cf * jt.c0 * jt.c1:Inverse()
+			else
+				bon = false
+			end
+		end
+		if bon then
+			local cheville = (cf * CFrame.new(self.joints["pied" .. c].c1.Position)).Position
+			self.pied[c] = { cheville = cheville, reste = CFrame.new(cheville):Inverse() * cf }
+			self.jambe = (self.joints["tibia" .. c].c0.Position - self.joints["cuisse" .. c].c1.Position).Magnitude + (self.joints["pied" .. c].c0.Position - self.joints["tibia" .. c].c1.Position).Magnitude
 		end
 	end
 	local eq = perso:FindFirstChild("Equipement")
@@ -356,6 +381,31 @@ end
 function Poses.frapperMain(perso: Model?)
 	geste(perso, "frappeMain", math.random() < 0.5)
 end
+-- Un personnage de scène : il suit « entree » (mode, vitesse, câbles…), à son propre rythme.
+function Poses.jouerActeur(perso: Model, mode: string): any
+	local p = Poses.tous[perso] or Poses.nouveau(perso)
+	p.horloge = p.horloge or 100
+	p.repos = math.huge
+	p.poids = 1
+	p.tient = if mode == "sol" then 1 else 0
+	p.acteur = { rythme = 1, entree = { mode = mode, vitesse = Vector3.zero, etat = "", pousse = false, debutGaz = 0, forcee = nil, finForcee = 0, regard = nil, gauche = false, droite = false, mur = false } }
+	return p
+end
+-- Lance une figure sur un acteur.
+function Poses.figureActeur(p: any, nom: string)
+	p.acteur.entree.forcee, p.acteur.entree.finForcee = nom, p.horloge + Mv.Figures[nom].duree
+	task.delay(Mv.Figures[nom].duree / math.max(0.05, p.acteur.rythme), function()
+		if p.acteur and p.horloge >= p.acteur.entree.finForcee - 0.02 then
+			p.acteur.entree.forcee = nil
+		end
+	end)
+end
+function Poses.degainer(perso: Model?)
+	geste(perso, "degaine")
+end
+function Poses.rengainer(perso: Model?)
+	geste(perso, "rengaine")
+end
 function Poses.saluer(perso: Model?)
 	geste(perso, "salut")
 end
@@ -416,14 +466,7 @@ local function appliquer(self: any, pose_: Pose, dt: number, poids: number, poid
 		for _, l in PIECES do
 			local jt = self.joints[l[2]]
 			if jt then
-				local parent = "racine"
-				for _, m in PIECES do
-					if m[1] == l[3] then
-						parent = m[2]
-						break
-					end
-				end
-				monde[l[2]] = monde[parent] * jt.c0 * T[l[2]] * jt.c1:Inverse()
+				monde[l[2]] = monde[COURT[l[3]]] * jt.c0 * T[l[2]] * jt.c1:Inverse()
 			end
 		end
 	end
@@ -519,7 +562,10 @@ local function choisir(self: any, e: Entree, t: number): (Pose, number)
 		elseif (self.freine or 0) > t then
 			return P.freine, Maths.doux(math.clamp((self.freine - t) / 0.2, 0, 1)) * 0.9
 		end
-		return P.sprint, 0
+		if (self.demi or 0) > t then
+			return P.demitour, Maths.doux(math.clamp((self.demi - t) / 0.2, 0, 1)) * 0.85
+		end
+		return P.repos, 0
 	elseif e.mur then
 		self.phaseMur = (self.phaseMur or 0) + 0.32
 		local s = self.phaseMur
@@ -568,9 +614,126 @@ local function tourner(tours: { any }, t: number): Vector3
 	return r
 end
 
+-------------------------------------------------------------- Marche, course et sprint
+-- Un pied posé recule exactement à la vitesse du corps : il ne glisse jamais. L'autre se replie, passe devant, et cherche le sol.
+local LIBRES = { "haut", "brasD", "avantD", "mainD", "brasG", "avantG", "mainG", "bas" }
+local solPieds = RaycastParams.new()
+solPieds.FilterType = Enum.RaycastFilterType.Include
+solPieds.IgnoreWater = true
+solPieds.RespectCanCollide = true
+local function demarche(self: any, e: Entree, dt: number, t: number): (Pose, { [string]: CFrame })
+	local racine = self.racine :: BasePart
+	local plat = Maths.plat(e.vitesse)
+	local vite = plat.Magnitude
+	local Md = Mv.Marche
+	local J = self.jambe or 2
+	-- Demi-tour : on courait dans l'autre sens il y a un instant.
+	if vite > 12 and self.lisse.Magnitude > 12 and plat:Dot(Maths.plat(self.lisse)) < -0.25 * vite * self.lisse.Magnitude and (self.demi or 0) < t - 0.4 then
+		self.demi = t + 0.34
+	end
+	local dir = racine.CFrame:VectorToObjectSpace(Maths.unite(plat, racine.CFrame.LookVector))
+	self.dirPas = Maths.unite((self.dirPas or dir):Lerp(dir, Maths.lissage(12, dt)), dir)
+	self.bouge = Maths.versNombre(self.bouge or 0, Maths.plage(vite, 1.2, 6), 11, dt)
+	local bouge = self.bouge
+	local course = Maths.plage(vite, 9, 22)
+	self.sprint = Maths.versNombre(self.sprint or 0, Maths.plage(vite, CV.VitesseMarche * 1.12, CV.VitesseSprint * 0.94), 7, dt)
+	local sprint = self.sprint
+	-- Durée d'une foulée (deux pas), longueur posée au sol, part du temps où un pied touche.
+	local T = Md.lent + (Md.course - Md.lent) * Maths.plage(vite, 4, 22) + (Md.sprint - Md.course) * sprint
+	local S = J * (0.95 + 0.3 * course)
+	local touche = S / math.max(0.1, vite * T)
+	if touche > 0.62 then
+		touche, S = 0.62, vite * T * 0.62
+	end
+	touche = math.max(touche, 0.14)
+	self.foulee = ((self.foulee or 0) + dt / T) % 1
+	local f = self.foulee
+	local cos, sin = math.cos(f * math.pi * 2), math.sin(f * math.pi * 2)
+	local souffle = math.sin(t * 1.7 + self.phase)
+
+	-- Le corps
+	local p: Pose = {}
+	local repos = P.repos
+	local bras, coude = (16 + 26 * course) * DEG, (24 + 56 * course) * DEG
+	local penche = -(3 + 9 * course) * DEG
+	local marche: Pose = {
+		haut = V(penche, 15 * DEG * cos * (0.5 + 0.5 * course), 2 * DEG * sin),
+		brasD = V(bras * cos - 0.12 * course, 0, 10 * DEG), brasG = V(-bras * cos - 0.12 * course, 0, -10 * DEG),
+		avantD = V(coude + 0.3 * cos * course, 0, 0), avantG = V(coude - 0.3 * cos * course, 0, 0),
+		mainD = V((-22 - 44 * course) * DEG, -12 * DEG, 0), mainG = V((-22 - 44 * course) * DEG, 12 * DEG, 0),
+	}
+	if sprint > 0.01 then
+		-- Penché en avant, les lames filent derrière.
+		local s, b = P.sprint, 0.14 * cos
+		marche.haut = marche.haut:Lerp(s.haut + V(0, b * 0.8, 0), sprint * 0.85)
+		marche.brasD, marche.brasG = marche.brasD:Lerp(s.brasD + V(b, 0, 0), sprint), marche.brasG:Lerp(s.brasG - V(b, 0, 0), sprint)
+		marche.avantD, marche.avantG = marche.avantD:Lerp(s.avantD, sprint), marche.avantG:Lerp(s.avantG, sprint)
+		marche.mainD, marche.mainG = marche.mainD:Lerp(s.mainD, sprint), marche.mainG:Lerp(s.mainG, sprint)
+	end
+	marche.bas = V(penche * 0.35, -9 * DEG * cos, 3 * DEG * sin)
+	for _, n in LIBRES do
+		local r = repos[n] or Vector3.zero
+		if n == "haut" then
+			r += V(souffle * 1.4 * DEG, 0, 0)
+		elseif n == "brasD" or n == "brasG" then
+			r += V(souffle * 1.6 * DEG, 0, souffle * (if n == "brasD" then 0.8 else -0.8) * DEG)
+		end
+		p[n] = r:Lerp(marche[n], bouge)
+	end
+	-- Le bassin est au plus bas quand le pied porte tout le poids.
+	local rebond = -math.cos((f - touche / 2) * math.pi * 4) * J * (0.025 + 0.055 * course)
+	local bas = -J * (0.035 + (0.05 + 0.075 * course + 0.04 * sprint) * bouge) + rebond * bouge + souffle * 0.012 * (1 - bouge)
+
+	-- Les pieds
+	local cibles: { [string]: CFrame } = {}
+	local cam = workspace.CurrentCamera
+	local relief = (not self.acteur or self.acteur.relief) and cam ~= nil and (cam.CFrame.Position - racine.Position).Magnitude < 90
+	local descend = 0
+	for i, c in { "G", "D" } do
+		local q = self.pied[c]
+		if not q then
+			continue
+		end
+		local s = if c == "G" then -1 else 1
+		local ph = (f + (i - 1) * 0.5) % 1
+		local long, leve, pointe
+		if ph < touche then
+			local u = ph / touche
+			long, leve = S * (0.5 - u), 0
+			-- Le talon se décolle avant la fin.
+			local k = Maths.plage(u, 0.55, 1)
+			pointe = -(18 + 16 * course) * DEG * k + 8 * DEG * (1 - Maths.plage(u, 0, 0.25)) * (1 - course)
+			leve = J * 0.07 * k
+		else
+			local u = (ph - touche) / (1 - touche)
+			local m = -math.min(vite * T * (1 - touche) * 0.42, J * 2.1)
+			local u2, u3 = u * u, u * u * u
+			long = (2 * u3 - 3 * u2 + 1) * (-S / 2) + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * (S / 2) + (u3 - u2) * m
+			leve = J * 0.07 * (1 - u) + J * (0.13 + 0.42 * course + 0.08 * sprint) * math.sin(math.pi * u ^ 0.82) ^ 1.15
+			pointe = if u < 0.55 then -(34 + 40 * course) * DEG * math.sin(math.pi * (0.32 + u * 1.236)) else 14 * DEG * Maths.doux((u - 0.55) / 0.3) * (1 - Maths.plage(u, 0.86, 1) * course)
+		end
+		local pas = self.dirPas * long * bouge + V(-s * 0.05 * J * course, leve, 0) * bouge
+		pas += V(s * Md.ecart * J, 0, (if c == "G" then -Md.garde else Md.garde * 0.9) * J) * (1 - bouge)
+		local tourne = -s * (10 * (1 - bouge)) * DEG
+		local monde = racine.CFrame * CFrame.new(q.cheville + pas)
+		if relief then
+			-- Chaque pied trouve la hauteur du sol sous lui : marches, tuiles, pentes.
+			local r = workspace:Raycast(monde.Position + V(0, 2.4, 0), V(0, -6, 0), solPieds)
+			local dy = if r then math.clamp(r.Position.Y - (racine.Position.Y - self.auSol), -1.1, 1.3) else 0
+			self.dy[c] = Maths.versNombre(self.dy[c], dy, 20, dt)
+		else
+			self.dy[c] = Maths.versNombre(self.dy[c], 0, 12, dt)
+		end
+		descend = math.min(descend, self.dy[c])
+		cibles["pied" .. c] = monde * CFrame.new(0, self.dy[c], 0) * CFrame.Angles(0, tourne, 0) * CFrame.Angles(pointe * bouge, 0, 0) * q.reste
+	end
+	p.racine = V(0, bas + descend * 0.8, 0)
+	return p, cibles
+end
+
 local ATTENTES = { "regarde", "verifie", "ajuste" }
 local function avancerUn(self: any, dt: number, e: Entree)
-	local t = os.clock()
+	local t = self.horloge or os.clock()
 	local racine = self.racine :: BasePart
 	self.direct, self.tour = nil, nil
 	local vite = e.vitesse.Magnitude
@@ -585,7 +748,25 @@ local function avancerUn(self: any, dt: number, e: Entree)
 	self.avantMode = e.mode
 	self.chute = e.vitesse.Y
 	local p, w = choisir(self, e, t)
-	p = table.clone(p)
+	local pieds: { [string]: CFrame }? = nil
+	local tient = 0 -- 1 : les pieds suivent la marche ; 0 : la pose décide des jambes
+	if e.mode == "sol" and self.pied.G then
+		local q, cibles = demarche(self, e, dt, t)
+		pieds, tient = cibles, 1 - w
+		p, w = if w > 0 then melanger(q, p, w) else q, 1
+	else
+		p = table.clone(p)
+		self.bouge = 0
+	end
+	-- En courant, les articulations suivent de plus près : le geste garde toute son ampleur.
+	local vif = if e.mode == "sol" then 1 + 2.4 * (self.bouge or 0) else 1
+	if vif ~= self.vif then
+		self.vif = vif
+		for _, l in PIECES do
+			self.ressorts[l[2]].frequence = l[4] * vif
+		end
+		self.decalage.frequence = 4 * vif
+	end
 	-- Les jambes et les bras traînent derrière les changements de vitesse : rien n'est jamais raide.
 	self.lisse = self.lisse:Lerp(e.vitesse, Maths.lissage(5, dt))
 	local retard = racine.CFrame:VectorToObjectSpace(e.vitesse - self.lisse)
@@ -601,20 +782,6 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		end
 		p.haut = (p.haut or Vector3.zero) + V(x * 0.25, 0, -z * 0.35)
 	end
-	local poidsHaut = nil :: number?
-	if e.mode == "sol" and w < 0.05 then
-		-- Sprint : le haut du corps plonge, les jambes restent à Roblox.
-		local s = Maths.plage(vite, CV.VitesseMarche * 1.1, CV.VitesseSprint * 0.95)
-		self.sprint = Maths.versNombre(self.sprint or 0, s, 7, dt)
-		if self.sprint > 0.02 then
-			local b = math.sin(t * 15) * 0.12
-			p.haut = P.sprint.haut + V(math.abs(b) * 0.3, b * 0.5, 0)
-			p.brasD, p.brasG = P.sprint.brasD + V(b, 0, 0), P.sprint.brasG + V(-b, 0, 0)
-			poidsHaut = self.sprint * 0.85
-		end
-	else
-		self.sprint = 0
-	end
 	-- La tête regarde le point visé (ou le titan fixé), dans la limite du cou.
 	if e.regard and e.mode ~= "mort" then
 		local base = self.monde.haut or racine.CFrame
@@ -624,13 +791,8 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		self.regard = self.regard:Lerp(Vector2.new(lacet, tangage), Maths.lissage(10, dt))
 		p.tete = V(self.regard.Y, self.regard.X, 0)
 	end
-	for _, c in { "G", "D" } do
-		if e.mode == "sol" and w < 0.5 and (self.sprint or 0) < 0.1 then
-			p["main" .. c] = P.sol["main" .. c]
-		end
-	end
 	self.poids = Maths.versNombre(self.poids, w, if w > self.poids then 14 else 9, dt)
-	local pH = math.max(self.poids, poidsHaut or 0)
+	local pH = self.poids
 
 	-- Position d'attaque, clic maintenu : lames en arrière, épaules tournées, on attend le bon moment.
 	self.arme = Maths.versNombre(self.arme or 0, if e.forcee then 0 else e.arme or 0, if (e.arme or 0) > 0 then 16 else 9, dt)
@@ -649,7 +811,7 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		local tremble = math.sin(t * 34) * 0.012 * self.arme
 		for _, n in PARTIES do
 			local x = elan[n]
-			if x and n ~= "tete" then
+			if x and n ~= "tete" and not (n == "bas" and e.mode == "sol") then
 				local jambe = string.sub(n, 1, 6) == "cuisse" or string.sub(n, 1, 5) == "tibia"
 				if not jambe or e.mode == "air" then
 					p[n] = (p[n] or Vector3.zero):Lerp(x + V(tremble, 0, 0), self.arme * (if jambe then 0.45 else 0.94))
@@ -693,6 +855,7 @@ local function avancerUn(self: any, dt: number, e: Entree)
 			end
 		end
 		self.poids = math.max(self.poids, Maths.plage(g.t, 0, 0.08))
+		tient = math.min(tient, 1 - Maths.plage(g.t, 0, 0.08) * (1 - Maths.plage(g.t, f.duree - 0.15, f.duree)))
 		pH = math.max(pH, self.poids)
 		if #g.def.tours > 0 then
 			self.tour = tourner(g.def.tours, g.t)
@@ -734,6 +897,7 @@ local function avancerUn(self: any, dt: number, e: Entree)
 			pH = math.max(pH, vaut)
 			if not def.haut and not def.fige then
 				self.poids = math.max(self.poids, vaut)
+				tient = math.min(tient, 1 - vaut * Maths.plage(g.t, 0, 0.12))
 			end
 			for _, x in def.coupes do
 				coupe = coupe or (g.t > x[1] and g.t < x[2])
@@ -752,7 +916,12 @@ local function avancerUn(self: any, dt: number, e: Entree)
 		self.poids = math.max(self.poids, self.poidsScene)
 		pH = math.max(pH, self.poidsScene)
 	end
-	appliquer(self, p, dt, self.poids, pH, if s then s.ik else nil, self.poidsScene)
+	self.tient = Maths.versNombre(self.tient or 0, tient, if tient > (self.tient or 0) then 12 else 26, dt)
+	if s then
+		appliquer(self, p, dt, self.poids, pH, s.ik, self.poidsScene)
+	else
+		appliquer(self, p, dt, self.poids, pH, pieds, if pieds then self.tient else 0)
+	end
 	cape(self, dt, e.vitesse)
 end
 
@@ -775,7 +944,9 @@ sol.RespectCanCollide = true
 function Poses.avancer(brut: number)
 	local dt = brut
 	local map = workspace:FindFirstChild("Map")
-	sol.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
+	local l: { Instance } = if map then { map, workspace.Terrain } else { workspace.Terrain }
+	sol.FilterDescendantsInstances = l
+	solPieds.FilterDescendantsInstances = l
 	for perso, self in Poses.tous do
 		local r = self.racine :: BasePart?
 		if not perso.Parent or not r or not r.Parent then
@@ -784,6 +955,14 @@ function Poses.avancer(brut: number)
 		end
 		if self.cache then
 			continue -- caché : le joueur est en titan
+		end
+		local acteur = self.acteur
+		if acteur then
+			-- Un acteur (grande scène, salle de test) : on lui dit quoi faire, à la vitesse qu'on veut.
+			local pas = brut * (acteur.rythme or 1)
+			self.horloge += pas
+			avancerUn(self, pas, acteur.entree)
+			continue
 		end
 		local h = perso:FindFirstChildOfClass("Humanoid")
 		local mort = h ~= nil and h.Health <= 0
