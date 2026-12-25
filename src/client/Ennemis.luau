@@ -10,6 +10,7 @@ local PiecesEnnemis = require(Vertige.Commun.PiecesEnnemis)
 local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local C = require(Vertige.Config.Ennemis)
+local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
 local Modeles = require(script.Parent.Modeles)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
@@ -71,19 +72,11 @@ local function construire(nom: string): Gabarit
 	end
 	if not liste then
 		local mesh, c = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh)
+		local q = Modeles.pieceFigee(mesh, 2)
 		finir(q)
 		return { etat = "pret", piece = q, centre = c }
 	end
-	local ok, r, c = pcall(function(): (any, any)
-		local mesh, c0 = Modeles.forme(b, TAILLE, liste)
-		local q = Modeles.piece(Content.fromObject(mesh))
-		if not Modeles.aSesOs(q) then
-			mesh:Destroy()
-			error("squelette non reconnu", 0)
-		end
-		return q, c0
-	end)
+	local ok, r, c = pcall(Modeles.pieceSouple, b, TAILLE, liste, sorte)
 	if ok then
 		finir(r)
 		Modeles.ajouterOs(r, c, liste)
@@ -92,9 +85,19 @@ local function construire(nom: string): Gabarit
 	-- Roblox refuse les os : la tête reste d'une pièce, le corps est découpé aux articulations.
 	if sorte == "tete" then
 		local mesh, c0 = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh)
+		local q = Modeles.pieceFigee(mesh, 2)
 		finir(q)
 		return { etat = "pret", piece = q, centre = c0 }
+	end
+	-- De loin, une autre version du même corps, d'un seul tenant, vaut mieux que vingt morceaux.
+	local corps, niveau = string.match(nom, "^(corps_%w+)_(%w+)$")
+	if niveau ~= "pres" then
+		for _, n in NIVEAUX do
+			local autre = gabarits[`{corps}_{n}`]
+			if autre and autre.piece then
+				return autre
+			end
+		end
 	end
 	local g: Gabarit = { etat = "pret", piece = nil, centre = Vector3.zero, morceaux = {} }
 	local porteur: { number } = {}
@@ -105,7 +108,7 @@ local function construire(nom: string): Gabarit
 	for i, os_ in Modeles.Noms do
 		local mesh, c0 = Modeles.morceau(b, TAILLE, i, porteur)
 		if mesh then
-			local q = Modeles.pieceFigee(mesh)
+			local q = Modeles.pieceFigee(mesh, 2)
 			finir(q)
 			q:SetAttribute("Appui", c0 - rig.repos[os_] * TAILLE)
 			local m: any = g.morceaux
@@ -116,9 +119,10 @@ local function construire(nom: string): Gabarit
 end
 
 -- Prépare une pièce. Peut attendre : à lancer dans une tâche à part.
-local file: { string } = {}
+local file: { { nom: string, rang: number } } = {} -- les pièces les plus utiles d'abord
 local ouvriers = 0
-local manquantes, raison = 0, ""
+local manquantes: { string }, raison = {}, ""
+local ESSAIS = 3
 local function charger(nom: string): Gabarit
 	local g = gabarits[nom]
 	if g then
@@ -129,29 +133,55 @@ local function charger(nom: string): Gabarit
 		return g
 	end
 	gabarits[nom] = { etat = "attente", centre = Vector3.zero }
-	local ok, r = pcall(construire, nom)
+	local ok, r
+	for essai = 1, ESSAIS do
+		ok, r = pcall(construire, nom)
+		if ok or not string.find(tostring(r), "mémoire", 1, true) then
+			break
+		end
+		task.wait(0.4 * essai) -- plus de place pour l'instant : on laisse les autres finir
+	end
 	if not ok then
-		manquantes += 1
-		raison = `{nom} : {r}`
+		table.insert(manquantes, nom)
+		raison = tostring(r)
 	end
 	gabarits[nom] = if ok then r else { etat = "absent", centre = Vector3.zero }
 	return gabarits[nom]
 end
-local function demander(nom: string)
-	if gabarits[nom] or table.find(file, nom) then
+local function demander(nom: string, rang: number)
+	if gabarits[nom] then
 		return
 	end
-	table.insert(file, nom)
+	for i, x in file do
+		if x.nom == nom then
+			if x.rang <= rang then
+				return
+			end
+			table.remove(file, i) -- devenue plus pressée : elle remonte dans la file
+			break
+		end
+	end
+	local place = #file + 1
+	for i, x in file do
+		if x.rang > rang then
+			place = i
+			break
+		end
+	end
+	table.insert(file, place, { nom = nom, rang = rang })
 	if ouvriers < 2 then
 		ouvriers += 1
 		task.spawn(function()
 			while #file > 0 do
-				charger(table.remove(file, 1) :: string)
+				charger((table.remove(file, 1) :: any).nom)
 			end
 			ouvriers -= 1
-			if ouvriers == 0 and manquantes > 0 then
-				warn(`VERTIGE : {manquantes} pièces des titans ennemis ne sont pas chargées ({raison}).`)
-				manquantes = 0
+			if ouvriers == 0 and #manquantes > 0 then
+				warn(`VERTIGE : {#manquantes} pièces des titans ennemis ne sont pas chargées ({raison}).`)
+				if not Modeles.refuse(raison) then -- un refus de Roblox est déjà expliqué pour tes titans
+					Contexte.dire("modeles", { "titans ennemis" }, raison)
+				end
+				manquantes = {}
 			end
 		end)
 	end
@@ -163,12 +193,13 @@ end
 
 -- Prévient qu'on aura besoin de ces titans : tout se prépare pendant l'écran de chargement.
 function Ennemis.prevoir(look: Look)
-	for _, n in { 3, 1, 2 } do
+	-- D'abord de quoi montrer tout le monde de loin, puis les versions détaillées, puis celles du milieu.
+	for rang, n in { 3, 1, 2 } do
 		local a, b, c = noms(look, n)
-		demander(a)
-		demander(b)
+		demander(a, rang)
+		demander(b, rang)
 		if c then
-			demander(c)
+			demander(c, rang)
 		end
 	end
 end
@@ -197,7 +228,7 @@ function Ennemis.pret(look: Look, niveau: number): boolean
 	for _, nom in { a, b, c or a } do
 		local g = gabarits[nom]
 		if not g or g.etat == "attente" then
-			demander(nom)
+			demander(nom, 0)
 			return false
 		end
 	end

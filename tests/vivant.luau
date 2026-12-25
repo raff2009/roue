@@ -16,7 +16,9 @@ local function M(n) return Faux.requerir(dos[n], "joueur1") end
 local function demande(...) local c = Faux.cote; Faux.cote = "joueur1"; Faux.jeu:GetService("ReplicatedStorage").Messages.Demande:FireServer(...); Faux.cote = c end
 Faux.avancer(1)
 if id == "essai" then demande("essai"); Faux.avancer(6) else
-	demande("creer", { mode = "mission", objectif = "elimination", id = id, rang = "C" }, true); Faux.avancer(0.3); demande("lancer"); Faux.avancer(6)
+	demande("creer", { mode = "mission", objectif = "elimination", id = id, rang = "C" }, true); Faux.avancer(0.3); demande("lancer"); Faux.avancer(4)
+	for _ = 1, 60 do if M("Contexte").ecran == "jeu" then break end Faux.avancer(0.5) end -- tous les titans sont prêts
+	Faux.avancer(6) -- la scène de départ rend la caméra
 end
 local Contexte, Details, Vent, Vegetation, Habitants, Animaux, Vie, Reserve, Passage, Rendu = M("Contexte"), M("Details"), M("Vent"), M("Vegetation"), M("Habitants"), M("Animaux"), M("Vie"), M("Reserve"), M("Passage"), M("RenduTitans")
 local Titans, Partie, Etat = Monde.module("Titans"), Monde.module("Partie"), Monde.module("Etat")
@@ -24,7 +26,8 @@ Titans.vider(); Partie.active.prochain, Partie.active.verif = 1e12, 1e12
 Etat.joueurs[a].protege = 1e12
 Contexte.racine.Anchored = true
 local cf = CF.new(0, 60, 0)
-M("Camera").libre = function() return cf, 70 end
+local function voir() return cf, 70 end
+M("Camera").libre = voir
 local couts = {}
 for n, m in { Vent = Vent, Details = Details, Vegetation = Vegetation, Habitants = Habitants, Animaux = Animaux, Passage = Passage, Ambiance = M("Ambiance"), Pluie = M("Pluie") } do
 	local f = m.avancer
@@ -47,6 +50,7 @@ for i = 1, total do
 end
 ok("décor posé autour du joueur, jamais trop", plus > 60 and plus < 5200, plus .. " pièces au plus")
 ok("herbe et plantes", plusV > 20, plusV .. " au plus")
+ok("la caméra est restée à nous", M("Camera").libre == voir)
 ok("habitants", plusH > 0 and plusH <= 40, plusH .. " au plus")
 ok("animaux", plusA > 0 and plusA <= 64, plusA .. " au plus")
 -- Quelqu'un se tient-il sous le sol, ou loin au-dessus ?

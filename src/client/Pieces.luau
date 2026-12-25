@@ -47,18 +47,26 @@ function Pieces.preparer(nom: string): Gabarit
 		p = range
 		centre = (range:GetAttribute("Centre") or V()) :: Vector3
 	else
-		local ok, q, c = pcall(function(): (any, any)
+		local function construire(): (any, any)
 			local b = Images.lire("objet_" .. nom .. "_forme")
 			if not b then
 				error("données absentes", 0)
 			end
 			local mesh, ce = Modeles.forme(b, base(nom))
-			local r = Modeles.pieceFigee(mesh)
+			local r = Modeles.pieceFigee(mesh, 3)
 			r.Anchored = true
 			r.CanCollide, r.CanQuery, r.CanTouch = false, false, false
 			r.DoubleSided = true
 			return r, ce
-		end)
+		end
+		local ok, q, c
+		for essai = 1, 3 do
+			ok, q, c = pcall(construire)
+			if ok or not string.find(tostring(q), "mémoire", 1, true) then
+				break
+			end
+			task.wait(essai) -- plus de place pour l'instant : on laisse les autres finir
+		end
 		if ok then
 			p, centre = q, c
 		end

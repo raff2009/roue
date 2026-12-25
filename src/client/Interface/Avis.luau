@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
+local Modeles = require(script.Parent.Parent.Modeles)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Avis = {}
@@ -55,8 +56,7 @@ function Avis.demarrer()
 			return
 		end
 		-- Seul un refus d'autorisation se règle avec la ligne à coller. Toute autre erreur vient du jeu.
-		local bas = string.lower(raison)
-		local compte = string.find(bas, "not enabled", 1, true) ~= nil or string.find(bas, "permission", 1, true) ~= nil or string.find(bas, "not allowed", 1, true) ~= nil
+		local compte = Modeles.refuse(raison)
 		local dossier = ReplicatedStorage:FindFirstChild("Modeles")
 		pourquoi.Text = if dossier and dossier:GetAttribute("SansOs")
 			then "Tu as importé tes fichiers d'origine : ils n'ont pas de squelette, donc ils ne peuvent pas bouger. Efface-les : les mêmes, avec leur squelette, sont déjà dans ce jeu."

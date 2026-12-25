@@ -355,10 +355,8 @@ end
 
 -------------------------------------------------------------- Petits avis de l'accueil
 local function avis()
-	local b = Kit.panneau(racine, D(0.5, 0, 0, 150), D2(0, 46), { Name = "Petit", AnchorPoint = V2(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 20, Visible = false })
-	Kit.marges(b, 22, 0)
-	local t = Kit.texte(b, "", 18, { titre = true, auto = true })
-	t.Size = D2(0, 46)
+	local b = Kit.panneau(racine, D(0.5, 0, 0, 150), D2(0, 46), { Name = "Petit", AnchorPoint = V2(0.5, 0), ZIndex = 20, Visible = false })
+	local t = Kit.texte(b, "", 18, { titre = true, x = "c", dim = UDim2.fromScale(1, 1) })
 	local tour = 0
 	Contexte.sur("avis", function(texte: string)
 		if Contexte.ecran ~= "menu" then
@@ -367,6 +365,11 @@ local function avis()
 		tour += 1
 		local moi = tour
 		t.Text = texte
+		Kit.largeur(texte, 18, Kit.TITRE, function(n: number)
+			if moi == tour then
+				b.Size = D2(n + 44, 46)
+			end
+		end)
 		b.Visible = true
 		Kit.placer(b, D(0.5, 0, 0, if ouvert then bandeau() + 18 else 176))
 		Kit.entrer(b, 0, -16)

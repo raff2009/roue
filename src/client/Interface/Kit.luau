@@ -3,6 +3,7 @@
 -- Tout est mesuré sur un écran de 1280 x 720, puis agrandi ou réduit pour l'écran du joueur.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
@@ -183,6 +184,29 @@ function Kit.texte(parent: Instance?, texte: string, taille: number, o: Options?
 	return l
 end
 
+-- Largeur d'un texte, en points d'écran avant mise à l'échelle. `faire` la reçoit tout de suite (à peu près), puis exacte dès que la police est là.
+-- Sert à la place de la largeur automatique de Roblox : celle-ci compte aussi les fonds et les halos, et le bouton s'étire sans fin.
+local mesures: { [string]: number } = {}
+function Kit.largeur(texte: string, taille: number, police: Font, faire: (number) -> ())
+	local cle = `{police.Family}{police.Weight}{taille} {texte}`
+	local deja = mesures[cle]
+	faire(deja or math.ceil((utf8.len(texte) or #texte) * taille * 0.56))
+	if deja then
+		return
+	end
+	task.spawn(function()
+		local p = Instance.new("GetTextBoundsParams")
+		p.Text, p.Size, p.Font, p.Width = texte, taille, police, 4000
+		local ok, t = pcall(function(): Vector2
+			return TextService:GetTextBoundsAsync(p)
+		end)
+		if ok then
+			mesures[cle] = math.ceil(t.X) + 1
+			faire(mesures[cle])
+		end
+	end)
+end
+
 -------------------------------------------------------------- Dessins au trait
 local ICONES: { [string]: any } = require(script.Parent.Icones) :: any
 local function point(p: any): any
@@ -317,14 +341,21 @@ function Kit.bouton(parent: Instance?, o: Options): Bouton
 	local rang = Kit.cadre(b, UDim2.fromScale(0.5, 0.5), nil, { Name = "Rang", AnchorPoint = V2(0.5, 0.5) })
 	Kit.liste(rang, "x", 8, { HorizontalAlignment = if o.gauche then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center })
 	Kit.marges(rang, o.marge or 12, 0)
-	local zoomRang: UIScale? = nil
-	if o.auto then
-		b.AutomaticSize, rang.AutomaticSize = Enum.AutomaticSize.X, Enum.AutomaticSize.X
-		b.Size, rang.Size = D2(0, b.Size.Y.Offset), D(0, 0, 1, 0)
-		rang.AnchorPoint, rang.Position = V2(0, 0), D2(0, 0)
-	else
-		zoomRang = neuf("UIScale", rang, {})
+	local zoomRang: UIScale = neuf("UIScale", rang, {})
+	-- « auto » : le bouton prend la largeur de son icône et de son texte.
+	local ecrit = o.texte or ""
+	local function ajuster()
+		if o.auto then
+			local mien = ecrit
+			local autour = 2 * (o.marge or 12) + (if o.icone then (o.tailleIcone or 24) + 8 else 0)
+			Kit.largeur(mien, o.taille or 17, Kit.TITRE, function(n: number)
+				if mien == ecrit then
+					b.Size = D2(n + autour, b.Size.Y.Offset)
+				end
+			end)
+		end
 	end
+	ajuster()
 	local gris = C.Texte
 	local ic = if o.icone then Kit.icone(rang, o.icone, o.tailleIcone or 24, o.couleurIcone or gris) else nil
 	local label: TextLabel? = if o.texte then Kit.texte(rang, o.texte, o.taille or 17, { titre = true, auto = true, couleur = gris, ordre = 2 }) else nil
@@ -338,9 +369,7 @@ function Kit.bouton(parent: Instance?, o: Options): Bouton
 		Kit.anime(halo, { Transparency = if not actif then 1 elseif dessus then 0.35 elseif choisi then 0.55 elseif style == "rouge" then 0.72 else 1 })
 		local k = if appuye then 0.95 elseif dessus and actif then (o.grossir or 1.04) else 1
 		Kit.anime(zoom, { Scale = k })
-		if zoomRang then
-			Kit.anime(zoomRang, { Scale = k })
-		end
+		Kit.anime(zoomRang, { Scale = k })
 		if label then
 			label.TextColor3 = if actif then gris else C.TexteDoux
 			label.TextTransparency = if actif then 0 else 0.25
@@ -406,6 +435,8 @@ function Kit.bouton(parent: Instance?, o: Options): Bouton
 		nommer = function(texte: string)
 			if label then
 				label.Text = texte
+				ecrit = texte
+				ajuster()
 			end
 		end,
 	}
@@ -439,7 +470,6 @@ function Kit.onglets(parent: Instance, pos: UDim2, dim: UDim2, liste: { { any } 
 			action(x[1])
 		end })
 		boutons[x[1]] = b
-		-- Attaché à la plaque : il suit la largeur du bouton sans la changer.
 		local filet = Kit.fond(b.o:FindFirstChild("Plaque"), D(0.5, 0, 1, 3), D2(0, 3), C.Or, 0, { Name = "Filet", AnchorPoint = V2(0.5, 0) })
 		Kit.coins(filet, 2)
 		filets[x[1]] = filet

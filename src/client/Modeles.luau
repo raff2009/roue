@@ -13,6 +13,7 @@ local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
+local Atelier = require(script.Parent.Atelier)
 local CT = require(Vertige.Config.Titans)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
 local Modeles = {}
@@ -55,14 +56,11 @@ function Modeles.osDe(id: string): { Os }
 	return liste
 end
 
-local function forme(b: buffer, hauteur: number, avecOs: { Os }?): (any, Vector3)
+-- Écrit la forme rangée dans `b` dans un maillage neuf.
+local function remplir(mesh: any, b: buffer, hauteur: number, avecOs: { Os }?): Vector3
 	local nv, nuv, nt, nos = buffer.readu16(b, 0), buffer.readu16(b, 2), buffer.readu16(b, 4), buffer.readu16(b, 6)
 	local dim = V(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16)) * hauteur
 	local centre = V(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * hauteur
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		error("mémoire des modèles pleine")
-	end
 	local o = 32
 	local sommets: { number } = table.create(nv)
 	for i = 1, nv do
@@ -134,7 +132,17 @@ local function forme(b: buffer, hauteur: number, avecOs: { Os }?): (any, Vector3
 			end
 		end
 	end
-	return mesh, centre
+	return centre
+end
+-- Le maillage, centré sur sa pièce, et la place de ce centre. À jeter ensuite (voir Atelier).
+local function forme(b: buffer, hauteur: number, avecOs: { Os }?): (any, Vector3)
+	local mesh = Atelier.maillage()
+	local ok, r = pcall(remplir, mesh, b, hauteur, avecOs)
+	if not ok then
+		Atelier.jeter(mesh)
+		error(r, 0)
+	end
+	return mesh, r
 end
 -- La partie du modèle portée par un seul os, avec un peu de marge aux articulations pour qu'aucun trou ne s'ouvre.
 -- Un triangle est gardé par l'os qui le porte le plus, et par ses voisins qui en portent chacun des trois sommets.
@@ -212,10 +220,7 @@ local function morceau(b: buffer, hauteur: number, os_: number, porteur: { numbe
 	if #gardes < 4 then
 		return nil, V()
 	end
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		error("mémoire des modèles pleine", 0)
-	end
+	local mesh = Atelier.maillage()
 	local milieu = (bas + haut) / 2
 	local sommets: { [number]: number }, uvs: { [number]: number } = {}, {}
 	for n, t in gardes do
@@ -242,30 +247,117 @@ local function morceau(b: buffer, hauteur: number, os_: number, porteur: { numbe
 end
 Modeles.forme, Modeles.morceau, Modeles.TAILLE = forme, morceau, TAILLE -- servent aussi à l'installation dans Studio et aux titans ennemis
 
--- Fige un objet construit par le code : il ne coûte ensuite pas plus cher qu'un fichier importé.
--- Un maillage avec des os ne doit pas passer par ici : figé, il ne se déforme plus.
-local function figer(objet: any): (Content, boolean)
-	local ok, resultat, contenu = pcall(function(): (any, any)
-		return (AssetService :: any):CreateDataModelContentAsync(Content.fromObject(objet))
-	end)
-	if ok and resultat == Enum.CreateContentResult.Success and contenu then
-		return contenu, true
-	end
-	return Content.fromObject(objet), false
-end
-
 local function piece(contenu: Content): MeshPart
 	return AssetService:CreateMeshPartAsync(contenu, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
 end
--- Un maillage sans os devient une pièce, au plus léger.
-local function pieceFigee(mesh: any): MeshPart
-	local contenu, fige = figer(mesh)
-	local ok, q = pcall(piece, contenu)
-	if ok and fige then
-		mesh:Destroy()
-		return q
+-- Un maillage sans os devient une pièce, au plus léger : figé, sinon réduit à sa taille exacte.
+-- `reste` : constructions encore possibles à laisser derrière soi quand Roblox refuse de figer (le décor passe après les titans).
+local function pieceFigee(mesh: any, reste: number?): MeshPart
+	local fige = Atelier.figer(mesh)
+	if fige then
+		local ok, q = pcall(piece, fige)
+		if ok then
+			Atelier.jeter(mesh)
+			return q
+		end
 	end
-	return if ok then q else piece(Content.fromObject(mesh))
+	local petit = Atelier.reduire(mesh)
+	if petit then
+		local ok, q = pcall(piece, Content.fromObject(petit))
+		Atelier.jeter(mesh)
+		if ok and Atelier.place(reste) then
+			return q
+		end
+		petit:Destroy()
+	else
+		Atelier.jeter(mesh)
+	end
+	error("mémoire des modèles pleine", 0)
+end
+
+-- Roblox met parfois un instant à reconnaître le squelette d'un nouveau maillage.
+local function aSesOs(p: MeshPart): boolean
+	local fin = os.clock() + 1.5
+	while not (p :: any).HasSkinnedMesh and os.clock() < fin do
+		task.wait()
+	end
+	return (p :: any).HasSkinnedMesh
+end
+
+-- Une pièce qui se plie avec son squelette, sans vider la réserve de Roblox. Trois façons, de la plus légère à la plus lourde :
+--   figée (gratuite, mais Roblox y perd souvent le squelette), réduite à sa taille exacte, ou entière (rare : près de 10 Mo).
+-- La première qui garde le squelette sert ensuite pour tous. Sans place, une erreur : l'appelant découpe alors le corps aux articulations.
+local voies = { os = true, figee = true, reduite = true }
+local ENTIERS: { [string]: number } = { titan = 2, corps = 2, tete = 0, habitant = 0 } -- pièces gardées entières, au plus
+local entiers: { [string]: number } = {}
+function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille: string): (MeshPart, Vector3)
+	if not voies.os then
+		error("Roblox refuse les squelettes", 0)
+	end
+	local ok, mesh, centre = pcall(forme, b, hauteur, liste)
+	if not ok then
+		if string.find(tostring(mesh), "mémoire", 1, true) == nil then
+			voies.os = false
+		end
+		error(mesh, 0)
+	end
+	-- Rend la pièce si le squelette est toujours là, faux s'il est perdu, rien si Roblox a refusé.
+	local function essayer(contenu: Content): (MeshPart | boolean)?
+		local bien, p = pcall(piece, contenu)
+		if not bien then
+			return nil
+		end
+		if aSesOs(p) then
+			return p
+		end
+		p:Destroy()
+		return false
+	end
+	if voies.figee then
+		local fige = Atelier.figer(mesh)
+		local p = if fige then essayer(fige) else nil
+		if typeof(p) == "Instance" then
+			Atelier.jeter(mesh)
+			return p :: MeshPart, centre
+		elseif p == false then
+			voies.figee = false
+		end
+	end
+	if voies.reduite then
+		local petit = Atelier.reduire(mesh)
+		local p = if petit then essayer(Content.fromObject(petit)) else nil
+		if typeof(p) == "Instance" then
+			Atelier.jeter(mesh)
+			-- Tes titans jouables passent avant les autres.
+			if Atelier.place(if famille == "titan" or Atelier.fige then 1 else 2) then
+				return p :: MeshPart, centre
+			end
+			(p :: MeshPart):Destroy()
+			petit:Destroy()
+			error("plus de place pour un squelette de plus", 0)
+		end
+		if petit then
+			petit:Destroy()
+		end
+		if p == false then
+			voies.reduite = false
+		end
+	end
+	if (entiers[famille] or 0) < (ENTIERS[famille] or 0) then
+		local p = essayer(Content.fromObject(mesh))
+		if typeof(p) == "Instance" then
+			if Atelier.place() then
+				entiers[famille] = (entiers[famille] or 0) + 1
+				Atelier.garder(mesh)
+				return p :: MeshPart, centre
+			end
+			(p :: MeshPart):Destroy()
+		elseif p == false then
+			voies.os = false
+		end
+	end
+	Atelier.jeter(mesh)
+	error("squelette non reconnu", 0)
 end
 
 -- Règle une pièce et lui met la texture du modèle.
@@ -280,31 +372,37 @@ end
 -- Prépare la texture une seule fois : la fonction renvoyée la pose sur autant de pièces qu'on veut.
 -- `lueur` : une deuxième image, claire là où la peau doit briller toute seule.
 local function texture(bi: buffer, lueur: buffer?): (MeshPart) -> ()
-	-- L'image : d'abord figée, sinon directe.
-	local img = Images.construire(bi)
-	local peau, fige = figer(img)
-	local modele: SurfaceAppearance? = nil
-	local eclat = if lueur then Content.fromObject(Images.construire(lueur)) else nil
-	local essais: { { Content? } } = { { peau, eclat }, { peau }, { Content.fromObject(img) } }
-	for _, x in essais do
-		local essai = x[1]
+	local carte = Images.contenu(bi)
+	local eclat: Content? = nil
+	if lueur then
+		local ok, c = pcall(Images.contenu, lueur)
+		eclat = if ok then c else nil
+	end
+	local essais: { Content? } = if eclat then { eclat, nil } else {}
+	for i = 1, #essais + 1 do
 		local ok, apparence = pcall(function()
-			return (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = essai, EmissiveMask = x[2] })
+			return (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = carte, EmissiveMask = essais[i] })
 		end)
 		if ok and apparence then
-			modele = apparence
-			if fige and essai == peau then
-				img:Destroy()
+			return function(p: MeshPart)
+				apparence:Clone().Parent = p
 			end
-			break
 		end
 	end
 	return function(p: MeshPart)
-		if modele then
-			modele:Clone().Parent = p
-		else
-			p.TextureContent = Content.fromObject(img)
-		end
+		p.TextureContent = carte
+	end
+end
+-- La texture d'un titan. Sans aucune place pour elle, sa couleur moyenne : un titan n'est jamais absent à cause de sa peinture.
+local function peinture(id: string, bi: buffer): (MeshPart) -> ()
+	local ok, f = pcall(texture, bi)
+	if ok then
+		return f
+	end
+	warn(`VERTIGE : la peinture de « {id} » n'a pas pu se charger ({f}).`)
+	local c = Images.moyenne(bi)
+	return function(p: MeshPart)
+		p.Color = c
 	end
 end
 
@@ -341,35 +439,16 @@ function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 	return m
 end
 
--- Roblox met parfois un instant à reconnaître le squelette d'un nouveau maillage.
-local function aSesOs(p: MeshPart): boolean
-	local fin = os.clock() + 1.5
-	while not (p :: any).HasSkinnedMesh and os.clock() < fin do
-		task.wait()
-	end
-	return (p :: any).HasSkinnedMesh
-end
-
-Modeles.piece, Modeles.pieceFigee, Modeles.habiller, Modeles.texture, Modeles.aSesOs = piece, pieceFigee, habiller, texture, aSesOs
+Modeles.piece, Modeles.pieceFigee, Modeles.habiller, Modeles.texture = piece, pieceFigee, habiller, texture
 -- Le titan en une seule pièce qui se plie, ou le même modèle découpé aux articulations si Roblox refuse les os.
 local function construireTitan(id: string): (Model, string)
 	local bf, bi = donnees("titan_" .. id)
-	local souple: MeshPart? = nil
-	local centre = V()
-	local ok, e = pcall(function(): any
-		local mesh, c = forme(bf, TAILLE, Modeles.osDe(id))
-		local p = piece(Content.fromObject(mesh))
-		if not aSesOs(p) then
-			mesh:Destroy()
-			error("squelette non reconnu", 0)
-		end
-		souple, centre = p, c
-		return nil
-	end)
-	if ok and souple then
-		habiller(souple, texture(bi))
+	local ok, souple, centre = pcall(Modeles.pieceSouple, bf, TAILLE, Modeles.osDe(id), "titan")
+	if ok then
+		habiller(souple, peinture(id, bi))
 		return Modeles.monter(id, souple, centre), "intégré"
 	end
+	local e = souple
 	warn(`VERTIGE : « {id} » est affiché en plusieurs morceaux ({e}).`)
 	local m = Instance.new("Model")
 	m.Name = id
@@ -378,7 +457,7 @@ local function construireTitan(id: string): (Model, string)
 		local mesh, c = morceau(bf, TAILLE, i)
 		if mesh then
 			local p = pieceFigee(mesh)
-			peau = peau or texture(bi)
+			peau = peau or peinture(id, bi)
 			habiller(p, peau :: any)
 			p.Name = paire[1]
 			p:SetAttribute("Appui", CFrame.new(c - Rigs[id].repos[paire[1]] * TAILLE))
@@ -699,6 +778,18 @@ function Modeles.serum(id: string, longueur: number): BasePart
 	return p
 end
 
+-- Vrai si Roblox refuse les modèles construits par le code (réglage « Allow Mesh / Image APIs »), et non un simple manque de place.
+local function refuse(raison: string): boolean
+	local bas = string.lower(raison)
+	for _, mot in { "not enabled", "not accessible", "permission", "not allowed" } do
+		if string.find(bas, mot, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+Modeles.refuse = refuse
+
 function Modeles.precharger(suivi: ((number, number) -> ())?)
 	local ids = CT.Fournis
 	for i, id in ids do
@@ -707,13 +798,21 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 			suivi(i, #ids)
 		end
 	end
+	-- Un titan a échoué pendant que tout se chargeait en même temps : deuxième essai, au calme.
+	for _, id in ids do
+		if Modeles.source(id) == "manquant" and not refuse(Modeles.raison) then
+			gabarits[id] = nil
+			Modeles.preparer(id)
+		end
+	end
 	local manquants: { string } = {}
 	for _, id in ids do
 		if Modeles.source(id) == "manquant" then
 			table.insert(manquants, id)
 		end
 	end
-	Contexte.sansTitans = #manquants > 0
+	-- La partie est bloquée seulement si Roblox refuse les modèles. Un titan de moins n'empêche pas de jouer.
+	Contexte.sansTitans = #manquants > 0 and (refuse(Modeles.raison) or #manquants == #ids)
 	Contexte.dire("modeles", manquants, Modeles.raison)
 	for _, id in require(Vertige.Config.Formes).Ordre do
 		Modeles.serum(id, 1):Destroy()

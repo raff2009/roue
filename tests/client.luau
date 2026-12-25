@@ -444,7 +444,7 @@ if partie == "ennemis" then
 			cote(function() k:detail(n) end)
 			for _ = 1, 200 do if k.niveau == n then break end Faux.avancer(0.05); cote(function() k:detail(n) end) end
 			cote(function() k:avancer(1 / 60, CF.new(0, 0, z), V3.new(0, 0, -studs[i] * 0.55), { detail = 1 }) end)
-			ok(`{c} : niveau {n}`, k.niveau == n and k.v.corps ~= nil and k.v.tete ~= nil)
+			ok(`{c} : niveau {n}`, k.niveau == n and (k.v.corps ~= nil or #k.v.morceaux > 10) and k.v.tete ~= nil, `{k.niveau} {if k.v.corps then "d'un tenant" else "découpé"}`)
 			decrire(k.v, i, n)
 		end
 		local vus = 0
@@ -718,8 +718,14 @@ if partie == "essais" then
 end
 if partie == "hud" then
 	local function objet(rarete) for id, x in Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Boutique, "serveur").Objets do if x.rarete == rarete then return id end end end
-	local bien, erreur = pcall(require("./hud"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, V3 = V3, objet = objet, tactile = tactile })
+	local bien, erreur = pcall(require("./hud"), { moitie = process.args[4], Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, V3 = V3, objet = objet, tactile = tactile })
 	if not bien then ok("essai de l'affichage", false, erreur) end
+end
+-- La réserve de Roblox pour les images et les modèles : jamais dépassée, et rien d'affiché ne doit avoir été jeté.
+do
+	print(string.format("réserve : %.1f Mo gardés, %.1f au plus haut, %d refus", Faux.occupe, Faux.pointe, Faux.pleins))
+	local vides = Faux.vides({ Faux.workspace, a.PlayerGui })
+	ok("rien d'affiché n'est vide", #vides == 0, #vides .. " " .. table.concat(vides, ", ", 1, math.min(4, #vides)))
 end
 print(string.format("temps de calcul : %.1f s", os.clock() - T0))
 local e = Faux.bilan()

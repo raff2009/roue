@@ -9,7 +9,7 @@ return function(o)
 	local L, H = 1280, 720
 	local function taille(l, h, t) L, H = l, h; Faux.ecran("joueur1", l, h); Faux.avancer(t or 0.3) end
 	local function dessiner(nom)
-		if not o.dessins then return end
+		if not o.dessins or o.dessins == "-" then return end
 		local liste = {}
 		for _, g in pg:GetChildren() do if g.Enabled then table.insert(liste, Faux.arbre(g)) end end
 		table.sort(liste, function(a, b) return (a.p.DisplayOrder or 0) < (b.p.DisplayOrder or 0) end)
@@ -20,6 +20,9 @@ return function(o)
 	local function voit(nom, page) local x = trouver(nom, page); while x and x ~= pg do if x:IsA("ScreenGui") then if not x.Enabled then return false end elseif x:IsA("GuiObject") and not x.Visible then return false end x = x.Parent end return true end
 	local function partout(nom, d) for _, t in { { 844, 390 }, { 1920, 1080 }, { 1280, 720 } } do taille(t[1], t[2], d); dessiner(nom) end end
 	Faux.avancer(1)
+	local e
+	-- Deux moitiés, pour les lancer en même temps : « mission » puis « raid » (les deux si rien n'est dit).
+	if o.moitie ~= "raid" then
 	-- Lancer une mission en cliquant
 	cliquer("jouer", "Accueil")
 	ok("fenêtre Jouer ouverte", voit("Carte_missions", "Accueil"))
@@ -31,10 +34,10 @@ return function(o)
 	Faux.avancer(0.05)
 	ok("écran de chargement", pg.Chargement.Enabled)
 	partout("chargement", 0.03)
-	for _ = 1, 400 do Faux.image(1 / 30) if Contexte.ecran == "jeu" then break end end
+	for _ = 1, 900 do Faux.image(1 / 30) if Contexte.ecran == "jeu" then break end end
 	Faux.avancer(0.8); dessiner("depart"); M("Scenes").passer(); Faux.avancer(1.2)
 	ok("affichage en jeu", pg.Hud.Enabled and not pg.Accueil.Enabled and not pg.Chargement.Enabled)
-	local e = Etat.joueurs[o.joueur]; e.protege = 1e12
+	e = Etat.joueurs[o.joueur]; e.protege = 1e12
 	partout("hud")
 	-- Le compteur claque et les messages d'enchaînement s'affichent.
 	do
@@ -120,6 +123,8 @@ return function(o)
 	Recompenses.donner = vrai
 	cliquer("Accueil", "Resultats"); Faux.avancer(1)
 	ok("retour à l'accueil", pg.Accueil.Enabled and not pg.Resultats.Enabled and not pg.Hud.Enabled)
+	end
+	if o.moitie == "mission" then return end
 	-- Raid puis transformation
 	o.demande("creer", { mode = "raid", id = "assaillant", rang = "C" }, true); Faux.avancer(0.5)
 	o.demande("lancer"); Faux.avancer(9)

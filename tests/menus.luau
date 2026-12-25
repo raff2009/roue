@@ -27,7 +27,7 @@ return function(o)
 	Faux.cliquer(trouver("Passer"), "joueur1"); Faux.avancer(1.2)
 	ok("un clic passe l'intro", not Accueil.intro and chercher("Intro") == nil and visible(trouver("jouer")))
 
-	local grand = o.dessins and { { 1280, 720 }, { 844, 390 }, { 1920, 1080 } } or { { 1280, 720 }, { 844, 390 } }
+	local grand = o.dessins and { { 1280, 720 }, { 844, 390 }, { 1920, 1080 }, { 1208, 804 } } or { { 1280, 720 }, { 844, 390 } }
 	if o.ecran then for i = #grand, 1, -1 do if grand[i][1] ~= o.ecran then table.remove(grand, i) end end end
 	for k, t in grand do
 		taille(t[1], t[2])

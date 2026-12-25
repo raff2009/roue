@@ -63,15 +63,7 @@ local function construire(sorte: string): Gabarit
 		error("données absentes", 0)
 	end
 	local os_ = osDe(sorte)
-	local ok, p, centre = pcall(function(): (any, any)
-		local mesh, c = Modeles.forme(b, TAILLE, os_)
-		local q = Modeles.piece(Content.fromObject(mesh))
-		if not Modeles.aSesOs(q) then
-			mesh:Destroy()
-			error("squelette non reconnu", 0)
-		end
-		return q, c
-	end)
+	local ok, p, centre = pcall(Modeles.pieceSouple, b, TAILLE, os_, "habitant")
 	if ok then
 		Modeles.ajouterOs(p, centre, os_, TAILLE)
 		return { etat = "pret", piece = p, centre = centre }
@@ -85,7 +77,7 @@ local function construire(sorte: string): Gabarit
 	for i, o in os_ do
 		local mesh, c = Modeles.morceau(b, TAILLE, i, porteur)
 		if mesh then
-			local q = Modeles.pieceFigee(mesh)
+			local q = Modeles.pieceFigee(mesh, 3)
 			q:SetAttribute("Appui", c - o.place * TAILLE)
 			local m: any = g.morceaux
 			m[i] = q

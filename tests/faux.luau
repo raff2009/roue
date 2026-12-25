@@ -721,7 +721,7 @@ METHODES.EncodingService = {
 	Base64Decode = function(_, b) return Faux.base64(b) end,
 	DecompressBuffer = function(_, b, a) return buffer.fromstring(serde.decompress(if a == "Enum.CompressionAlgorithm.Zstd" then "zstd" else "zlib", buffer.tostring(b))) end,
 }
-METHODES.TextService = { GetTextSize = function(_, t, s) return roblox.Vector2.new(#t * s * 0.5, s) end }
+METHODES.TextService = { GetTextBoundsAsync = function(_, p) if type(p.Text) ~= "string" or typeDe(p.Font) ~= "Font" then vraiErreur("GetTextBoundsAsync : Text et Font attendus", 3) end return roblox.Vector2.new((utf8.len(p.Text) or #p.Text) * p.Size * 0.47, p.Size) end, GetTextSize = function(_, t, s) return roblox.Vector2.new(#t * s * 0.5, s) end }
 METHODES.MarketplaceService = {}
 METHODES.TextChatService = {}
 
@@ -751,17 +751,68 @@ local function adresse(c) -- objet ou adresse derrière un Content
 	if not x then vraiErreur("contenu introuvable : " .. tostring(c.Uri), 3) end
 	return { __p = { __os = x.os, __min = x.min, __max = x.max } }, false, x.sorte
 end
+-- La place des objets modifiables. En jeu, l'ordinateur n'en a qu'un peu (environ 80 Mo, images et maillages ensemble) :
+-- un maillage neuf y réserve le maximum possible, une copie à taille fixe seulement ce qu'elle pèse, une version figée rien du tout.
+-- Dans l'éditeur (Faux.edition), pas de limite.
+Faux.budget, Faux.occupe, Faux.pointe, Faux.pleins = 80, 0, 0, 0
+local MAILLAGE = 9.5
+function Faux.place(prix)
+	if Faux.edition or Faux.occupe + prix <= Faux.budget then return true end
+	Faux.pleins += 1
+	return false
+end
+function Faux.reserver(o, prix)
+	Faux.occupe += prix; Faux.pointe = math.max(Faux.pointe, Faux.occupe)
+	rawset(o, "__prix", prix)
+end
 METHODES.AssetService = {
 	CreatePlatformContentAsync = function(_, o, s, d) if Faux.ancien then vraiErreur("CreatePlatformContentAsync is not a valid member of AssetService", 3) end return { Uri = "rbxassetid://" .. publier(o, s, d) .. "&version=1" } end,
 	CreateAssetAsync = function(_, o, s, d) return Enum.CreateAssetResult.Success, publier(o, s, d) end,
-	CreateEditableMesh = function() if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end local m = Faux.nouvelle("EditableMesh"); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
-	CreateEditableImage = function(_, o) if Faux.refus then vraiErreur("EditableImage APIs are not enabled for this experience", 3) end if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; local i = Faux.nouvelle("EditableImage"); i.__p.Size = o.Size; return i end,
-	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end local n = table.clone(getmetatable(c) or {}); n.__fige = true; return Enum.CreateContentResult.Success, setmetatable({}, n) end,
+	CreateEditableMesh = function() if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end if not Faux.place(MAILLAGE) then return nil end local m = Faux.nouvelle("EditableMesh"); Faux.reserver(m, MAILLAGE); m.__p.__v, m.__p.__t, m.__p.__uv, m.__p.__os, m.__p.__po = 0, 0, 0, {}, 0; return m end,
+	CreateEditableMeshAsync = function(_, c, o)
+		if Faux.refus then vraiErreur("EditableMesh APIs are not enabled for this experience", 3) end
+		Faux.env.task.wait(0.05)
+		local m, fige = adresse(c)
+		if m.__detruit and not fige then vraiErreur("CreateEditableMeshAsync : maillage détruit", 3) end
+		local prix = if o and o.FixedSize == false then MAILLAGE else math.max(0.02, MAILLAGE * math.max(m.__p.__v / 60000, m.__p.__t / 20000))
+		if not Faux.place(prix) then return nil end
+		local n = Faux.nouvelle("EditableMesh"); Faux.reserver(n, prix)
+		for k, v in m.__p do if string.sub(k, 1, 2) == "__" then n.__p[k] = v end end
+		n.__p.FixedSize = not (o and o.FixedSize == false)
+		if Faux.copieSansOs then n.__p.__os, n.__p.__po = {}, 0 end
+		return n
+	end,
+	CreateEditableImage = function(_, o) if Faux.refus then vraiErreur("EditableImage APIs are not enabled for this experience", 3) end if typeDe(o.Size) ~= "Vector2" then vraiErreur("CreateEditableImage attend Size", 3) end; if o.Size.X > 1024 or o.Size.Y > 1024 then vraiErreur("CreateEditableImage : 1024 au plus", 3) end local prix = o.Size.X * o.Size.Y * 4 / 1048576; if not Faux.place(prix) then return nil end local i = Faux.nouvelle("EditableImage"); Faux.reserver(i, prix); i.__p.Size = o.Size; return i end,
+	CreateDataModelContentAsync = function(_, c) if typeDe(c) ~= "Content" and typeDe(c) ~= "FauxContent" then vraiErreur("CreateDataModelContentAsync attend un Content", 3) end local n = table.clone(getmetatable(c) or {}); n.__fige = true; Faux.env.task.wait(0.03); if n.__o.__detruit then vraiErreur("CreateDataModelContentAsync : objet détruit", 3) end if Faux.sansFige then return "Enum.CreateContentResult.StorageLimitExceeded", roblox.Content.none end return "Enum.CreateContentResult.Success", setmetatable({}, n) end,
 	CreateMeshPartAsync = function(_, c, o) local p = Faux.nouvelle("MeshPart"); local m, fige, sorte = adresse(c); if sorte and sorte ~= "Mesh" then vraiErreur("CreateMeshPartAsync : ce n'est pas un maillage", 3) end local t = if m.__p.__min then m.__p.__max - m.__p.__min else V3.new(1, 1, 1); p.__p.Size, p.__p.MeshSize = t, t; p.__p.__maillage = m; -- la taille du maillage, comme dans Roblox
-		 p.__p.__options = o; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and not fige and not Faux.sansOs; return p end,
+		 p.__p.__options = o; if m.__detruit and not fige then vraiErreur("CreateMeshPartAsync : maillage détruit", 3) end p.__p.__fige = fige; p.__p.HasSkinnedMesh = #(m.__p.__os or {}) > 0 and (not fige or Faux.figeAvecOs == true) and not Faux.sansOs; return p end,
 	CreateSurfaceAppearanceAsync = function(_, d) for k in d do if not table.find({ "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap", "EmissiveMask" }, k) then vraiErreur("CreateSurfaceAppearanceAsync : clé " .. k, 3) end end local a = Faux.nouvelle("SurfaceAppearance"); a.__p.__cartes = d; return a end,
 }
+-- Ce qui est affiché alors que son maillage ou son image a été jeté : dans Roblox, on verrait un vide ou un damier.
+function Faux.vides(racines)
+	local liste = {}
+	local function mort(c)
+		local t = c and getmetatable(c)
+		return type(t) == "table" and t.__o ~= nil and not t.__fige and t.__o.__detruit == true
+	end
+	for _, r in racines do
+		for _, d in r:GetDescendants() do
+			if d.ClassName == "MeshPart" and d.__p.__maillage and not d.__p.__fige and d.__p.__maillage.__detruit then table.insert(liste, d:GetFullName() .. " (forme)") end
+			if d.ClassName == "MeshPart" and mort(d.__p.TextureContent) then table.insert(liste, d:GetFullName() .. " (texture)") end
+			if d.ClassName == "SurfaceAppearance" and d.__p.__cartes then for _, c in d.__p.__cartes do if mort(c) then table.insert(liste, d:GetFullName() .. " (peinture)") end end end
+			if d.ClassName == "ImageLabel" and mort(d.__p.ImageContent) then table.insert(liste, d:GetFullName() .. " (image)") end
+		end
+	end
+	return liste
+end
+local function jeterObjet(o)
+	if rawget(o, "__detruit") then return end
+	rawset(o, "__detruit", true)
+	Faux.occupe -= rawget(o, "__prix") or 0
+end
 METHODES.EditableMesh = {
+	Destroy = jeterObjet,
+	GetBones = function(m) local l = {}; for i in m.__p.__os do l[i] = i end; return l end,
 	AddVertex = function(m, v) if typeDe(v) ~= "Vector3" then vraiErreur("AddVertex attend un Vector3", 3) end m.__p.__v += 1; local a, b = m.__p.__min or v, m.__p.__max or v; m.__p.__min = V3.new(math.min(a.X, v.X), math.min(a.Y, v.Y), math.min(a.Z, v.Z)); m.__p.__max = V3.new(math.max(b.X, v.X), math.max(b.Y, v.Y), math.max(b.Z, v.Z)); return m.__p.__v end,
 	AddTriangle = function(m, a, b, c) for _, i in { a, b, c } do if type(i) ~= "number" or i < 1 or i > m.__p.__v then vraiErreur("AddTriangle : sommet inconnu", 3) end end m.__p.__t += 1; return m.__p.__t end,
 	AddUV = function(m, v) if typeDe(v) ~= "Vector2" then vraiErreur("AddUV attend un Vector2", 3) end m.__p.__uv += 1; return m.__p.__uv end,
@@ -771,7 +822,7 @@ METHODES.EditableMesh = {
 	SetVertexBoneWeights = function(m, v, l) local s = 0; for _, w in l do s += w end; if math.abs(s - 1) > 0.02 or #l ~= m.__p.__n then vraiErreur("SetVertexBoneWeights : somme " .. s, 3) end m.__p.__po += 1 end,
 	GetCenter = function(m) return if m.__p.__min then (m.__p.__min + m.__p.__max) / 2 else V3.new() end, GetSize = function(m) return if m.__p.__min then m.__p.__max - m.__p.__min else V3.new(1, 1, 1) end,
 }
-METHODES.EditableImage = { WritePixelsBuffer = function(i, p, t, b) if buffer.len(b) ~= t.X * t.Y * 4 then vraiErreur("WritePixelsBuffer : taille du buffer", 3) end i.__p.__ecrits = (i.__p.__ecrits or 0) + t.X * t.Y; i.__p.__px = i.__p.__px or {}; i.__p.__px[p.Y] = b end }
+METHODES.EditableImage = { Destroy = jeterObjet, WritePixelsBuffer = function(i, p, t, b) if buffer.len(b) ~= t.X * t.Y * 4 then vraiErreur("WritePixelsBuffer : taille du buffer", 3) end i.__p.__ecrits = (i.__p.__ecrits or 0) + t.X * t.Y; i.__p.__px = i.__p.__px or {}; i.__p.__px[p.Y] = b end }
 
 -- Réseau
 local function copie(x, prof)
