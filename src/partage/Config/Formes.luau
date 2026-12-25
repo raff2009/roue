@@ -100,7 +100,7 @@ return {
 			R = { nom = "Blindage", icone = "bouclier", cout = 35, attente = 24, duree = 6, reduction = 0.85, repare = 0.5 }, -- durcit et répare l'armure
 		},
 		feminin = {
-			A = { nom = "Enchainement", icone = "poings", cout = 25, attente = 12, coups = 5, tolerance = 0.16, tempo = 0.46, degats = 130, final = 380, gestes = { "direct", "coude", "genou", "pied_retourne", "balayage_jambe" } }, -- cinq coups en rythme
+			A = { nom = "Enchainement", icone = "poings", cout = 25, attente = 12, coups = 5, tolerance = 0.16, tempo = 0.46, degats = 130, final = 380, gestes = { "low_kick", "coude", "genou", "balayage_jambe", "pied_retourne" } }, -- cinq coups en rythme
 			E = { nom = "Projection", icone = "saisie", cout = 25, attente = 9, degats = 460, sonne = 2.4 }, -- par-dessus l'épaule
 			R = { nom = "Bond", icone = "bond", cout = 20, attente = 8, portee = 260, vitesse = 190, degats = 380, rayon = 26 }, -- bond, coup de pied
 		},

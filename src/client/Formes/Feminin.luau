@@ -5,6 +5,7 @@ local C = require(Vertige.Config.Formes)
 local Maths = require(Vertige.Commun.Maths)
 local Client = script.Parent.Parent
 local Contexte = require(Client.Contexte)
+local Camera = require(Client.Camera)
 local Effets = require(Client.Effets)
 local Sons = require(Client.Sons)
 local Commun = require(script.Parent.Commun)
@@ -36,6 +37,14 @@ function M.surCoup(f: any, geste: string, main: () -> Vector3, dans: number)
 				local p = main()
 				return p + HAUT * f.taille * 0.035, p - HAUT * f.taille * 0.035
 			end, 0.3, CLAIR, 0.4)
+		end)
+	end
+	-- Le dernier coup de l'enchaînement : le talon touche, puis tout passe au ralenti, seulement sur ton écran.
+	if f.moi and geste == "pied_retourne" and os.clock() < (f.serieFin or 0) and Contexte.options.ralentis ~= false then
+		Commun.apres(f, dans, function()
+			f.lent = os.clock() + 0.5
+			f.corps.anim:figer(0.07)
+			Camera.choquer(Commun.avant(f), 1)
 		end)
 	end
 end

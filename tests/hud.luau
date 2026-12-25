@@ -90,13 +90,21 @@ return function(o)
 		g.avant, g.apres = { niveau = 1, xp = 40, demande = 120, pass = 0 }, { niveau = 2, xp = 95, demande = 150, pass = 200 }
 		g.etoiles = { nombre = 2, temps = true, titans = true, chutes = false }
 		g.bonus = { etoiles = 1.25, jour = 2 }
-		g.lots = { { genre = "serum", id = "assaillant", rarete = "epique" }, { genre = "objet", id = o.objet("commun"), rarete = "commun" }, { genre = "objet", id = o.objet("rare"), rarete = "rare", doublon = 60 } }
+		g.lots = { { genre = "serum", id = "assaillant", rarete = "epique" }, { genre = "objet", id = o.objet("commun"), rarete = "commun" }, { genre = "objet", id = o.objet("rare"), rarete = "rare", doublon = 60 }, { genre = "objet", id = o.objet("mythique"), rarete = "mythique" } }
 		return g
 	end
 	Partie.terminer(true, "Tous les titans sont abattus"); Faux.avancer(1)
 	dessiner("victoire")
 	Faux.avancer(6.5); ok("résultats affichés", pg.Resultats.Enabled)
 	Faux.avancer(1.6); dessiner("resultats_debut")
+	-- L'objet mythique a sa scène, avant le sérum.
+	local My = M("Interface/Mythique")
+	for _ = 1, 200 do Faux.image(1 / 30) if My.enCours then break end end
+	ok("l'objet mythique a sa scène", My.enCours == true)
+	Faux.avancer(1.28); dessiner("mythique_eclair"); Faux.avancer(2.6); dessiner("mythique")
+	ok("l'objet est montré en 3D, avec son nom", pg:FindFirstChild("Mythique") ~= nil and pg.Mythique:FindFirstChild("Texte", true).Visible and #pg.Mythique:FindFirstChildWhichIsA("WorldModel", true):GetChildren() > 0)
+	Faux.cliquer(pg.Mythique:FindFirstChild("Zone", true), "joueur1"); Faux.avancer(0.4)
+	ok("un clic continue", not My.enCours and pg:FindFirstChild("Mythique") == nil)
 	for _ = 1, 200 do Faux.image(1 / 30) if M("Interface/Serum").enCours then break end end
 	ok("le sérum gagné a sa scène", M("Interface/Serum").enCours == true)
 	Faux.avancer(6); dessiner("serum_scene")

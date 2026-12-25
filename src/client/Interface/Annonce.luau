@@ -3,6 +3,7 @@
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
 local Kit = require(script.Parent.Kit)
+local Mythique = require(script.Parent.Mythique)
 local Serum = require(script.Parent.Serum)
 local Vignettes = require(script.Parent.Vignettes)
 local Contexte = require(script.Parent.Parent.Contexte)
@@ -18,7 +19,7 @@ function Annonce.demarrer()
 	local function montrer()
 		occupe = true
 		while #attente > 0 do
-			while Serum.enCours do -- jamais par-dessus la scène du sérum
+			while Serum.enCours or Mythique.enCours do -- jamais par-dessus la scène du sérum
 				task.wait(0.3)
 			end
 			local a = table.remove(attente, 1) :: { any }

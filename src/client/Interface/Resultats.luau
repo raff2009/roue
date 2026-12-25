@@ -9,6 +9,7 @@ local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
 local Confirmer = require(script.Parent.Confirmer)
+local Mythique = require(script.Parent.Mythique)
 local Serum = require(script.Parent.Serum)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Sons = require(script.Parent.Parent.Sons)
@@ -236,6 +237,12 @@ local function reveler(d: any)
 	for i, f in tourner do
 		if not pause(if force(lots[i]) >= 4 then 0.8 else 0.32) then -- un silence avant une très belle pièce
 			return
+		end
+		if lots[i].rarete == "mythique" and lots[i].genre == "objet" then
+			Mythique.jouer(lots[i].id)
+			if moi ~= tour then
+				return
+			end
 		end
 		f()
 	end

@@ -1086,7 +1086,7 @@ function Forme.avancer(dt: number)
 		local impuissante = t < f.hypnose or f.attache ~= nil or f.projete ~= nil
 		local regard = if f.moi and not impuissante then f.corps:os("tete").Position + Camera.regard() * 300 else nil
 		local colle = f.enAir or f.grimpe or f.attache or f.projete
-		f.corps:avancer(dt, (if f.attache and f.tenu then f.tenu else CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0)), if f.grimpe then Vector3.zero else f.vit, { sol = if colle then nil else f.sol, cible = regard, rythme = f.rythmeGeste, visee = f.visee, colere = if t < f.rage then 1 else nil })
+		f.corps:avancer(dt, (if f.attache and f.tenu then f.tenu else CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0)), if f.grimpe then Vector3.zero else f.vit, { sol = if colle then nil else f.sol, cible = regard, rythme = f.rythmeGeste * (if t < (f.lent or 0) then 0.3 else 1), visee = f.visee, colere = if t < f.rage then 1 else nil })
 		local m = Modules[f.id]
 		if m.avancer then
 			m.avancer(f, dt, t)

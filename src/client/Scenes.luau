@@ -471,7 +471,7 @@ function Scenes.raid(finie: (() -> ())?): Scene?
 					Effets.flash(0.32, 0.45, couleur)
 				end
 				Sons.jouer("serum_eclair", pied, 1)
-				Sons.jouer("transfo_" .. b.id, pied, 1)
+				Sons.titan(t.modele, "transfo", pied, 1)
 				Camera.secouer(1.3)
 				t.corps:montrer(1)
 				t.corps.anim:jouer("eveil", 0.8)

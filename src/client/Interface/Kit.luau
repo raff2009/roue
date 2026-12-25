@@ -173,6 +173,9 @@ function Kit.texte(parent: Instance?, texte: string, taille: number, o: Options?
 	if x.riche then
 		l.RichText = true
 	end
+	if x.z then
+		l.ZIndex = x.z
+	end
 	if x.contour then
 		l.TextStrokeColor3 = Kit.NOIR
 		l.TextStrokeTransparency = x.contour

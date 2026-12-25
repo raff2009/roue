@@ -26,7 +26,7 @@ local SUR_SOI: { [string]: { any } } = {
 	skin_equipement = { V(0, 0.8, -11), V(0, -0.5, 0), 32, math.pi - 0.6 },
 }
 
-export type Vue = { o: ViewportFrame, montrer: (string?, boolean?) -> (), avancer: (number) -> () }
+export type Vue = { o: ViewportFrame, montrer: (string?, boolean?) -> (), avancer: (number) -> (), elancer: (number) -> () }
 function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 	local v, monde, cam = Vignettes.vue(parent, pos, dim, "apercu")
 	v.Name = "Apercu"
@@ -139,6 +139,10 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 	end
 	return {
 		o = v, montrer = montrer,
+		-- Le lance comme une toupie, qui ralentit toute seule.
+		elancer = function(force: number)
+			elan = force
+		end,
 		avancer = function(dt: number)
 			if not objet and not corps then
 				return
