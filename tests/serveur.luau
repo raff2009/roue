@@ -329,6 +329,7 @@ if partie == "simulation" then
 end
 -- Récompenses, boutique, pass, quêtes
 if partie == "recompenses" then
+	local alea = Faux.env.Random.new(4242)
 	local Tirage, Recompenses, Magasin, Boutique, CR = Monde.module("Tirage"), Monde.module("Recompenses"), Monde.module("Magasin"), Monde.config("Boutique"), Monde.config("Recompenses")
 	local function serum(id) local d = Monde.modeles:FindFirstChild("serum_" .. id) or Faux.nouvelle("MeshPart", Monde.modeles); d.__nom = "serum_" .. id; return d end
 	ok("aucun modèle de sérum : aucun tirage", #Tirage.serums() == 0)
@@ -387,7 +388,7 @@ if partie == "recompenses" then
 	mission("B", true); Faux.avancer(12)
 	ok("sérum enregistré malgré deux pannes", disque["j_1"].profil and disque["j_1"].profil.serums.bestial == 1 or disque["j_1"].serums and disque["j_1"].serums.bestial == 1)
 	ok("sérum dans l'inventaire", pa.serums.bestial == 1)
-	Faux.avancer(6)
+	Faux.avancer(3 + Monde.config("Mouvements").Scenes.victoire) -- l'annonce attend la scène de victoire et la mallette
 	ok("annoncé à tout le serveur", dernier(b, "Partie", "annonce") ~= nil and dernier(b, "Partie", "annonce")[4] == "bestial")
 	local jr = Faux.disque["Vertige_Journal_Serums"]["j_1"]
 	ok("noté dans le journal", jr and #jr == 1 and jr[1].titan == "bestial" and jr[1].rang == "B" and jr[1].date > 0)

@@ -186,13 +186,28 @@ return function()
 	end
 
 	-- Les images d'un modèle : couleur, relief, matière. « skin » : les mêmes, avec les couleurs d'un skin de la boutique.
+	-- La peau d'un titan sert aussi à ses skins, et la matière donne deux images : elles ne sont relues qu'une fois.
+	local relues: { [string]: { any } } = {}
+	local derniere = ""
+	local function relire(range: Instance): (number, { buffer })
+		local x = relues[range.Name]
+		if not x then
+			local cote, c = couches(Images.recoller(range), Images.souffler)
+			if not string.match(derniere, "^titan_.+_couleur$") then
+				relues[derniere] = nil
+			end
+			x = { cote, c }
+			relues[range.Name], derniere = x, range.Name
+		end
+		return x[1], x[2]
+	end
 	local function cartes(nom: string, skin: string?): { [string]: Content }
 		local carte: { [string]: Content } = {}
 		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any, sous: string?)
 			local range = textures:FindFirstChild(nom .. "_" .. suffixe)
 			if range then
 				carte[cle] = Content.fromUri(envoyer(function(): any
-					return faire(couches(Images.recoller(range), Images.souffler))
+					return faire(relire(range))
 				end, (sous or nom) .. "_" .. string.lower(cle), Enum.AssetType.Image))
 			end
 		end

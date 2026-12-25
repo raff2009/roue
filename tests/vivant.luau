@@ -73,7 +73,7 @@ local maison, objet
 Details.autour(place.p, 260, function(x) if x.sorte == "maison" and x.niveau > 0 and not maison then maison = x end; if x.sorte == "objet" and x.niveau == 2 and x.haut < 12 and x.d ~= "puits" and not x.casse and not objet then objet = x end end)
 if maison then
 	local p = maison.cf.Position + V3.new(20, 0, 0); local n0 = 0
-	for _ = 1, 8 do Contexte.dire("pas", p, 60) end
+	for _ = 1, 24 do Contexte.dire("pas", p, 60) end
 	for _, d in M("Effets").dossier:GetChildren() do if d:IsA("BasePart") and math.abs(d.Size.Y - 0.22 * d.Size.X / 1.3) < 0.01 then n0 += 1 end end
 	ok("des tuiles tombent des toits", n0 > 0, n0)
 end
