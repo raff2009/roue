@@ -13,7 +13,7 @@ local K = Enum.KeyCode
 Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, lames = K.One, lances = K.Two, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
 local ACTIONS: { [string]: string } = {
 	One = "lames", Two = "lances", KeypadOne = "lames", KeypadTwo = "lances", DPadLeft = "lames", DPadRight = "lances", DPadUp = "ravitailler",
-	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages", Tab = "menu",
+	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages", O = "essais", Tab = "menu",
 	ButtonL1 = "cableG", ButtonR1 = "cableD", ButtonA = "espace", ButtonX = "recharger", ButtonY = "serum",
 	ButtonB = "bond", ButtonStart = "menu", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
 }

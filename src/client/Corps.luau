@@ -9,6 +9,8 @@ local Maths = require(Vertige.Commun.Maths)
 local Modeles = require(script.Parent.Modeles)
 local Ennemis = require(script.Parent.Ennemis)
 local Effets = require(script.Parent.Effets)
+local Gestes = require(Vertige.Commun.Gestes)
+local Mv = require(Vertige.Config.Mouvements)
 local Corps = {}
 Corps.__index = Corps
 
@@ -100,6 +102,70 @@ function Corps.detail(self: any, niveau: number)
 	end)
 end
 
+-- Une animation importée (Config/Mouvements, ImporteesTitans) prend la place d'un geste. Elle est calée sur la durée du geste :
+-- les coups touchent au même moment. Sans identifiant, il ne se passe rien ici.
+local function piste(self: any): any
+	local nom = self.anim.geste
+	if not nom then
+		return nil
+	end
+	local l = Mv.ImporteesTitans[self.modele]
+	local id = l and l[nom] or Mv.ImporteesTitans.tous[nom]
+	if not id or id == "" then
+		return nil
+	end
+	self.pistes = self.pistes or {}
+	local p = self.pistes[id]
+	if p == nil then
+		local c = self.v.modele:FindFirstChildOfClass("AnimationController") or Instance.new("AnimationController")
+		c.Parent = self.v.modele
+		local a = c:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+		a.Parent = c
+		local x = Instance.new("Animation")
+		x.AnimationId = if string.find(id, "^%d+$") then "rbxassetid://" .. id else id
+		local bon, r = pcall(a.LoadAnimation, a, x)
+		p = if bon then r else false
+		self.pistes[id] = p
+	end
+	return if p and p.Length > 0 then p else nil
+end
+local function melanger(self: any, dt: number, poser: () -> ())
+	local v = self.v
+	local p = piste(self)
+	self.partImport = math.clamp((self.partImport or 0) + (if p then dt else -dt) / 0.15, 0, 1)
+	if p and self.pisteActive ~= p then
+		if self.pisteActive then
+			self.pisteActive:Stop(0)
+		end
+		self.pisteActive = p
+		p:Play(0, 1, 0)
+	end
+	if p then
+		local def = Gestes.Liste[self.anim.geste]
+		p.TimePosition = math.clamp(self.anim.t / def.duree, 0, 0.999) * p.Length
+	elseif self.partImport <= 0 and self.pisteActive then
+		self.pisteActive:Stop(0)
+		self.pisteActive = nil
+	end
+	local k = Maths.doux(self.partImport)
+	local lues = {}
+	if k > 0 then
+		for i, b in v.os do
+			lues[i] = b.Transform
+		end
+	end
+	poser()
+	if k > 0 then
+		local d = ((self.racine :: CFrame) * self.s.repos[1].Position - self.monde[1].Position) * k
+		for _, q in v.pieces do
+			q.CFrame += d
+		end
+		for i, b in v.os do
+			b.Transform = v.transforme[i]:Lerp(lues[i], k)
+		end
+	end
+end
+
 function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number?, detail: number?, colere: number? })
 	self.racine = racine
 	self.vitesse = vitesse
@@ -108,7 +174,14 @@ function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, 
 	if self.v and self.look then
 		Ennemis.poser(self.v, self.s, racine, self.monde, if self.niveau == 1 then self.anim else nil)
 	elseif self.v then
-		Modeles.poser(self.v, self.s, racine, self.monde, if (o.detail or 0) < 1 then self.anim else nil)
+		local fin = if (o.detail or 0) < 1 then self.anim else nil
+		if self.v.morceaux or (self.partImport or 0) <= 0 and not piste(self) then
+			Modeles.poser(self.v, self.s, racine, self.monde, fin)
+		else
+			melanger(self, dt, function()
+				Modeles.poser(self.v, self.s, racine, self.monde, fin)
+			end)
+		end
 	end
 	if self.anim.pas ~= self.pas then
 		self.pas = self.anim.pas

@@ -98,11 +98,12 @@ end
 local images, decor = {}, nil
 local ecrire
 function X.image(nom, vue) local c = Faux.cote; Faux.cote = "joueur1"; ecrire(nom, vue); Faux.cote = c end
+local function Instance_vide() return { GetDescendants = function() return {} end } end
 function ecrire(nom, vue)
 	local cam = vue or X.Camera.dernier
 	if not decor then
 		decor = {}
-		for _, d in (W:FindFirstChild("Map") or W):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
+		for _, d in (W:FindFirstChild("Map") or Instance_vide()):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
 	end
 	local o = { nom = nom, cam = { cam:GetComponents() }, fov = if vue then 60 else W.CurrentCamera.FieldOfView, pieces = {}, corps = {}, parts = {}, rubans = {} }
 	local Map = W:FindFirstChild("Map")
@@ -178,6 +179,7 @@ function ecrire(nom, vue)
 	end
 	for _, t in X.Rendu.liste do corps(t.corps) end
 	for _, f in M("Forme").actives or {} do corps(f.corps) end
+	do local e = M("Interface/Essais").montre(); if e then corps(e) end end -- la salle de test
 	for _, s in M("Transformation").scenes or {} do if s.corps then corps(s.corps) end end
 	-- Les habitants : même calcul, avec leur propre squelette.
 	local R = Faux.requerir(Monde.partage.Commun.RigsHabitants, "joueur1")

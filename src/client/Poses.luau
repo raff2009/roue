@@ -68,6 +68,7 @@ Poses.arme = 0
 Poses.prochain = "fauche"
 Poses.sens = 1
 Poses.cible = nil :: Vector3?
+Poses.plancher = nil :: Instance? -- le sol de la salle de test
 
 function Poses.nouveau(perso: Model): Poseur
 	local self: any = {
@@ -952,6 +953,9 @@ function Poses.avancer(brut: number)
 	local dt = brut
 	local map = workspace:FindFirstChild("Map")
 	local l: { Instance } = if map then { map, workspace.Terrain } else { workspace.Terrain }
+	if Poses.plancher then
+		table.insert(l, Poses.plancher)
+	end
 	sol.FilterDescendantsInstances = l
 	solPieds.FilterDescendantsInstances = l
 	for perso, self in Poses.tous do
@@ -966,7 +970,10 @@ function Poses.avancer(brut: number)
 		local acteur = self.acteur
 		if acteur then
 			-- Un acteur (grande scène, salle de test) : on lui dit quoi faire, à la vitesse qu'on veut.
-			local pas = brut * (acteur.rythme or 1)
+			local pas = acteur.pas or brut * (acteur.rythme or 1) -- « pas » : la salle de test avance elle-même le temps
+			if acteur.pas then
+				acteur.pas = 0
+			end
 			self.horloge += pas
 			avancerUn(self, pas, acteur.entree)
 			continue

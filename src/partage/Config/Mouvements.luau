@@ -37,6 +37,20 @@ M.Importees = {
 	recharge = "", ravitaillement = "", lanceD = "", lanceG = "", rechargeLances = "", armeLames = "", armeLances = "", salut = "", degaine = "", rengaine = "", libere = "", genoux = "", aTerre = "", aide = "", releve = "", regarde = "", verifie = "", ajuste = "",
 } :: { [string]: string }
 
+-- La même chose pour les 7 titans jouables et les titans de raid. Le geste garde sa durée et ses dégâts, seule l'image change.
+-- « tous » sert à tous les titans ; sinon, écris dans la ligne du titan. Exemple : assaillant = { direct = "1234567890" },
+-- Les noms des gestes sont dans le tableau des animations (docs/ANIMATIONS.md, ou LISEZ_MOI dans ServerStorage).
+M.ImporteesTitans = {
+	tous = {},
+	assaillant = {},
+	cuirasse = {},
+	feminin = {},
+	colossal = {},
+	marteau = {},
+	bestial = {},
+	machoire = {},
+} :: { [string]: { [string]: string } }
+
 -------------------------------------------------------------- Poses tenues : vol, câbles, sol
 local P: { [string]: Pose } = {
 	-- Vol libre : une jambe repliée, l'autre qui traîne, bras ouverts.

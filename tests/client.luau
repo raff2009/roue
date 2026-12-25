@@ -37,7 +37,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis")
+local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -711,6 +711,10 @@ end
 if partie == "menus" then
 	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, ecran = tonumber(process.args[3]) })
 	if not bien then ok("essai des menus", false, erreur) end
+end
+if partie == "essais" then
+	local bien, erreur = pcall(require("./essais"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, presser = presser })
+	if not bien then ok("essai de la salle de test", false, erreur) end
 end
 if partie == "hud" then
 	local function objet(rarete) for id, x in Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Boutique, "serveur").Objets do if x.rarete == rarete then return id end end end

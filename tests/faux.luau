@@ -639,7 +639,7 @@ METHODES.Humanoid = {
 	LoadAnimation = function() vraiErreur("Humanoid:LoadAnimation est obsolète") end,
 	AddAccessory = function() end, GetAccessories = function() return {} end, UnequipTools = function() end,
 }
-METHODES.Animator = { GetPlayingAnimationTracks = function() return {} end, LoadAnimation = function() return Faux.nouvelle("AnimationTrack") end }
+METHODES.Animator = { GetPlayingAnimationTracks = function() return {} end, LoadAnimation = function(_, x) local t = Faux.nouvelle("AnimationTrack"); t.__p.Length = 1.5; t.__p.Animation = x; return t end }
 METHODES.Sound = {
 	Play = function(s) s.__p.__joue = true; Faux.stats["♪" .. s.__nom] = (Faux.stats["♪" .. s.__nom] or 0) + 1; if not s.Looped then task_.delay(0.5, function() s.__p.__joue = false; emettre(s.Ended, nil, "") end) end end,
 	Stop = function(s) s.__p.__joue = false end, Pause = function(s) s.__p.__joue = false end, Resume = function(s) s.__p.__joue = true end,
