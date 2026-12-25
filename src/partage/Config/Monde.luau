@@ -59,6 +59,15 @@ C.Passage = {
 	casse = 10, -- taille à partir de laquelle il écrase les tonneaux, les étals et les clôtures
 }
 
+-- QUALITÉ AUTOMATIQUE : le jeu mesure sa fluidité et change de cran tout seul.
+C.QualiteAuto = {
+	ordinateur = 58, -- images par seconde visées sur ordinateur
+	telephone = 34, -- images par seconde visées sur téléphone et tablette
+	mesure = 2.5, -- durée d'une mesure, en secondes
+	attente = 6, -- pause après un changement ou un chargement
+	remonter = 12, -- mesures bien fluides à la suite avant d'essayer le cran du dessus
+}
+
 -- CHAQUE MAP. vent, herbe, habitants, animaux : 1 = normal, 0 = aucun, 2 = le double. pluie : 0 ou 1.
 -- ambiance : heure du jour, densité et couleur de la brume, couleur du ciel, force du soleil, teinte de l'image, nuages (0 à 1).
 C.Maps = {

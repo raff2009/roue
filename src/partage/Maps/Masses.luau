@@ -637,6 +637,9 @@ local M: { [string]: { { any } } } = {
 	enseigne_cle = {
 		{ "cyl", 0, -1.6, 0, 2.9, 0.3, 0, "planches", "Loin", 0, 1.571, 0, 0 },
 	},
+	rideau = {
+		{ "bloc", 0, -2.1, 0, 3, 4.2, 0.2, "tissu", "Loin", 0 },
+	},
 	canon = {
 		{ "bloc", 0, 1.8, 1.6, 4.6, 2.4, 6, "planches", "Loin", 0 },
 		{ "cyl", 0, 4.1, -1.4, 2.2, 10, 0, "metal", "Loin", 0, -1.361, 0, 0 },

@@ -444,6 +444,7 @@ if partie == "titan" then
 	Partie.active.prochain = 1e12; Titans.vider()
 	local e = Etat.joueurs[a]; e.protege = 1e12
 	for i, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do
+		if process.args[3] and not string.find(process.args[3], id, 1, true) then continue end
 		demande("serum", id); Faux.avancer(0.3)
 		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
 		if i == 2 then presser("Space"); Faux.avancer(0.1); presser("Space"); end
@@ -464,7 +465,7 @@ if partie == "titan" then
 		Faux.avancer(0.4)
 		local v = x.vie
 		for _ = 1, 6 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.7) end
-		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}`)
+		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}, titan {f.pos}, cible {x.position}, sol {Monde.module("Navigation").sol(x.position.X, x.position.Z)}`)
 		presser("Space"); Faux.avancer(2.2)
 		presser("Q"); Faux.avancer(2.4)
 		if id == "feminin" then for _ = 1, 5 do Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); Faux.avancer(0.45) end end

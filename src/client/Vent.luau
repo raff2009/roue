@@ -65,6 +65,13 @@ end
 function Vent.lacherPendu(x: any)
 	pendus[x] = nil
 end
+function Vent.pendusListe(): { any } -- pour les essais
+	local l = {}
+	for x in pendus do
+		table.insert(l, x)
+	end
+	return l
+end
 
 local function suivre(tag: string, venu: (Instance) -> any, table_: { [any]: any })
 	local par: { [Instance]: any } = {}

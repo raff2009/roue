@@ -88,6 +88,17 @@ if id == "quartiers" then
 	ok("il pleut", g and g.Gouttes.Rate > 100, g and g.Gouttes.Rate)
 end
 ok("le vent souffle", Vent.force > 0.1 and Vent.force < 4, string.format("%.2f", Vent.force))
+-- Rideaux et bannières : ils bougent et ne rentrent jamais dans le mur.
+local tissus, dedans = 0, 0
+for _, x in Vent.pendusListe() do if x.mur then for _, m in x.parts do tissus += 1; local q, z = x.pivot:PointToObjectSpace(m.p.Position), m.cf.Position.Z; if q.Z < z - 0.05 then dedans += 1 end end end end
+ok("tissus contre les murs", dedans == 0, tissus .. " tissus")
+-- Qualité automatique : elle baisse quand ça rame, remonte quand c'est fluide.
+local Q = M("Qualite")
+Contexte.options.qualiteAuto = true
+for _ = 1, 22 * 40 do Q.avancer(1 / 22) end
+local basse = Contexte.options.qualite
+for _ = 1, 60 * 500 do Q.avancer(1 / 60) end
+ok("qualité automatique", basse == "basse" and Contexte.options.qualite ~= "basse", basse .. " puis " .. Contexte.options.qualite)
 -- Retour au menu : plus rien ne reste.
 demande("quitter"); Faux.avancer(4)
 if Faux.workspace:FindFirstChild("Map") then Monde.module("Carte").retirer(); Faux.avancer(3) end

@@ -94,6 +94,16 @@ def enseigne(motif):
             else: q(0,-.2,.2,1.3); q(.25,-.65,.4,.16); q(.25,-.35,.3,.16); tournage(A,(0,-.95,e - .1),[(.25,0),(.5,0),(.5,.2),(.25,.2)],10,axe=2)
         b.masse('cyl',(0,-1.6,0),(2.9,.3,0),'planches','Loin',ax=math.pi/2); return b
     return f
+def rideau(g):
+    """Deux pans de tissu plissés, suspendus à une tringle (z vers dehors)."""
+    b = N(g); T = b.c['tissu']; barre(b.c['bois'],(-1.55,.02,0),(1.55,.02,0),.12,.12)
+    for s in (-1, 1):
+        X = [s*(1.5 - 1.15*i/8) for i in range(9)]
+        for j in range(5):
+            y0, y1 = -.86*j, -.86*(j + 1); e = lambda i, j: (.05 + .035*j)*(1 if i % 2 else -1); r = lambda x, j: s*(1.5 - (1.5 - abs(x))*(1 + .05*j))
+            for i in range(8):
+                q = [(r(X[i],j),y0,e(i,j)),(r(X[i+1],j),y0,e(i+1,j)),(r(X[i+1],j+1),y1,e(i+1,j+1)),(r(X[i],j+1),y1,e(i,j+1))]; T.face(*q); T.face(*[(a,c,d - .03) for a,c,d in q[::-1]])
+    b.masse('bloc',(0,-2.1,0),(3,4.2,.2),'tissu','Loin'); return b
 # ---- le mur
 def pan_mur(g):
     """Panneau de gros blocs en relief, 48 x 60, à poser contre le mur (z vers dehors)."""
@@ -142,4 +152,4 @@ def ravitaillement(g):
     b.masse('bloc',(0,1.5,0),(8,3,4),'planches','Loin'); b.masse('bloc',(-7.4,1.8,0),(3,3.6,4.6),'metal','Loin'); b.masse('bloc',(6.7,1.2,.2),(3.4,2.4,3.4),'planches','Loin'); b.masse('bloc',(4.9,8.5,2.6),(.5,17,.5),'planches','Loin'); return b
 def pont(g): return None
 MODELES = dict(tonneau=tonneau,caisse=caisse,charrette=charrette,charrette_foin=lambda g: charrette(g,True),bois_empile=bois_empile,puits=puits,banc=banc,etal=etal,etal_b=lambda g: etal(g,2),cloture=cloture,abreuvoir=abreuvoir,lampadaire=lampadaire,sacs=sacs,pot=pot,fontaine=fontaine,foin=foin,barque=barque,
-  enseigne_chope=enseigne('chope'),enseigne_pain=enseigne('pain'),enseigne_botte=enseigne('botte'),enseigne_marteau=enseigne('marteau'),enseigne_cle=enseigne('cle'),pan_mur=pan_mur,pan_mur_b=lambda g: pan_mur(g + 50),fissure=fissure,mousse_mur=mousse_mur,canon=canon,torche=torche,wagonnet=wagonnet,chaine=chaine,ravitaillement=ravitaillement)
+  enseigne_chope=enseigne('chope'),enseigne_pain=enseigne('pain'),enseigne_botte=enseigne('botte'),enseigne_marteau=enseigne('marteau'),enseigne_cle=enseigne('cle'),rideau=rideau,pan_mur=pan_mur,pan_mur_b=lambda g: pan_mur(g + 50),fissure=fissure,mousse_mur=mousse_mur,canon=canon,torche=torche,wagonnet=wagonnet,chaine=chaine,ravitaillement=ravitaillement)

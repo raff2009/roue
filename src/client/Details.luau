@@ -268,7 +268,8 @@ local function poser(x: Fiche, niveau: number)
 		local g = Fiches[o.o]
 		if g then
 			local pivot = x.cf * CF(o.p[1] * x.e, o.p[2] * x.e, o.p[3] * x.e) * A(0, o.a, 0)
-			local pendu = { parts = {}, pivot = pivot, souple = 0.2, phase = x.graine, cote = 1 }
+			local rideau = o.o == "rideau"
+			local pendu = { parts = {}, pivot = pivot, souple = if rideau then 0.42 else 0.2, phase = x.graine + o.p[1], cote = if rideau then 0.25 else 1, mur = rideau }
 			for _, couche in g.couches do
 				local c, m = Palettes.ton(g, couche, x.t, mur)
 				local p = Reserve.prendre("d_" .. o.o .. "_" .. couche, c, m, pivot, V(1, 1, 1) * x.e)

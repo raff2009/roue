@@ -87,7 +87,7 @@ end)
 
 -- Demandes des menus
 local OPTIONS: { [string]: any } = {
-	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inclinaison = "oui", ralentis = "oui", inverser = "oui", qualite = { haute = true, moyenne = true, basse = true },
+	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inclinaison = "oui", ralentis = "oui", inverser = "oui", qualiteAuto = "oui", qualite = { haute = true, moyenne = true, basse = true },
 }
 local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	profil = function(j)

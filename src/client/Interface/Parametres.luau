@@ -129,16 +129,23 @@ function Parametres.construire(parent: Frame): any
 		end)
 	end
 	local q = Kit.cadre(g, nil, D(1, -8, 0, 48), { LayoutOrder = 30 })
-	Kit.texte(q, "Qualité d'image", 16, { dim = D(0.4, 0, 1, 0) })
+	Kit.texte(q, "Qualité d'image", 16, { dim = D(0.36, 0, 1, 0) })
 	local boutons: { [string]: Kit.Bouton } = {}
-	for i, x in { { "basse", "BASSE" }, { "moyenne", "MOYENNE" }, { "haute", "HAUTE" } } do
-		boutons[x[1]] = Kit.bouton(q, { nom = x[1], texte = x[2], taille = 14, marge = 2, pos = D(0.4 + (i - 1) * 0.2, 4, 0.5, 0), ancre = V2(0, 0.5), dim = D(0.2, -4, 0, 34), action = function()
-			envoyer("qualite", x[1])
+	for i, x in { { "auto", "AUTO" }, { "basse", "BASSE" }, { "moyenne", "MOYENNE" }, { "haute", "HAUTE" } } do
+		boutons[x[1]] = Kit.bouton(q, { nom = x[1], texte = x[2], taille = 14, marge = 2, pos = D(0.36 + (i - 1) * 0.16, 4, 0.5, 0), ancre = V2(0, 0.5), dim = D(0.16, -4, 0, 34), action = function()
+			envoyer("qualiteAuto", x[1] == "auto")
+			if x[1] ~= "auto" then
+				envoyer("qualite", x[1])
+			end
+			for n, b in boutons do
+				b.choisir(n == x[1])
+			end
 		end })
 	end
 	maj.qualite = function(v: any)
+		local choix = if Contexte.options.qualiteAuto ~= false then "auto" else v
 		for n, b in boutons do
-			b.choisir(n == v)
+			b.choisir(n == choix)
 		end
 	end
 	premier = boutons.haute.o

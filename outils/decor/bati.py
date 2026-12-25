@@ -41,6 +41,9 @@ class Bati:
             for i in (-1, 1):
                 lv = l/2 + .1; a = x + i*(l/2 + .35 + lv/2); s.b('accent', f, a - lv/2, a + lv/2, y - .15, y + h + .15, z, z + .36)
                 for q in (.2, .78): s.b('accent', f, a - lv/2, a + lv/2, y + h*q - .22, y + h*q + .22, z + .34, z + .48)
+        s.nf = getattr(s, 'nf', 0) + 1
+        if s.nf % 4 == 2 and 2.6 <= l <= 4 and h >= 4 and not fleurs and sum(o['o'] == 'rideau' for o in s.objets) < 3: # fenêtre ouverte : son rideau vole au vent
+            s.objets.append(dict(o='rideau', p=[float(q) for q in f.p(x, y + h - .1, z + .62)], a=float(math.atan2(f.n[0], f.n[2]))))
         if fleurs:
             s.b(b, f, x - l/2 - .2, x + l/2 + .2, y - .5, y + .35, z + .9, z + 1.9, sans=())
             for i in range(5): boule(s.c['fleurs'], f.p(x - l/2 + .3 + i*(l - .6)/4, y + .7 + s.r.uniform(-.1, .2), z + 1.4), s.r.uniform(.42, .6), 6, 4, .2, s.r)

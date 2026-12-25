@@ -25,6 +25,7 @@ local Lances = require(script.Parent.Lances)
 local Transformation = require(script.Parent.Transformation)
 local Forme = require(script.Parent.Forme)
 local Ambiance = require(script.Parent.Ambiance)
+local Qualite = require(script.Parent.Qualite)
 local Vent = require(script.Parent.Vent)
 local Details = require(script.Parent.Details)
 local Vegetation = require(script.Parent.Vegetation)
@@ -184,7 +185,9 @@ end)
 Reseau.Profil.OnClientEvent:Connect(function(p: any)
 	Contexte.profil = p
 	for cle, v in p.options do
-		Contexte.options[cle] = v
+		if cle ~= "qualite" or p.options.qualiteAuto == false then -- en automatique, c'est l'ordinateur du joueur qui choisit
+			Contexte.options[cle] = v
+		end
 	end
 	Contexte.dire("options")
 	Contexte.dire("profil")
@@ -230,6 +233,7 @@ RunService:BindToRenderStep("VertigeTitans", Enum.RenderPriority.Camera.Value - 
 	etape("Forme", Forme.avancer, dt)
 end)
 RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
+	etape("Qualite", Qualite.avancer, dt)
 	etape("Cables", Cables.avancer, dt)
 	etape("Ambiance", Ambiance.avancer, dt)
 	etape("Vent", Vent.avancer, dt)
