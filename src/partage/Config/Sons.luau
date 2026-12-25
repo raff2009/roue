@@ -62,13 +62,19 @@ return {
 	serum_coeur = { id = S .. "bass.wav", volume = 0.8, vitesse = 0.8 }, -- battement
 	serum_sceau = { id = S .. "glassbreak.wav", volume = 0.7, vitesse = 1.4 }, -- le sceau se brise
 	serum_eclair = { id = S .. "impact_explosion_03.mp3", volume = 1, vitesse = 0.8, portee = 900 }, -- éclair
+	serum_trouve = { id = S .. "victory.wav", volume = 0.9, vitesse = 0.7, groupe = "interface" }, -- un sérum trouvé en mission
 	serum_gronde = { id = S .. "bass.wav", volume = 1, vitesse = 0.35, portee = 700 }, -- le titan s'assemble
 	cristaux = { id = S .. "glassbreak.wav", volume = 0.5, vitesse = 1.9 }, -- cristaux du poing durci
 	explosion = { id = S .. "impact_explosion_03.mp3", volume = 1, vitesse = 0.5, portee = 1200 }, -- grande explosion
 	vapeur = { id = S .. "action_falling.ogg", volume = 0.6, vitesse = 2.2, portee = 300 }, -- vapeur d'un titan
 	ui_survol = { id = S .. "clickfast.wav", volume = 0.15, vitesse = 1.5, groupe = "interface" }, -- survol d'un bouton
 	ui_clic = { id = S .. "switch.wav", volume = 0.35, vitesse = 1.2, groupe = "interface" }, -- clic
+	ui_refus = { id = S .. "switch.wav", volume = 0.3, vitesse = 0.6, groupe = "interface" }, -- bouton bloqué
+	ui_compte = { id = S .. "clickfast.wav", volume = 0.12, vitesse = 2.2, groupe = "interface" }, -- un nombre qui défile
 	ui_recompense = { id = S .. "electronicpingshort.wav", volume = 0.4, groupe = "interface" }, -- récompense dévoilée
+	ui_etoile = { id = S .. "electronicpingshort.wav", volume = 0.5, groupe = "interface" }, -- une étoile s'allume
+	ui_niveau = { id = S .. "victory.wav", volume = 0.35, vitesse = 1.5, groupe = "interface" }, -- niveau gagné
+	ui_carte = { id = S .. "swoosh.wav", volume = 0.3, vitesse = 1.5, groupe = "interface" }, -- une carte arrive
 	ui_victoire = { id = S .. "victory.wav", volume = 0.5, groupe = "interface" }, -- victoire
 	musique_accueil = { id = "", volume = 0.5, boucle = true, groupe = "musique" }, -- à importer : assets/sons/musique_accueil.ogg
 	musique_calme = { id = "", volume = 0.4, boucle = true, groupe = "musique" }, -- à importer : assets/sons/musique_calme.ogg

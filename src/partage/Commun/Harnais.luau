@@ -16,6 +16,13 @@ Harnais.Origine = {
 	lame = rgb(202, 208, 216), lame2 = rgb(160, 168, 178), fil = rgb(238, 243, 250), metal = rgb(112, 116, 122), sombre = rgb(38, 39, 43), clair = rgb(188, 192, 198),
 	cuir = rgb(88, 57, 38), laiton = rgb(158, 122, 70), matiere = nil, lueur = nil,
 } :: Apparence
+function Harnais.apparence(skin: { [string]: any }?): Apparence
+	local a = table.clone(Harnais.Origine)
+	for cle, v in (skin or {}) :: { [string]: any } do
+		(a :: any)[cle] = v
+	end
+	return a
+end
 Harnais.Segments = 7 -- segments d'une lame
 Harnais.Casse = 3 -- segments qui restent sur une lame cassée
 
@@ -77,6 +84,72 @@ function Harnais.lance(m: Instance, sur: BasePart, cf: CFrame, a: Apparence): Ba
 	return corps
 end
 
+-- Une lame à segments, le long de Y.
+function Harnais.lame(lame: Instance, main: BasePart, g: CFrame, a: Apparence)
+	local MLAME = a.matiere or M.Metal
+	for i = 1, Harnais.Segments do
+		local y = 0.98 + (i - 1) * 0.6
+		local seg = piece(lame, main, g * CFrame.new(0, y, 0.02), V(0.055, 0.585, 0.28), MLAME, if i % 2 == 1 then a.lame else a.lame2)
+		seg.Name = "Segment" .. i
+		seg.Reflectance = 0.12
+		local fil = piece(lame, main, g * CFrame.new(0, y, -0.16), V(0.022, 0.585, 0.1), MLAME, a.fil)
+		fil.Name = "Fil" .. i
+		fil.Reflectance = 0.2
+		-- Traces d'usure, cachées au départ
+		local ray = piece(lame, main, g * CFrame.new(0, y + 0.04, 0.02) * A(0.9 + i * 0.7, 0, 0), V(0.062, 0.34, 0.03), M.Metal, a.sombre)
+		ray.Name = "Rayure" .. i
+		ray.Transparency = 1
+	end
+	local bout = g * CFrame.new(0, 0.98 + Harnais.Segments * 0.6 - 0.06, -0.02)
+	local pointe = piece(lame, main, bout, V(0.055, 0.48, 0.36), MLAME, a.fil, "coin")
+	pointe.Name = "Bout"
+	attache(pointe, "Base", CFrame.new(0, -Harnais.Segments * 0.6, 0))
+	attache(pointe, "Pointe", CFrame.new(0, 0.24, 0))
+	if a.lueur then
+		local lum = Instance.new("PointLight")
+		lum.Color, lum.Range, lum.Brightness, lum.Shadows = a.lueur, 7, 0.8, false
+		lum.Parent = pointe
+	end
+end
+
+-- Le mécanisme au bas du dos : hélice, bobines et lanceurs. Sert aussi aux images de la boutique.
+function Harnais.mecanisme(m: Instance, bas: BasePart, a: Apparence)
+	local l, p = bas.Size.X, bas.Size.Z
+	local dos = CFrame.new(0, 0.12, p / 2 + 0.4)
+	piece(m, bas, dos, V(0.95, 0.78, 0.48), M.Metal, a.sombre)
+	piece(m, bas, dos * CFrame.new(0, 0.43, 0), V(0.7, 0.1, 0.36), M.Metal, a.metal)
+	for i = 0, 3 do -- vis
+		piece(m, bas, dos * CFrame.new((if i % 2 == 0 then -1 else 1) * 0.4, (if i < 2 then -1 else 1) * 0.31, 0.25), V(0.08, 0.08, 0.05), M.Metal, a.clair)
+	end
+	piece(m, bas, dos * CFrame.new(0, 0, 0.29) * COUCHE, V(0.26, 0.72, 0.72), M.Metal, a.metal, "cyl")
+	local turbine = piece(m, bas, dos * CFrame.new(0, 0, 0.46) * COUCHE, V(0.14, 0.2, 0.2), M.Metal, a.clair, "cyl")
+	turbine.Name = "Turbine"
+	for i = 0, 3 do
+		piece(m, turbine, A(i * PI / 2, 0, 0) * CFrame.new(0, 0.2, 0) * A(0, 0.6, 0), V(0.05, 0.26, 0.13), M.Metal, a.clair)
+	end
+	for _, s in { -1, 1 } do
+		local cote = if s == 1 then "D" else "G"
+		local t = dos * CFrame.new(s * 0.84, -0.04, 0.04) * A(0, s * 0.35, 0)
+		piece(m, bas, t * COUCHE, V(0.4, 0.94, 0.94), M.Metal, a.sombre, "cyl")
+		piece(m, bas, t * CFrame.new(0, 0, 0.2) * COUCHE, V(0.08, 1, 1), M.Metal, a.metal, "cyl")
+		-- La bobine tourne quand le câble file ou s'enroule.
+		local bobine = piece(m, bas, t * CFrame.new(0, 0, 0.26) * COUCHE, V(0.1, 0.74, 0.74), M.Metal, a.sombre, "cyl")
+		bobine.Name = "Bobine" .. cote
+		piece(m, bobine, CFrame.new(-0.05, 0, 0), V(0.1, 0.24, 0.24), M.Metal, a.laiton, "cyl")
+		for i = 0, 4 do
+			piece(m, bobine, A(i * PI * 0.4, 0, 0) * CFrame.new(-0.05, 0.24, 0), V(0.05, 0.24, 0.07), M.Metal, a.clair)
+		end
+		-- Lanceur de câble, sur la hanche
+		local x = s * (l / 2 + 0.16)
+		piece(m, bas, CFrame.new(x, 0.06, -0.02), V(0.26, 0.36, 0.7), M.Metal, a.sombre)
+		local bec = piece(m, bas, CFrame.new(x, 0.08, -0.5) * COUCHE, V(0.42, 0.24, 0.24), M.Metal, a.clair, "cyl")
+		bec.Name = "Bec" .. cote
+		attache(bec, "Cable", CFrame.new(-0.24, 0, 0))
+		local crochet = piece(m, bas, CFrame.new(x, 0.08, -0.78) * A(-PI / 2, 0, 0), V(0.1, 0.22, 0.1), M.Metal, a.fil, "coin")
+		crochet.Name = "Grappin" .. cote
+	end
+end
+
 -- Équipe un personnage R15. `cape` : couleur de la cape. `skin` : couleurs qui remplacent celles d'origine.
 function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?): Model?
 	local bas = perso:FindFirstChild("LowerTorso") :: BasePart?
@@ -88,13 +161,11 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 	if ancien then
 		ancien:Destroy()
 	end
-	local a = table.clone(Harnais.Origine)
-	for cle, v in (skin or {}) :: { [string]: any } do
-		(a :: any)[cle] = v
-	end
+	local a = Harnais.apparence(skin)
 	local MLAME = a.matiere or M.Metal
 	local m = Instance.new("Model")
 	m.Name = "Equipement"
+	m:SetAttribute("Lueur", a.lueur) -- couleur de la traînée des lames
 	local l, p, h, e = bas.Size.X, bas.Size.Z, haut.Size.Y, haut.Size.Z
 
 	-------------------------------------------------------------- Harnais de cuir
@@ -131,40 +202,7 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 		end
 	end
 
-	-------------------------------------------------------------- Mécanisme au bas du dos
-	local dos = CFrame.new(0, 0.12, p / 2 + 0.4)
-	piece(m, bas, dos, V(0.95, 0.78, 0.48), M.Metal, a.sombre)
-	piece(m, bas, dos * CFrame.new(0, 0.43, 0), V(0.7, 0.1, 0.36), M.Metal, a.metal)
-	for i = 0, 3 do -- vis
-		piece(m, bas, dos * CFrame.new((if i % 2 == 0 then -1 else 1) * 0.4, (if i < 2 then -1 else 1) * 0.31, 0.25), V(0.08, 0.08, 0.05), M.Metal, a.clair)
-	end
-	piece(m, bas, dos * CFrame.new(0, 0, 0.29) * COUCHE, V(0.26, 0.72, 0.72), M.Metal, a.metal, "cyl")
-	local turbine = piece(m, bas, dos * CFrame.new(0, 0, 0.46) * COUCHE, V(0.14, 0.2, 0.2), M.Metal, a.clair, "cyl")
-	turbine.Name = "Turbine"
-	for i = 0, 3 do
-		piece(m, turbine, A(i * PI / 2, 0, 0) * CFrame.new(0, 0.2, 0) * A(0, 0.6, 0), V(0.05, 0.26, 0.13), M.Metal, a.clair)
-	end
-	for _, s in { -1, 1 } do
-		local cote = if s == 1 then "D" else "G"
-		local t = dos * CFrame.new(s * 0.84, -0.04, 0.04) * A(0, s * 0.35, 0)
-		piece(m, bas, t * COUCHE, V(0.4, 0.94, 0.94), M.Metal, a.sombre, "cyl")
-		piece(m, bas, t * CFrame.new(0, 0, 0.2) * COUCHE, V(0.08, 1, 1), M.Metal, a.metal, "cyl")
-		-- La bobine tourne quand le câble file ou s'enroule.
-		local bobine = piece(m, bas, t * CFrame.new(0, 0, 0.26) * COUCHE, V(0.1, 0.74, 0.74), M.Metal, a.sombre, "cyl")
-		bobine.Name = "Bobine" .. cote
-		piece(m, bobine, CFrame.new(-0.05, 0, 0), V(0.1, 0.24, 0.24), M.Metal, a.laiton, "cyl")
-		for i = 0, 4 do
-			piece(m, bobine, A(i * PI * 0.4, 0, 0) * CFrame.new(-0.05, 0.24, 0), V(0.05, 0.24, 0.07), M.Metal, a.clair)
-		end
-		-- Lanceur de câble, sur la hanche
-		local x = s * (l / 2 + 0.16)
-		piece(m, bas, CFrame.new(x, 0.06, -0.02), V(0.26, 0.36, 0.7), M.Metal, a.sombre)
-		local bec = piece(m, bas, CFrame.new(x, 0.08, -0.5) * COUCHE, V(0.42, 0.24, 0.24), M.Metal, a.clair, "cyl")
-		bec.Name = "Bec" .. cote
-		attache(bec, "Cable", CFrame.new(-0.24, 0, 0))
-		local crochet = piece(m, bas, CFrame.new(x, 0.08, -0.78) * A(-PI / 2, 0, 0), V(0.1, 0.22, 0.1), M.Metal, a.fil, "coin")
-		crochet.Name = "Grappin" .. cote
-	end
+	Harnais.mecanisme(m, bas, a)
 
 	-------------------------------------------------------------- Fourreaux, bonbonnes, tuyaux
 	for _, s in { -1, 1 } do
@@ -244,29 +282,7 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 			local lame = Instance.new("Model")
 			lame.Name = "Lame" .. cote
 			lame.Parent = m
-			for i = 1, Harnais.Segments do
-				local y = 0.98 + (i - 1) * 0.6
-				local seg = piece(lame, main, g * CFrame.new(0, y, 0.02), V(0.055, 0.585, 0.28), MLAME, if i % 2 == 1 then a.lame else a.lame2)
-				seg.Name = "Segment" .. i
-				seg.Reflectance = 0.12
-				local fil = piece(lame, main, g * CFrame.new(0, y, -0.16), V(0.022, 0.585, 0.1), MLAME, a.fil)
-				fil.Name = "Fil" .. i
-				fil.Reflectance = 0.2
-				-- Traces d'usure, cachées au départ
-				local ray = piece(lame, main, g * CFrame.new(0, y + 0.04, 0.02) * A(0.9 + i * 0.7, 0, 0), V(0.062, 0.34, 0.03), M.Metal, a.sombre)
-				ray.Name = "Rayure" .. i
-				ray.Transparency = 1
-			end
-			local bout = g * CFrame.new(0, 0.98 + Harnais.Segments * 0.6 - 0.06, -0.02)
-			local pointe = piece(lame, main, bout, V(0.055, 0.48, 0.36), MLAME, a.fil, "coin")
-			pointe.Name = "Bout"
-			attache(pointe, "Base", CFrame.new(0, -Harnais.Segments * 0.6, 0))
-			attache(pointe, "Pointe", CFrame.new(0, 0.24, 0))
-			if a.lueur then
-				local lum = Instance.new("PointLight")
-				lum.Color, lum.Range, lum.Brightness, lum.Shadows = a.lueur, 7, 0.8, false
-				lum.Parent = pointe
-			end
+			Harnais.lame(lame, main, g, a)
 		end
 
 		-------------------------------------------------------------- Lance sur l'avant-bras

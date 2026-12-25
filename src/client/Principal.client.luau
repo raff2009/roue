@@ -196,6 +196,10 @@ Reseau.Groupe.OnClientEvent:Connect(function(nom: string, ...)
 	Contexte.dire("groupe_" .. nom, ...)
 end)
 
+Reseau.Magasin.OnClientEvent:Connect(function(nom: string, ...)
+	Contexte.dire("magasin_" .. nom, ...)
+end)
+
 Vent.demarrer()
 Details.demarrer()
 Ambiance.demarrer()

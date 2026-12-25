@@ -164,6 +164,11 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 			Partie.rejouer()
 		end
 	end,
+	suivante = function(j)
+		if Etat.joueurs[j] and Partie.active and Partie.active.finie then
+			Partie.rejouer(true)
+		end
+	end,
 	retour = function(j)
 		if serveurPartie then
 			Groupes.rentrer(j)

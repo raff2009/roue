@@ -82,7 +82,7 @@ return {
 		},
 		-- Le plus rapide : toits, murs, nuques. Faible : petit, peu de vie.
 		machoire = {
-			modele = "machoire", taille = 34, vie = 420, vitesse = 50, course = 104, rythme = 1.45, rarete = "epique", couleur = Color3.fromRGB(255, 176, 74), garde = "garde", grimpe = 58, toits = true, saut = 1.15,
+			modele = "machoire", taille = 34, vie = 420, vitesse = 50, course = 104, rythme = 1.45, rarete = "epique", couleur = Color3.fromRGB(255, 176, 74), garde = "garde", grimpe = 58, toits = true, quadrupede = true, saut = 1.15,
 			coups = { "griffe", "griffe_g", "morsure" }, avant = { "griffe", "griffe_g", "griffe", "morsure" }, cote = { "griffe", "griffe_g" }, arriere = { "griffe_g", "balayage" },
 		},
 	} :: { [string]: any },

@@ -137,6 +137,10 @@ function Donnees.envoyer(j: Player)
 		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p),
 	})
 	j:SetAttribute("Niveau", p.niveau)
+	-- Tout le monde voit le skin de titan équipé, au moment de la transformation.
+	for id in Formes.Formes do
+		j:SetAttribute("Skin_" .. id, p.equipe["skin_" .. id])
+	end
 end
 
 function Donnees.charger(j: Player): Profil?

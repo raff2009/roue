@@ -1,187 +1,197 @@
 --!strict
--- L'inventaire : les sérums en 3D, et l'équipement gagné en mission.
+-- L'inventaire : tenues, lames, équipement, skins de titan, potions et sérums.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
 local Butin = require(Vertige.Config.Boutique)
 local Formes = require(Vertige.Config.Formes)
-local Raids = require(Vertige.Config.Raids)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
+local Catalogue = require(script.Parent.Catalogue)
 local Contexte = require(script.Parent.Parent.Contexte)
-local Modeles = require(script.Parent.Parent.Modeles) :: any
 local C = Kit.C
-local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
+local D2, D = UDim2.fromOffset, UDim2.new
 local Inventaire = {}
 
-local TYPES = { { "lames", "LAMES" }, { "reservoir", "RÉSERVOIR" }, { "bobine", "BOBINES" }, { "cape", "CAPE" } }
-local EFFETS = { lames = "de solidité", reservoir = "de gaz", bobine = "de portée des câbles" }
-Inventaire.EFFETS = EFFETS
+Inventaire.EFFETS = { lames = "de solidité", reservoir = "de gaz", bobine = "de portée des câbles" }
+-- Les catégories et les types d'objets qu'elles rangent.
+Inventaire.CATEGORIES = {
+	{ "tenues", "TENUES", "tenue", { "tenue", "cape" } }, { "lames", "LAMES", "lames", { "skin_lames", "lames" } }, { "equipement", "ÉQUIPEMENT", "bobine", { "skin_equipement", "reservoir", "bobine" } },
+	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "potions", "POTIONS", "potion", { "potion" } }, { "serums", "SÉRUMS", "serum", {} },
+} :: { { any } }
 
--- Montre un sérum en 3D dans un cadre, il tourne doucement quand la page est ouverte.
-local tournants: { [ViewportFrame]: BasePart } = {}
-function Inventaire.fiole(parent: Instance, id: string, pos: UDim2, dim: UDim2): ViewportFrame
-	local v = Kit.neuf("ViewportFrame", parent, {
-		Position = pos, Size = dim, BackgroundTransparency = 1, Ambient = Color3.fromRGB(150, 150, 158), LightColor = Color3.fromRGB(255, 240, 224), LightDirection = Vector3.new(-0.6, -0.8, -0.7),
-	})
-	v:SetAttribute("Vue", "serum_" .. id)
-	local cam = Kit.neuf("Camera", v, { FieldOfView = 26, CFrame = CFrame.lookAt(Vector3.new(0, 0, 10.4), Vector3.zero) })
-	v.CurrentCamera = cam
-	task.spawn(function()
-		local p = Modeles.serum(id, 4)
-		p.CFrame = CFrame.Angles(0, 0, math.rad(-14))
-		p.Parent = v
-		tournants[v] = p
-		v.Destroying:Connect(function()
-			tournants[v] = nil
+-- Tous les objets d'une liste de types, toujours dans le même ordre.
+local ranges: { [any]: { Catalogue.Entree } } = {}
+function Inventaire.entrees(types: { string }): { Catalogue.Entree }
+	local r = ranges[types]
+	if not r then
+		local l: { Catalogue.Entree } = {}
+		for id, o in Butin.Objets do
+			if table.find(types, o.type) then
+				table.insert(l, { id = id, nom = o.nom, rarete = o.rarete })
+			end
+		end
+		table.sort(l, function(a, b)
+			local x, y = Butin.Objets[a.id], Butin.Objets[b.id]
+			local i, j = table.find(types, x.type) :: number, table.find(types, y.type) :: number
+			return if i ~= j then i < j else a.id < b.id
 		end)
-	end)
-	return v
+		ranges[types], r = l, l
+	end
+	return r
+end
+-- Ce qu'un objet fait, en quelques mots.
+function Inventaire.effet(id: string): { any }
+	local o = Butin.Objets[id]
+	if o.effet then
+		return { "valide", `+{math.floor(o.effet * 100 + 0.5)} % {Inventaire.EFFETS[o.type]}` }
+	elseif o.type == "potion" then
+		return { "temps", `{o.minutes} min de jeu, durées additionnées` }
+	elseif o.type == "skin_titan" then
+		return { "titan", "Pour le " .. Noms.Titans[o.titan].nom }
+	end
+	return { "diamant", "Apparence seulement, aucun bonus" }
 end
 
-local function serums(parent: Frame): any
-	local cartes: { [string]: any } = {}
-	local z = Kit.defile(parent, D2(0, 0), D(1, 0, 1, -58), "x")
-	Kit.liste(z, "x", 10)
-	Kit.marges(z, 2, 2)
-	for i, id in Formes.Ordre do
-		local f = Formes.Formes[id]
-		local existe = f.modele ~= nil
-		local c = Kit.fond(z, nil, D(0.2, -10, 1, -8), C.FondClair, 0.1, { LayoutOrder = i, Name = id })
-		Kit.neuf("UISizeConstraint", c, { MinSize = V2(176, 0) })
-		Kit.coins(c, 8)
-		local bord = Kit.bord(c, C.Bord, 1.2, 0.4)
-		local rarete = Butin.Couleurs[f.rarete]
-		local lueur = Kit.fond(c, D2(0, 0), D(1, 0, 0.56, 0), rarete, 0)
-		Kit.coins(lueur, 8)
-		Kit.fondu(lueur, 90, 0.78, 1)
-		local v = Inventaire.fiole(c, id, D2(6, 6), D(1, -12, 1, -164))
-		Kit.texte(c, Noms.Titans[id].nom, 18, { titre = true, x = "c", pos = D(0, 6, 1, -156), dim = D(1, -12, 0, 24), coupe = true })
-		Kit.texte(c, Noms.Raretes[f.rarete], 14, { x = "c", couleur = rarete, pos = D(0, 6, 1, -133), dim = D(1, -12, 0, 18) })
-		Kit.texte(c, `{Noms.Titans[id].fort}\n{Noms.Titans[id].A}, {Noms.Titans[id].E}`, 14, { x = "c", y = "h", couleur = C.TexteDoux, pos = D(0, 6, 1, -112), dim = D(1, -12, 0, 38) })
-		local b = Kit.bouton(c, { nom = "Equiper", texte = "ÉQUIPER", taille = 16, marge = 4, pos = D(0, 8, 1, -8), ancre = V2(0, 1), dim = D(1, -16, 0, 42), action = function()
-			Reseau.Demande:FireServer("serum", id)
-		end })
-		local cadenas = Kit.icone(c, "cadenas", 44, Color3.fromRGB(196, 198, 204), 2.6, D(0.5, 0, 0.5, -82), V2(0.5, 0.5))
-		cartes[id] = { bouton = b, bord = bord, vue = v, cadenas = cadenas, existe = existe }
+local function serums(): { Catalogue.Entree }
+	local l: { Catalogue.Entree } = {}
+	for _, id in Formes.Ordre do
+		table.insert(l, { id = id, serum = true, nom = Noms.Titans[id].nom, rarete = Formes.Formes[id].rarete })
 	end
-	local pied = Kit.texte(parent, "", 15, { couleur = C.TexteDoux, pos = D(0, 4, 1, -48), dim = D(1, -8, 0, 44), plis = true })
-	return {
-		peindre = function(p: any)
-			for id, c in cartes do
-				local a = c.existe and p.serums[id] == true
-				local porte = a and p.serum == id
-				c.cadenas.Visible = not a
-				c.vue.ImageColor3 = if a then Color3.new(1, 1, 1) else Color3.fromRGB(70, 70, 76)
-				c.bord.Color = if porte then C.Rouge else C.Bord
-				c.bord.Transparency = if porte then 0 else 0.4
-				c.bouton.nommer(if not c.existe then "MODÈLE À FOURNIR" elseif porte then "ÉQUIPÉ" elseif a then "ÉQUIPER" else "À GAGNER EN RAID")
-				c.bouton.activer(a and not porte)
-				c.bouton.choisir(porte)
-			end
-			pied.Text = `Un sérum se gagne en battant son boss en raid, jamais en l'achetant. Au bout de {Raids.Garantie} raids gagnés sans sérum, le suivant est offert ({p.pitie}/{Raids.Garantie}).`
-		end,
-	}
+	return l
 end
-
-local function equipement(parent: Frame): any
-	local colonnes: { [string]: any } = {}
-	for i, t in TYPES do
-		local type_ = t[1]
-		local c = Kit.cadre(parent, D((i - 1) / 4, (i - 1) * 4, 0, 0), D(0.25, -12, 1, 0))
-		Kit.icone(c, type_, 24, C.Rouge, 1.9, D2(2, 0))
-		Kit.texte(c, t[2], 17, { titre = true, pos = D2(34, 0), dim = D(1, -34, 0, 24) })
-		local z = Kit.defile(c, D2(0, 32), D(1, 0, 1, -32))
-		Kit.liste(z, "y", 6)
-		Kit.marges(z, 2, 2)
-		colonnes[type_] = z
-	end
-	-- Du plus rare au plus simple.
-	local rang: { [string]: number } = {}
-	for i, r in Butin.Raretes do
-		rang[r] = i
-	end
-	local ordre = {}
-	for id in Butin.Objets do
-		table.insert(ordre, id)
-	end
-	table.sort(ordre, function(a: string, b: string): boolean
-		local x, y = rang[Butin.Objets[a].rarete], rang[Butin.Objets[b].rarete]
-		return if x == y then a < b else x < y
-	end)
-	return {
-		peindre = function(p: any)
-			for _, z in colonnes do
-				Kit.vider(z)
-			end
-			for i, id in ordre do
-				local o = Butin.Objets[id]
-				local a, porte = p.objets[id] == true, p.equipe[o.type] == id
-				local b = Kit.bouton(colonnes[o.type], { nom = id, ordre = i, dim = D(1, -8, 0, 62), action = function()
-					Reseau.Demande:FireServer("equiper", id)
-				end })
-				Kit.coins(Kit.fond(b.o, D2(0, 10), D(0, 4, 1, -20), Butin.Couleurs[o.rarete], if a then 0 else 0.6), 2)
-				local x = 14
-				if o.couleur then
-					local e = Kit.fond(b.o, D(0, 14, 0.5, 0), D2(26, 34), o.couleur, if a then 0 else 0.6, { AnchorPoint = V2(0, 0.5) })
-					Kit.coins(e, 4)
-					Kit.bord(e, C.Bord, 1, 0.3)
-					x = 50
-				end
-				Kit.texte(b.o, if a then o.nom else "À découvrir", 16, { titre = true, couleur = if a then C.Texte else C.TexteDoux, pos = D2(x, 8), dim = D(1, -x - 28, 0, 22), coupe = true })
-				local effet = if o.effet then `+{math.floor(o.effet * 100 + 0.5)} % {EFFETS[o.type]}` else "Couleur de ta cape"
-				Kit.texte(b.o, if a then effet else Noms.Raretes[o.rarete], 14, { couleur = if a then C.TexteDoux else Butin.Couleurs[o.rarete], pos = D2(x, 31), dim = D(1, -x - 8, 0, 20), coupe = true })
-				if porte then
-					Kit.icone(b.o, "valide", 20, C.Bon, 2, D(1, -8, 0, 9), V2(1, 0))
-				elseif not a then
-					Kit.icone(b.o, "cadenas", 18, C.TexteDoux, 1.6, D(1, -8, 0, 10), V2(1, 0))
-				end
-				b.choisir(porte)
-				b.activer(a and not porte)
-			end
-		end,
-	}
-end
+local LISTESERUMS = serums()
 
 function Inventaire.construire(parent: Frame): any
-	local t = Kit.cadre(parent, D2(150, -46), D(1, -210, 0, 40), { Name = "Onglets" })
-	Kit.liste(t, "x", 8)
-	local pages: { [string]: any } = {}
-	local boutons: { [string]: Kit.Bouton } = {}
-	local actuel = "serums"
+	local actuel = "tenues"
+	local types: { [string]: { string } } = {}
+	local liste: { { any } } = {}
+	for _, x in Inventaire.CATEGORIES do
+		types[x[1]] = x[4]
+		table.insert(liste, { x[1], x[2], x[3] })
+	end
+	local vue: Catalogue.Vue
+	local onglets: Kit.Onglets
+	local pastilles: { [string]: Kit.Pastille } = {}
 	local function montrer(nom: string)
 		actuel = nom
-		for n, p in pages do
-			p.zone.Visible = n == nom
-			boutons[n].choisir(n == nom)
-		end
+		onglets.choisir(nom)
+		vue.montrer(nom)
 	end
-	for i, o in { { "serums", "SÉRUMS", "serum" }, { "equipement", "ÉQUIPEMENT", "lames" } } do
-		boutons[o[1]] = Kit.bouton(t, { nom = "Onglet_" .. o[1], texte = o[2], icone = o[3], taille = 17, tailleIcone = 22, marge = 12, ordre = i, dim = D2(if i == 1 then 122 else 160, 38), action = function()
-			montrer(o[1])
-		end })
-		local zone = Kit.cadre(parent, D2(0, 6), D(1, 0, 1, -6), { Name = o[1] })
-		pages[o[1]] = { zone = zone, vue = if i == 1 then serums(zone) else equipement(zone) }
+	onglets = Kit.onglets(parent, D2(0, 0), D(1, 0, 0, 42), liste, montrer, 15)
+	for n, b in onglets.boutons do
+		pastilles[n] = Kit.pastille(b.o)
 	end
-	local function peindre()
-		if Contexte.profil then
-			for _, p in pages do
-				p.vue.peindre(Contexte.profil)
+	local zone = Kit.cadre(parent, D2(0, 52), D(1, 0, 1, -52), { Name = "Zone" })
+	vue = Catalogue.creer(zone, {
+		vide = "Rien ici pour l'instant.",
+		entrees = function(nom: string)
+			return if nom == "serums" then LISTESERUMS else Inventaire.entrees(types[nom])
+		end,
+		peindre = function(t, e, p): number
+			if e.serum then
+				local n = p.serums[e.id]
+				local a = n ~= nil and Formes.Formes[e.id].modele ~= nil
+				t.voiler(not a)
+				t.nombre(if n and n > 0 then n else nil)
+				if a and p.serum == e.id then
+					t.etat("ÉQUIPÉ", "valide", C.VertClair)
+				else
+					t.etat()
+				end
+				return if a then 0 else 1
 			end
+			local o = Butin.Objets[e.id]
+			t.nouveau(p.nouveaux[e.id] == true)
+			if o.type == "potion" then
+				local n = p.potions[e.id] or 0
+				t.voiler(n == 0)
+				t.nombre(if n > 0 then n else nil)
+				return if n > 0 then 0 else 1
+			end
+			local a = p.objets[e.id] == true
+			t.voiler(not a)
+			if a and p.equipe[Butin.place(e.id)] == e.id then
+				t.etat("ÉQUIPÉ", "valide", C.VertClair)
+			else
+				t.etat()
+			end
+			return if a then 0 else 1
+		end,
+		detail = function(e, p): Catalogue.Detail
+			if e.serum then
+				local n = p.serums[e.id]
+				local a, porte = n ~= nil, p.serum == e.id
+				local T = Noms.Titans[e.id]
+				return {
+					texte = `{T.fort}. {T.faible}.`,
+					lignes = { { "poings", `{T.A}, {T.E}` }, { "rage", T.R } },
+					actions = { { nom = "Equiper", texte = if porte then "ÉQUIPÉ" elseif a then "ÉQUIPER" else "À GAGNER EN MISSION OU EN RAID", style = if a and not porte then "vert" else "sombre", actif = a and not porte, action = function()
+						Reseau.Demande:FireServer("serum", e.id)
+					end } },
+				}
+			end
+			local o = Butin.Objets[e.id]
+			local place = Butin.place(e.id)
+			local a, porte = p.objets[e.id] == true, p.equipe[place] == e.id
+			local actions: { Catalogue.Action }
+			if o.type == "potion" then
+				local n = p.potions[e.id] or 0
+				actions = { { nom = "Utiliser", texte = if n > 0 then "BOIRE" else "AUCUNE POTION", icone = if n > 0 then "potion" else nil, style = if n > 0 then "vert" else "sombre", actif = n > 0, action = function()
+					Reseau.Demande:FireServer("utiliser", e.id)
+				end } }
+			elseif not a then
+				local enVente = Butin.prix(e.id) ~= nil or o.produit ~= nil
+				actions = { if enVente
+					then { nom = "Voir", texte = "VOIR EN BOUTIQUE", icone = "boutique", style = "sombre", actif = true, action = function()
+						Contexte.dire("boutique", e.id)
+					end }
+					else { nom = "Voir", texte = if o.exclusif then "DANS LE PASS DE COMBAT" else "À GAGNER EN MISSION", style = "sombre", actif = false, action = function() end } }
+			else
+				local fixe = place == "cape" or place == "lames" -- on en porte toujours une
+				actions = { { nom = "Equiper", texte = if not porte then "ÉQUIPER" elseif fixe then "ÉQUIPÉ" else "RETIRER", style = if porte then "sombre" else "vert", actif = not (porte and fixe), action = function()
+					Reseau.Demande:FireServer("equiper", e.id)
+				end } }
+			end
+			return { texte = o.texte, lignes = { Inventaire.effet(e.id) }, actions = actions }
+		end,
+	})
+	local function peindre()
+		local p = Contexte.profil
+		if not p then
+			return
+		end
+		for n, x in pastilles do
+			local k = 0
+			for id in p.nouveaux do
+				local o = Butin.Objets[id]
+				if o and table.find(types[n], o.type) then
+					k += 1
+				end
+			end
+			x.mettre(k)
+		end
+		if parent.Visible then
+			vue.peindre()
 		end
 	end
 	Contexte.sur("profil", peindre)
 	Contexte.sur("image", function(dt: number)
-		if Contexte.ecran == "menu" and parent.Visible and actuel == "serums" then
-			for _, p in tournants do
-				p.CFrame *= CFrame.Angles(0, dt * 0.7, 0)
-			end
+		if Contexte.ecran == "menu" and parent.Visible and Contexte.pageOuverte == "inventaire" then
+			vue.avancer(dt)
 		end
 	end)
-	peindre()
-	montrer("serums")
-	return { premier = function()
-		return boutons[actuel].o
-	end }
+	montrer("tenues")
+	return {
+		ouvrir = function()
+			montrer(actuel)
+		end,
+		fermer = function() -- il a tout vu : plus de pastille
+			if Contexte.profil and next(Contexte.profil.nouveaux) then
+				Reseau.Demande:FireServer("vu")
+			end
+		end,
+		premier = vue.premier, montrer = montrer, vue = vue,
+	}
 end
 
 return Inventaire

@@ -142,6 +142,9 @@ end
 
 local musique: Sound? = nil
 local nomMusique: string? = nil
+function Sons.actuelle(): string?
+	return nomMusique
+end
 function Sons.musique(nom: string?)
 	if nom == nomMusique then
 		return

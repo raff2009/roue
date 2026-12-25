@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Interface)
+local Images = require(script.Parent.Parent.Images)
 local Sons = require(script.Parent.Parent.Sons)
 local Kit = {}
 Kit.C = C
@@ -217,12 +218,49 @@ function Kit.ligne(o: Instance, a: UDim2, b: UDim2, couleur: Color3, epaisseur: 
 	return t
 end
 
--- Panneau de la maquette : fond noir, bord acier, filet rouge sombre à coins coupés.
+-- Matière posée sous le contenu : "metal", "cuir" ou "parchemin", répétée en carreaux.
+function Kit.matiere(o: Instance, nom: string, transparence: number?, teinte: Color3?, rayon: number?, carreau: number?): ImageLabel
+	local im = neuf("ImageLabel", o, {
+		Name = "Matiere", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, ScaleType = Enum.ScaleType.Tile, TileSize = D2(carreau or 256, carreau or 256), ImageColor3 = teinte or Color3.new(1, 1, 1),
+	})
+	if rayon then
+		Kit.coins(im, rayon)
+	end
+	Images.mettre(im, nom, function()
+		im.ImageTransparency = transparence or 0
+	end)
+	return im
+end
+-- Quatre rivets de laiton dans les coins.
+function Kit.rivets(o: Instance, marge: number?, taille: number?)
+	local m, t = marge or 11, taille or 7
+	for i = 0, 3 do
+		local x, y = i % 2, i // 2
+		local r = Kit.fond(o, D(x, if x == 0 then m else -m, y, if y == 0 then m else -m), D2(t, t), C.Or, 0, { AnchorPoint = V2(0.5, 0.5), Name = "Rivet" })
+		Kit.coins(r, t)
+		Kit.bord(r, C.Noir, 1, 0.35)
+		Kit.degrade(r, 60, ColorSequence.new(Color3.new(1, 0.96, 0.86), Color3.new(0.42, 0.34, 0.26)))
+	end
+end
+-- Panneau : plaque de métal usé, bord de laiton, filet doré et rivets.
 function Kit.panneau(parent: Instance?, pos: UDim2, taille: UDim2, props: Options?): any
-	local o = Kit.fond(parent, pos, taille, C.Noir, C.Transparence, props)
-	Kit.coins(o, 10)
-	Kit.bord(o, C.Bord, 1.2, 0.35)
-	Kit.biseau(o, C.RougeSombre, 1.4, 12, 5)
+	local o = Kit.fond(parent, pos, taille, C.Fond, C.Transparence, props)
+	Kit.coins(o, 8)
+	Kit.matiere(o, "metal", 0.35, Color3.fromRGB(150, 146, 142), 8)
+	local b = Kit.bord(o, C.Bord, 2, 0)
+	Kit.degrade(b, 65, ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1.0, 0.92, 0.76)), ColorSequenceKeypoint.new(0.35, Color3.new(0.5, 0.46, 0.4)), ColorSequenceKeypoint.new(0.7, Color3.new(0.9, 0.82, 0.66)), ColorSequenceKeypoint.new(1, Color3.new(0.4, 0.36, 0.32)) }))
+	Kit.biseau(o, C.OrSombre, 1.2, 10, 6)
+	if not (props and props.Name == "Petit") then
+		Kit.rivets(o)
+	end
+	return o
+end
+-- Feuille de parchemin, pour les textes à lire.
+function Kit.parchemin(parent: Instance?, pos: UDim2, taille: UDim2, props: Options?): any
+	local o = Kit.fond(parent, pos, taille, C.Parchemin, 0, props)
+	Kit.coins(o, 4)
+	Kit.matiere(o, "parchemin", 0, nil, 4)
+	Kit.bord(o, C.Encre, 1.4, 0.25)
 	return o
 end
 function Kit.separation(parent: Instance?, y: number, props: Options?): any
@@ -236,71 +274,103 @@ Kit.coins(contourManette, 9)
 Kit.bord(contourManette, Color3.new(1, 1, 1), 2)
 
 export type Bouton = { o: TextButton, label: TextLabel?, icone: Frame?, choisir: (boolean) -> (), activer: (boolean) -> (), nommer: (string) -> () }
--- o : texte, icone, style ("rouge", "sombre", "vide"), taille (texte), pos, dim, ancre, ordre, auto (largeur), action
+-- Fond et bord de chaque style : au repos, survolé.
+local STYLES: { [string]: { any } } = {
+	rouge = { C.RougeSombre, C.Rouge, C.Or, C.OrClair, C.Rouge }, -- action importante
+	or_ = { C.OrSombre, Color3.fromHex("A67C36"), C.Or, C.OrClair, C.Or }, -- acheter, récupérer
+	vert = { Color3.fromHex("36422A"), C.Vert, C.VertClair, Color3.fromHex("D3E6A2"), C.VertClair }, -- équiper, confirmer
+	sombre = { C.Cuir, C.CuirClair, C.Bord, C.Or, C.Or }, -- cuir : le bouton normal
+	metal = { Color3.fromHex("2E2E31"), Color3.fromHex("45444A"), C.Bord, C.Or, C.Or }, -- plaque de métal
+	vide = { C.Cuir, C.Cuir, C.Bord, C.Or, C.Or },
+}
+-- o : texte, icone, style ("rouge", "or_", "vert", "sombre", "metal", "vide"), taille (texte), pos, dim, ancre, ordre, auto (largeur), action
+-- Au survol il grossit et s'éclaire ; au clic il s'enfonce.
 function Kit.bouton(parent: Instance?, o: Options): Bouton
 	local style = o.style or "sombre"
+	local S = STYLES[style]
+	local rayon = o.rayon or 6
 	local b: TextButton = neuf("TextButton", parent, {
 		Name = o.nom or "Bouton", Text = "", AutoButtonColor = false, Position = o.pos or D2(0, 0), Size = o.dim or D2(120, 44), AnchorPoint = o.ancre or V2(0, 0),
-		BackgroundColor3 = if style == "rouge" then C.RougeSombre else C.FondClair, BackgroundTransparency = if style == "vide" then 1 else 0.06, LayoutOrder = o.ordre or 0, SelectionImageObject = contourManette,
+		BackgroundTransparency = 1, LayoutOrder = o.ordre or 0, SelectionImageObject = contourManette,
 	})
-	Kit.coins(b, o.rayon or 7)
-	local bord = Kit.bord(b, if style == "rouge" then C.RougeClair else C.Bord, if style == "rouge" then 1.8 else 1.2, if style == "vide" then 1 elseif style == "rouge" then 0 else 0.35)
-	local teinte = Kit.degrade(b, 90, ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.55)))
-	local halo: UIStroke? = nil
-	if style == "rouge" then
-		local h = Kit.cadre(b, D2(-3, -3), D(1, 6, 1, 6), { Name = "Halo", ZIndex = 0 })
-		Kit.coins(h, (o.rayon or 7) + 3)
-		halo = Kit.bord(h, C.Rouge, 5, 0.72)
+	local plaque = Kit.fond(b, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), S[1], if style == "vide" then 1 else 0, { Name = "Plaque", AnchorPoint = V2(0.5, 0.5), ZIndex = 0 })
+	Kit.coins(plaque, rayon)
+	local zoom: UIScale = neuf("UIScale", plaque, {})
+	local bord = Kit.bord(plaque, S[3], if style == "sombre" or style == "metal" or style == "vide" then 1.4 else 2, if style == "vide" then 1 else 0)
+	local teinte = Kit.degrade(plaque, 90, ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.52, 0.5, 0.5)))
+	if style ~= "vide" then
+		Kit.matiere(plaque, if style == "metal" then "metal" else "cuir", if style == "metal" then 0.45 else 0.62, if style == "sombre" or style == "metal" then Color3.fromRGB(190, 180, 170) else S[2], rayon, if style == "metal" then 256 else 128)
+		-- Filet clair en haut : l'arête du cuir prend la lumière.
+		Kit.fond(plaque, D2(rayon, 1), D(1, -2 * rayon, 0, 1), Color3.new(1, 1, 1), 0.78, { Name = "Arete" })
 	end
-	local rang = Kit.cadre(b, nil, nil, { Name = "Rang" })
+	local h = Kit.cadre(plaque, D2(-3, -3), D(1, 6, 1, 6), { Name = "Halo", ZIndex = 0 })
+	Kit.coins(h, rayon + 3)
+	local halo = Kit.bord(h, S[5], 5, if style == "rouge" then 0.72 else 1)
+	local rang = Kit.cadre(b, UDim2.fromScale(0.5, 0.5), nil, { Name = "Rang", AnchorPoint = V2(0.5, 0.5) })
 	Kit.liste(rang, "x", 8, { HorizontalAlignment = if o.gauche then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center })
 	Kit.marges(rang, o.marge or 12, 0)
+	local zoomRang: UIScale? = nil
 	if o.auto then
 		b.AutomaticSize, rang.AutomaticSize = Enum.AutomaticSize.X, Enum.AutomaticSize.X
 		b.Size, rang.Size = D2(0, b.Size.Y.Offset), D(0, 0, 1, 0)
+		rang.AnchorPoint, rang.Position = V2(0, 0), D2(0, 0)
+	else
+		zoomRang = neuf("UIScale", rang, {})
 	end
-	local gris = if style == "rouge" then C.Texte else Color3.fromRGB(214, 214, 216)
+	local gris = C.Texte
 	local ic = if o.icone then Kit.icone(rang, o.icone, o.tailleIcone or 24, o.couleurIcone or gris) else nil
 	local label: TextLabel? = if o.texte then Kit.texte(rang, o.texte, o.taille or 17, { titre = true, auto = true, couleur = gris, ordre = 2 }) else nil
-	local actif, choisi, dessus = true, false, false
+	local actif, choisi, dessus, appuye = true, false, false, false
 	local function peindre()
 		local vif = (dessus or choisi) and actif
-		if style == "rouge" then
-			Kit.anime(b, { BackgroundColor3 = if not actif then C.FondClair elseif dessus then Color3.fromRGB(120, 16, 20) else C.RougeSombre })
-			Kit.anime(bord, { Color = if actif then C.RougeClair else C.Bord })
-			if halo then
-				Kit.anime(halo, { Transparency = if not actif then 1 elseif dessus then 0.45 else 0.72 })
-			end
-		else
-			Kit.anime(b, { BackgroundColor3 = if choisi then C.RougeSombre elseif dessus and actif then Color3.fromRGB(44, 48, 56) else C.FondClair, BackgroundTransparency = if style == "vide" and not vif then 1 else 0.06 })
-			Kit.anime(bord, { Color = if choisi then C.Rouge elseif dessus and actif then C.TexteDoux else C.Bord, Transparency = if vif then 0 elseif style == "vide" then 1 else 0.35 })
+		Kit.anime(plaque, {
+			BackgroundColor3 = if not actif then C.FondClair elseif dessus or choisi then S[2] else S[1], BackgroundTransparency = if style == "vide" and not vif then 1 else 0,
+		})
+		Kit.anime(bord, { Color = if not actif then C.Bord elseif vif then S[4] else S[3], Transparency = if not actif then 0.4 elseif style == "vide" and not vif then 1 else 0 })
+		Kit.anime(halo, { Transparency = if not actif then 1 elseif dessus then 0.35 elseif choisi then 0.55 elseif style == "rouge" then 0.72 else 1 })
+		local k = if appuye then 0.95 elseif dessus and actif then (o.grossir or 1.04) else 1
+		Kit.anime(zoom, { Scale = k })
+		if zoomRang then
+			Kit.anime(zoomRang, { Scale = k })
 		end
 		if label then
 			label.TextColor3 = if actif then gris else C.TexteDoux
-			label.TextTransparency = if actif then 0 else 0.35
+			label.TextTransparency = if actif then 0 else 0.25
 		end
 	end
-	b.MouseEnter:Connect(function()
-		dessus = true
-		if actif then
+	local function survol(oui: boolean)
+		dessus = oui
+		if oui and actif then
 			Sons.jouer("ui_survol")
 		end
+		if not oui then
+			appuye = false
+		end
 		peindre()
+	end
+	b.MouseEnter:Connect(function()
+		survol(true)
 	end)
 	b.MouseLeave:Connect(function()
-		dessus = false
-		peindre()
+		survol(false)
 	end)
 	b.SelectionGained:Connect(function()
-		dessus = true
-		peindre()
+		survol(true)
 	end)
 	b.SelectionLost:Connect(function()
-		dessus = false
+		survol(false)
+	end)
+	b.MouseButton1Down:Connect(function()
+		appuye = actif
+		peindre()
+	end)
+	b.MouseButton1Up:Connect(function()
+		appuye = false
 		peindre()
 	end)
 	b.Activated:Connect(function()
 		if not actif then
+			Sons.jouer("ui_refus")
 			return
 		end
 		Sons.jouer("ui_clic")
@@ -331,6 +401,90 @@ function Kit.bouton(parent: Instance?, o: Options): Bouton
 			end
 		end,
 	}
+end
+
+-- Pastille rouge en haut à droite : quelque chose à récupérer. mettre(0) la cache, mettre(true) sans nombre.
+export type Pastille = { o: Frame, mettre: (number | boolean) -> () }
+function Kit.pastille(parent: Instance, pos: UDim2?): Pastille
+	local p = Kit.fond(parent, pos or D(1, 6, 0, -6), D2(22, 22), C.Rouge, 0, { AnchorPoint = V2(1, 0), Name = "Pastille", ZIndex = 5, Visible = false })
+	Kit.coins(p, 11)
+	Kit.bord(p, C.OrClair, 1.5, 0)
+	local t = Kit.texte(p, "", 14, { titre = true, x = "c", dim = UDim2.fromScale(1, 1) })
+	return {
+		o = p,
+		mettre = function(n: number | boolean)
+			p.Visible = n == true or (type(n) == "number" and n > 0)
+			t.Text = if type(n) == "number" then tostring(math.min(99, n)) else "!"
+		end,
+	}
+end
+
+-- Rangée d'onglets. liste : { { nom, texte, icone } }. Un filet d'or glisse sous l'onglet choisi.
+export type Onglets = { o: Frame, boutons: { [string]: Bouton }, choisir: (string) -> () }
+function Kit.onglets(parent: Instance, pos: UDim2, dim: UDim2, liste: { { any } }, action: (string) -> (), taille: number?): Onglets
+	local f = Kit.cadre(parent, pos, dim, { Name = "Onglets" })
+	local z = Kit.cadre(f, nil, D(1, 0, 1, -5), { Name = "Rang" })
+	Kit.liste(z, "x", 6)
+	local filet = Kit.fond(f, D(0, 0, 1, -3), D2(60, 3), C.Or, 0, { Name = "Filet" })
+	Kit.coins(filet, 2)
+	local boutons: { [string]: Bouton } = {}
+	local actuel: string? = nil
+	local function placer(sec: boolean?)
+		local b = actuel and boutons[actuel]
+		if b then
+			local x, l = (b.o.AbsolutePosition.X - f.AbsolutePosition.X) / Kit.e, b.o.AbsoluteSize.X / Kit.e
+			local buts = { Position = D(0, x + 8, 1, -3), Size = D2(math.max(8, l - 16), 3) }
+			if sec then
+				filet.Position, filet.Size = buts.Position, buts.Size
+			else
+				Kit.anime(filet, buts, 0.22, Enum.EasingStyle.Quint)
+			end
+		end
+	end
+	for i, x in liste do
+		local b = Kit.bouton(z, { nom = "Onglet_" .. x[1], texte = x[2], icone = x[3], taille = taille or 17, tailleIcone = 20, marge = 12, ordre = i, style = "metal", auto = true, dim = D2(0, 36), action = function()
+			action(x[1])
+		end })
+		boutons[x[1]] = b
+		b.o:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			placer(true)
+		end)
+	end
+	return {
+		o = f, boutons = boutons,
+		choisir = function(nom: string)
+			actuel = nom
+			for n, b in boutons do
+				b.choisir(n == nom)
+			end
+			placer()
+		end,
+	}
+end
+
+-- Fait défiler un nombre dans un texte.
+function Kit.compter(label: TextLabel, de: number, a: number, duree: number, format: ((number) -> string)?, tic: string?)
+	local f = format or Kit.nombre
+	local cle = (label:GetAttribute("Compte") or 0) :: number + 1
+	label:SetAttribute("Compte", cle)
+	task.spawn(function()
+		local t0, avant = os.clock(), nil
+		while label.Parent and label:GetAttribute("Compte") == cle do
+			local u = math.clamp((os.clock() - t0) / math.max(0.01, duree), 0, 1)
+			local texte = f(math.floor(de + (a - de) * (1 - (1 - u) ^ 3) + 0.5))
+			if texte ~= avant then
+				avant = texte
+				label.Text = texte
+				if tic then
+					Sons.jouer(tic, nil, 0.35)
+				end
+			end
+			if u >= 1 then
+				break
+			end
+			task.wait()
+		end
+	end)
 end
 
 -- Barre qui se remplit de gauche à droite (ou de bas en haut).

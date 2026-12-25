@@ -13,12 +13,17 @@ local a = Faux.arriver("Alba", 1)
 local dos = Monde.client(a, true)
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos[string.split(n, "/")[1]][string.split(n, "/")[2]] else dos[n], "joueur1") end
 Faux.avancer(1)
-local X = { carte = carte, Faux = Faux, M = M, Monde = Monde, a = a, V3 = V3, CF = CF, V2 = V2, mots = mots }
+local X = { carte = carte, Faux = Faux, M = M, Monde = Monde, a = a, V3 = V3, CF = CF, V2 = V2, mots = mots, W = Faux.workspace }
 X.Contexte, X.Camera, X.Rendu, X.Vol = M("Contexte"), M("Camera"), M("RenduTitans"), M("Vol")
 X.Etat, X.Titans, X.Partie, X.Donnees = Monde.module("Etat"), Monde.module("Titans"), Monde.module("Partie"), Monde.module("Donnees")
 function X.demande(...) local x = table.pack(...); local c = Faux.cote; Faux.cote = "joueur1"; Faux.jeu:GetService("ReplicatedStorage").Messages.Demande:FireServer(table.unpack(x, 1, x.n)); Faux.cote = c end
 function X.presser(t, d) Faux.touche(t, true); Faux.avancer(d or 0.05); Faux.touche(t, false) end
 local W = Faux.workspace
+do -- les seringues gardent leur nom, pour être dessinées avec leur vraie forme
+	local Mo = M("Modeles")
+	local vrai = Mo.serum
+	Mo.serum = function(id, l) local p = vrai(id, l); p:SetAttribute("Forme", "serum_" .. id); return p end
+end
 local nomPeau = {}
 do
 	local P = M("Pieces")
@@ -201,7 +206,7 @@ function X.vue(f, lacet, tangage, dist, haut)
 	local dir = CF.Angles(0, f.lacet + math.rad(lacet), 0) * CF.Angles(math.rad(tangage), 0, 0)
 	return CF.lookAt(c + (dir * V3.new(0, 0, -H * dist)), c)
 end
-require("./scenes/" .. mots[1])(X)
+require("./scenes/" .. mots[1])(X, table.unpack(mots, 2))
 fs.writeFile(sortie, serde.encode("json", { images = images, decor = decor or {}, sol = X.sol }))
 print(#images .. " images")
 local e = Faux.bilan()

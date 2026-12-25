@@ -8,6 +8,7 @@ local CR = require(Vertige.Config.Raids)
 local CE = require(Vertige.Config.Ennemis)
 local CC = require(Vertige.Config.Combat)
 local CG = require(Vertige.Config.Recompenses)
+local Noms = require(Vertige.Config.Noms)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Etat = require(script.Parent.Etat)
@@ -216,7 +217,6 @@ function Partie.verifier(r: any): any?
 	if r.mode == "essai" then
 		return { mode = "essai", objectif = "entrainement", id = "essai", rang = "C" }
 	end
-	local Noms = require(Vertige.Config.Noms)
 	if r.mode == "raid" then
 		if type(r.id) ~= "string" or not CR.Boss[r.id] or type(r.rang) ~= "string" or not CR.Rangs[r.rang] then
 			return nil
@@ -407,8 +407,16 @@ function Partie.nettoyer()
 	Carte.retirer()
 end
 
--- Rejouer la même partie avec les joueurs encore là.
-function Partie.rejouer()
+-- La map (ou le boss) qui vient après, au même rang.
+function Partie.suivante(r: any): any
+	local s = table.clone(r)
+	local ordre: { string } = if r.mode == "raid" then CR.Ordre else Noms.OrdreMaps
+	local i = table.find(ordre, r.id) or 0
+	s.id = ordre[i % #ordre + 1]
+	return s
+end
+-- Rejouer la même partie, ou la suivante, avec les joueurs encore là.
+function Partie.rejouer(suivante: boolean?)
 	local p = Partie.active
 	if not p or not p.finie then
 		return
@@ -419,7 +427,7 @@ function Partie.rejouer()
 	end
 	Partie.nettoyer()
 	task.wait(0.2)
-	Partie.lancer(p.reglages, joueurs)
+	Partie.lancer(if suivante then Partie.suivante(p.reglages) else p.reglages, joueurs)
 end
 
 Combat.brancher()

@@ -21,6 +21,7 @@ local Pieces = require(script.Parent.Pieces)
 local Ciel = require(script.Parent.Ciel)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Skins = require(script.Parent.Skins)
 local Transformation = {}
 local V = Vector3.new
 local A = CFrame.Angles
@@ -144,6 +145,7 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	s.hautSol = if sol then sol.Position.Y else racine.Position.Y - 3
 	-- Le titan est préparé tout de suite, caché, pour apparaître sans attente.
 	s.corps = Corps.nouveau(forme.modele, forme.taille, userId % 97, s.pied)
+	Skins.poser(s.corps, j, idForme)
 	s.corps:montrer(0)
 	s.corps.anim:jouer("accroupi")
 	s.rouge = idForme == "colossal"

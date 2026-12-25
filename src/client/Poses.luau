@@ -117,7 +117,7 @@ function Poses.nouveau(perso: Model): Poseur
 				t.LightEmission = 0.8
 				t.LightInfluence = 0
 				t.FaceCamera = false
-				t.Color = ColorSequence.new(Color3.fromRGB(240, 246, 255))
+				t.Color = ColorSequence.new(eq:GetAttribute("Lueur") :: Color3? or Color3.fromRGB(240, 246, 255)) -- la couleur du skin de lames
 				t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
 				t.Enabled = false
 				t.Parent = a0.Parent

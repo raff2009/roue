@@ -5,10 +5,9 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Combat)
 local CV = require(Vertige.Config.Vol)
 local Formes = require(Vertige.Config.Formes)
-local Butin = require(Vertige.Config.Boutique)
 local CE = require(Vertige.Config.Ennemis)
 local General = require(Vertige.Config.General)
-local Harnais = require(Vertige.Commun.Harnais)
+local Tenues = require(Vertige.Commun.Tenues)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Donnees = require(script.Parent.Donnees)
@@ -99,8 +98,7 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	humanoide.BreakJointsOnDeath = false
 	humanoide.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	local profil = Donnees.de(j)
-	local cape = profil and profil.equipe.cape and Butin.Objets[profil.equipe.cape]
-	Harnais.equiper(perso, if cape and cape.couleur then cape.couleur else Color3.fromRGB(62, 62, 70))
+	Tenues.equiper(perso, profil and profil.equipe)
 	Gardien.libere(j, 3)
 	perso:PivotTo(ici)
 	e.perso, e.racine, e.humanoide = perso, racine, humanoide

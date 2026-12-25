@@ -17,6 +17,7 @@ local Corps = require(script.Parent.Corps)
 local Vol = require(script.Parent.Vol)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Skins = require(script.Parent.Skins)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Transformation = require(script.Parent.Transformation)
 local Commun = require(script.Parent.Formes.Commun)
@@ -100,6 +101,7 @@ local function debuter(userId: number, id: string, duree: number)
 		Transformation.fermer(userId, true)
 	else
 		corps = Corps.nouveau(forme.modele, forme.taille, userId % 97, CFrame.new(pos))
+		Skins.poser(corps, j, id)
 		if s then
 			Transformation.fermer(userId)
 		end
