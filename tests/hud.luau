@@ -22,7 +22,7 @@ return function(o)
 	Faux.avancer(1)
 	-- Lancer une mission en cliquant
 	cliquer("jouer", "Accueil")
-	ok("fenêtre Jouer ouverte", voit("Onglet_missions", "Accueil"))
+	ok("fenêtre Jouer ouverte", voit("Carte_missions", "Accueil"))
 	o.cote(function() M("Interface/Jouer").onglet("raids") end); Faux.avancer(0.2)
 	o.cote(function() M("Interface/Jouer").onglet("missions") end); Faux.avancer(0.2)
 	o.demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.5)

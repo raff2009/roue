@@ -519,7 +519,7 @@ end
 -- oeil : place de la caméra par rapport au joueur. x : où il apparaît, de -1 (à gauche) à 1 (à droite). tourne : vers où il regarde.
 local VUES: { [string]: any } = {
 	accueil = { oeil = V(-2.95, 5.2, 14.6), x = 0.25, bas = rad(-8.5), champ = 50, tourne = 0.62 },
-	inventaire = { oeil = V(-1.6, 4, 11.4), x = 0.69, bas = rad(-8), champ = 40, tourne = 0.16 },
+	inventaire = { oeil = V(-1.6, 4.1, 14.6), x = 0.7, bas = rad(-8), champ = 40, tourne = 0.16 },
 	fenetre = { oeil = V(-6, 6.6, 15.6), x = 0.62, bas = rad(-9), champ = 50, tourne = 0.62 },
 }
 local vue = "accueil"

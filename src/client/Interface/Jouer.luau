@@ -36,6 +36,10 @@ local titan3d: any = nil
 local function reglages(): any
 	return if choix.mode == "raid" then { mode = "raid", id = choix.raid, rang = choix.rang } else { mode = "mission", objectif = choix.objectif, id = choix.mission, rang = choix.rang }
 end
+-- « Épique » devient « épique ».
+local function petit(t: string): string
+	return (string.gsub(string.lower(t), "É", "é"))
+end
 local function appliquer()
 	for _, f in rafraichirs do
 		f()
@@ -282,7 +286,7 @@ local function selection(parent: Frame, raid: boolean): any
 			end
 			ligne(1, "serum", `Sérum : {Noms.Titans[id].nom}`, SERUM, b.serum[choix.rang], true)
 			for i, r in Butin.Raretes do
-				ligne(i + 1, "tenue", `Objet {string.lower(Noms.Raretes[r])}`, Butin.Couleurs[r], regle.chances[r])
+				ligne(i + 1, "tenue", `Objet {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], regle.chances[r])
 			end
 			local p = Contexte.profil and Contexte.profil.pitie or 0
 			note.Text = `Sérum offert au bout de {Raids.Garantie} victoires sans l'avoir ({p}/{Raids.Garantie}).`
@@ -296,7 +300,7 @@ local function selection(parent: Frame, raid: boolean): any
 			end
 			ligne(1, "cristal", `{g.cristaux.nombre} cristaux`, C.Cristal, g.cristaux.chance * 100)
 			ligne(2, "potion", "Potion de 15 minutes", BLEU, g.potion * 100)
-			ligne(3, "tenue", `Objet {string.lower(Noms.Raretes[g.skin.rarete])}`, Butin.Couleurs[g.skin.rarete], g.skin.chance * 100)
+			ligne(3, "tenue", `Objet {petit(Noms.Raretes[g.skin.rarete])}`, Butin.Couleurs[g.skin.rarete], g.skin.chance * 100)
 			local n = 3
 			if g.mythique > 0 then
 				n += 1
@@ -374,7 +378,7 @@ local function rejoindre(parent: Frame): any
 		task.spawn(function()
 			local moi = Players.LocalPlayer :: Player
 			local ok, l = pcall(function(): { any }
-				return (moi :: any):GetFriendsOnline(50)
+				return (moi :: any):GetFriendsOnlineAsync(50)
 			end)
 			Kit.vider(za)
 			local n = 0

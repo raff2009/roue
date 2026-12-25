@@ -58,10 +58,15 @@ local function mesurer()
 	Kit.e = math.clamp(math.min(t.X / 1280, t.Y / 720), 0.75, 3)
 	Kit.large, Kit.haut = t.X / Kit.e, t.Y / Kit.e
 	Kit.compact = Kit.haut < 620
-	for _, s in racines do
-		s.Scale = Kit.e
-		local cadre = s.Parent :: Frame
-		cadre.Size = UDim2.fromScale(1 / Kit.e, 1 / Kit.e)
+	for i = #racines, 1, -1 do
+		local s = racines[i]
+		local cadre = s.Parent :: Frame?
+		if cadre then
+			s.Scale = Kit.e
+			cadre.Size = UDim2.fromScale(1 / Kit.e, 1 / Kit.e)
+		else
+			table.remove(racines, i) -- cette page a été retirée
+		end
 	end
 	for _, f in suiveurs do
 		task.spawn(f)
@@ -419,45 +424,30 @@ function Kit.pastille(parent: Instance, pos: UDim2?): Pastille
 	}
 end
 
--- Rangée d'onglets. liste : { { nom, texte, icone } }. Un filet d'or glisse sous l'onglet choisi.
+-- Rangée d'onglets. liste : { { nom, texte, icone } }. Un filet d'or s'ouvre sous l'onglet choisi.
 export type Onglets = { o: Frame, boutons: { [string]: Bouton }, choisir: (string) -> () }
 function Kit.onglets(parent: Instance, pos: UDim2, dim: UDim2, liste: { { any } }, action: (string) -> (), taille: number?): Onglets
 	local f = Kit.cadre(parent, pos, dim, { Name = "Onglets" })
-	local z = Kit.cadre(f, nil, D(1, 0, 1, -5), { Name = "Rang" })
-	Kit.liste(z, "x", 6)
-	local filet = Kit.fond(f, D(0, 0, 1, -3), D2(60, 3), C.Or, 0, { Name = "Filet" })
-	Kit.coins(filet, 2)
+	Kit.liste(f, "x", 6, { VerticalAlignment = Enum.VerticalAlignment.Top })
 	local boutons: { [string]: Bouton } = {}
-	local actuel: string? = nil
-	local function placer(sec: boolean?)
-		local b = actuel and boutons[actuel]
-		if b then
-			local x, l = (b.o.AbsolutePosition.X - f.AbsolutePosition.X) / Kit.e, b.o.AbsoluteSize.X / Kit.e
-			local buts = { Position = D(0, x + 8, 1, -3), Size = D2(math.max(8, l - 16), 3) }
-			if sec then
-				filet.Position, filet.Size = buts.Position, buts.Size
-			else
-				Kit.anime(filet, buts, 0.22, Enum.EasingStyle.Quint)
-			end
-		end
-	end
+	local filets: { [string]: Frame } = {}
 	for i, x in liste do
-		local b = Kit.bouton(z, { nom = "Onglet_" .. x[1], texte = x[2], icone = x[3], taille = taille or 17, tailleIcone = 20, marge = 12, ordre = i, style = "metal", auto = true, dim = D2(0, 36), action = function()
+		local b = Kit.bouton(f, { nom = "Onglet_" .. x[1], texte = x[2], icone = x[3], taille = taille or 17, tailleIcone = 20, marge = 12, ordre = i, style = "metal", auto = true, dim = D2(0, 36), action = function()
 			action(x[1])
 		end })
 		boutons[x[1]] = b
-		b.o:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			placer(true)
-		end)
+		-- Attaché à la plaque : il suit la largeur du bouton sans la changer.
+		local filet = Kit.fond(b.o:FindFirstChild("Plaque"), D(0.5, 0, 1, 3), D2(0, 3), C.Or, 0, { Name = "Filet", AnchorPoint = V2(0.5, 0) })
+		Kit.coins(filet, 2)
+		filets[x[1]] = filet
 	end
 	return {
 		o = f, boutons = boutons,
 		choisir = function(nom: string)
-			actuel = nom
 			for n, b in boutons do
 				b.choisir(n == nom)
+				Kit.anime(filets[n], { Size = if n == nom then D(1, -14, 0, 3) else D2(0, 3) }, 0.22, Enum.EasingStyle.Quint)
 			end
-			placer()
 		end,
 	}
 end

@@ -19,6 +19,7 @@ local Forme = require(script.Parent.Parent.Forme) :: any
 local RenduTitans = require(script.Parent.Parent.RenduTitans) :: any
 local MenuJeu = require(script.Parent.MenuJeu)
 local Materiel = require(script.Parent.Materiel)
+local Potions = require(script.Parent.Potions)
 local CV = require(Vertige.Config.Vol)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
@@ -49,7 +50,9 @@ local vie: Kit.Barre
 local texteVie: any
 local essais: { any } = {}
 local blocVie: any
+local blocPotions: any -- potions actives et temps qui reste
 local function construireVie()
+	blocPotions = Potions.creer(racine, D(1, -16, 0, 64), V2(1, 0), true)
 	blocVie = plaque(D(0, 20, 1, -20), D2(262, 58), V2(0, 1), "Vie")
 	Kit.icone(blocVie, "embleme", 34, C.Texte, 1.8, D(0, 11, 0.5, 0), V2(0, 0.5))
 	vie = Kit.barre(blocVie, D2(56, 12), D(1, -70, 0, 14), Color3.fromRGB(226, 226, 226), { rayon = 4 })
@@ -529,6 +532,7 @@ local function disposer()
 	if Hud.tactile then
 		-- Sur téléphone, les coins du bas sont pour les pouces : on monte la vie et les lames.
 		blocVie.AnchorPoint, blocVie.Position = V2(0, 0), D2(16, 82)
+		blocPotions.AnchorPoint, blocPotions.Position = V2(0, 0), D2(290, 94)
 		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 0), D2(16, 146)
 		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 0), D(1, -66, 0, 44)
 		echelle.Scale = 0.8
@@ -538,6 +542,7 @@ local function disposer()
 		blocTitan.Size = D2(300, 76)
 	else
 		blocVie.AnchorPoint, blocVie.Position = V2(0, 1), D(0, 20, 1, -20)
+		blocPotions.AnchorPoint, blocPotions.Position = V2(1, 0), D(1, -16, 0, 64)
 		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 1), D(0, 20, 1, -92)
 		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 1), D(1, -20, 1, -20)
 		echelle.Scale = if Kit.compact then 0.86 else 1

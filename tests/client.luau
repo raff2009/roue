@@ -618,16 +618,26 @@ if partie == "decor" then
 	for _, d in accueil:GetDescendants() do
 		if d:IsA("PointLight") then local q = M("Decor").origine:PointToObjectSpace(d.Parent.Position); table.insert(lampes, { p = { q.X, q.Y, q.Z }, c = { d.Color.R, d.Color.G, d.Color.B }, r = d.Range, i = d.Brightness }) end
 	end
-	for _, x in M("Decor").corps() do table.insert(titans, { id = x.c.modele, taille = x.c.taille, c = { (M("Decor").origine:Inverse() * x.racine):GetComponents() } }) end
-	ok("décor construit", #pieces > 500, #pieces)
-	ok("cinq titans, tous des fichiers fournis", #titans == 5)
+	ok("décor construit", #pieces > 2000, #pieces)
+	-- Le titan passe au loin de temps en temps : on l'appelle, il marche, puis on relève sa place.
+	cote(function() M("Decor").appeler() end); Faux.avancer(6)
+	for _, x in M("Decor").corps() do table.insert(titans, { id = x.c.modele, taille = x.c.taille, c = { (M("Decor").origine:Inverse() * (typeof(x.p) == "Vector3" and CF.new(x.p) or x.p)):GetComponents() } }) end
+	ok("un titan fourni passe derrière le mur", #titans == 1, #titans)
+	ok("ton personnage est debout sur le mur", M("Decor").heros() ~= nil)
+	local avant = Camera.dernier
+	cote(function() M("Decor").regarder("inventaire") end); Faux.avancer(2)
+	ok("la caméra se rapproche pour l'inventaire", (Camera.dernier.Position - avant.Position).Magnitude > 1)
+	cote(function() M("Decor").regarder("accueil") end)
+	cote(function() M("Decor").cacher() end); Faux.avancer(0.5)
+	ok("la scène de l'accueil disparaît en partie", Faux.workspace:FindFirstChild("Accueil") == nil or #Faux.workspace.Accueil:GetDescendants() == 0)
+	cote(function() M("Decor").montrer() end); Faux.avancer(1)
 	if dessins then
 		local c = M("Decor").origine:Inverse() * Camera.dernier
 		fs.writeFile(dessins .. "/decor.json", serde.encode("json", { pieces = pieces, titans = titans, lampes = lampes, camera = { c:GetComponents() } }))
 	end
 end
 if partie == "menus" then
-	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser })
+	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, ecran = tonumber(process.args[3]) })
 	if not bien then ok("essai des menus", false, erreur) end
 end
 if partie == "hud" then

@@ -20,7 +20,7 @@ local PIECES = require(ReplicatedStorage.Vertige.Commun.PiecesTitans)
 local DECOR = require(ReplicatedStorage.Vertige.Commun.PiecesDecor) :: any
 local Rigs = require(ReplicatedStorage.Vertige.Commun.RigsHabitants) :: any
 local TAILLE_HABITANT = (require(Config.Monde) :: any).Habitants.taille
-local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
+local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal", "metal", "cuir", "parchemin", "portrait_assaillant", "portrait_feminin", "portrait_cuirasse", "portrait_colossal", "portrait_bestial", "portrait_marteau", "portrait_machoire" }
 
 local function dire(texte: string)
 	print("VERTIGE : " .. texte)

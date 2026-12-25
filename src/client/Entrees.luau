@@ -35,6 +35,8 @@ function Entrees.lettre(action: string): string
 		return "Maj"
 	elseif code == K.Tab then
 		return "Tab"
+	elseif code.Value >= K.One.Value and code.Value <= K.Nine.Value then
+		return tostring(code.Value - K.Zero.Value) -- le chiffre, même sur un clavier français
 	end
 	local ok, s = pcall(function()
 		return UserInputService:GetStringForKeyCode(code)

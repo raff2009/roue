@@ -55,8 +55,8 @@ function Quetes.construire(parent: Frame): any
 				Kit.bord(clou, C.Encre, 1.2, 0.2)
 				Kit.icone(f, ICONES[q.compte] or "cible", 40, C.RougeSombre, 2.6, D2(16, 22))
 				Kit.texte(f, string.gsub(q.texte, "{n}", tostring(q.but)) :: any, 19, { titre = true, couleur = C.Encre, plis = true, pos = D2(72, 16), dim = D(1, -84, 0, 50) })
-				local b = Kit.barre(f, D2(16, 76), D(1, -32 - 60, 0, 14), C.Vert, { rayon = 5 })
-				local t = Kit.texte(f, "", 15, { titre = true, x = "d", couleur = C.Encre, pos = D(1, -14, 0, 72), ancre = V2(1, 0), dim = D2(70, 20) })
+				local b = Kit.barre(f, D2(16, 70), D(1, -32 - 60, 0, 14), C.Vert, { rayon = 5 })
+				local t = Kit.texte(f, "", 15, { titre = true, x = "d", couleur = C.Encre, pos = D(1, -14, 0, 66), ancre = V2(1, 0), dim = D2(70, 20) })
 				local r = Kit.cadre(f, D2(16, 97), D(1, -180, 0, 24))
 				Kit.liste(r, "x", 5)
 				local n = 0
@@ -67,7 +67,7 @@ function Quetes.construire(parent: Frame): any
 						Kit.texte(r, Kit.nombre(q[g[1]]) .. "  ", 16, { titre = true, auto = true, couleur = C.Encre, ordre = n + 1 })
 					end
 				end
-				local bouton = Kit.bouton(f, { nom = "Recuperer", texte = "RÉCUPÉRER", style = "vert", taille = 15, marge = 4, pos = D(1, -12, 1, -8), ancre = V2(1, 1), dim = D2(128, 32), action = function()
+				local bouton = Kit.bouton(f, { nom = "Recuperer", texte = "RÉCUPÉRER", style = "vert", taille = 15, marge = 4, pos = D(1, -12, 1, -7), ancre = V2(1, 1), dim = D2(128, 32), action = function()
 					Reseau.Demande:FireServer("quete", q.id)
 				end })
 				vues[q.id] = { q = q, barre = b, texte = t, bouton = bouton }

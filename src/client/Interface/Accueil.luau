@@ -105,7 +105,7 @@ local function disposer(sec: boolean?)
 	vues.escouade.o.Visible = vues.groupe ~= nil and not ouverte
 	vues.potions.Visible = not ouverte
 	glisser(vues.profil, D2(16, haut), D2(if compact then 270 else 318, 78), tout)
-	vues.logo.Position = D(0.5, if compact then 40 else 0, 0, if compact then 0 else 8)
+	vues.logo.Position = D(0.5, if compact then 40 else 0, 0, if compact then 10 else 8)
 	vues.echelleLogo.Scale = if compact then 0.5 else math.min(0.92, (W - 760) / 560)
 	Kit.placer(vues.droite, D(1, -16, 0, haut))
 	vues.potions.Position = D(1, -16, 0, haut + 66)

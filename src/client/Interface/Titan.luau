@@ -7,6 +7,9 @@ local Corps = require(script.Parent.Parent.Corps) :: any
 local V, A = Vector3.new, CFrame.Angles
 local Titan = {}
 
+-- Cadrage de chaque titan (il mesure 10 ici) : hauteur visée, recul. Sinon : du bassin à la tête.
+local CADRES: { [string]: { number } } = { feminin = { 8.7, 9 } }
+
 export type Vue = { o: ViewportFrame, montrer: (string?) -> (), avancer: (number) -> () }
 function Titan.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 	local v, monde, cam = Vignettes.vue(parent, pos, dim, "titan")
@@ -49,7 +52,8 @@ function Titan.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				end
 				c.v.modele.Parent = monde
 				corps, age = c, 0
-				cam.FieldOfView, cam.CFrame = 30, CFrame.lookAt(V(0, 4.4, -20.5), V(0, 5.2, 0))
+				local q = CADRES[id] or { 7.4, 13.5 }
+				cam.FieldOfView, cam.CFrame = 30, CFrame.lookAt(V(0, q[1] - 1.1, -q[2]), V(0, q[1], 0))
 			end)
 		end,
 		avancer = function(dt: number)
