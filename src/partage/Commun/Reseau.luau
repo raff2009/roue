@@ -15,6 +15,7 @@ local FIABLES = {
 	"Combat", -- serveur -> joueur : résultat d'un coup, dégâts reçus, prise
 	"Cable", -- joueur -> serveur -> autres joueurs : câbles visibles
 	"Forme", -- serveur -> joueurs : transformation, coups et pouvoirs d'un joueur titan
+	"Magasin", -- serveur -> joueur : achat fait, refus, argent qui manque, récompense prise
 	"Reglage", -- panneau de réglage, dans Studio seulement
 }
 local RAPIDES = { "Etat" } -- serveur -> joueurs : positions des titans, sans garantie d'arrivée
@@ -50,6 +51,7 @@ Reseau.Action = fiable("Action")
 Reseau.Combat = fiable("Combat")
 Reseau.Cable = fiable("Cable")
 Reseau.Forme = fiable("Forme")
+Reseau.Magasin = fiable("Magasin")
 Reseau.Reglage = fiable("Reglage")
 Reseau.Etat = dossier:WaitForChild("Etat") :: UnreliableRemoteEvent
 

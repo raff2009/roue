@@ -1,11 +1,13 @@
 --!strict
 -- Le déroulement d'une partie : Élimination, Défense, Raid ou Entraînement.
+local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local CM = require(Vertige.Config.Missions)
 local CR = require(Vertige.Config.Raids)
 local CE = require(Vertige.Config.Ennemis)
 local CC = require(Vertige.Config.Combat)
+local CG = require(Vertige.Config.Recompenses)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Etat = require(script.Parent.Etat)
@@ -66,16 +68,27 @@ function Partie.terminer(victoire: boolean, raison: string)
 	if p.reglages.mode == "essai" then
 		return
 	end
-	task.delay(2.6, function()
-		for j, e in Etat.joueurs do
-			local merite = true
-			if p.boss then
-				merite = e.stats.degats >= p.boss.vieMax * CR.SeuilRecompense
-			end
-			local gain = Recompenses.donner(e, p.reglages, victoire, avancee, merite)
-			Reseau.Partie:FireClient(j, "resultats", { victoire = victoire, raison = raison, temps = temps, tableau = tableau, moi = j.UserId, gain = gain, reglages = p.reglages })
+	-- Tout est donné maintenant, et montré un peu plus tard : partir pendant l'animation ne fait rien perdre.
+	local nombre = #tableau
+	for j, e in table.clone(Etat.joueurs) do
+		-- Il doit avoir participé : assez de dégâts au boss, et ne pas être resté immobile toute la partie.
+		local refus = if p.boss and e.stats.degats < p.boss.vieMax * CR.SeuilRecompense then "degats"
+			elseif not p.boss and e.actif < (p.fin - math.max(p.debut, e.arrivee)) * CG.Activite then "inactif"
+			else nil
+		local gain = Recompenses.donner(e, p.reglages, victoire, avancee, refus, { id = p.id, temps = temps, total = p.total, joueurs = nombre })
+		if not gain then
+			continue
 		end
-	end)
+		task.delay(2.6, function()
+			Reseau.Partie:FireClient(j, "resultats", { victoire = victoire, raison = raison, temps = temps, tableau = tableau, moi = j.UserId, gain = gain, reglages = p.reglages })
+		end)
+		if gain.serum then
+			-- L'annonce part quand la mallette s'est ouverte chez le gagnant.
+			task.delay(14, function()
+				Reseau.Partie:FireAllClients("annonce", j.DisplayName, gain.serum, j.UserId)
+			end)
+		end
+	end
 end
 
 Joueurs.surPerdu = function()
@@ -229,7 +242,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 	if Partie.active then
 		return false
 	end
-	local p: any = { reglages = r, finie = false, tues = 0, sortis = 0, total = 0, prochain = 0, debut = os.clock(), vague = 0, vagues = 0, calme = 0, assauts = {}, apparences = Placement.apparences(), tempsMax = CM.TempsMax, prochainEnvoi = 0 }
+	local p: any = { id = HttpService:GenerateGUID(false), reglages = r, finie = false, tues = 0, sortis = 0, total = 0, prochain = 0, debut = os.clock(), vague = 0, vagues = 0, calme = 0, assauts = {}, apparences = Placement.apparences(), tempsMax = CM.TempsMax, prochainEnvoi = 0 }
 	Partie.active = p
 	for _, j in joueurs do
 		if j.Parent then

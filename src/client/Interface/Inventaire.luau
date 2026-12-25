@@ -2,7 +2,7 @@
 -- L'inventaire : les sérums en 3D, et l'équipement gagné en mission.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
-local Butin = require(Vertige.Config.Butin)
+local Butin = require(Vertige.Config.Boutique)
 local Formes = require(Vertige.Config.Formes)
 local Raids = require(Vertige.Config.Raids)
 local Reseau = require(Vertige.Commun.Reseau)

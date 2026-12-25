@@ -2,7 +2,7 @@
 -- L'écran de résultats : temps, tableau de l'escouade, puis les récompenses dévoilées une par une.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
-local Butin = require(Vertige.Config.Butin)
+local Butin = require(Vertige.Config.Boutique)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)

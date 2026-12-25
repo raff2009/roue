@@ -5,7 +5,7 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Combat)
 local CV = require(Vertige.Config.Vol)
 local Formes = require(Vertige.Config.Formes)
-local Butin = require(Vertige.Config.Butin)
+local Butin = require(Vertige.Config.Boutique)
 local CE = require(Vertige.Config.Ennemis)
 local General = require(Vertige.Config.General)
 local Harnais = require(Vertige.Commun.Harnais)
@@ -364,6 +364,12 @@ function Joueurs.avancer(dt: number)
 				corrigerGaz(e)
 			end
 			avancerRavitaillement(e)
+			-- Actif : il s'est déplacé, il se bat, il est en titan ou il est tenu.
+			local ici = r.Position
+			if not e.repere or (ici - e.repere).Magnitude > 3 or t - e.dernierCoup < 6 or e.forme or e.pris then
+				e.actif += pas
+				e.repere = ici
+			end
 			if os.clock() - e.dernierDegat > C.DelaiRegeneration and hum.Health > 0 and hum.Health < hum.MaxHealth then
 				hum.Health = math.min(hum.MaxHealth, hum.Health + C.Regeneration * pas)
 			end

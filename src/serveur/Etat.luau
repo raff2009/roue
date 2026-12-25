@@ -17,6 +17,7 @@ export type Joueur = {
 	arme: string, lances: number, bras: { G: boolean, D: boolean }, dernierTir: number, -- lances
 	charge: number?, ravitaille: any, change: number, dernierMur: number,
 	stats: { nuques: number, degats: number, gros: number, aides: number, morts: number },
+	actif: number, arrivee: number, repere: Vector3?, -- secondes où il a bougé ou agi, heure d'arrivée
 	monde: boolean, -- son écran a fini de préparer la mission
 	bruit: { t: number, p: Vector3, r: number, vif: boolean }?, -- dernier bruit fait, que les titans peuvent entendre
 }
@@ -36,7 +37,7 @@ function Etat.ajouter(j: Player): Joueur
 		gaz = 100, gazMax = 100, boost = nil, gazEnvoi = 0, gazDit = 100,
 		arme = "lames", lances = 0, bras = { G = false, D = false }, dernierTir = 0,
 		charge = nil, ravitaille = nil, change = 0, dernierMur = 0,
-		bruit = nil, monde = false,
+		bruit = nil, monde = false, actif = 0, arrivee = os.clock(), repere = nil,
 		stats = { nuques = 0, degats = 0, gros = 0, aides = 0, morts = 0 },
 	}
 	Etat.joueurs[j] = e

@@ -9,6 +9,8 @@ local TeleportService = game:GetService("TeleportService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local General = require(Vertige.Config.General)
 local Reseau = require(Vertige.Commun.Reseau)
+local Recompenses = require(Vertige.Config.Recompenses)
+local Donnees = require(script.Parent.Donnees)
 local Partie = require(script.Parent.Partie)
 local Groupes = {}
 
@@ -67,6 +69,22 @@ local function erreur(j: Player, texte: string)
 	Reseau.Groupe:FireClient(j, "erreur", texte)
 end
 
+-- Le rang A se mérite : chaque soldat du groupe doit l'avoir débloqué.
+local function pasPret(liste: { Player }, r: any): Player?
+	if r.mode == "mission" and r.rang == "A" then
+		for _, j in liste do
+			local p = Donnees.de(j)
+			if not p or not Donnees.rangA(p) then
+				return j
+			end
+		end
+	end
+	return nil
+end
+local function refusRangA(j: Player, qui: Player)
+	erreur(j, if j == qui then `Réussis {Recompenses.RangA} missions de rang B pour débloquer le rang A.` else `{qui.DisplayName} n'a pas encore débloqué le rang A.`)
+end
+
 local function maximum(r: any): number
 	return if r.mode == "raid" then General.JoueursRaid else General.JoueursMission
 end
@@ -100,6 +118,9 @@ function Groupes.creer(j: Player, reglages: any, ouvert: any)
 	local r = Partie.verifier(reglages)
 	if not r then
 		return
+	elseif pasPret({ j }, r) then
+		refusRangA(j, j)
+		return
 	end
 	Groupes.quitter(j, true)
 	local code
@@ -127,6 +148,8 @@ function Groupes.rejoindre(j: Player, code: any)
 			erreur(j, "Ce groupe est déjà parti.")
 		elseif #g.membres >= g.max then
 			erreur(j, "Ce groupe est complet.")
+		elseif pasPret({ j }, g.reglages) then
+			refusRangA(j, j)
 		elseif parJoueur[j] ~= g then
 			Groupes.quitter(j, true)
 			parJoueur[j] = g
@@ -176,6 +199,11 @@ function Groupes.regler(j: Player, reglages: any, ouvert: any)
 		return
 	end
 	local r = Partie.verifier(reglages)
+	local qui = r and pasPret(g.membres, r)
+	if qui then
+		refusRangA(j, qui)
+		r = nil
+	end
 	if r and #g.membres <= maximum(r) then
 		g.reglages = r
 		g.max = maximum(r)
@@ -226,6 +254,11 @@ function Groupes.lancer(j: Player)
 			erreur(j, "Tout le monde n'est pas prêt.")
 			return
 		end
+	end
+	local qui = pasPret(g.membres, g.reglages)
+	if qui then
+		refusRangA(j, qui)
+		return
 	end
 	g.parti = true
 	publier(g)

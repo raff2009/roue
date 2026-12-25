@@ -2,7 +2,7 @@
 -- Niveaux et effets des objets équipés.
 local Config = script.Parent.Parent.Config
 local General = require(Config.General)
-local Butin = require(Config.Butin)
+local Butin = require(Config.Boutique)
 local Progression = {}
 
 -- XP demandé pour passer du niveau n au suivant.

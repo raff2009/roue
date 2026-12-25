@@ -1,5 +1,5 @@
 --!strict
--- Missions, rangs et récompenses.
+-- Missions et rangs. Les récompenses sont dans Config/Recompenses.
 local Ennemis = require(script.Parent.Ennemis)
 -- Le nombre de titans d'un rang se règle dans Config/Ennemis.
 local function total(rang: string): number
@@ -15,20 +15,12 @@ return {
 	Rangs = {
 		C = {
 			titans = total("C"), -- nombre total de titans
-			or_ = 100, -- or gagné
-			xp = 50, -- XP gagnée
-			cristaux = 0, -- cristaux gagnés
-			chances = { commun = 80, rare = 18, epique = 2, legendaire = 0, mythique = 0 }, -- chances d'objet en %
 		},
 		B = {
 			titans = total("B"), -- rang moyen
-			or_ = 350, xp = 175, cristaux = 5, -- récompenses
-			chances = { commun = 50, rare = 35, epique = 13, legendaire = 2, mythique = 0 }, -- chances d'objet en %
 		},
 		A = {
 			titans = total("A"), -- rang difficile
-			or_ = 1200, xp = 600, cristaux = 25, -- récompenses
-			chances = { commun = 0, rare = 45, epique = 35, legendaire = 17, mythique = 3 }, -- chances d'objet en %
 		},
 	} :: { [string]: any },
 	Defense = {

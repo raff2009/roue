@@ -1091,6 +1091,16 @@ local function params(nom) return function()
 	return setmetatable({}, { __type = nom, __d = { FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude, IgnoreWater = false }, __index = function(s, k) if k == "AddToFilter" then return function(o, l) table.insert(o.FilterDescendantsInstances, l) end end if not MODELE_RAYON[k] then vraiErreur(k .. " n'existe pas sur " .. nom, 2) end return getmetatable(s).__d[k] end, __newindex = function(s, k, v) if not MODELE_RAYON[k] then vraiErreur(k .. " n'existe pas sur " .. nom, 2) end getmetatable(s).__d[k] = v end })
 end end
 env.RaycastParams, env.OverlapParams = { new = params("RaycastParams") }, { new = params("OverlapParams") }
+-- Dates : jours depuis 1970, calendrier grégorien.
+env.DateTime = {
+	fromUniversalTime = function(a, m, j)
+		local y = if m <= 2 then a - 1 else a
+		local s = math.floor(y / 400)
+		local r = y - s * 400
+		local d = math.floor((153 * (m + (if m > 2 then -3 else 9)) + 2) / 5) + (j or 1) - 1
+		return { UnixTimestamp = (s * 146097 + r * 365 + math.floor(r / 4) - math.floor(r / 100) + d - 719468) * 86400 }
+	end,
+}
 env.Random = { new = function(g)
 	local e = (g or 12345) % 4294967296
 	local function u() e = (e * 1664525 + 1013904223) % 4294967296; return (e // 256) / 16777216 end
@@ -1103,7 +1113,7 @@ env.warn = function(...) local t = {}; for i, x in table.pack(...) do if i ~= "n
 env.print = function(...) if Faux.bavard then print(...) end end
 env.tick = nil
 env.time = function() return Faux.temps end
-env.os = { clock = function() return Faux.temps end, time = function() return 1.7e9 + math.floor(Faux.temps) end, date = os.date }
+env.os = { clock = function() return Faux.temps end, time = function() return (Faux.date or 1798200000) + math.floor(Faux.temps) end, date = os.date }
 env.shared, env._G = {}, {}
 for _, k in { "string", "table", "math", "coroutine", "buffer", "bit32", "utf8", "debug", "pairs", "ipairs", "next", "select", "type", "tostring", "tonumber", "pcall", "xpcall", "error", "assert", "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "rawlen", "unpack", "vector" } do env[k] = getfenv()[k] end
 -- Étiquettes du MicroProfiler : absentes de Lune, vérifiées ici (chaque ouverture doit être refermée).

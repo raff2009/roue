@@ -6,7 +6,7 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Reseau = require(Vertige.Commun.Reseau)
 local General = require(Vertige.Config.General)
 local Formes = require(Vertige.Config.Formes)
-local Butin = require(Vertige.Config.Butin)
+local Butin = require(Vertige.Config.Boutique)
 local Vol = require(Vertige.Config.Vol)
 local Serveur = script.Parent
 local Donnees = require(Serveur.Donnees)
@@ -18,12 +18,14 @@ local Serums = require(Serveur.Serums)
 local Partie = require(Serveur.Partie)
 local Lances = require(Serveur.Lances)
 local Groupes = require(Serveur.Groupes)
+local Magasin = require(Serveur.Magasin)
 local Imports = require(Serveur.Imports)
 local Commandes = require(Serveur.Commandes)
 
 Imports.ranger()
 Donnees.demarrer()
 Gardien.demarrer()
+Magasin.demarrer()
 Groupes.demarrer()
 
 -- Ce serveur a-t-il été ouvert pour une seule partie ?
@@ -96,8 +98,9 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	equiper = function(j, id)
 		local p = Donnees.de(j)
 		if p and type(id) == "string" and p.objets[id] and Butin.Objets[id] then
-			local type_ = Butin.Objets[id].type
-			p.equipe[type_] = if p.equipe[type_] == id and type_ ~= "cape" and type_ ~= "lames" then nil :: any else id
+			local place = Butin.place(id)
+			p.equipe[place] = if p.equipe[place] == id and place ~= "cape" and place ~= "lames" then nil :: any else id
+			p.nouveaux[id] = nil :: any
 			Donnees.envoyer(j)
 		end
 	end,
@@ -108,6 +111,12 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 			Donnees.envoyer(j)
 		end
 	end,
+	acheter = Magasin.acheter,
+	utiliser = Magasin.utiliser,
+	essayerProduit = Magasin.essayer,
+	pass = Magasin.pass,
+	quete = Magasin.quete,
+	vu = Magasin.vu,
 	option = function(j, cle, valeur)
 		local p = Donnees.de(j)
 		local regle = type(cle) == "string" and OPTIONS[cle]

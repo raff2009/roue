@@ -6,9 +6,9 @@ local roblox = require("@lune/roblox")
 local V3 = roblox.Vector3
 local process = require("@lune/process")
 -- Une partie de l'essai par lancement, pour les faire tourner en même temps :
--- mission, defense, assaillant, feminin, cuirasse, colossal, serums
+-- mission, defense, assaillant, feminin, cuirasse, colossal, serums, recompenses, boutique, simulation
 local partie = process.args[1] or "mission"
-local MAPS = { mission = "Rempart", defense = "Quartiers", assaillant = "Quartiers", feminin = "Foret", cuirasse = "VilleHaute", colossal = "Rempart", serums = "Essai" }
+local MAPS = { mission = "Rempart", defense = "Quartiers", assaillant = "Quartiers", feminin = "Foret", cuirasse = "VilleHaute", colossal = "Rempart", serums = "Essai", recompenses = "Rempart", boutique = "Rempart", simulation = "Essai" }
 Monde.monter({ MAPS[partie] })
 local RS = Faux.jeu:GetService("ReplicatedStorage")
 local M = RS.Messages
@@ -20,7 +20,7 @@ local function brancher(j)
 	M.Partie.OnClientEvent:Connect(function(quoi, fait, total)
 		if quoi == "prepare" and fait == total then Faux.cote = j.__p.__cote; M.Demande:FireServer("monde"); Faux.cote = "serveur" end
 	end)
-	for _, n in { "Profil", "Groupe", "Partie", "Titan", "Combat", "Cable", "Forme", "Etat" } do
+	for _, n in { "Profil", "Groupe", "Partie", "Titan", "Combat", "Cable", "Forme", "Etat", "Magasin" } do
 		M[n].OnClientEvent:Connect(function(...) table.insert(recu[j], { n, ... }) end)
 	end
 	Faux.cote = "serveur"
@@ -159,6 +159,7 @@ ok("lames usées", ea.lame < 100, ea.lame)
 de(a, "Action", "recharger"); Faux.avancer(1)
 ok("lames changées", ea.lame == 100 and ea.paires == CC.Paires - 1)
 -- Fin de mission
+ea.actif, eb.actif = 1e6, 1e6
 local garde = 0
 while not Partie.active.finie and garde < 400 do
 	garde += 1
@@ -168,7 +169,7 @@ end
 ok("mission gagnée", Partie.active.finie and dernier(a, "Partie", "fin")[3] == true, Partie.active.tues .. " titans, " .. math.floor(garde * 0.5) .. " s")
 Faux.avancer(4)
 local res = dernier(a, "Partie", "resultats")
-ok("résultats reçus", res ~= nil and res[3].gain.or_ == 100 and #res[3].gain.lots == 1, res and (res[3].gain.or_ .. " or, lot " .. tostring(res[3].gain.lots[1].id)))
+ok("résultats reçus", res ~= nil and res[3].gain.or_ >= 200 and res[3].gain.etoiles ~= nil, res and (res[3].gain.or_ .. " or, " .. res[3].gain.etoiles.nombre .. " étoiles, " .. #res[3].gain.lots .. " lots"))
 ok("or sauvegardé", Faux.disque[Monde.config("General").CleSauvegarde]["j_1"].profil.or_ >= 100)
 de(a, "Demande", "retour"); de(b, "Demande", "retour"); Faux.avancer(1)
 ok("retour au menu et map rangée", Partie.active == nil and Faux.workspace:FindFirstChild("Map") == nil)
@@ -307,6 +308,193 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 		Faux.avancer(1)
 	end
 end
+end
+-- Tire n missions par rang et compte les sérums. « tests/serveur simulation B » : un million pour un seul rang.
+local function simuler(n, seul)
+	local Tirage = Monde.module("Tirage")
+	local alea = Faux.env.Random.new(4242)
+	for _, x in { { "C", 0 }, { "B", 0.001 }, { "A", 0.003 } } do if not seul or seul == x[1] then
+		local total, par
+		Faux.env.task.spawn(function() total, par = Tirage.simuler(x[1], n, alea, Tirage.serums()) end)
+		while not total do Faux.avancer(0.05) end
+		local l, mini, maxi = {}, 1e9, 0
+		for _, id in Tirage.serums() do table.insert(l, id .. " " .. par[id]); mini = math.min(mini, par[id]); maxi = math.max(maxi, par[id]) end
+		local prevu = n * x[2]
+		ok("simulation rang " .. x[1] .. " : " .. n .. " missions", math.abs(total - prevu) <= 4 * math.sqrt(prevu) and maxi - mini <= 8 * math.sqrt(prevu / 7 + 1), total .. " sérums (" .. table.concat(l, ", ") .. ")")
+	end end
+end
+if partie == "simulation" then
+	for _, id in Monde.config("Formes").Ordre do Faux.nouvelle("MeshPart", Monde.modeles).__nom = "serum_" .. id end
+	simuler(1000000, process.args[2])
+end
+-- Récompenses, boutique, pass, quêtes
+if partie == "recompenses" then
+	local Tirage, Recompenses, Magasin, Boutique, CR = Monde.module("Tirage"), Monde.module("Recompenses"), Monde.module("Magasin"), Monde.config("Boutique"), Monde.config("Recompenses")
+	local function serum(id) local d = Monde.modeles:FindFirstChild("serum_" .. id) or Faux.nouvelle("MeshPart", Monde.modeles); d.__nom = "serum_" .. id; return d end
+	ok("aucun modèle de sérum : aucun tirage", #Tirage.serums() == 0)
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do serum(id) end
+	ok("sérum sans modèle ignoré", #Tirage.serums() == 6 and not table.find(Tirage.serums(), "machoire"))
+	serum("machoire")
+	ok("modèle ajouté : il entre dans le tirage", #Tirage.serums() == 7)
+	simuler(20000)
+	-- Chaque ligne du tableau
+	for rang, r in CR.Rangs do
+		local c, p2, s, m = 0, 0, 0, 0
+		for _ = 1, 40000 do local q = Tirage.mission(rang, alea, {}, 0); c += if q.cristaux > 0 then 1 else 0; p2 += if q.potion then 1 else 0; s += if q.skin then 1 else 0; m += if q.mythique then 1 else 0 end
+		local function pres(k, chance) return math.abs(k / 40000 - chance) < 0.006 end
+		ok("chances du rang " .. rang, pres(c, r.cristaux.chance) and pres(p2, r.potion) and pres(s, r.skin.chance) and pres(m, r.mythique) and (r.mythique > 0 or m == 0), string.format("cristaux %.1f %%, potion %.1f %%, objet %.1f %%, mythique %.2f %%", c / 400, p2 / 400, s / 400, m / 400))
+	end
+	for id, o in Boutique.Objets do if o.exclusif and (table.find(Tirage.objets(o.rarete), id)) then ok("objet exclusif jamais tiré", false, id) end end
+	-- Une vraie mission, gagnée
+	local pa = Donnees.de(a)
+	ok("sauvegarde neuve", pa.version == 2 and next(pa.serums) == nil and pa.or_ == 0)
+	local function mission(rang, victoire, avant)
+		lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = rang })
+		ea.actif = 1e6
+		if avant then avant() end
+		Partie.terminer(victoire ~= false, "essai")
+	end
+	mission("C", true, function() ea.stats.nuques = 20 end)
+	ok("payé tout de suite, avant l'animation", pa.or_ > 0, pa.or_ .. " or")
+	Faux.avancer(4)
+	local g3 = dernier(a, "Partie", "resultats")[3].gain
+	ok("3 étoiles : temps, titans, aucune chute", g3.etoiles.nombre == 3 and g3.bonus.etoiles == 1.5)
+	ok("première victoire du jour doublée", g3.bonus.jour == 2 and g3.or_ == 300 and g3.xp == 150, g3.or_ .. " or, " .. g3.xp .. " XP")
+	ok("rang C : jamais de sérum", g3.serum == nil)
+	local or1 = pa.or_
+	ok("jamais payé deux fois la même mission", Recompenses.donner(ea, Partie.active.reglages, true, 1, nil, { id = Partie.active.id, temps = 10, total = 20, joueurs = 1 }) == nil and pa.or_ == or1)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Une chute, plus lent : moins d'étoiles
+	mission("C", true, function() ea.stats.nuques = 0; ea.stats.morts = 2 end); Faux.avancer(4)
+	g3 = dernier(a, "Partie", "resultats")[3].gain
+	ok("1 étoile : pas de bonus", g3.etoiles.nombre == 1 and g3.or_ == 100 and g3.bonus.jour == nil, g3.or_)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Rang A fermé (hors Studio)
+	CR.RangALibreDansStudio = false
+	de(a, "Demande", "creer", { mode = "mission", objectif = "elimination", id = "rempart", rang = "A" }, true); Faux.avancer(0.3)
+	ok("rang A fermé au début", dernier(a, "Groupe", "erreur") ~= nil and string.find(dernier(a, "Groupe", "erreur")[3], "10 missions") ~= nil, dernier(a, "Groupe", "erreur")[3])
+	de(a, "Demande", "creer", { mode = "mission", objectif = "elimination", id = "rempart", rang = "C" }, true); Faux.avancer(0.3)
+	de(a, "Demande", "regler", { mode = "mission", objectif = "elimination", id = "rempart", rang = "A" }); Faux.avancer(0.3)
+	ok("rang A refusé aussi dans le salon", dernier(a, "Groupe", "groupe")[3].reglages.rang == "C")
+	pa.stats.missionsB = 10
+	de(a, "Demande", "regler", { mode = "mission", objectif = "elimination", id = "rempart", rang = "A" }); Faux.avancer(0.3)
+	ok("rang A ouvert après 10 missions B", dernier(a, "Groupe", "groupe")[3].reglages.rang == "A")
+	de(a, "Demande", "quitter"); Faux.avancer(0.3)
+	-- Sérum : sauvegardé tout de suite, noté, annoncé, jamais perdu
+	local disque = Faux.disque[Monde.config("General").CleSauvegarde]
+	Recompenses.force[a] = "bestial"
+	Faux.pannes = 2
+	mission("B", true); Faux.avancer(12)
+	ok("sérum enregistré malgré deux pannes", disque["j_1"].profil and disque["j_1"].profil.serums.bestial == 1 or disque["j_1"].serums and disque["j_1"].serums.bestial == 1)
+	ok("sérum dans l'inventaire", pa.serums.bestial == 1)
+	Faux.avancer(6)
+	ok("annoncé à tout le serveur", dernier(b, "Partie", "annonce") ~= nil and dernier(b, "Partie", "annonce")[4] == "bestial")
+	local jr = Faux.disque["Vertige_Journal_Serums"]["j_1"]
+	ok("noté dans le journal", jr and #jr == 1 and jr[1].titan == "bestial" and jr[1].rang == "B" and jr[1].date > 0)
+	Recompenses.force[a] = "bestial"
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	mission("B", true); Faux.avancer(5)
+	ok("doublon : la quantité augmente", pa.serums.bestial == 2, pa.serums.bestial)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Immobile, puis défaite
+	lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = "C" })
+	ea.racine.Anchored = true; Faux.avancer(40); ea.actif = 1; or1 = pa.or_
+	Partie.terminer(true, "essai"); Faux.avancer(4)
+	ok("joueur inactif : rien", dernier(a, "Partie", "resultats")[3].gain.refus == "inactif" and pa.or_ == or1)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	mission("C", false, function() Partie.active.tues = 10 end); Faux.avancer(4)
+	g3 = dernier(a, "Partie", "resultats")[3].gain
+	ok("défaite : une petite part", g3.or_ > 0 and g3.or_ < 60 and g3.etoiles == nil and #g3.lots == 0, g3.or_)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Partir juste après la victoire : rien n'est perdu
+	Recompenses.force[a] = "marteau"
+	mission("B", true); Faux.avancer(0.5)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	ok("parti pendant l'animation : sérum gardé", pa.serums.marteau == 1)
+
+end
+if partie == "boutique" then
+	local Recompenses, Magasin, Boutique = Monde.module("Recompenses"), Monde.module("Magasin"), Monde.config("Boutique")
+	local pa, or1, g3 = Donnees.de(a), 0, nil
+	local function mission(rang, victoire, avant)
+		lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = rang })
+		ea.actif = 1e6
+		if avant then avant() end
+		Partie.terminer(victoire ~= false, "essai")
+	end
+	-- Boutique
+	pa.or_, pa.cristaux = 1000, 0
+	pa.objets.cape_canal = nil
+	de(a, "Demande", "acheter", "cape_canal"); Faux.avancer(0.3)
+	ok("achat en or", pa.objets.cape_canal and pa.or_ == 100, pa.or_)
+	de(a, "Demande", "acheter", "cape_canal"); Faux.avancer(0.3)
+	ok("pas deux fois", pa.or_ == 100 and dernier(a, "Magasin", "refus") ~= nil)
+	de(a, "Demande", "acheter", "cape_pourpre"); Faux.avancer(0.3)
+	ok("pas assez d'or", not pa.objets.cape_pourpre and dernier(a, "Magasin", "manque")[3] == "or_" and dernier(a, "Magasin", "manque")[4] == 2700)
+	de(a, "Demande", "acheter", "lames_vertige"); de(a, "Demande", "acheter", "tenue_corbeau"); de(a, "Demande", "acheter", "nimporte"); Faux.avancer(0.3)
+	ok("objets hors vente refusés", not pa.objets.lames_vertige and not pa.objets.tenue_corbeau and pa.or_ == 100)
+	pa.cristaux = 300; de(a, "Demande", "acheter", "tenue_officier"); Faux.avancer(0.3)
+	ok("remise de la une", pa.objets.tenue_officier and pa.cristaux == 44, pa.cristaux)
+	de(a, "Demande", "equiper", "tenue_officier"); Faux.avancer(0.3)
+	ok("tenue équipée", pa.equipe.tenue == "tenue_officier")
+	-- Potions
+	pa.potions = { potion_or_15 = 2 }
+	de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2); de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2)
+	ok("durées additionnées", pa.actives.or_ > 1790 and pa.actives.or_ <= 1800 and pa.potions.potion_or_15 == nil, pa.actives.or_)
+	pa.jour = 1e9
+	mission("C", true, function() ea.stats.morts = 3; ea.stats.nuques = 0 end); Faux.avancer(4)
+	g3 = dernier(a, "Partie", "resultats")[3].gain
+	ok("potion : or doublé, pas l'XP", g3.or_ == 200 and g3.xp == 50, g3.or_ .. " / " .. g3.xp)
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Robux
+	Boutique.Packs[1].produit = 111
+	local GPD = Faux.env.Enum.ProductPurchaseDecision
+	local recu1 = { PlayerId = 1, ProductId = 111, PurchaseId = "achat-1" }
+	-- Le produit doit être connu au démarrage : on l'ajoute comme le ferait Config.
+	Magasin.connaitre("or_1", 111)
+	or1 = pa.or_
+	local r1, r2
+	Faux.env.task.spawn(function() r1 = Magasin.recu(recu1) end); Faux.avancer(1)
+	Faux.env.task.spawn(function() r2 = Magasin.recu(recu1) end); Faux.avancer(1)
+	ok("achat donné une seule fois", pa.or_ == or1 + 500 and r1 == GPD.PurchaseGranted and r2 == GPD.PurchaseGranted, pa.or_ - or1)
+	Faux.pannes = 50
+	local r3; Faux.env.task.spawn(function() r3 = Magasin.recu({ PlayerId = 1, ProductId = 111, PurchaseId = "achat-2" }) end); Faux.avancer(40)
+	ok("sauvegarde en panne : Roblox rappellera", r3 == GPD.NotProcessedYet)
+	Faux.pannes = 0
+	Faux.env.task.spawn(function() r3 = Magasin.recu({ PlayerId = 1, ProductId = 111, PurchaseId = "achat-2" }) end); Faux.avancer(1)
+	ok("puis donné, une seule fois", r3 == GPD.PurchaseGranted and pa.or_ == or1 + 1000, pa.or_ - or1)
+	ok("produit inconnu ou joueur absent", Magasin.recu({ PlayerId = 1, ProductId = 5, PurchaseId = "x" }) == GPD.NotProcessedYet and Magasin.recu({ PlayerId = 99, ProductId = 111, PurchaseId = "y" }) == GPD.NotProcessedYet)
+	-- Pass
+	pa.pass.xp = 320 * 4 + 10; pa.pass.gratuits, pa.pass.premiums = {}, {}
+	de(a, "Demande", "pass", 5, true); de(a, "Demande", "pass", 6, false); de(a, "Demande", "pass", 1.5, false); Faux.avancer(0.3)
+	ok("premium et niveaux trop hauts refusés", next(pa.pass.premiums) == nil and next(pa.pass.gratuits) == nil)
+	or1 = pa.or_; de(a, "Demande", "pass", 1, false); Faux.avancer(0.2); de(a, "Demande", "pass", 1, false); Faux.avancer(0.2)
+	ok("un niveau pris une seule fois", pa.or_ == or1 + 100)
+	de(a, "Demande", "essayerProduit", "pass_1"); Faux.avancer(0.3)
+	ok("premium acheté", pa.premiums["1"] == true)
+	de(a, "Demande", "pass", nil); Faux.avancer(0.3)
+	ok("tout récupérer, rétroactif", pa.pass.premiums["1"] and pa.pass.premiums["5"] and pa.pass.gratuits["5"] and pa.objets.equip_saison1)
+	pa.pass.xp = 1e6
+	ok("niveau maximum 50", Monde.module("Pass").niveau(pa) == 50)
+	-- Quêtes
+	local liste = Boutique.quetes(os.time())
+	ok("6 quêtes différentes", #liste == 6)
+	local q = liste[1]; Monde.module("Quetes").actuelles(pa); pa.quetes.prises = {}; pa.quetes.progres = { [q.id] = q.but - 1 }
+	or1 = pa.or_; de(a, "Demande", "quete", q.id); Faux.avancer(0.2)
+	ok("quête pas finie : rien", pa.or_ == or1)
+	Monde.module("Quetes").compter(pa, { [q.compte] = 3 })
+	de(a, "Demande", "quete", q.id); Faux.avancer(0.2); de(a, "Demande", "quete", q.id); Faux.avancer(0.2)
+	ok("quête finie : payée une fois", pa.or_ == or1 + q.or_, q.texte)
+	-- Raid inchangé
+	-- Entre deux saisons : le pass attend, rien ne casse
+	Faux.date = 2e9; de(a, "Demande", "pass", nil); Faux.avancer(0.3); Faux.date = nil
+	-- Ancienne sauvegarde
+	Faux.partir(b); Faux.avancer(2)
+	local cle = Monde.config("General").CleSauvegarde
+	Faux.disque[cle]["j_2"] = { profil = { version = 1, or_ = 777, cristaux = 3, niveau = 4, xp = 10, objets = { cape_suie = true, lames_bleuies = true }, equipe = { cape = "cape_suie", lames = "lames_bleuies" }, serums = { feminin = true }, serum = "feminin", pitie = 6, scenes = {}, options = { volume = 0.4 }, stats = { titans = 9, missions = 2, raids = 1, plusGrosCoup = 88 } } }
+	b = Faux.arriver("Bruno", 2); brancher(b); Faux.avancer(2)
+	local pb = Donnees.de(b)
+	ok("ancienne sauvegarde gardée", pb.or_ == 777 and pb.niveau == 4 and pb.serums.feminin == 1 and pb.equipe.lames == "lames_bleuies" and pb.options.volume == 0.4 and pb.pitie == 6 and pb.stats.missionsB == 0 and pb.pass.saison == 1)
 end
 -- Messages idiots : rien ne doit casser
 for _ = 1, 3 do

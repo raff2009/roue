@@ -6,17 +6,25 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local General = require(Vertige.Config.General)
-local Butin = require(Vertige.Config.Butin)
+local Butin = require(Vertige.Config.Boutique)
 local Formes = require(Vertige.Config.Formes)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
+local Recompenses = require(Vertige.Config.Recompenses)
+local Pass = require(script.Parent.Pass)
+local Quetes = require(script.Parent.Quetes)
 
 local Donnees = {}
 export type Profil = {
 	version: number, or_: number, cristaux: number, xp: number, niveau: number,
 	objets: { [string]: boolean }, equipe: { [string]: string },
-	serums: { [string]: boolean }, serum: string?, pitie: number,
+	serums: { [string]: number }, serum: string?, pitie: number, -- sérums : combien de chaque
 	scenes: { [string]: boolean }, options: { [string]: any }, stats: { [string]: number },
+	potions: { [string]: number }, actives: { [string]: number }, -- potions en réserve, et secondes restantes des potions bues
+	pass: { saison: number, xp: number, gratuits: { [string]: boolean }, premiums: { [string]: boolean } }, premiums: { [string]: boolean }, -- pass, et saisons Premium achetées
+	quetes: { jour: number, semaine: number, progres: { [string]: number }, prises: { [string]: boolean } },
+	achats: { string }, recues: { string }, nouveaux: { [string]: boolean }, -- achats en Robux et missions déjà donnés, objets pas encore regardés
+	jour: number, sansSerum: number, -- jour de la dernière première victoire, missions B et A sans sérum
 }
 
 local profils: { [Player]: Profil } = {}
@@ -35,11 +43,13 @@ local ICI = if game.JobId ~= "" then game.JobId else "studio"
 
 local function neuf(): Profil
 	return {
-		version = 1, or_ = 0, cristaux = 0, xp = 0, niveau = 1,
+		version = 2, or_ = 0, cristaux = 0, xp = 0, niveau = 1,
 		objets = { lames_fer = true, cape_suie = true }, equipe = { lames = "lames_fer", cape = "cape_suie" },
 		serums = {}, serum = nil, pitie = 0, scenes = {},
 		options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
-		stats = { titans = 0, missions = 0, raids = 0, plusGrosCoup = 0 },
+		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
+		potions = {}, actives = { xp = 0, or_ = 0 }, pass = { saison = 0, xp = 0, gratuits = {}, premiums = {} }, premiums = {},
+		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, jour = 0, sansSerum = 0,
 	}
 end
 
@@ -52,7 +62,7 @@ local function reparer(p: any): Profil
 	for cle, valeur in base do
 		if type(p[cle]) ~= type(valeur) then
 			p[cle] = valeur
-		elseif type(valeur) == "table" and (cle == "options" or cle == "stats") then
+		elseif type(valeur) == "table" and (cle == "options" or cle == "stats" or cle == "actives" or cle == "pass" or cle == "quetes") then
 			for k, v in valeur do
 				if type(p[cle][k]) ~= type(v) then
 					p[cle][k] = v
@@ -60,13 +70,23 @@ local function reparer(p: any): Profil
 			end
 		end
 	end
+	-- Avant, un sérum était « oui » ou « non ». Maintenant on compte combien on en a.
+	for id, n in p.serums do
+		p.serums[id] = if n == true then 1 elseif type(n) == "number" and n >= 1 then n else nil
+	end
+	p.version = 2
 	for id in p.objets do
 		if not Butin.Objets[id] then
 			p.objets[id] = nil
 		end
 	end
+	for id in p.potions do
+		if not Butin.Objets[id] then
+			p.potions[id] = nil
+		end
+	end
 	for type_, id in p.equipe do
-		if not p.objets[id] then
+		if not p.objets[id] or Butin.place(id) ~= type_ then
 			p.equipe[type_] = nil
 		end
 	end
@@ -88,6 +108,11 @@ function Donnees.serumsLibres(): boolean
 	return RunService:IsStudio() and General.SerumsLibresDansStudio
 end
 
+-- Le rang A s'ouvre après assez de missions de rang B.
+function Donnees.rangA(p: Profil): boolean
+	return p.stats.missionsB >= Recompenses.RangA or RunService:IsStudio() and Recompenses.RangALibreDansStudio
+end
+
 -- Envoie au joueur ce qu'il a besoin d'afficher.
 function Donnees.envoyer(j: Player)
 	local p = profils[j]
@@ -98,14 +123,18 @@ function Donnees.envoyer(j: Player)
 	if Donnees.serumsLibres() then
 		for id, f in Formes.Formes do
 			if f.modele then
-				serums[id] = true
+				serums[id] = serums[id] or 0 -- prêté : il n'est pas vraiment à lui
 			end
 		end
 	end
+	Pass.actuel(p)
+	Quetes.actuelles(p)
 	Reseau.Profil:FireClient(j, {
 		or_ = p.or_, cristaux = p.cristaux, xp = p.xp, niveau = p.niveau, demande = Progression.demande(p.niveau),
 		objets = p.objets, equipe = p.equipe, serums = serums, serum = p.serum, scenes = p.scenes,
 		options = p.options, stats = p.stats, pitie = p.pitie, memoire = memoire,
+		potions = p.potions, actives = p.actives, pass = p.pass, premiums = p.premiums, quetes = p.quetes, nouveaux = p.nouveaux,
+		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p),
 	})
 	j:SetAttribute("Niveau", p.niveau)
 end
@@ -157,7 +186,12 @@ function Donnees.charger(j: Player): Profil?
 	return p
 end
 
-function Donnees.sauver(j: Player, fermer: boolean?): boolean
+-- La sauvegarde de ce joueur est-elle vraiment ouverte ? (dans Studio sans accès aux sauvegardes, non)
+function Donnees.ouverte(j: Player): boolean
+	return ouverts[j] == true
+end
+
+function Donnees.sauver(j: Player, fermer: boolean?, essais: number?): boolean
 	local p = profils[j]
 	if not p then
 		return false
@@ -165,7 +199,7 @@ function Donnees.sauver(j: Player, fermer: boolean?): boolean
 	if not ouverts[j] or not magasin then
 		return true
 	end
-	for essai = 1, 3 do
+	for essai = 1, essais or 3 do
 		local perdu = false
 		local ok = pcall(function()
 			(magasin :: DataStore):UpdateAsync(cle(j), function(ancien: any)

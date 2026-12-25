@@ -631,7 +631,7 @@ if partie == "menus" then
 	if not bien then ok("essai des menus", false, erreur) end
 end
 if partie == "hud" then
-	local function objet(rarete) for id, x in Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Butin, "serveur").Objets do if x.rarete == rarete then return id end end end
+	local function objet(rarete) for id, x in Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Boutique, "serveur").Objets do if x.rarete == rarete then return id end end end
 	local bien, erreur = pcall(require("./hud"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, V3 = V3, objet = objet, tactile = tactile })
 	if not bien then ok("essai de l'affichage", false, erreur) end
 end

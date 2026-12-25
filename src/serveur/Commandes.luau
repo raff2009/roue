@@ -4,6 +4,9 @@
 --   /titan rapide          un titan rapide devant toi
 --   /titan deviant grand 3 trois grands déviants
 --   /titan normal petit 1 ventru sourire long   corps, visage et coiffure choisis
+--   /serum colossal        force un sérum et montre la mallette
+--   /gagner                termine la mission, gagnée
+--   /simuler               un million de missions tirées par rang
 --   /aide                  la liste des commandes
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
@@ -16,6 +19,11 @@ local Etat = require(script.Parent.Etat)
 local Navigation = require(script.Parent.Navigation)
 local Placement = require(script.Parent.Placement)
 local Partie = require(script.Parent.Partie)
+local Donnees = require(script.Parent.Donnees)
+local Gains = require(script.Parent.Gains)
+local Journal = require(script.Parent.Journal)
+local Recompenses = require(script.Parent.Recompenses)
+local Tirage = require(script.Parent.Tirage)
 local Commandes = {}
 local h = Maths.hasard(os.time() % 7919)
 
@@ -68,6 +76,93 @@ Commandes.liste.titan = {
 			Partie.compter(1)
 		end
 		return `{n} titan(s) « {type_} » en place.`
+	end,
+}
+-- Force un sérum et montre la scène de la mallette, comme à la fin d'une mission.
+Commandes.liste.serum = {
+	aide = "/serum titan — force un sérum et montre la mallette (assaillant, feminin, cuirasse, colossal, bestial, marteau, machoire)",
+	faire = function(j: Player, mots: { string }): string
+		local dispo = Tirage.serums()
+		local id = mot(mots, dispo) or dispo[1]
+		local p = Donnees.de(j)
+		if not id or not p then
+			return "Aucun modèle de sérum dans le jeu."
+		end
+		local lot = Gains.serum(p, id)
+		Journal.noter(j, id, "test", { id = "test", rang = "test" }, "commande")
+		task.spawn(Donnees.sauver, j, false, 6)
+		Donnees.envoyer(j)
+		Reseau.Magasin:FireClient(j, "serum", lot)
+		return `Sérum « {id} » donné. Tu en as {lot.nombre}.`
+	end,
+}
+-- Le prochain tirage réussi de ce joueur donnera ce sérum : pour voir le vrai écran de fin de mission.
+Commandes.liste.prochain = {
+	aide = "/prochain titan — ta prochaine mission réussie donnera ce sérum",
+	faire = function(j: Player, mots: { string }): string
+		local id = mot(mots, Tirage.serums()) or Tirage.serums()[1]
+		Recompenses.force[j] = id
+		return `Ta prochaine mission réussie donnera le sérum « {id} ».`
+	end,
+}
+-- Un million de missions tirées pour chaque rang.
+Commandes.liste.simuler = {
+	aide = "/simuler — tire 1 000 000 de missions par rang et compte les sérums (une minute environ)",
+	faire = function(j: Player): string
+		task.spawn(function()
+			local alea, dispo = Random.new(), Tirage.serums()
+			for _, rang in { "C", "B", "A" } do
+				local n, par = Tirage.simuler(rang, 1000000, alea, dispo)
+				local l = {}
+				for _, id in dispo do
+					table.insert(l, `{id} {par[id]}`)
+				end
+				local r = `Rang {rang} : {n} sérums sur 1 000 000 de missions ({table.concat(l, ", ")})`
+				print("VERTIGE : " .. r)
+				Reseau.Partie:FireClient(j, "test", r)
+			end
+		end)
+		return "Simulation lancée, regarde la fenêtre Sortie."
+	end,
+}
+-- Termine la mission tout de suite, gagnée.
+Commandes.liste.gagner = {
+	aide = "/gagner — termine la mission en cours, gagnée",
+	faire = function(j: Player): string
+		if not Partie.active or Partie.active.reglages.mode == "essai" then
+			return "Lance d'abord une mission."
+		end
+		local e = Etat.joueurs[j]
+		if e then
+			e.actif = 1e6
+		end
+		Partie.terminer(true, "Commande de test")
+		return "Mission gagnée."
+	end,
+}
+-- De quoi tout essayer dans la boutique.
+Commandes.liste.riche = {
+	aide = "/riche — 50 000 or et 5 000 cristaux pour essayer la boutique",
+	faire = function(j: Player): string
+		local p = Donnees.de(j)
+		if p then
+			p.or_ += 50000
+			p.cristaux += 5000
+			Donnees.envoyer(j)
+		end
+		return "Or et cristaux ajoutés."
+	end,
+}
+Commandes.liste.xp = {
+	aide = "/xp nombre — ajoute de l'XP, pour essayer les niveaux et le pass",
+	faire = function(j: Player, mots: { string }): string
+		local p = Donnees.de(j)
+		local n = math.clamp(tonumber(mots[1]) or 1000, 1, 100000)
+		if p then
+			Gains.xp(p, math.floor(n))
+			Donnees.envoyer(j)
+		end
+		return `{n} XP ajoutés.`
 	end,
 }
 Commandes.liste.aide = {
