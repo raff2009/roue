@@ -239,6 +239,16 @@ function Corps.os(self: any, nom: string): CFrame
 end
 
 -- Extrémités de la capsule d'un os, dans le monde.
+-- Ses deux yeux : leur place à l'écran, ou rien si ce modèle n'a pas d'yeux connus.
+function Corps.yeux(self: any): (Vector3?, Vector3?)
+	local rig = Rigs[self.modele]
+	local f = rig and rig.fins
+	if not f or not f.oeilG or not f.oeilD then
+		return nil, nil
+	end
+	local tete, repos = self:os("tete") :: CFrame, rig.repos.tete
+	return tete * ((f.oeilG - repos) * self.taille), tete * ((f.oeilD - repos) * self.taille)
+end
 function Corps.capsule(self: any, i: number): (Vector3, Vector3, number)
 	return Squelette.capsule(self.s, self.monde, i)
 end

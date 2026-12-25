@@ -26,6 +26,7 @@ return function(X)
 		end end
 		X.Contexte.racine.CFrame = CF.new(place + V3.new(0, 3, 0)); Faux.avancer(0.5)
 	end
+	for _, n in { "Head", "RightHand", "LeftHand" } do X.Contexte.perso[n].Color = X.Faux.env.Color3.fromRGB(228, 178, 140) end
 	X.presser("F", 0.05)
 	local C, F = X.Contexte, X.M("Forme")
 	if touches == "eveil" then

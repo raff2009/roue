@@ -93,7 +93,7 @@ local TOUCHES: { { any } } = {
 	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Câble gauche (maintenir)", { "cableG" } }, { "Câble droit (maintenir)", { "cableD" } },
 	{ "Les deux câbles : tout droit", { "cableG", "cableD" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
 	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
-	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Sérum (maintenir : longue scène)", { "serum" } }, { "Menu", { "menu" } },
+	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Se transformer en titan", { "serum" } }, { "Menu", { "menu" } },
 	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : capacités", { "cableG", "cableD", "recharger" } },
 	{ "En titan : courir", { "course" } }, { "En titan : redevenir humain (maintenir)", { "serum" } },
 }
@@ -124,7 +124,7 @@ function Parametres.construire(parent: Frame): any
 			end
 		end }) :: any
 	end
-	for i, x in { { "sousTitres", "Sous-titres des sons", "Écrit les cris et les explosions, et de quel côté ils viennent" }, { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs", "Éclairs adoucis pendant les transformations" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" }, { "inclinaison", "Caméra qui penche", "Elle s'incline dans les virages" }, { "ralentis", "Ralentis", "Court ralenti sur une nuque tranchée" } } do
+	for i, x in { { "sousTitres", "Sous-titres des sons", "Écrit les cris et les explosions, et de quel côté ils viennent" }, { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs et les tremblements", "Éclairs adoucis, caméra presque immobile" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" }, { "inclinaison", "Caméra qui penche", "Elle s'incline dans les virages" }, { "ralentis", "Ralentis", "Court ralenti sur une nuque tranchée" } } do
 		maj[x[1]] = interrupteur(g, x[2], x[3], 20 + i, function(v: boolean)
 			envoyer(x[1], v)
 		end)

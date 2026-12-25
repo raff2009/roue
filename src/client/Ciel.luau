@@ -1,5 +1,5 @@
 --!strict
--- Le ciel des transformations : lumière jaune (rouge pour le Titan Colossal), nuages sombres qui tournent, cendres.
+-- Le ciel des transformations : il s'assombrit et prend la couleur de l'éclair ; cendres du Titan Colossal. Aucun vent.
 -- Ne remplace pas l'ambiance de la map : il se pose par-dessus, puis disparaît sans laisser de trace.
 local Lighting = game:GetService("Lighting")
 local Contexte = require(script.Parent.Contexte)
@@ -16,47 +16,8 @@ Ciel.force = 0 -- 1 = plein effet
 type Demande = { centre: Vector3, couleur: Color3, force: number, sombre: number, fin: number }
 local demandes: { [any]: Demande } = {}
 local avant: { [string]: any }? = nil -- la vraie lumière, à remettre
-local anneaux: { { p: Part, vitesse: number, traits: { Beam } } }? = nil
 local cendres: ParticleEmitter? = nil
 Ciel.cendresFin = 0
-
--- Bandes de nuages en spirale, au-dessus de l'éclair.
-local function tourbillon(): { { p: Part, vitesse: number, traits: { Beam } } }
-	local liste = {}
-	local bas = Contexte.options.qualite == "basse"
-	for k = 1, if bas then 2 else 4 do
-		local r = 70 + k * 95
-		local p = Effets.piece(V(1, 1, 1), CFrame.new(), rgb(0, 0, 0), Enum.Material.SmoothPlastic, 1)
-		local traits: { Beam } = {}
-		local n = 3
-		for i = 1, n do
-			local a, b = i / n * math.pi * 2, (i + 0.82) / n * math.pi * 2
-			local function bout(x: number, ecart: number): Attachment
-				local t = Instance.new("Attachment")
-				t.CFrame = CFrame.fromMatrix(V(math.cos(x) * (r + ecart), 0, math.sin(x) * (r + ecart)), V(-math.sin(x), 0, math.cos(x)), V(0, 1, 0))
-				t.Parent = p
-				return t
-			end
-			local c = Instance.new("Beam")
-			c.Attachment0, c.Attachment1 = bout(a, 0), bout(b, 46)
-			-- Courbe qui suit le cercle.
-			local corde = 4 / 3 * math.tan((b - a) / 4) * r
-			c.CurveSize0, c.CurveSize1 = corde, corde
-			c.Width0, c.Width1 = 90 + k * 26, 30 + k * 14
-			c.Texture = "rbxasset://textures/particles/smoke_main.dds"
-			c.TextureMode = Enum.TextureMode.Stretch
-			c.TextureLength, c.TextureSpeed = 0.35, 0.08
-			c.Segments = 14
-			c.FaceCamera = true
-			c.LightInfluence, c.LightEmission = 0, 0
-			c.Transparency = NumberSequence.new(1)
-			c.Parent = p
-			table.insert(traits, c)
-		end
-		table.insert(liste, { p = p, vitesse = 0.62 / k ^ 0.6, traits = traits })
-	end
-	return liste
-end
 
 local LUMIERE = { "Ambient", "OutdoorAmbient" }
 -- force de 0 à 1. sombre : à quel point le jour baisse.
@@ -68,7 +29,6 @@ function Ciel.pluieDeCendres(duree: number)
 	Ciel.cendresFin = math.max(Ciel.cendresFin, os.clock() + duree)
 end
 
-local angle = 0
 function Ciel.avancer(dt: number)
 	local t = os.clock()
 	local d: Demande? = nil
@@ -115,12 +75,6 @@ function Ciel.avancer(dt: number)
 			avant = nil
 			teinte.Enabled = false
 		end
-		if anneaux then
-			for _, a in anneaux do
-				a.p:Destroy()
-			end
-			anneaux = nil
-		end
 		return
 	end
 	local o = avant
@@ -136,20 +90,6 @@ function Ciel.avancer(dt: number)
 	Lighting.Ambient = (vrai.Ambient :: Color3):Lerp(c, 0.22 * f)
 	Lighting.OutdoorAmbient = (vrai.OutdoorAmbient :: Color3):Lerp(c, 0.3 * f)
 	Lighting.Brightness = vrai.Brightness * (1 - d.sombre * 0.55 * f)
-	local liste = anneaux
-	if not liste then
-		liste = tourbillon()
-		anneaux = liste
-	end
-	angle += dt * (0.4 + f)
-	local noir = rgb(46, 40, 42):Lerp(c, 0.12)
-	for k, a in liste :: any do
-		a.p.CFrame = CFrame.new(d.centre + V(0, 430 + k * 26, 0)) * CFrame.Angles(0, angle * a.vitesse, 0)
-		for _, b in a.traits do
-			b.Color = ColorSequence.new(noir)
-			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, 1 - 0.85 * f), NumberSequenceKeypoint.new(0.8, 1 - 0.75 * f), NumberSequenceKeypoint.new(1, 1) })
-		end
-	end
 end
 
 return Ciel

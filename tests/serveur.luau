@@ -254,11 +254,11 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 	de(a, "Demande", "serum", id); Faux.avancer(0.2)
 	ea.jauge = 1
 	poser(ea, V3.new(60, sol(60, -100) + 3, -100)); Faux.avancer(0.3)
-	de(a, "Action", "serum", false, V3.new(0, 0, -1)); de(a, "Action", "serum", false, V3.new(0, 0, -1))
+	de(a, "Action", "serum", V3.new(0, 0, -1)); de(a, "Action", "serum", V3.new(0, 0, -1))
 	Faux.avancer(2)
 	local vies = ea.vies
 	ok(id .. " : invulnérable pendant la scène", ea.forme == nil and ea.vivant and ea.vies == vies)
-	Faux.avancer(Monde.config("Transformation").Duree - 1.5)
+	Faux.avancer(Monde.config("TransformationConfig").duree(id) - 1.5)
 	ok("transformation " .. id, ea.forme ~= nil and ea.forme.id == id)
 	local f = ea.forme
 	if f then

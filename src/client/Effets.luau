@@ -301,6 +301,7 @@ function Effets.foudre(bas: Vector3, haut: Vector3, o: any): any
 	local function hasard(e: number): Vector3
 		return V((math.random() - 0.5) * 2 * e, (math.random() - 0.5) * 2 * e, (math.random() - 0.5) * 2 * e)
 	end
+	local auSol = bas -- là où courent les arcs, si l'éclair frappe en l'air
 	local n = 0
 	local function segment(a: Vector3, b: Vector3, part: number)
 		n += 1
@@ -348,10 +349,10 @@ function Effets.foudre(bas: Vector3, haut: Vector3, o: any): any
 			-- Arc qui part du pied de l'éclair, saute, et retombe au sol un peu plus loin.
 			local a = math.random() * math.pi * 2
 			local r = o.epaisseur * (3 + math.random() * 7)
-			local p = bas
+			local p = auSol
 			for k = 1, 5 do
 				local u = k / 5
-				local suivant = bas + V(math.cos(a) * r * u, math.sin(u * math.pi) * r * 0.32, math.sin(a) * r * u) + (if k < 5 then hasard(r * 0.09) else Vector3.zero)
+				local suivant = auSol + V(math.cos(a) * r * u, math.sin(u * math.pi) * r * 0.32, math.sin(a) * r * u) + (if k < 5 then hasard(r * 0.09) else Vector3.zero)
 				segment(p, suivant, force)
 				p = suivant
 			end
@@ -360,6 +361,12 @@ function Effets.foudre(bas: Vector3, haut: Vector3, o: any): any
 	end
 	local attente, vu = 0, 0
 	local self = {}
+	-- Le pied de l'éclair suit ce qu'il frappe. sol : le point du sol juste en dessous.
+	function self.viser(p: Vector3, sol: Vector3?)
+		bas, auSol = p, sol or p
+		axe = haut - bas
+		l = axe.Magnitude
+	end
 	-- force de 0 à 1 : largeur et éclat.
 	function self.avancer(dt: number, force: number)
 		attente -= dt
@@ -379,6 +386,57 @@ function Effets.foudre(bas: Vector3, haut: Vector3, o: any): any
 	function self.detruire()
 		for _, t in traits do
 			t.p:Destroy()
+		end
+	end
+	return self
+end
+
+-- Petits arcs électriques réutilisables : chacun va d'un point à un autre. À retracer souvent, puis « poser ».
+function Effets.arcs(nombre: number, segments: number, coeur: Color3, halo: Color3): any
+	local self: any = { nombre = nombre }
+	local pieces: { BasePart }, cfs: { CFrame } = {}, {}
+	for i = 1, nombre * segments * 2 do
+		local dedans = i <= nombre * segments
+		pieces[i] = piece(V(0.1, 0.1, 0.1), CFrame.new(0, -500, 0), if dedans then coeur else halo, Enum.Material.Neon, 1)
+		cfs[i] = CFrame.new(0, -500, 0)
+	end
+	-- ecart : cassures, en part de la longueur. voile : transparence du trait (1 = éteint).
+	function self.tracer(i: number, a: Vector3, b: Vector3, ecart: number, epaisseur: number, voile: number)
+		local p = a
+		local l = (b - a).Magnitude
+		for k = 1, segments do
+			local n = (i - 1) * segments + k
+			local m = n + nombre * segments
+			if voile >= 1 then
+				pieces[n].Transparency, pieces[m].Transparency = 1, 1
+				continue
+			end
+			local q = a:Lerp(b, k / segments)
+			if k < segments then
+				q += V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * ecart * l
+			end
+			local d = (q - p).Magnitude
+			if d > 0.01 then
+				local e = epaisseur * (1.15 - 0.6 * k / segments)
+				pieces[n].Size, pieces[m].Size = V(e, e, d + e * 0.5), V(e * 3, e * 3, d + e)
+				local cf = CFrame.lookAt((p + q) / 2, q)
+				cfs[n], cfs[m] = cf, cf
+			end
+			pieces[n].Transparency, pieces[m].Transparency = voile, 0.62 + 0.38 * voile
+			p = q
+		end
+	end
+	function self.poser()
+		workspace:BulkMoveTo(pieces, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	function self.eteindre()
+		for _, p in pieces do
+			p.Transparency = 1
+		end
+	end
+	function self.detruire()
+		for _, p in pieces do
+			p:Destroy()
 		end
 	end
 	return self

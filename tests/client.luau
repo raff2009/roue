@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"
+MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -37,7 +37,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
+local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -511,6 +511,80 @@ if partie == "ennemis" then
 		ok("il revient ensuite", e.vivant and not mort.Visible)
 	end
 end
+if partie == "transfo" then
+	-- La scène de transformation : les instants, ce qu'on voit, ce qu'on entend, et rien qui reste derrière.
+	local T, Forme, Tr, Effets, Sons, Vie = Monde.config("TransformationConfig"), M("Forme"), M("Transformation"), M("Effets"), M("Sons"), M("Vie")
+	demande("essai"); Faux.avancer(6)
+	Partie.active.prochain = 1e12; Titans.vider()
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	local joues = {}
+	local vrai = Sons.jouer
+	Sons.jouer = function(nom, ...) table.insert(joues, { nom, Faux.temps }); return vrai(nom, ...) end
+	local function quand(nom, t0) for _, x in joues do if x[1] == nom then return x[2] - t0 end end return -1 end
+	local function jauge() e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3) end
+	demande("serum", "assaillant"); Faux.avancer(0.3); jauge()
+	Tr.preparer()
+	presser("F", 0.05); Faux.avancer(0.1)
+	local s = Tr.scenes[a.UserId]
+	ok("la scène commence", s ~= nil and Contexte.enScene)
+	local t0 = s.debut
+	table.clear(joues)
+	local tremble, saut, avant, main_, bouleMax, eclairs, montre, changeCache = 0, 0, Camera.dernier, false, 0, {}, nil, nil
+	local corpsAvant = s.corps
+	while Tr.scenes[a.UserId] and Faux.temps - t0 < 12 do
+		Faux.image(1 / 60)
+		local st = Faux.temps - t0
+		local cam = Camera.dernier
+		saut = math.max(saut, math.acos(math.clamp(cam.LookVector:Dot(avant.LookVector), -1, 1)))
+		avant = cam
+		if s.main then main_ = true end
+		if s.boule then bouleMax = math.max(bouleMax, s.boule.rayon); table.insert(eclairs, st) end
+		if not montre and (corpsAvant.opacite or 0) > 0.5 then montre = st end
+		if not changeCache and Contexte.perso.Head.LocalTransparencyModifier == 1 then changeCache = st end
+	end
+	ok("une vraie main avec un pouce pour la morsure", main_)
+	ok("le bruit de morsure tombe quand les dents se ferment", math.abs(quand("morsure", t0) - T.Dents) < 0.05, string.format("%.2f s", quand("morsure", t0)))
+	ok("l'éclair et la boule durent 3 secondes", math.abs(eclairs[#eclairs] - eclairs[1] - 3) < 0.1, string.format("%.2f s", eclairs[#eclairs] - eclairs[1]))
+	ok("la boule grossit", bouleMax > 9, bouleMax)
+	ok("le joueur disparaît dans la boule", changeCache and changeCache > T.Eclair + 0.8 and changeCache < T.Contracte, changeCache)
+	ok("le titan apparaît caché par l'explosion", montre and montre > T.Naissance and montre < T.Naissance + 0.2, montre)
+	ok("la caméra ne fait aucune coupure", saut < 0.5, string.format("%.2f rad par image", saut))
+	ok("devenu titan, sans changer de corps", Contexte.forme ~= nil and Contexte.forme.corps == corpsAvant)
+	ok("plus aucune menace pour les habitants", next(Vie.menaces) == nil)
+	-- Le titan s'en va : on remet tout à zéro.
+	Monde.module("Serums").finir(e, "voulu"); Faux.avancer(25)
+	ok("redevenu humain", Contexte.forme == nil and Contexte.perso.Head.LocalTransparencyModifier == 0)
+	local reste = #Effets.dossier:GetChildren()
+	local place = Contexte.racine.Position
+	for i = 1, 10 do
+		Tr.essayer("assaillant", 1)
+		ok("relance " .. i, Tr.scenes[a.UserId] ~= nil)
+		Faux.avancer(if i == 3 then 2.6 elseif i == 5 then 5.3 elseif i == 7 then 1.4 else T.FinCri + 0.2) -- parfois coupée en plein milieu
+	end
+	Tr.essayer("assaillant", T.Ralenti); Faux.avancer(6)
+	ok("au ralenti, la scène est encore à la morsure", Tr.scenes[a.UserId] ~= nil and not Tr.scenes[a.UserId].boule)
+	Tr.fermer(a.UserId); Faux.avancer(25)
+	ok("dix scènes de suite : rien ne reste", #Effets.dossier:GetChildren() <= reste, `{reste} -> {#Effets.dossier:GetChildren()}`)
+	ok("le joueur est toujours là, visible et libre", not Contexte.enScene and Camera.libre == nil and Contexte.perso.Head.LocalTransparencyModifier == 0 and (Contexte.racine.Position - place).Magnitude < 12)
+	-- En l'air : suspendu dans la boule, le titan se pose au sol.
+	jauge()
+	Contexte.racine.CFrame = CF.new(place + V3.new(0, 90, 0)); presser("F", 0.05); Faux.avancer(1.5)
+	s = Tr.scenes[a.UserId]
+	ok("en l'air : il reste suspendu", s and not s.auSol and Contexte.racine.Position.Y > place.Y + 40, Contexte.racine.Position.Y)
+	while Tr.scenes[a.UserId] do Faux.image(1 / 60) end
+	ok("et le titan est au sol", Contexte.forme and math.abs(Contexte.forme.pos.Y - Monde.module("Navigation").sol(Contexte.forme.pos.X, Contexte.forme.pos.Z)) < 3, Contexte.forme and Contexte.forme.pos)
+	Monde.module("Serums").finir(e, "voulu"); Faux.avancer(4)
+	-- Un autre joueur se transforme : ma caméra ne bouge pas.
+	local b = Faux.arriver("Bob", 2); Faux.avancer(1); do local c = Faux.cote; Faux.cote = "serveur"; b:LoadCharacterAsync(); Faux.cote = c end; Faux.avancer(1)
+	local vue = Camera.dernier
+	Faux.jeu:GetService("ReplicatedStorage").Messages.Forme:FireAllClients("scene", b.UserId, "bestial", Contexte.racine.Position + V3.new(60, -3, 60), 0, Faux.workspace:GetServerTimeNow())
+	Faux.avancer(4)
+	ok("je vois la transformation de l'autre", Tr.scenes[b.UserId] ~= nil and Tr.scenes[b.UserId].boule ~= nil)
+	ok("sans que ma caméra soit prise", Camera.libre == nil and not Contexte.enScene and (Camera.dernier.Position - vue.Position).Magnitude < 3, (Camera.dernier.Position - vue.Position).Magnitude)
+
+	b.Character:Destroy(); Faux.avancer(1)
+	ok("il quitte la partie : tout est rangé", Tr.scenes[b.UserId] == nil)
+end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)
 	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
@@ -524,7 +598,7 @@ if partie == "titan" then
 		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
 		if i == 2 then presser("Space"); Faux.avancer(0.1); presser("Space"); end
 		local t0 = Faux.temps
-		if i == 1 then Faux.touche("F", true); Faux.avancer(0.6); Faux.touche("F", false) else presser("F", 0.1) end
+		presser("F", 0.1)
 		Faux.avancer(0.5)
 		ok("scène " .. id, Contexte.enScene)
 		while not Contexte.forme and Faux.temps - t0 < 9 do Faux.image(1 / 60) end

@@ -391,6 +391,10 @@ function Sons.jouer(nom: string, ou: any?, volume: number?, vitesse: number?, am
 	end
 	maintenant_(nom, d, l, ou, pos, portee, v, vitesse or 1)
 end
+-- Vrai si ce son est là. Un son à fournir (Config/Sons, AFournir) n'existe pas tant que son numéro est vide.
+function Sons.existe(nom: string): boolean
+	return Config.Liste[nom] ~= nil and #prises(nom) > 0
+end
 -- Le son propre à un titan : « effort », « transfo », « pas », « coup » ou « vide ». Un titan sans voix n'a pas d'« effort ».
 function Sons.titan(id: string, sorte: string, ou: any?, volume: number?, vitesse: number?, ampleur: number?)
 	local x = Config.Titans[id] or Config.Titans.feminin

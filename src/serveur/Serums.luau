@@ -4,7 +4,8 @@
 -- Le client joue ses gestes tout de suite ; le serveur vérifie et compte les dégâts.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
-local T = require(Vertige.Config.Transformation)
+local T = require(Vertige.Config.TransformationConfig)
+local Colossal = require(Vertige.Config.ColossalConfig)
 local Gestes = require(Vertige.Commun.Gestes)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
@@ -39,7 +40,7 @@ local function placeLibre(p: Vector3): Vector3?
 	if Navigation.degage(sol, C.Espace) then
 		return sol
 	end
-	for r = 15, 180, 15 do
+	for r = 15, T.Cherche, 15 do
 		for k = 0, 11 do
 			local a = k / 12 * math.pi * 2
 			local q = Vector3.new(p.X + math.cos(a) * r, 0, p.Z + math.sin(a) * r)
@@ -63,7 +64,7 @@ function Serums.creer(e: Etat.Joueur, id: string): Etat.Forme
 	}
 end
 
-function Serums.demander(e: Etat.Joueur, longue: boolean, regard: Vector3?)
+function Serums.demander(e: Etat.Joueur, regard: Vector3?)
 	local r = e.racine
 	if not r or not Etat.actif(e) or e.forme or e.pris then
 		return
@@ -85,30 +86,29 @@ function Serums.demander(e: Etat.Joueur, longue: boolean, regard: Vector3?)
 	end
 	local place = placeLibre(r.Position)
 	if not place then
-		avertir(e, "Pas assez de place ici.")
+		avertir(e, T.Refus)
 		return
 	end
 	-- Réservé avant toute attente : impossible de lancer deux fois.
 	e.enScene = true
 	e.jauge = 0
 	e.coupes += 1
-	local premiere = T.ToujoursLongue or e.coupes == 1 or longue
-	local duree = if premiere then T.Duree else T.DureeCourte
+	local duree = T.duree(id)
 	local dir = if regard and Maths.fini(regard) then Maths.plat(regard) else r.CFrame.LookVector
 	local lacet = Maths.lacet(Maths.unite(dir))
 	Gardien.libere(e.joueur, duree + 3)
 	Joueurs.envoyerArmes(e)
-	Etat.diffuser(Reseau.Forme, "scene", e.joueur.UserId, id, place, lacet, workspace:GetServerTimeNow(), premiere)
+	Etat.diffuser(Reseau.Forme, "scene", e.joueur.UserId, id, place, lacet, workspace:GetServerTimeNow())
 	local perso = e.perso
-	task.delay(duree * T.Eclair / T.Duree, function()
+	task.delay(T.Naissance, function()
 		if e.perso ~= perso or not e.vivant then
 			return
 		end
 		-- L'onde de choc repousse les titans. Celle du Colossal rase tout autour de lui.
-		local g = if id == "colossal" then T.Colossal else nil
-		local rayon = if g then g.rayon else T.RayonSouffle
-		if g then
-			Carte.ecrouler(place, g.ruines)
+		local geant = id == "colossal"
+		local rayon = if geant then Colossal.Rayon else T.RayonSouffle * T.Titans[id].souffle
+		if geant then
+			Carte.ecrouler(place, Colossal.Ruines)
 		end
 		for _, t in table.clone(Titans.liste) do
 			local v = Maths.plat(t.pos - place)

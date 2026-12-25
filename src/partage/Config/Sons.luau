@@ -1,5 +1,6 @@
 --!strict
 local Cris = require(script.Parent.Cris)
+local Pas = require(script.Parent.TitanAnimConfig).SonsDePas
 -- TOUS LES SONS DU JEU SONT ICI.
 --
 -- Il n'y a que 5 fichiers à importer dans Roblox (dossier assets/sons). Chacun contient des dizaines de sons rangés à la suite.
@@ -262,11 +263,14 @@ Sons.AFournir = {
 	bombe_atomique = { cat = "titans", volume = 1, portee = 6000, prio = 3, loin = true, sous = "Une explosion énorme", id = "" }, -- « bombe-atomique » : l'explosion du Colossal
 	scene_eclair = { cat = "titans", volume = 1, portee = 2600, prio = 3, sous = "L'éclair", id = "" }, -- « eclair » : l'éclair de 3 secondes de la transformation
 	scene_boule = { cat = "titans", volume = 0.9, portee = 900, prio = 3, id = "" }, -- « boule » : la boule d'énergie qui bat
+	scene_explosion = { cat = "titans", volume = 1, portee = 3000, prio = 3, loin = true, sous = "Une explosion", id = "" }, -- « explosion » : la naissance du titan
 	eclair_main = { cat = "titans", volume = 0.7, portee = 420, id = "" }, -- « eclair-main » : le petit éclair dans la paume
 	durcissement = { cat = "titans", volume = 0.8, portee = 420, id = "" }, -- « durcissement » : les plaques qui poussent sur les doigts
 	arme_formee = { cat = "titans", volume = 0.8, portee = 460, id = "" }, -- « arme-formee » : l'arme du Marteau est finie
 	carre_casse = { cat = "equipement", volume = 0.6, portee = 0, id = "" }, -- « carre-casse » : un carré de lame se casse, en bas de l'écran
 	atout_pret = { cat = "interface", volume = 0.6, portee = 0, id = "" }, -- « atout-pret » : un atout est de nouveau prêt
+	pas_marche = { cat = "titans", volume = 0.85, portee = 420, id = Pas.marche }, -- ton pas de marche (numéro à coller dans Config/TitanAnimConfig)
+	pas_course = { cat = "titans", volume = 0.95, portee = 460, id = Pas.course }, -- ton pas de course (même endroit)
 } :: { [string]: Son }
 for nom, d in Sons.AFournir do
 	Sons.Liste[nom] = d

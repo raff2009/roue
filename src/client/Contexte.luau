@@ -69,7 +69,7 @@ end
 
 -- Force des secousses et des flashs selon les options.
 function Contexte.confort(): number
-	return if Contexte.options.secousses == false then 0.15 else 1
+	return if Contexte.options.secousses == false or Contexte.options.flashs == true then 0.15 else 1
 end
 
 return Contexte

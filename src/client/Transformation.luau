@@ -1,14 +1,16 @@
 --!strict
--- La scène de transformation, dans la partie et sans coupure :
--- il lève la main et la mord, le ciel jaunit, l'éclair tombe ; dans la lumière se forment le squelette, les muscles,
--- puis la peau. Le titan est accroupi ; il se relève lentement, ouvre les yeux et crie.
--- Aucun sang, aucune blessure. Les autres joueurs la voient aussi, sans que leur caméra bouge.
+-- LA TRANSFORMATION, dans la partie et sans coupure (réglages : Config/TransformationConfig).
+-- La caméra recule, il mord sa main à la base du pouce, un silence, puis l'éclair le frappe 3 secondes : une boule d'énergie
+-- vivante grossit autour de lui, se contracte, explose. Dans la lumière, le titan est là, accroupi ; il se redresse et crie,
+-- ou se redresse en silence si ce titan ne crie pas (Config/Cris). Aucun sang, aucune blessure.
+-- Seul celui qui se transforme voit sa caméra bouger. Le changement de personnage est toujours caché : par la boule, puis par le flash.
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
-local T = require(Vertige.Config.Transformation)
+local T = require(Vertige.Config.TransformationConfig)
+local Cris = require(Vertige.Config.Cris)
 local CF_ = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
+local Gestes = require(Vertige.Commun.Gestes)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Contexte = require(script.Parent.Contexte)
@@ -18,16 +20,19 @@ local Cables = require(script.Parent.Cables)
 local Poses = require(script.Parent.Poses)
 local Corps = require(script.Parent.Corps)
 local Pieces = require(script.Parent.Pieces)
+local Boule = require(script.Parent.Boule)
 local Ciel = require(script.Parent.Ciel)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local Skins = require(script.Parent.Skins)
 local Crier = require(script.Parent.Crier)
+local Vie = require(script.Parent.Vie)
 local Transformation = {}
 local V = Vector3.new
 local A = CFrame.Angles
 local HAUT = V(0, 1, 0)
 local rgb = Color3.fromRGB
+local BLANC = rgb(255, 255, 255)
 
 Transformation.scenes = {} :: { [number]: any }
 
@@ -58,7 +63,7 @@ end
 local reCache = 0
 local function lames(perso: Model, visibles: boolean)
 	local eq = perso:FindFirstChild("Equipement")
-	for _, n in { "LameG", "LameD" } do
+	for _, n in { "LameG", "LameD", "PoigneeD" } do -- la main droite est libre : il va la mordre
 		local l = eq and eq:FindFirstChild(n)
 		if l then
 			for _, q in l:GetChildren() do
@@ -71,27 +76,20 @@ local function lames(perso: Model, visibles: boolean)
 end
 
 -------------------------------------------------------------- Poses du soldat
-local P1 = Poses.pose({ racine = V(0, -0.35, 0), haut = V(-6, 0, 0), tete = V(-4, 0, 0), brasD = V(-14, 0, 26), avantD = V(24, 0, 0), mainD = V(-10, 0, 0), cuisseD = V(6, 0, 16), tibiaD = V(-20, 0, 0) })
--- La main droite monte devant la bouche, le menton descend vers elle, le bras gauche serre le poing.
-local P2 = Poses.pose({ racine = V(0, -0.42, 0), haut = V(-4, 14, 0), tete = V(6, -6, 0), brasD = V(74, 0, 12), avantD = V(96, 0, 0), mainD = V(8, 0, 0), brasG = V(-16, 0, -26), avantG = V(38, 0, 0), mainG = V(0, 0, 0), cuisseD = V(6, 0, 16), tibiaD = V(-22, 0, 0) })
-local P3 = Poses.pose({ racine = V(0, -0.5, 0), haut = V(-16, 10, 0), tete = V(-14, -4, 0), brasD = V(84, 0, 10), avantD = V(104, 0, 0), mainD = V(12, 0, 0), brasG = V(-30, 0, -40), avantG = V(56, 0, 0), mainG = V(0, 0, 0), cuisseD = V(8, 0, 17), tibiaD = V(-27, 0, 0) })
+-- 1. Il se campe, regard dur, menton bas. 2. Le bras monte : l'épaule, puis le coude, puis la main. 3. Il mord, la tête avance.
+-- 4. Dans l'éclair : le dos se cambre, les bras s'ouvrent.
+local P1 = Poses.pose({ racine = V(0, -0.3, 0), haut = V(-5, 4, 0), tete = V(-9, -4, 0), brasD = V(-10, 0, 20), avantD = V(30, 0, 0), brasG = V(-8, 0, -18), avantG = V(30, 0, 0), cuisseD = V(4, 0, 12), tibiaD = V(-16, 0, 0), cuisseG = V(10, 0, -12), tibiaG = V(-18, 0, 0) })
+local P2 = Poses.pose({ racine = V(0, -0.36, 0), haut = V(-2, 12, 0), tete = V(-3, -8, 0), brasD = V(74, 0, 30), avantD = V(96, 0, 0), brasG = V(-16, 0, -26), avantG = V(44, 0, 0), mainG = V(0, 0, 0), cuisseD = V(4, 0, 12), tibiaD = V(-16, 0, 0), cuisseG = V(10, 0, -12), tibiaG = V(-18, 0, 0) })
+local P3 = Poses.pose({ racine = V(0, -0.46, 0), haut = V(-12, 12, 0), tete = V(-13, -6, 0), brasD = V(80, 0, 26), avantD = V(100, 0, 0), brasG = V(-26, 0, -34), avantG = V(62, 0, 0), mainG = V(0, 0, 0), cuisseD = V(6, 0, 14), tibiaD = V(-22, 0, 0), cuisseG = V(12, 0, -14), tibiaG = V(-24, 0, 0) })
+local P4 = Poses.pose({ racine = V(0, 0.1, 0), haut = V(22, 0, 0), tete = V(30, 0, 0), brasD = V(-34, 0, 74), avantD = V(34, 0, 0), brasG = V(-34, 0, -74), avantG = V(34, 0, 0), cuisseD = V(-8, 0, 12), tibiaD = V(-34, 0, 0), cuisseG = V(8, 0, -12), tibiaG = V(-46, 0, 0) })
+-- La main dans la bouche, dans le repère de la tête : paume vers le bas, le pouce contre les dents.
+local MORD = CFrame.fromMatrix(Vector3.zero, V(0.43, 0.9, 0).Unit, V(0.9, -0.43, 0).Unit, V(0, 0, -1))
+local BASE_POUCE = V(0.049, -0.26, -0.266) -- la base du pouce, sur la forme « main_mordue »
+local BOUCHE = V(0.03, -0.24, -0.6) -- la bouche, dans le repère de la tête
 
 -------------------------------------------------------------- Caméra
--- { temps, angle autour de lui (0 = dans son dos), distance, hauteur, hauteur regardée, champ }. Distances : studs, puis part de la taille du titan.
-local CLES: { { number } } = {
-	{ 0, 0.35, 11, 0, 2.6, 0, 1.6, 0, 70 },
-	{ 0.7, 1.35, 8.5, 0, 1.4, 0, 1.4, 0, 60 },
-	{ 1.3, 2.35, 6.6, 0, 1.5, 0, 2, 0, 50 },
-	{ 2.1, 2.55, 0, 1.75, 0, 0.1, 0, 0.62, 82 },
-	{ 2.9, 2.62, 0, 1.4, 0, 0.08, 0, 0.44, 76 },
-	{ 4.3, 2.72, 0, 0.98, 0, 0.09, 0, 0.25, 66 },
-	{ 5.3, 2.78, 0, 0.84, 0, 0.05, 0, 0.27, 64 },
-	{ 6.1, 2.8, 0, 0.8, 0, 0.3, 0, 0.6, 68 },
-	{ 6.55, 2.86, 0, 0.7, 0, 0.62, 0, 0.8, 62 },
-	{ 7, 2.62, 0, 0.74, 0, 0.7, 0, 0.82, 64 },
-	{ 7.7, 0.12, 0, 1.6, 0, 0.8, 0, 0.75, 80 },
-}
-local function lire(t: number, i: number): number
+-- Chaque ligne : { temps, angle, distance (studs, part), hauteur (studs, part), hauteur regardée (studs, part), champ }
+local function lire(CLES: { { number } }, t: number, i: number): number
 	-- Courbe lisse qui passe par chaque valeur, sans dépasser (tangentes de Fritsch-Carlson).
 	local n = 1
 	while n < #CLES - 1 and t >= CLES[n + 1][1] do
@@ -114,50 +112,64 @@ local function lire(t: number, i: number): number
 	return a[i] * (2 * u3 - 3 * u2 + 1) + tangente(n) * h * (u3 - 2 * u2 + u) + b[i] * (-2 * u3 + 3 * u2) + tangente(n + 1) * h * (u3 - u2)
 end
 
+-- Le trajet de la caméra pour ce titan : les réglages, un temps d'arrêt devant lui, puis le retour derrière son épaule.
+local function trajet(duree: number): { { number } }
+	local l = table.clone(T.Camera)
+	local dernier = table.clone(l[#l])
+	dernier[1] = math.max(dernier[1] + 0.1, duree - T.Retour)
+	dernier[2] -= 0.06
+	table.insert(l, dernier)
+	local fin = { duree }
+	for _, x in T.CameraFin do
+		table.insert(fin, x)
+	end
+	table.insert(l, fin)
+	return l
+end
+
 -------------------------------------------------------------- Une scène
 local filtre = RaycastParams.new()
 filtre.FilterType = Enum.RaycastFilterType.Include
 
-local function commencer(userId: number, idForme: string, place: Vector3, lacet: number, t0: number, longue: boolean)
+-- essai : pour la zone de test. La scène se joue toute seule, au rythme voulu, sans le serveur.
+local function commencer(userId: number, idForme: string, place: Vector3, lacet: number, t0: number, essai: number?)
 	local j = Players:GetPlayerByUserId(userId)
 	local perso = j and j.Character
 	local racine = perso and perso.PrimaryPart
-	if not perso or not racine then
+	if not j or not perso or not racine then
 		return
+	end
+	if Transformation.scenes[userId] then
+		Transformation.fermer(userId)
 	end
 	local poseur = Poses.de(perso) or Poses.nouveau(perso)
 	local forme = CF_.Formes[idForme]
 	local moi = j == Contexte.joueur
+	local r = T.Titans[idForme] or T.Titans.assaillant
+	local duree = T.duree(idForme)
 	local s: any = {
-		userId = userId, perso = perso, racine = racine, poseur = poseur, moi = moi, id = idForme, forme = forme, taille = forme.taille, couleur = forme.couleur,
-		longue = longue, debut = os.clock() - math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5), duree = if longue then T.Duree else T.DureeCourte,
+		userId = userId, perso = perso, racine = racine, poseur = poseur, moi = moi, id = idForme, forme = forme, taille = forme.taille, reglage = r,
+		debut = os.clock() - math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5), duree = duree, vite = essai or 1, essai = essai ~= nil,
 		base = CFrame.new(racine.Position) * A(0, lacet, 0), pied = CFrame.new(place) * A(0, lacet, 0), place = place, lacet = lacet,
-		fait = {} :: { [string]: boolean }, objets = {} :: { Instance }, perles = {} :: { BasePart }, fini = false, basTitan = 0,
+		fait = {} :: { [string]: boolean }, objets = {} :: { Instance }, cles = trajet(duree),
+		rayon = T.Boule.arrivee * forme.taille * r.boule, tCache = T.Eclair + T.Boule.cache * (T.Contracte - T.Eclair), decharge = 0,
 	}
-	local ancienne = Transformation.scenes[userId]
-	if ancienne then
-		Transformation.fermer(userId)
-	end
 	Transformation.scenes[userId] = s
 	local map = workspace:FindFirstChild("Map")
 	filtre.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
 	local sol = workspace:Raycast(racine.Position, HAUT * -5.5, filtre)
 	s.auSol = sol ~= nil
-	s.hautSol = if sol then sol.Position.Y else racine.Position.Y - 3
+	local dessous = sol or workspace:Raycast(racine.Position, HAUT * -600, filtre)
+	s.hautSol = if dessous then dessous.Position.Y else place.Y
 	-- Le titan est préparé tout de suite, caché, pour apparaître sans attente.
 	local modele, style = Skins.modele(j, idForme)
 	s.corps = Corps.nouveau(modele, forme.taille, userId % 97, s.pied, style)
 	s.corps:montrer(0)
 	s.corps.anim:jouer("accroupi")
-	s.rouge = idForme == "colossal"
-	s.lumiere = if s.rouge then T.CielRouge else T.CielJaune
-	s.vite = if longue then 1 else T.Duree / T.DureeCourte
-	task.spawn(Pieces.precharger)
-	task.spawn(function()
-		-- La peau de muscles et la vraie peau attendent leur tour.
-		s.muscles = Pieces.peau(forme.modele .. "_muscle") or Pieces.peau((CT.Modeles[forme.modele].provisoire or "") .. "_muscle")
-	end)
+	task.spawn(Transformation.preparer)
 	lames(perso, false)
+	Cables.lacher(userId .. "G")
+	Cables.lacher(userId .. "D")
 	poseur.scene = { pose = P1, ik = {} }
 	if moi then
 		Contexte.enScene = true
@@ -165,31 +177,11 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 		Vol.arreter()
 		Camera.lacet, Camera.tangage = lacet, -0.1
 		Camera.visee = true
-		Camera.fondre(if longue then 0.6 else 0.3)
-		Sons.etouffer(0.85, 0.7)
+		Camera.fondre(0.6)
+		Sons.etouffer(0.6, 0.7)
 		Sons.jouer("serum_souffle", nil, 1)
 	else
 		Sons.jouer("serum_souffle", racine, 0.5)
-	end
-	-- En l'air : il se cale entre ses deux câbles.
-	if not s.auSol then
-		for _, cote in { "G", "D" } do
-			local signe = if cote == "G" then -1 else 1
-			local prise: Vector3? = nil
-			for _, d in { V(signe, 0.35, -0.2), V(signe, 0.1, 0.3), V(signe * 0.6, 0.2, -1), V(signe * 0.4, 1, -0.3), V(signe, -0.3, 0) } do
-				local x = workspace:Raycast(racine.Position, s.base:VectorToWorldSpace(d).Unit * 320, filtre)
-				if x then
-					prise = x.Position
-					break
-				end
-			end
-			if prise then
-				local p = prise :: Vector3
-				Cables.accrocher(userId .. cote, Cables.hanche(perso, cote), function()
-					return p
-				end)
-			end
-		end
 	end
 end
 
@@ -200,357 +192,406 @@ local function des(s: any, st: number, t: number, nom: string, f: () -> ())
 		f()
 	end
 end
-local function lueur(s: any, taille: Vector3, c: Color3): Part
-	local p = Effets.piece(taille, CFrame.new(0, -500, 0), c, Enum.Material.Neon)
+local function garder(s: any, p: Instance): any
 	table.insert(s.objets, p)
 	return p
 end
-
 local function fermerVisuels(s: any)
 	for _, o in s.objets do
 		o:Destroy()
 	end
 	table.clear(s.objets)
-	if s.os then
-		s.os.detruire()
-		s.os = nil
-	end
-	if s.eclair then
-		s.eclair.detruire()
-		s.eclair = nil
-	end
-end
-
--- Lumière qui enveloppe le corps : elle cache le passage d'une couche à l'autre.
-local function halo(s: any)
-	local h = Instance.new("Highlight")
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h.FillColor = s.couleur:Lerp(rgb(255, 244, 206), 0.45)
-	h.OutlineColor = rgb(255, 248, 224)
-	h.FillTransparency, h.OutlineTransparency = 1, 1
-	s.halo = h
-	task.spawn(function()
-		local v = s.corps
-		while not v.v and not v.detruit do
-			task.wait()
+	for _, n in { "boule", "eclair" } do
+		if s[n] then
+			s[n].detruire()
+			s[n] = nil
 		end
-		if v.v and h.Parent == nil then
-			h.Adornee = v.v.modele
-			h.Parent = v.v.modele
-		end
-	end)
-end
-
-local function morsure(s: any)
-	-- Net et rapide : une étincelle jaune, un claquement, l'air qui vibre. Rien d'autre.
-	local main_ = s.poseur.monde.mainD
-	local p: Vector3 = if main_ then main_.Position else s.base * V(0.3, 1.6, -0.8)
-	s.mord = p
-	Sons.jouer("morsure", if s.moi then nil else p, 1)
-	Sons.jouer("serum_coeur", if s.moi then nil else p, 1)
-	Effets.souffle("etincelle", p, 26, 0.7, nil, rgb(255, 226, 96))
-	Effets.souffle("eclat", p, 14, 0.6, nil, rgb(255, 238, 150))
-	for _ = 1, 5 do
-		local d = Maths.unite(V(math.random() - 0.5, math.random() - 0.2, math.random() - 0.5)) * (2 + math.random() * 2.6)
-		Effets.eclair(p, p + d, rgb(255, 222, 96), 0.07, 0.24)
 	end
-	local lampe = lueur(s, V(0.2, 0.2, 0.2), rgb(255, 232, 140))
-	lampe.CFrame = CFrame.new(p)
-	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness = T.Couleur, 22, 2.4
-	l.Parent = lampe
-	s.lampe = l
-	if s.moi then
-		Camera.secouer(0.5)
-		Camera.recul = -3
+	if s.son then
+		s.son.fermer()
+		s.son = nil
 	end
+	s.main = nil
 end
-
-local function exploser(s: any)
-	-- Titan Colossal : une explosion immense, un cratère, un nuage géant et des cendres qui tombent.
-	local p: Vector3 = s.place
-	local g = T.Colossal
-	Effets.fissurer(p, g.cratere, { braise = rgb(255, 104, 40), duree = 40, cratere = true })
-	Effets.onde(p, g.rayon, rgb(255, 170, 110), 1.1)
-	task.delay(0.12, function()
-		Effets.onde(p, g.rayon * 1.6, rgb(255, 214, 180), 1.5)
-	end)
-	Effets.gravats(p, 60, 5, 150, rgb(120, 104, 92))
-	Ciel.pluieDeCendres(g.cendres)
-	Contexte.dire("tremble", p, 2, 2400)
-	local boule = Effets.piece(V(4, 4, 4), CFrame.new(p + V(0, 20, 0)), rgb(255, 176, 96), Enum.Material.Neon, 0.15)
-	boule.Shape = Enum.PartType.Ball
-	TweenService:Create(boule, TweenInfo.new(0.9, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = V(1, 1, 1) * g.rayon * 1.7, Transparency = 1, Color = rgb(255, 84, 36) }):Play()
-	task.spawn(function()
-		-- Le nuage : une colonne qui monte, puis s'étale en couronne.
-		for i = 1, 26 do
-			local h = i * 13
-			local a = math.random() * math.pi * 2
-			Effets.souffle("fumeeNoire", p + V(math.cos(a) * 14, h, math.sin(a) * 14), 5, 3, HAUT)
-			if i > 14 then
-				for k = 1, 3 do
-					local b = a + k / 3 * math.pi * 2
-					local r = (i - 13) * 9
-					Effets.souffle("fumeeNoire", p + V(math.cos(b) * r, 200 + (i - 14) * 6, math.sin(b) * r), 3, 3, V(math.cos(b), 0.3, math.sin(b)))
-				end
-			end
-			Effets.souffle("braise", p + V(math.cos(a) * 20, h * 0.4, math.sin(a) * 20), 10, 3)
-			task.wait(0.05)
-		end
-		boule:Destroy()
-	end)
-end
-
-local function eclairer(s: any)
-	-- L'énorme éclair : il dure, ses branches bougent, il laisse la lumière sur les maisons.
-	local p: Vector3 = s.place
-	s.eclair = Effets.foudre(p, p + V(40, 900, -60), { couleur = if s.rouge then rgb(255, 150, 70) else T.Couleur, epaisseur = T.Epaisseur * math.sqrt(s.taille / 54), branches = T.Branches, arcs = T.Arcs, rafale = T.Rafale })
-	if s.moi then
-		Sons.silence(false)
-		Sons.etouffer(0, 0.12)
-	end
-	Sons.titan(s.id, "transfo", p, 1) -- à chaque titan son éclair
-	local reduit = Contexte.options.flashs == true
+local function flash(s: any, p: Vector3)
+	-- Un seul flash par moment fort, jamais plus de 0,2 seconde.
 	local d = (p - Camera.dernier.Position).Magnitude
 	if s.moi or d < 500 then
-		Effets.flash((if reduit then T.OpaciteReduite else T.Opacite) * (if s.moi then 1 else math.clamp(1 - d / 500, 0, 0.6)), if reduit then T.Flash * 3 else T.Flash * 2, s.couleur:Lerp(rgb(255, 255, 255), 0.6))
-	end
-	Contexte.dire("tremble", p, 1.3, 900)
-	Transformation.cacher(s.perso, true)
-	for _, o in s.objets do
-		o:Destroy()
-	end
-	table.clear(s.objets)
-	Cables.lacher(s.userId .. "G")
-	Cables.lacher(s.userId .. "D")
-	Effets.onde(p, T.RayonSouffle, s.couleur, 0.8)
-	Effets.gravats(p, 26, s.taille * 0.035, 70, rgb(140, 128, 112))
-	Effets.fissurer(p, s.taille * 0.62, { braise = s.couleur, duree = 14 })
-	Sons.jouer("serum_gronde", p + V(0, 20, 0), 1)
-	halo(s)
-	if s.rouge then
-		exploser(s)
+		local force = if Contexte.options.flashs == true then T.OpaciteReduite else T.Opacite
+		Effets.flash(force * (if s.moi then 1 else math.clamp(1 - d / 500, 0, 0.6)), T.Flash, s.reglage.eclair:Lerp(BLANC, 0.6))
 	end
 end
 
--- Deux lampes douces, devant et sur le côté : le corps reste bien visible, même à l'ombre d'un mur.
-local function projecteurs(s: any, force: number)
-	if not s.lampes then
-		s.lampes = {}
-		for i, c in { s.lumiere:Lerp(rgb(255, 255, 255), 0.35), rgb(255, 236, 210) } do
-			local p = lueur(s, V(0.2, 0.2, 0.2), c)
-			p.Transparency = 1
-			local cote = if i == 1 then V(-0.42, 0.5, -0.62) else V(0.5, 0.3, -0.5)
-			p.CFrame = CFrame.new(s.pied * (cote * math.min(s.taille, 62)))
-			local l = Instance.new("PointLight")
-			l.Color, l.Range, l.Shadows = c, 60, false
-			l.Parent = p
-			table.insert(s.lampes, l)
-		end
-	end
-	for i, l in s.lampes do
-		l.Brightness = (if i == 1 then 2.6 else 1.5) * force
-	end
+-- Où est la boule : autour de lui d'abord ; quand elle le cache, elle glisse vers l'endroit où le titan va se poser.
+local function centreBoule(s: any, st: number): (Vector3, number)
+	local u = Maths.doux(Maths.plage(st, s.tCache, T.Contracte))
+	return s.base.Position:Lerp(s.place + V(0, s.rayon * 0.84, 0), u), u
 end
 
--- Dans la lumière : les os, les muscles, la peau. Puis il se relève.
-local function former(s: any, st: number, dt: number)
-	local taille: number = s.taille
-	local corps = s.corps
-	projecteurs(s, Maths.plage(st, T.Squelette, T.Muscles) * (1 - Maths.plage(st, T.Duree - 0.6, T.Duree)))
-	des(s, st, T.Corps, "eveil", function()
-		corps.anim:jouer("eveil", 0)
-	end)
-	local yeux = if st > T.Corps + 3.2 then s.pied * V(0, taille * 0.86, -400) else nil
-	corps:avancer(dt, s.pied, Vector3.zero, { sol = nil, rythme = s.vite, cible = yeux })
-	-- 1. Le squelette
-	if st >= T.Squelette and not s.os and not s.fait.muscles then
-		s.os = Pieces.squelette(corps)
+-------------------------------------------------------------- Le soldat : il se campe, lève la main et la mord
+-- Une vraie main avec un pouce, de la couleur de sa peau : les personnages Roblox n'ont pas de doigts.
+local function mainDetaillee(s: any)
+	local vraie = s.perso:FindFirstChild("RightHand")
+	local j = s.poseur.joints.mainD
+	if not s.main and vraie and j and Pieces.pret("main_mordue") then
+		s.main = Pieces.creer("main_mordue", vraie.Color, Enum.Material.SmoothPlastic)
+		garder(s, s.main.p)
 	end
-	if s.os then
-		s.os.avancer(Maths.plage(st, T.Squelette, T.Muscles - 0.1), Maths.plage(st, T.Muscles - 0.35, T.Muscles + 0.1))
+	local m = s.poseur.monde.mainD
+	if s.main and vraie and m then
+		vraie.LocalTransparencyModifier = 1
+		Pieces.poser(s.main, m * CFrame.new(j.c1.Position), V(1, 1, 1))
 	end
-	-- 2. Les muscles recouvrent les os
-	des(s, st, T.Muscles, "muscles", function()
-		if s.muscles then
-			corps:habiller(s.muscles)
+end
+local function morsure(s: any)
+	local m = s.poseur.monde.tete
+	local p: Vector3 = if m then m * (BOUCHE + V(0, 0, -0.1)) else s.base * V(0.1, 1.6, -0.8)
+	Sons.jouer("morsure", if s.moi then nil else p, 1)
+	-- Juste une petite étincelle à l'endroit de la morsure.
+	Effets.souffle("etincelle", p, 10, 0.3, nil, s.reglage.eclair)
+	for _ = 1, 3 do
+		local d = Maths.unite(V(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5)) * (0.5 + math.random() * 0.7)
+		Effets.eclair(p, p + d, s.reglage.eclair, 0.03, 0.18)
+	end
+	if s.moi then
+		Camera.secouer(0.28)
+	end
+end
+local function soldat(s: any, st: number)
+	local poseur, B = s.poseur, s.base :: CFrame
+	local sc = poseur.scene
+	local ik: { [string]: any } = {}
+	if s.auSol and st < T.Eclair + 0.5 then
+		-- Pieds plantés, écartés, qui ne glissent pas.
+		for _, c in { "G", "D" } do
+			local signe = if c == "G" then -1 else 1
+			local u = Maths.doux(Maths.plage(st, if c == "G" then 0.05 else 0.28, if c == "G" then 0.36 else 0.6))
+			local x, z = 0.5 + 0.6 * u, if c == "G" then -0.5 * u else 0.55 * u
+			local q = B * V(signe * x, 0, z)
+			ik["pied" .. c] = CFrame.new(q.X, s.hautSol + 0.15 + math.sin(u * math.pi) * 0.35, q.Z) * B.Rotation * A(0, -signe * 0.35 * u, 0)
 		end
-		Sons.jouer("coup_titan", s.place, 0.6, 0.75)
-		Effets.souffle("eclat", corps:os("buste").Position, 30, 4, nil, s.couleur)
+		des(s, st, 0.5, "pied1", function()
+			Effets.souffle("poussiere", V(B.X, s.hautSol, B.Z), 4, 0.6)
+			Sons.jouer("reception", s.racine, 0.6)
+		end)
+	end
+	sc.pose = if st < T.Leve then P1 elseif st < T.Dents - 0.1 then P2 elseif st < T.Eclair + 0.08 then P3 else P4
+	local m = poseur.monde
+	if st >= T.Leve - 0.1 and st < T.Eclair + 0.12 and m.tete then
+		-- La main décrit un arc devant lui, s'arrête une fraction de seconde au bord des lèvres, puis les dents se ferment d'un coup.
+		local but = m.tete.Rotation * MORD
+		local bouche = m.tete * BOUCHE - but * BASE_POUCE
+		local approche = Maths.doux(Maths.plage(st, T.Leve - 0.1, T.Dents - 0.1))
+		local serre = Maths.accelere(Maths.plage(st, T.Dents - 0.1, T.Dents))
+		local a, b = B * V(1.35, -0.5, -0.5), B * V(1.75, 0.95, -1.5)
+		local c = bouche + m.tete.LookVector * 0.32 * (1 - serre)
+		local p = a:Lerp(b, approche):Lerp(b:Lerp(c, approche), approche)
+		local j = poseur.joints.mainD
+		local depart = B.Rotation * A(math.rad(60), 0, 0)
+		local rot = depart:Lerp(but, Maths.doux(Maths.plage(approche, 0.25, 1)))
+		ik.mainD = CFrame.new(p - (if j then rot * j.c1.Position else Vector3.zero)) * rot
+	end
+	sc.ik = ik
+	if st >= T.Leve - 0.1 then
+		mainDetaillee(s)
+	end
+	des(s, st, T.Dents, "morsure", function()
+		morsure(s)
 	end)
-	if st >= T.Muscles then
-		corps:montrer(Maths.plage(st, T.Muscles, T.Muscles + 0.4))
+	des(s, st, T.Silence, "silence", function()
+		if s.moi then
+			Sons.silence(true) -- plus un bruit, juste avant l'éclair
+		end
+	end)
+end
+
+-------------------------------------------------------------- L'éclair et la boule
+local function frapper(s: any)
+	local p: Vector3 = s.base.Position
+	local r = s.reglage
+	s.eclair = Effets.foudre(p, p + V(40, T.Hauteur, -60), { couleur = r.eclair, epaisseur = T.Epaisseur * math.sqrt(s.taille / 54), branches = T.Branches, arcs = T.Arcs, rafale = T.Rafale })
+	s.boule = Boule.nouvelle(p, { eclair = r.eclair, coeur = r.coeur, rayon = s.rayon, simple = not s.moi and (p - Camera.dernier.Position).Magnitude > 260 })
+	if s.moi then
+		Sons.silence(false)
+		Sons.etouffer(0, 0.1)
 	end
-	if s.os and st > T.Muscles + 0.55 then
-		s.os.detruire()
-		s.os = nil
+	Sons.titan(s.id, "transfo", p, 1) -- à chaque titan son éclair
+	Sons.jouer("scene_eclair", p, 1)
+	Sons.jouer("serum_gronde", p, 0.8)
+	s.son = Sons.boucle("scene_boule", p)
+	flash(s, p)
+	Vie.menaces[s] = { pos = s.place, taille = s.taille } -- les habitants et les animaux s'enfuient
+	Contexte.dire("tremble", p, T.Tremble.eclair, 900)
+	local sol = V(p.X, s.hautSol, p.Z)
+	Effets.onde(sol, 24, r.eclair, 0.5)
+	Effets.gravats(sol, 14, 1.2, 46, rgb(140, 128, 112))
+end
+local function bouleVivante(s: any, st: number, dt: number)
+	local p, glisse = centreBoule(s, st)
+	local u = Maths.plage(st, T.Eclair, T.Contracte)
+	local serre = Maths.accelere(Maths.plage(st, T.Contracte, T.Naissance - 0.02))
+	s.boule.avancer(dt, u, serre, p)
+	local sol = V(p.X, s.hautSol + (s.place.Y - s.hautSol) * glisse, p.Z)
+	-- L'éclair reste 3 secondes, change de forme sans arrêt, et frappe le dessus de la boule.
+	local f = Maths.plage(st, T.Eclair, T.Eclair + 0.06) * (0.72 + 0.28 * math.clamp(s.coup or 1, 0, 1)) * (1 - 0.5 * serre)
+	s.eclair.viser(p + V(0, s.boule.rayon * 0.7, 0), sol)
+	s.eclair.avancer(dt * s.vite, f)
+	s.coup = math.max(0, (s.coup or 1) - dt * s.vite * 2.6)
+	s.decharge -= dt * s.vite
+	if s.decharge <= 0 and serre <= 0 then
+		-- Une grosse décharge : la boule encaisse, se contracte, puis repousse. De plus en plus rapprochées.
+		s.decharge = (T.Decharge[1] + math.random() * (T.Decharge[2] - T.Decharge[1])) * (1.25 - 0.5 * u)
+		if st > T.Eclair + 0.2 then
+			s.coup = 1
+			s.boule.decharge(0.8 + 0.4 * math.random())
+			Sons.jouer("serum_eclair", p, 0.4 + 0.25 * u, 0.8 + math.random() * 0.25)
+			Contexte.dire("tremble", p, 0.3 + 0.4 * u, 600)
+		end
 	end
-	-- 3. La peau recouvre les muscles, la vapeur monte
-	des(s, st, T.Peau + 0.12, "peau", function()
-		corps:habiller(nil)
-		Effets.souffle("eclat", corps:os("colonne").Position, 40, 5, nil, s.couleur)
-		Sons.jouer("vapeur", corps:os("buste").Position, 1)
-		Sons.pendant("vapeur_pression", corps:os("buste").Position, 2.2 / s.vite, 0.7)
+	if s.son then
+		s.son.placer(p)
+		s.son.regler(0.4 + 0.6 * u, 0.7 + 0.9 * u) -- son bourdonnement monte dans les aigus
+	end
+	if s.moi then
+		s.vibre = (s.vibre or 0) + dt
+		if s.vibre > 0.08 then
+			s.vibre = 0
+			Camera.secouer(T.Tremble.boule[1] + (T.Tremble.boule[2] - T.Tremble.boule[1]) * u)
+		end
+	end
+	-- La poussière et les cailloux du sol se soulèvent vers elle.
+	s.jet = (s.jet or 0) + dt * s.vite
+	if s.jet > 0.09 then
+		s.jet = 0
+		local a = math.random() * math.pi * 2
+		local bord = sol + V(math.cos(a), 0, math.sin(a)) * (s.boule.rayon * 1.6 + 6 + math.random() * 10)
+		Effets.gravats(bord + V(0, 0.6, 0), 2, 0.5 + s.boule.rayon * 0.05, 14, rgb(134, 124, 110), Enum.Material.Slate, p)
+		Effets.souffle("poussiere", bord, 2, math.clamp(s.boule.rayon / 7, 0.7, 3), Maths.unite(p - bord) * 1.4)
+	end
+	-- On ne voit plus la silhouette : le vrai personnage disparaît là, sans que personne ne le remarque.
+	des(s, st, s.tCache + 0.12, "cache", function()
+		Transformation.cacher(s.perso, true)
+		if s.main then
+			s.main.p.Transparency = 1
+		end
+	end)
+end
+
+-------------------------------------------------------------- La naissance
+-- Il n'est d'abord qu'une silhouette sombre dans la lumière.
+local function silhouette(s: any)
+	local h = Instance.new("Highlight")
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillColor, h.OutlineColor = rgb(22, 16, 14), s.reglage.eclair:Lerp(BLANC, 0.5)
+	h.FillTransparency, h.OutlineTransparency = 0.04, 0.35
+	s.halo = h
+	task.spawn(function()
+		local c = s.corps
+		while not c.v and not c.detruit do
+			task.wait()
+		end
+		if c.v and s.halo == h then
+			h.Adornee = c.v.modele
+			h.Parent = c.v.modele
+		end
+	end)
+end
+-- La boule éclate : une bulle de lumière cache l'instant où le titan apparaît, puis un anneau de poussière roule au ras du sol.
+local function eclater(s: any)
+	local r, taille = s.reglage, s.taille :: number
+	local centre = s.place + V(0, taille * 0.3, 0)
+	local bulles = {}
+	for k, nom in { "boule_vive2", "boule_vive1" } do
+		local c = if k == 1 then r.eclair else r.coeur
+		local x = if Pieces.pret(nom) then Pieces.creer(nom, c, Enum.Material.Neon) else nil
+		if x then
+			table.insert(bulles, { x = x, k = k })
+		end
+	end
+	local anneau = if Pieces.pret("collerette") then Pieces.creer("collerette", rgb(178, 164, 142), Enum.Material.SmoothPlastic) else nil
+	local rayon = T.RayonSouffle * r.souffle * math.sqrt(taille / 54) * 1.25
+	local tour = math.random() * 6
+	task.spawn(function()
+		local t0 = os.clock()
+		while true do
+			local t = (os.clock() - t0) * s.vite
+			for _, b in bulles do
+				local grand = taille * (if b.k == 1 then 0.62 else 0.5) * Maths.freine(math.min(1, t / 0.1)) * (1 + 0.35 * t)
+				Pieces.poser(b.x, CFrame.new(centre) * A(tour + t, t * 2, 0), V(1, 0.9, 1) * math.max(1, grand))
+				b.x.p.Transparency = Maths.plage(t, if b.k == 1 then 0.12 else 0.2, if b.k == 1 then 0.62 else 0.5)
+			end
+			if anneau then
+				local u = Maths.freine(math.min(1, t / 1.5))
+				local g = taille * 0.2 + (rayon - taille * 0.2) * u
+				Pieces.poser(anneau, CFrame.new(s.place) * A(0, tour, 0), V(g, taille * (0.3 + 0.16 * u), g))
+				anneau.p.Transparency = 0.2 + 0.8 * Maths.plage(t, 0.35, 1.3)
+			end
+			if t > 1.5 then
+				break
+			end
+			task.wait()
+		end
+		for _, b in bulles do
+			b.x.p:Destroy()
+		end
+		if anneau then
+			anneau.p:Destroy()
+		end
+	end)
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2
+		local d = V(math.cos(a), 0.12, math.sin(a))
+		Effets.souffle("poussiere", s.place + V(d.X, 0.05, d.Z) * taille * 0.3, 3, math.clamp(taille / 14, 1, 7), d * 2)
+	end
+end
+-- La vapeur sort de son corps, et encore quelques secondes après la scène.
+local function vapeur(s: any)
+	local corps, taille = s.corps, s.taille :: number
+	local fin = s.duree + T.Vapeur
+	task.spawn(function()
+		while not corps.detruit do
+			local st = (os.clock() - s.debut) * s.vite
+			if st > fin then
+				break
+			end
+			local force = s.reglage.vapeur * (1 - 0.8 * Maths.plage(st, T.Naissance + 0.6, fin))
+			local nom = ({ "buste", "epauleG", "epauleD", "cou", "colonne", "coudeD", "coudeG" })[math.random(1, 7)]
+			Effets.souffle("vapeur", corps:os(nom).Position, math.max(1, math.round(4 * force)), math.clamp(taille / 16, 1, 6), HAUT)
+			task.wait(0.07)
+		end
+	end)
+end
+local function naitre(s: any)
+	local r, taille, p = s.reglage, s.taille :: number, s.place :: Vector3
+	for _, n in { "boule", "eclair" } do
+		if s[n] then
+			s[n].detruire()
+			s[n] = nil
+		end
+	end
+	if s.son then
+		s.son.fermer()
+		s.son = nil
+	end
+	flash(s, p)
+	eclater(s)
+	s.corps.anim:jouer(r.pose, T.Reprise)
+	silhouette(s)
+	vapeur(s)
+	Sons.jouer("scene_explosion", p, 1)
+	Sons.jouer("maison_brisee", p, 0.5)
+	Contexte.dire("tremble", p, T.Tremble.naissance, 1000 * r.souffle)
+	Effets.onde(p, T.RayonSouffle * r.souffle, r.eclair, 0.8)
+	Effets.fissurer(p, taille * 0.6 * math.min(1.4, r.souffle), { braise = r.eclair, duree = 14 })
+	Effets.gravats(p, 30, taille * 0.03, 80, CT.Modeles[s.forme.modele].matiere)
+	if s.id == "colossal" then
+		Ciel.pluieDeCendres(9)
+	end
+	-- Deux lampes douces, devant et sur le côté : son corps reste visible, même à l'ombre d'un mur.
+	s.lampes = {}
+	for i, c in { r.eclair:Lerp(BLANC, 0.4), rgb(255, 236, 210) } do
+		local x = garder(s, Effets.piece(V(0.2, 0.2, 0.2), CFrame.new(s.pied * ((if i == 1 then V(-0.42, 0.5, -0.62) else V(0.5, 0.3, -0.5)) * math.min(taille, 62))), c, Enum.Material.Neon, 1))
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Shadows = c, 60, false
+		l.Parent = x
+		table.insert(s.lampes, l)
+	end
+end
+local function titan(s: any, st: number, dt: number)
+	local corps, taille = s.corps, s.taille :: number
+	des(s, st, T.Naissance, "eclair", function()
+		naitre(s)
+	end)
+	local devant = if st > T.Naissance + T.Yeux then s.pied * V(0, taille * 0.7, -60) else nil -- accroupi, il lève déjà les yeux
+	corps:avancer(dt, s.pied, Vector3.zero, { sol = nil, rythme = s.vite, cible = devant })
+	-- Le titan n'apparaît que lorsque la bulle de lumière le recouvre entièrement.
+	des(s, st, T.Naissance + 0.09, "visible", function()
+		corps:montrer(1)
 	end)
 	local h = s.halo :: Highlight?
 	if h then
-		local a = 1 - math.abs(Maths.plage(st, T.Muscles - 0.12, T.Muscles + 0.5) * 2 - 1)
-		local b = if st < T.Peau + 0.12 then Maths.plage(st, T.Peau - 0.12, T.Peau + 0.1) else 1 - Maths.plage(st, T.Peau + 0.12, T.PeauFin)
-		local k = math.max(a, b)
-		h.FillTransparency = 1 - 0.96 * k
-		h.OutlineTransparency = 1 - 0.8 * k
+		local u = Maths.doux(Maths.plage(st, T.Naissance + 0.5, T.Naissance + T.Ombre))
+		h.FillTransparency, h.OutlineTransparency = 0.04 + 0.96 * u, 0.35 + 0.65 * u
 	end
-	-- Vapeur, braises, débris aspirés
-	s.jet = (s.jet or 0) + dt * s.vite
-	if s.jet > 0.07 then
-		s.jet = 0
-		local a = math.random() * math.pi * 2
-		local bord = s.place + V(math.cos(a), 0, math.sin(a)) * taille * 0.34
-		if st < T.PeauFin then
-			Effets.souffle("braise", s.place + V(0, taille * 0.2, 0), 4, 2)
-			Effets.gravats(bord, 2, taille * 0.024, 26, CT.Modeles[s.forme.modele].matiere, Enum.Material.Slate, corps:os("buste").Position)
-			Effets.souffle("poussiere", bord, 2, math.clamp(taille / 18, 1, 5), V(math.cos(a), 0.4, math.sin(a)))
-		end
-		if st > T.Peau then
-			-- Elle sort du dos et des épaules, puis se dissipe.
-			local os_ = ({ "buste", "epauleG", "epauleD", "cou", "colonne", "coudeD" })[math.random(1, 6)]
-			local force = 1 - 0.92 * Maths.plage(st, T.PeauFin, 5.9) -- elle se dissipe quand il se relève
-			if math.random() < force then
-				Effets.souffle("vapeur", corps:os(os_).Position, 4, math.clamp(taille / 16, 1, 6), HAUT)
+	-- Ses yeux s'allument avant qu'on voie son corps.
+	des(s, st, T.Naissance + T.Yeux, "yeux", function()
+		if (corps:yeux()) then
+			s.yeux = {}
+			for i = 1, 2 do
+				local p = garder(s, Effets.piece(V(1, 1, 1) * taille * 0.012, CFrame.new(0, -500, 0), s.reglage.coeur, Enum.Material.Neon, 0))
+				p.Shape = Enum.PartType.Ball
+				local l = Instance.new("PointLight")
+				l.Color, l.Range, l.Brightness, l.Shadows = s.reglage.eclair, math.min(60, taille * 0.16), 0, false
+				l.Parent = p
+				s.yeux[i] = { p = p, l = l }
 			end
 		end
+	end)
+	if s.yeux then
+		local g, d = corps:yeux()
+		local f = Maths.plage(st, T.Naissance + T.Yeux, T.Naissance + T.Yeux + 0.12) * (1 - Maths.plage(st, T.Debout + 0.5, T.Debout + 1.3))
+		for i, x in s.yeux do
+			local o = if i == 1 then g else d
+			x.p.CFrame = CFrame.new(o)
+			x.p.Transparency = 1 - f
+			x.l.Brightness = 3 * f
+		end
 	end
-	-- Le poing quitte le sol, il se redresse, il crie.
-	des(s, st, T.Corps + 2.35, "leve", function()
-		local p = corps:os("poignetD").Position
-		Effets.souffle("poussiere", V(p.X, s.place.Y, p.Z), 8, taille / 26)
-		Effets.gravats(V(p.X, s.place.Y + 1, p.Z), 8, taille * 0.02, 16, rgb(140, 128, 112))
-		Sons.titan(s.id, "pas", s.place, 1, 0.9)
-		Contexte.dire("tremble", s.place, 0.5, 300)
+	for i, l in s.lampes do
+		l.Brightness = (if i == 1 then 2.6 else 1.5) * Maths.plage(st, T.Naissance + 0.2, T.Debout) * (1 - Maths.plage(st, s.duree - 0.6, s.duree))
+	end
+	-- Debout : il crie, ou il se redresse bouche fermée et fait un premier pas très lourd.
+	des(s, st, T.Debout, "debout", function()
+		if Cris.de(s.id).crie then
+			Crier.lancer({ id = s.id, cle = s, corps = corps, actif = function(): boolean
+				return not corps.detruit
+			end })
+		else
+			corps.anim:jouer("dresser", T.RepriseMuet)
+		end
 	end)
-	des(s, st, T.Corps + 3.2, "cri", function()
-		Crier.lancer({ id = s.id, cle = s, corps = corps, actif = function(): boolean
-			return not corps.detruit
-		end })
-	end)
-	des(s, st, T.Corps + 3.6, "souffle", function()
-		Effets.onde(s.place, T.RayonSouffle * taille / 54, s.couleur, 0.7)
-		Contexte.dire("tremble", s.place, 1.1, 520)
-	end)
+	if not Cris.de(s.id).crie then
+		des(s, st, T.Debout + Gestes.Liste.dresser.impacts[1] - T.RepriseMuet, "pas", function()
+			local q = corps:os("chevilleD").Position
+			Sons.titan(s.id, "pas", s.place, 1)
+			Effets.souffle("poussiere", V(q.X, s.place.Y, q.Z), 12, math.clamp(taille / 20, 1, 6))
+			Contexte.dire("tremble", s.place, 0.8, 420)
+		end)
+	end
 end
 
 local function avancerUne(s: any, dt: number)
-	local reel = os.clock() - s.debut
-	local st = reel * s.vite
+	local st = (os.clock() - s.debut) * s.vite
 	local r = s.racine :: BasePart
-	if not s.perso.Parent or not r.Parent or reel > s.duree + 1.6 then
+	if not s.perso.Parent or not r.Parent or st > s.duree + (if s.essai then 0 else 1.6) then
 		Transformation.fermer(s.userId)
 		return
 	end
-	local poseur = s.poseur
 	if s.moi then
 		-- Le corps reste où il est, puis rejoint les pieds du titan une fois caché.
-		local but = if st < T.Eclair + 0.1 then s.base else s.pied * CFrame.new(0, 3, 0)
-		if (r.Position - but.Position).Magnitude > 40 then
-			r.CFrame = but
-		end
-		r.CFrame = r.CFrame:Lerp(but, Maths.lissage(12, dt))
+		local cache = st > s.tCache + 0.3
+		r.CFrame = if cache then s.pied * CFrame.new(0, 3, 0) else s.base
 		r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	end
-	-- Le ciel, pour tous ceux qui sont assez près.
+	-- Le ciel s'assombrit un peu, pour tous ceux qui sont assez près.
 	local loin = (s.place - Camera.dernier.Position).Magnitude
 	if loin < T.Portee then
-		local f = Maths.doux(Maths.plage(st, T.Ciel, T.Eclair)) * (1 - Maths.doux(Maths.plage(st, T.EclairFin, T.CielFin)))
-		Ciel.demander(s.userId, s.place, s.lumiere, f * (if s.moi then 1 else math.clamp(1.25 - loin / T.Portee, 0, 1)), if s.rouge then 1 else 0.7)
-		s.vent = (s.vent or 0) + dt * f
-		if s.vent > 0.05 then
-			-- Le vent tourne autour de lui et soulève la poussière.
-			s.vent = 0
-			local a = math.random() * math.pi * 2
-			local d = s.taille * (0.4 + math.random() * 0.8)
-			Effets.souffle("poussiere", s.place + V(math.cos(a) * d, 1 + math.random() * 5, math.sin(a) * d), 1, 2.5, V(-math.sin(a), 0.2, math.cos(a)))
-		end
+		local f = Maths.doux(Maths.plage(st, T.Silence, T.Eclair + 0.5)) * (1 - Maths.doux(Maths.plage(st, T.Naissance, T.Debout + 0.6)))
+		Ciel.demander(s.userId, s.place, s.reglage.eclair, f * (if s.moi then 1 else math.clamp(1.25 - loin / T.Portee, 0, 1)), T.CielSombre)
 	end
-	if st < T.Eclair then
-		local B: CFrame = s.base
-		local sc = poseur.scene
-		local ik: { [string]: any } = {}
-		-- Pieds plantés, écartés, qui ne glissent pas.
-		if s.auSol then
-			for _, c in { "G", "D" } do
-				local signe = if c == "G" then -1 else 1
-				local u = Maths.doux(Maths.plage(st, if c == "G" then 0.05 else 0.25, if c == "G" then 0.35 else 0.55))
-				local x, z = 0.5 + 0.75 * u, if c == "G" then -0.55 * u else 0.6 * u
-				local leve = math.sin(u * math.pi) * 0.35
-				ik["pied" .. c] = CFrame.new((B * V(signe * x, 0, z)).X, s.hautSol + 0.15 + leve, (B * V(signe * x, 0, z)).Z) * B.Rotation * A(0, -signe * 0.35 * u, 0)
-			end
-			des(s, st, 0.35, "pied1", function()
-				Effets.souffle("poussiere", V(r.Position.X, s.hautSol, r.Position.Z), 4, 0.6)
-				Sons.jouer("reception", r, 0.7)
-			end)
+	if st < T.Naissance then
+		if not s.fait.cache then
+			soldat(s, st)
 		end
-		sc.pose = if st < T.Leve - 0.12 then P1 elseif st < T.Morsure then P2 else P3
-		local m = poseur.monde
-		if st > T.Leve - 0.1 and m.tete then
-			-- La main arrive à la bouche d'un coup, puis reste serrée entre les dents.
-			local bouche = m.tete * V(0.06, -0.28, -0.72)
-			local u = Maths.accelere(Maths.plage(st, T.Leve, T.Morsure))
-			ik.mainD = (B * V(1.15, 0.9 + 0.5 * u, -1.25)):Lerp(bouche, u)
-		end
-		sc.ik = ik
-		des(s, st, T.Leve - 0.1, "leveMain", function()
-			Sons.jouer("serum_coeur", if s.moi then nil else r, 0.7)
+		des(s, st, T.Eclair, "frappe", function()
+			frapper(s)
 		end)
-		des(s, st, T.Morsure, "morsure", function()
-			morsure(s)
-		end)
-		des(s, st, T.Eclair - T.Silence, "silence", function()
-			if s.moi then
-				Sons.silence(true) -- plus un bruit, juste avant l'éclair
-			end
-		end)
-		if s.fait.morsure then
-			-- Des étincelles courent sur lui jusqu'à l'éclair, de plus en plus vite.
-			local u = Maths.plage(st, T.Morsure, T.Eclair)
-			s.lampe.Brightness = 1.4 + 3.6 * u
-			s.arc = (s.arc or 0) + dt * s.vite * (1 + 3 * u)
-			if s.arc > 0.13 then
-				s.arc = 0
-				local nom = ({ "haut", "brasG", "brasD", "bas", "cuisseG", "cuisseD", "tete" })[math.random(1, 7)]
-				local o = m[nom]
-				if o then
-					local d = Maths.unite(V(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5))
-					Effets.eclair(o.Position + d * 0.6, o.Position + d * (1.6 + 2.4 * u), rgb(255, 220, 100), 0.05 + 0.05 * u, 0.14)
-				end
-				if s.moi then
-					Camera.secouer(0.12 + 0.3 * u)
-				end
-			end
+		if s.boule then
+			bouleVivante(s, st, dt)
 		end
 		s.corps:avancer(dt, s.pied, Vector3.zero, { sol = nil })
-	else
-		des(s, st, T.Eclair, "eclair", function()
-			eclairer(s)
-		end)
-		local e = s.eclair
-		if e then
-			local f = Maths.plage(st, T.Eclair, T.Eclair + 0.06) * (1 - 0.35 * Maths.plage(st, T.Eclair + 0.4, T.EclairFin - 0.6)) * (1 - Maths.accelere(Maths.plage(st, T.EclairFin - 0.5, T.EclairFin)))
-			if st >= T.EclairFin then
-				e.detruire()
-				s.eclair = nil
-			else
-				e.avancer(dt * s.vite, f)
-				s.tonnerre = (s.tonnerre or 0.7) - dt * s.vite
-				if s.tonnerre <= 0 then
-					s.tonnerre = 0.6 + math.random() * 0.4
-					Sons.jouer("serum_eclair", s.place, 0.45 * f, 0.8 + math.random() * 0.25)
-				end
-				Contexte.dire("tremble", s.place, 0.2 + 0.28 * f, 700)
-			end
-		end
-		if not s.donne then
-			former(s, math.min(st, T.Duree + 0.2), dt)
-		end
+	elseif not s.donne then
+		titan(s, st, dt)
 	end
 end
 
@@ -560,22 +601,23 @@ local function filmer(_dt: number, cf: CFrame, champ: number): (CFrame?, number?
 	if not s then
 		return cf, champ
 	end
-	local st = math.min((os.clock() - s.debut) * s.vite, T.Duree)
-	local H = s.taille
-	local a = lire(st, 2)
-	local d, h, y = lire(st, 3) + lire(st, 4) * H, lire(st, 5) + lire(st, 6) * H, lire(st, 7) + lire(st, 8) * H
-	-- Du soldat vers le titan : le centre glisse en même temps que la caméra recule.
-	local centre = (s.base.Position - V(0, 3, 0)):Lerp(s.place, Maths.doux(Maths.plage(st, T.Morsure, T.Eclair)))
+	local st = math.min((os.clock() - s.debut) * s.vite, s.duree)
+	local H, K = s.taille, s.cles
+	local a = lire(K, st, 2)
+	local d, h, y = lire(K, st, 3) + lire(K, st, 4) * H, lire(K, st, 5) + lire(K, st, 6) * H, lire(K, st, 7) + lire(K, st, 8) * H
+	-- Du soldat vers le titan : le centre glisse avec la boule.
+	local _, u = centreBoule(s, st)
+	local centre = (s.base.Position - V(0, 3, 0)):Lerp(s.place, u)
 	local dir = A(0, s.lacet + a, 0) * V(0, 0, 1)
 	local regard = centre + V(0, y, 0)
 	local oeil = Camera.degager(centre + dir * d + V(0, h, 0), regard)
 	local vue = CFrame.lookAt(oeil, regard)
-	local f = lire(st, 9)
+	local f = lire(K, st, 9)
 	-- Les derniers instants rejoignent exactement la caméra du jeu.
-	local u = Maths.doux(Maths.plage(st, T.Duree - 0.5, T.Duree))
-	if u > 0 then
-		vue = vue:Lerp(Camera.vueTitan(s.place, H), u)
-		f += (80 - f) * u
+	local fin = Maths.doux(Maths.plage(st, s.duree - 0.5, s.duree))
+	if fin > 0 then
+		vue = vue:Lerp(Camera.vueTitan(s.place, H), fin)
+		f += (80 - f) * fin
 	end
 	return vue, f
 end
@@ -587,23 +629,22 @@ function Transformation.fermer(userId: number, garderCorps: boolean?)
 	end
 	Transformation.scenes[userId] = nil
 	fermerVisuels(s)
+	Vie.menaces[s] = nil
 	s.poseur.scene = nil
 	if garderCorps then
-		s.corps:habiller(nil)
 		s.corps:montrer(1)
 	end
 	if s.halo then
-		TweenService:Create(s.halo, TweenInfo.new(0.4), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
-		local h = s.halo
-		task.delay(0.5, function()
-			h:Destroy()
-		end)
+		s.halo:Destroy()
+		s.halo = nil
+	end
+	local vraie = s.perso:FindFirstChild("RightHand")
+	if vraie then
+		vraie.LocalTransparencyModifier = 0
 	end
 	if s.perso.Parent then
 		lames(s.perso, true)
 	end
-	Cables.lacher(userId .. "G")
-	Cables.lacher(userId .. "D")
 	if s.moi then
 		Camera.libre = nil
 		Contexte.enScene = false
@@ -612,6 +653,7 @@ function Transformation.fermer(userId: number, garderCorps: boolean?)
 		Sons.etouffer(0, 0.2)
 	end
 	if not garderCorps then
+		Sons.taire(s)
 		s.corps:detruire()
 		Transformation.cacher(s.perso, false)
 		if s.moi and Contexte.vivant then
@@ -641,18 +683,42 @@ end
 -- Temps restant avant la fin de la scène, pour garder les touches appuyées un peu trop tôt.
 function Transformation.reste(): number
 	local s = Transformation.scenes[Contexte.joueur.UserId]
-	return if s then s.duree - (os.clock() - s.debut) else 0
+	return if s then s.duree - (os.clock() - s.debut) * s.vite else 0
+end
+
+-- Charge d'avance la main, la boule et l'anneau de poussière : aucun blocage pendant la scène. Peut attendre.
+function Transformation.preparer()
+	Pieces.preparer("main_mordue")
+	Boule.preparer()
+	Pieces.preparer("collerette")
+end
+
+-- Zone de test : rejoue la scène sur place, sans le serveur. vite : 1 = normal, 0,25 = au ralenti.
+function Transformation.essayer(id: string, vite: number)
+	local r = Contexte.racine
+	if not r or Contexte.forme or (Contexte.enScene and not Transformation.scenes[Contexte.joueur.UserId]) then
+		return
+	end
+	local ancienne = Transformation.scenes[Contexte.joueur.UserId]
+	local p: Vector3, lacet = r.Position, Camera.lacet
+	if ancienne then
+		if not ancienne.essai then
+			return
+		end
+		p, lacet = ancienne.base.Position, ancienne.lacet
+		Transformation.fermer(Contexte.joueur.UserId)
+		r.CFrame = CFrame.new(p)
+	end
+	local map = workspace:FindFirstChild("Map")
+	filtre.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
+	local sol = workspace:Raycast(p, HAUT * -600, filtre)
+	commencer(Contexte.joueur.UserId, id, if sol then sol.Position else p - HAUT * 3, lacet, workspace:GetServerTimeNow(), vite)
+	if Contexte.enScene then
+		Camera.libre = filmer
+	end
 end
 
 function Transformation.demarrer()
-	-- F : un appui bref joue la version courte, un appui maintenu la scène complète.
-	local appui = 0
-	local function lancer(longue: boolean)
-		appui = 0
-		if Contexte.enJeu() and not Contexte.forme and not Contexte.enScene and not Contexte.pris then
-			Reseau.Action:FireServer("serum", longue, Camera.regard())
-		end
-	end
 	Contexte.sur("appui", function(action: string)
 		if action == "serum" and Contexte.enJeu() and not Contexte.bloque and not Contexte.forme and not Contexte.enScene and not Contexte.pris then
 			if Contexte.ravitaillable then
@@ -662,18 +728,7 @@ function Transformation.demarrer()
 				Contexte.dire("avis", "JAUGE DE SÉRUM INCOMPLÈTE : tranche des nuques")
 				return
 			end
-			appui = os.clock()
-			local ici = appui
-			task.delay(T.AppuiLong, function()
-				if appui == ici then
-					lancer(true)
-				end
-			end)
-		end
-	end)
-	Contexte.sur("relache", function(action: string)
-		if action == "serum" and appui > 0 then
-			lancer(false)
+			Reseau.Action:FireServer("serum", Camera.regard())
 		end
 	end)
 	Reseau.Forme.OnClientEvent:Connect(function(nom: string, ...)

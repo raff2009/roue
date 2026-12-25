@@ -6,6 +6,8 @@ local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Animations = require(Vertige.Config.Animations)
 local Mv = require(Vertige.Config.Mouvements)
+local Cris = require(Vertige.Config.Cris)
+local Scene = require(Vertige.Config.TransformationConfig)
 local CV = require(Vertige.Config.Vol)
 local CE = require(Vertige.Config.Ennemis)
 local ConfigSons = require(Vertige.Config.Sons)
@@ -22,6 +24,9 @@ local Entrees = require(script.Parent.Parent.Entrees)
 local Poses = require(script.Parent.Parent.Poses)
 local Soldat = require(script.Parent.Parent.Soldat)
 local Sons = require(script.Parent.Parent.Sons)
+local Pas = require(script.Parent.Parent.Pas)
+local Crier = require(script.Parent.Parent.Crier)
+local Transformation = require(script.Parent.Parent.Transformation)
 local C = Kit.C
 local D2, D, V2, V = UDim2.fromOffset, UDim2.new, Vector2.new, Vector3.new
 local Essais = { montrer = function(_id: string) end }
@@ -101,7 +106,9 @@ end
 
 local function surPas(p: Vector3)
 	if rythme == 1 then
-		Sons.jouer(if taille() < 27 then "pas_leger" else "pas_titan", p, 0.6, math.clamp(1.25 - taille() / 160, 0.6, 1.2))
+		local seuil = corps.anim.style.course
+		Pas.poser(p, taille(), pose.LookVector * allure, seuil, false)
+		Sons.jouer(Pas.son(taille(), allure, seuil), p, 0.6, math.clamp(1.25 - taille() / 160, 0.6, 1.2))
 	end
 end
 
@@ -181,6 +188,16 @@ local function lancer()
 			corps.anim:jouer(nil)
 		else
 			allure = 0
+			local lui = corps
+			local cri = Cris.de(perso)
+			if cri.crie and cri.geste == c.nom then
+				-- Le vrai cri : le geste, la bouche et le son ensemble.
+				if rythme == 1 and Crier.lancer({ id = perso, cle = "essais", corps = lui, actif = function(): boolean
+					return ouvert and corps == lui
+				end }) then
+					return
+				end
+			end
 			corps.anim:jouer(if gauche and Gestes.Liste[c.nom .. "_g"] then c.nom .. "_g" else c.nom)
 		end
 	end
@@ -354,7 +371,7 @@ function Essais.demarrer()
 
 	local titre = Kit.texte(racine, "SALLE DE TEST", 30, { titre = true, pos = D2(28, 18), dim = D2(500, 38) })
 	titre.Name = "Titre"
-	Kit.texte(racine, "Glisse la souris pour tourner autour, molette pour te rapprocher, touche O pour sortir.", 14, { couleur = C.TexteDoux, pos = D2(28, 54), dim = D(1, -470, 0, 40), plis = true, y = "h" })
+	Kit.texte(racine, "Glisse la souris pour tourner autour, molette pour te rapprocher, touche O pour sortir. Titans : 1 repos, 2 marche, 3 course, 4 cri, 5 attaque.", 14, { couleur = C.TexteDoux, pos = D2(28, 54), dim = D(1, -470, 0, 40), plis = true, y = "h" })
 
 	-- En bas : ce que fait l'animation, sa barre de temps et la vitesse.
 	local bas = Kit.panneau(racine, D(0, 24, 1, -20), D(1, -468, 0, 158), { AnchorPoint = V2(0, 1), Name = "Lecture", Active = true })
@@ -433,13 +450,39 @@ function Essais.demarrer()
 	Kit.liste(l, "y", 4)
 	local qui: { [string]: Kit.Bouton } = {}
 	local lignes: { [string]: Kit.Bouton } = {}
+	local lancements: { [string]: () -> () } = {}
+	-- Touches 1 à 5 : repos, marche, course, cri (ou son geste muet), attaque.
+	UserInputService.InputBegan:Connect(function(i: InputObject, pris: boolean)
+		if pris then
+			return
+		end
+		if not ouvert then
+			-- En pleine partie : rejouer la transformation sur place, à vitesse normale ou au ralenti.
+			local touche = i.KeyCode.Name
+			if Contexte.enJeu() and not Contexte.bloque and (touche == Scene.ToucheRelancer or touche == Scene.ToucheRalenti) then
+				local p = Contexte.profil
+				Transformation.essayer(if p and p.serum then p.serum else "assaillant", if touche == Scene.ToucheRalenti then Scene.Ralenti else 1)
+			end
+			return
+		end
+		local cri = Cris.de(perso)
+		local attaque = if Gestes.Liste.direct and Formes.Formes[perso] then "direct" else "attraper"
+		local nom = ({
+			[Enum.KeyCode.One] = "repos", [Enum.KeyCode.Two] = "marche", [Enum.KeyCode.Three] = "course",
+			[Enum.KeyCode.Four] = if cri.crie then cri.geste elseif Formes.Formes[perso] then "dresser" else "repere", [Enum.KeyCode.Five] = attaque,
+		} :: { [Enum.KeyCode]: string })[i.KeyCode]
+		local f = nom and lancements[nom]
+		if f then
+			f()
+		end
+	end)
 	local POINTS = { C.Or, C.Texte, C.Bord }
 	local function section(texte: string, ordre: number)
 		Kit.texte(l, texte, 15, { titre = true, couleur = C.Or, dim = D(1, -8, 0, 26), ordre = ordre, y = "b" })
 	end
 	local function ligne(sorte: string, x: Animations.Ligne, ordre: number, duree: number?)
 		local cle = sorte .. x.nom
-		local b = Kit.bouton(l, { nom = "Anim_" .. x.nom, texte = x.nom .. (if duree then string.gsub(string.format("   %.2f s", duree), "%.", ",") else ""), taille = 15, gauche = true, marge = 22, grossir = 1, ordre = ordre, dim = D(1, -8, 0, 32), action = function()
+		local function choisirAnim()
 			for n, autre in lignes do
 				autre.choisir(n == cle)
 			end
@@ -447,6 +490,10 @@ function Essais.demarrer()
 			nomAnim.Text = x.nom
 			dit.Text = x.texte
 			lancer()
+		end
+		lancements[x.nom] = choisirAnim
+		local b = Kit.bouton(l, { nom = "Anim_" .. x.nom, texte = x.nom .. (if duree then string.gsub(string.format("   %.2f s", duree), "%.", ",") else ""), taille = 15, gauche = true, marge = 22, grossir = 1, ordre = ordre, dim = D(1, -8, 0, 32), action = function()
+			choisirAnim()
 		end })
 		Kit.coins(Kit.fond(b.o, D(0, 9, 0.5, 0), D2(7, 7), POINTS[x.groupe] :: Color3, 0, { AnchorPoint = V2(0, 0.5), ZIndex = 3 }), 4)
 		lignes[cle] = b
@@ -458,6 +505,7 @@ function Essais.demarrer()
 		venir(id)
 		Kit.vider(l)
 		table.clear(lignes)
+		table.clear(lancements)
 		l.CanvasPosition = Vector2.zero
 		nomAnim.Text, dit.Text = "Choisis une animation", "Point doré : indispensable. Point blanc : importante. Point brun : bonus."
 		local n = 0

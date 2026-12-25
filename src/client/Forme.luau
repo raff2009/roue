@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
-local T = require(Vertige.Config.Transformation)
+local T = require(Vertige.Config.TransformationConfig)
 local Gestes = require(Vertige.Commun.Gestes)
 local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
@@ -18,6 +18,7 @@ local Corps = require(script.Parent.Corps)
 local Vol = require(script.Parent.Vol)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Pas = require(script.Parent.Pas)
 local Skins = require(script.Parent.Skins)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Transformation = require(script.Parent.Transformation)
@@ -126,10 +127,13 @@ local function debuter(userId: number, id: string, duree: number)
 	end
 	corps.surPas = function(p: Vector3)
 		local k = f.taille / 40
-		Effets.souffle("poussiere", p, 4, math.clamp(k * 1.1, 0.6, 5))
-		Sons.titan(id, "pas", p, if moi then 0.8 else 1, 1, math.max(0.7, k * 0.8))
-		Contexte.dire("tremble", p, if moi then 0.22 + 0.12 * k else 0.14 + 0.24 * k, f.taille * 4 + 40)
-		Contexte.dire("pas", p, f.taille)
+		local seuil = corps.anim.style.course
+		Pas.poser(p, f.taille, f.vit, seuil, moi)
+		if Sons.existe("pas_marche") then
+			Sons.jouer(Pas.son(f.taille, f.vit.Magnitude, seuil), p, if moi then 0.8 else 1, 1, math.max(0.7, k * 0.8))
+		else
+			Sons.titan(id, "pas", p, if moi then 0.8 else 1, 1, math.max(0.7, k * 0.8))
+		end
 		if f.surToit then
 			Effets.gravats(p, 2, 1.1, 14, rgb(150, 78, 58)) -- des tuiles se décrochent
 		end

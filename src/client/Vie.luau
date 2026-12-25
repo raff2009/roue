@@ -105,6 +105,8 @@ function Vie.autour(quoi: string, p: Vector3, r: number): { Place }
 	return l
 end
 
+-- Autres choses dont on s'enfuit : la foudre d'une transformation, une explosion.
+Vie.menaces = {} :: { [any]: { pos: Vector3, taille: number } }
 -- Le titan le plus dangereux pour quelqu'un à cet endroit, et sa distance (comptée depuis son corps).
 function Vie.danger(p: Vector3): (any, number)
 	local lui: any, d = nil, math.huge
@@ -114,6 +116,12 @@ function Vie.danger(p: Vector3): (any, number)
 			if e < d then
 				lui, d = t, e
 			end
+		end
+	end
+	for _, t in Vie.menaces do
+		local e = (t.pos - p).Magnitude - t.taille * 0.4
+		if e < d then
+			lui, d = t, e
 		end
 	end
 	return lui, d

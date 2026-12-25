@@ -143,7 +143,7 @@ return function(o)
 	presser("P"); Faux.avancer(0.5)
 	ok("panneau de réglage", pg.Reglages.Enabled); dessiner("reglages")
 	local C = require("./monde").client
-	for _, n in { "Cables", "Camera", "Combat", "Transformation", "Formes", "Gestes" } do cliquer(n, "Reglages") end
+	for _, n in { "Cables", "Camera", "Combat", "TransformationConfig", "Formes", "Gestes" } do cliquer(n, "Reglages") end
 	dessiner("gestes"); local _ = C
 	o.cote(function() Faux.jeu:GetService("ReplicatedStorage").Messages.Reglage:FireServer("Formes", "GardeVitesse", 0.6) end); Faux.avancer(0.3)
 	ok("réglage des titans reçu par le serveur", Faux.requerir(Faux.jeu:GetService("ReplicatedStorage").Vertige.Config.Formes, "serveur").GardeVitesse == 0.6)

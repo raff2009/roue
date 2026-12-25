@@ -13,6 +13,7 @@ local Corps = require(script.Parent.Corps)
 local Ennemis = require(script.Parent.Ennemis)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Pas = require(script.Parent.Pas)
 local Crier = require(script.Parent.Crier)
 local RenduTitans = {}
 local V = Vector3.new
@@ -67,14 +68,13 @@ function RenduTitans.naitre(f: any)
 	end
 	t.corps.surPas = function(p: Vector3)
 		local k = t.taille / 40
-		Effets.souffle("poussiere", p, if t.taille > 60 then 5 else 2, math.clamp(k * 1.1, 0.5, 5))
-		if t.boss then
+		local seuil = t.corps.anim.style.course
+		Pas.poser(p, t.taille, t.vit, seuil, false)
+		if t.boss and not Sons.existe("pas_marche") then
 			Sons.titan(t.modele, "pas", p, 1, 1, math.max(0.7, k * 0.8))
 		else
-			Sons.jouer(if t.taille < 27 then "pas_leger" else "pas_titan", p, math.clamp(0.35 + k * 0.5, 0.3, 1), math.clamp(1.25 - k * 0.25, 0.7, 1.3), math.max(0.6, k))
+			Sons.jouer(Pas.son(t.taille, t.vit.Magnitude, seuil), p, math.clamp(0.35 + k * 0.5, 0.3, 1), math.clamp(1.25 - k * 0.25, 0.7, 1.3), math.max(0.6, k))
 		end
-		trembler(p, 0.1 + 0.28 * k, t.taille * 4 + 40)
-		Contexte.dire("pas", p, t.taille)
 	end
 	RenduTitans.liste[f.id] = t
 	if f.look then

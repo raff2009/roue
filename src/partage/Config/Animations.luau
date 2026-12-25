@@ -148,8 +148,11 @@ A.Titans = liste({
 	{ "saut_lourd", 1, "En l'air, genoux remontés, bras ouverts.", "jump loop", "tous" },
 	{ "genoux", 1, "Il tombe à genoux, les bras pendent.", "kneeling stunned", "tous" },
 	{ "aveugle", 2, "Yeux touchés : une main sur le visage, l'autre fouille devant.", "blinded holding face", "ennemi raid" },
-	{ "rugir", 1, "Il se penche, puis crie en levant la tête.", "monster roar", "tous" },
-	{ "eveil", 1, "Transformation : accroupi dans la vapeur, il déplie son corps, lève la tête et hurle.", "rising from crouch roar", "tous" },
+	{ "crier_ciel", 1, "Le cri de l'Assaillant : le torse se gonfle, la tête part en arrière, poings serrés. Il dure exactement comme le son.", "monster roar", "assaillant" },
+	{ "crier_devant", 1, "Le rugissement du Bestial : penché, longs bras vers le sol, tête relevée. Il dure exactement comme le son.", "gorilla roar", "bestial" },
+	{ "dresser", 1, "Les titans qui ne crient pas : bouche fermée, ils se redressent, tournent la tête, puis font un premier pas très lourd.", "heavy step", "feminin cuirasse colossal marteau" },
+	{ "defier", 2, "Un boss change de phase : il se ramasse, puis se redresse d'un coup, bouche fermée.", "power up", "raid" },
+	{ "eveil", 1, "Transformation : accroupi dans la vapeur, il déplie son corps et se met debout.", "rising from crouch", "tous" },
 	{ "accroupi", 1, "Le début de la transformation, en boule.", "crouching idle", "tous" },
 	-- Titans ennemis
 	{ "repere", 1, "Il se fige, puis la tête tourne lentement vers sa proie.", "alert look", "ennemi" },

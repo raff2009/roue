@@ -210,8 +210,8 @@ local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
 	liberer = Combat.liberer,
 	recharger = Joueurs.recharger,
 	ravitailler = Joueurs.ravitailler,
-	serum = function(e, longue, regard)
-		Serums.demander(e, longue == true, Gardien.vecteur(regard))
+	serum = function(e, regard)
+		Serums.demander(e, Gardien.vecteur(regard))
 	end,
 	finirForme = function(e)
 		if e.forme and os.clock() - e.forme.debut > 1 and os.clock() > e.forme.charge then

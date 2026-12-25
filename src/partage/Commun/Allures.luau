@@ -4,53 +4,13 @@
 -- marche humaine : talon d'abord, bassin et épaules qui tournent en sens opposé, bras en retard sur le buste.
 -- Chaque titan a son style : mêmes jambes, mais une façon de bouger à lui.
 local Course = require(script.Parent.Course)
+local Reglages = require(script.Parent.Parent.Config.TitanAnimConfig)
 local Allures = {}
 local V = Vector3.new
 
-export type Style = {
-	bras: number, -- ampleur des bras (1 = humain)
-	coude: number, -- coudes déjà pliés au repos, en degrés
-	buste: number, -- rotation des épaules
-	hanches: number, -- rotation et bascule du bassin
-	roulis: number, -- balancement d'un côté à l'autre
-	penche: number, -- penché en avant en marchant, en degrés
-	pencheCourse: number, -- en plus quand il court
-	foulee: number, -- longueur des pas
-	large: number, -- écart des pieds en plus, en part de la taille
-	leve: number, -- hauteur des pieds
-	bas: number, -- jambes fléchies en permanence, en part de la taille
-	lourd: number, -- lenteur à changer d'allure (1 = normal, 2 = très lourd)
-	doigts: number, -- doigts pliés au repos, en degrés
-	course: { number }, -- vitesses, en tailles par seconde, où la marche devient course
-	quatre: boolean?, -- à quatre pattes
-	bizarre: number?, -- gestes désordonnés des déviants
-	posture: { [string]: Vector3 }?, -- petite allure propre, en degrés
-	tangue: number?, -- titube
-	dandine: number?, -- la tête balance d'un côté à l'autre, en radians
-}
-local function style(o: any): Style
-	local s: any = { bras = 1, coude = 14, buste = 1, hanches = 1, roulis = 1, penche = 3, pencheCourse = 0, foulee = 1, large = 0, leve = 1, bas = 0, lourd = 1, doigts = 20, course = { 0.55, 1.15 } }
-	for k, v in o do
-		s[k] = v
-	end
-	return s
-end
-Allures.Styles = {
-	-- Titans jouables et boss
-	assaillant = style({ bras = 1.15, coude = 24, buste = 1.25, penche = 5, pencheCourse = 5, doigts = 58, posture = { colonne = V(-3, 0, 0), buste = V(-4, 0, 0), cou = V(5, 0, 0) } }), -- court le buste en avant
-	cuirasse = style({ bras = 0.7, coude = 20, buste = 0.7, hanches = 0.7, roulis = 1.3, large = 0.018, lourd = 1.5, foulee = 0.92, doigts = 44, posture = { colonne = V(-3, 0, 0), epauleG = V(0, 0, -9), epauleD = V(0, 0, 9) } }), -- lourd, stable
-	feminin = style({ bras = 1.05, coude = 12, buste = 0.9, hanches = 1.35, roulis = 0.7, penche = 1, foulee = 1.08, lourd = 0.75, doigts = 18, posture = { cou = V(-2, 0, 0) } }), -- athlète, fluide
-	colossal = style({ bras = 0.75, coude = 10, buste = 0.8, roulis = 1.9, penche = 5, foulee = 0.85, large = 0.012, leve = 0.9, lourd = 2.4, course = { 0.9, 1.9 }, posture = { colonne = V(-4, 0, 0), buste = V(-4, 0, 0), cou = V(6, 0, 0), epauleG = V(0, 0, -7), epauleD = V(0, 0, 7) } }), -- très lent, chaque pas pèse
-	marteau = style({ bras = 0.55, coude = 16, buste = 0.7, hanches = 0.9, roulis = 0.5, penche = 0, foulee = 1.05, lourd = 0.9, doigts = 40, posture = { buste = V(3, 0, 0), cou = V(-3, 0, 0) } }), -- droit, élégant
-	bestial = style({ bras = 0.9, coude = 16, buste = 1.3, roulis = 1.7, penche = 9, pencheCourse = 10, large = 0.03, bas = 0.018, lourd = 1.3, foulee = 0.8, doigts = 34, posture = { colonne = V(-5, 0, 0), buste = V(-6, 0, 0), cou = V(8, 0, 0) } }), -- voûté, bras lourds
-	-- Titans ennemis des missions
-	normal = style({ bras = 0.55, coude = 8, buste = 0.85, roulis = 1.7, penche = 5, pencheCourse = 5, foulee = 0.86, large = 0.006, leve = 0.8, lourd = 1.7, doigts = 14, course = { 0.5, 0.95 }, dandine = 0.17 }), -- bras qui pendent, tête qui balance
-	rapide = style({ bras = 1.5, coude = 16, buste = 1.35, hanches = 1.25, penche = 8, pencheCourse = 9, foulee = 1.12, leve = 1.1, lourd = 0.8, course = { 0.6, 1.1 }, doigts = 8, dandine = 0.06 }), -- sprinteur, bras qui s'agitent
-	quatre = style({ quatre = true, coude = 30, doigts = 16, lourd = 0.7, course = { 0.7, 1.4 } }), -- mains et pieds au sol
-	deviant = style({ bras = 1.5, coude = 6, buste = 1.6, hanches = 1.5, roulis = 1.8, penche = -4, pencheCourse = -8, foulee = 1.05, leve = 1.5, lourd = 0.8, bizarre = 1, doigts = 4, dandine = 0.1 }), -- désordonné, cambré
-	deviant_bras = style({ bras = 0.3, coude = 4, buste = 0.6, hanches = 1.3, penche = 14, pencheCourse = 12, foulee = 1.1, leve = 1.3, lourd = 0.7, bizarre = 0.4, doigts = 6, course = { 0.5, 1 }, posture = { epauleG = V(-66, 0, -16), epauleD = V(-66, 0, 16), cou = V(14, 0, 0), tete = V(10, 0, 0) } }), -- court les bras en arrière
-	deviant_penche = style({ bras = 0.8, coude = 20, buste = 0.7, hanches = 1.8, roulis = 2.2, penche = 6, foulee = 0.95, leve = 1.7, lourd = 0.7, bizarre = 0.7, doigts = 20, tangue = 0.8, course = { 0.5, 1 }, posture = { bassin = V(0, 0, 4), colonne = V(-4, 0, 14), buste = V(-6, 8, 18), cou = V(6, -4, -22), tete = V(4, 0, -16), epauleG = V(20, 0, -20), coudeG = V(70, 0, 0) } }), -- court le corps tordu sur le côté
-} :: { [string]: Style }
+-- Le caractère de chaque titan (bras, buste, foulée...) se règle dans Config/TitanAnimConfig.
+export type Style = Reglages.Style
+Allures.Styles = Reglages.Styles
 
 -- Un cycle : N images de trois angles (radians) par os. L'image 1 est le moment où le talon droit touche le sol.
 export type Cycle = { n: number, os: { [string]: { Vector3 } }, moyenne: { [string]: Vector3 } }

@@ -66,7 +66,7 @@ function GestesCris.fabriquer(nom: string, duree: number, o: Outils): any
 		cles = {
 			{ t = I, f = "doux", bas = 0.05, os = mains({
 				bassin = { -24, 0, 0 }, colonne = { -20, 0, 0 }, buste = { -18, 0, 0 }, cou = { -6, 0, 0 }, tete = { -12, 0, 0 },
-				epauleG = { 58, 0, -14 }, epauleD = { 58, 0, 14 }, coudeG = { 12, 0, 0 }, coudeD = { 12, 0, 0 },
+				epauleG = { 50, 0, -20 }, epauleD = { 50, 0, 20 }, coudeG = { 34, 0, 0 }, coudeD = { 34, 0, 0 },
 			}) },
 			{ t = I + 0.26, f = "accelere", bas = 0.045, os = DEVANT },
 			{ t = I + D * 0.35, f = "doux", bas = 0.055, os = fusion(DEVANT, { buste = { -14, 4, 0 }, cou = { 24, 0, 0 }, epauleG = { 36, 0, -32 }, epauleD = { 36, 0, 32 } }) },

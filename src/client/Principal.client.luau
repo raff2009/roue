@@ -226,6 +226,9 @@ Reseau.Profil.OnClientEvent:Connect(function(p: any)
 			Contexte.options[cle] = v
 		end
 	end
+	if game:GetService("GuiService").ReducedMotionEnabled then
+		Contexte.options.flashs = true -- il a demandé moins de mouvements dans Roblox : on réduit les flashs et les tremblements d'office
+	end
 	Contexte.dire("options")
 	Contexte.dire("profil")
 end)

@@ -11,7 +11,7 @@ local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Reglages = {}
 
-local MODULES: { { any } } = { { "Vol", "VOL" }, { "Cables", "CÂBLES" }, { "Camera", "CAMÉRA" }, { "Combat", "COMBAT" }, { "Transformation", "SCÈNE" }, { "Formes", "POUVOIRS" }, { "Gestes", "GESTES" } }
+local MODULES: { { any } } = { { "Vol", "VOL" }, { "Cables", "CÂBLES" }, { "Camera", "CAMÉRA" }, { "Combat", "COMBAT" }, { "TransformationConfig", "SCÈNE" }, { "Formes", "POUVOIRS" }, { "Gestes", "GESTES" } }
 
 -- Toutes les valeurs chiffrées d'une table, avec leur chemin : { "Pouvoirs", "Jet", "duree" }.
 local function nombres(t: any, chemin: { string }, sortie: { any }, profondeur: number)
