@@ -9,6 +9,19 @@ return function(X, dossier)
 	table.sort(ids)
 	for _, id in ids do
 		local o = B.Objets[id]
+		if dossier then -- son portrait, tel que le jeu le fabrique (rouge-vert-bleu-transparence)
+			local b = Images.menu("portrait_" .. id)
+			local l, h = buffer.readu16(b, 0) % 32768, buffer.readu16(b, 2)
+			local pas = if buffer.readu16(b, 0) >= 32768 then 4 else 3
+			if h == 0 then h = l end
+			local px = buffer.create(l * h * 4)
+			for i = 0, l * h - 1 do
+				local c = 4 + buffer.readu8(b, 4 + 256 * pas + i) * pas
+				for k = 0, 2 do buffer.writeu8(px, i * 4 + k, buffer.readu8(b, c + k)) end
+				buffer.writeu8(px, i * 4 + 3, if pas == 4 then buffer.readu8(b, c + 3) else 255)
+			end
+			fs.writeFile(dossier .. "/portrait_" .. id .. "_" .. l .. "x" .. h .. ".rgba", buffer.tostring(px))
+		end
 		local modele = if o.titan == "machoire" then "marteau" else o.titan
 		if dossier then
 			local base = Images.lire("titan_" .. modele .. "_image")
@@ -30,11 +43,16 @@ return function(X, dossier)
 		X.M("Skins").habiller(corps, id)
 		table.clear(X.Rendu.liste)
 		for _ = 1, 90 do corps:avancer(1 / 60, r, X.V3.new(), { rythme = 1 }); X.Faux.image(1 / 60) end
-		table.insert(X.Rendu.liste, { corps = corps })
 		if not corps.propre then error("skin non posé : " .. id) end
-		corps:habiller(X.M("Pieces").peau(modele .. "_muscle")); corps:habiller(nil)
+		local autre = nil
+		X.Faux.env.task.spawn(function() autre = X.M("Pieces").peau(modele .. "_muscle") or false end)
+		while autre == nil do X.Faux.avancer(0.1) end
+		if autre then corps:habiller(autre) end
+		if corps.peau == corps.propre then error("muscles non posés : " .. id) end
+		corps:habiller(nil)
 		if corps.peau ~= corps.propre then error("skin perdu après la transformation : " .. id) end
 		local vise = X.V3.new(0, 3000 + 50 * 0.62, 0)
+		table.insert(X.Rendu.liste, { corps = corps })
 		X.image(id, X.CF.lookAt(vise + X.CF.Angles(0, math.rad(22), 0) * X.V3.new(0, 4, -48), vise))
 		table.clear(X.Rendu.liste)
 	end
