@@ -50,7 +50,7 @@ function Ambiance.appliquer(a: any, nuit: boolean)
 	Lighting.Brightness = a.brillance or 2.6
 	Lighting.ExposureCompensation = a.exposition or 0
 	Lighting.Ambient = if nuit then rgb(34, 38, 62) else rgb(70, 64, 80)
-	Lighting.OutdoorAmbient = if nuit then rgb(62, 70, 104) else rgb(116, 108, 116)
+	Lighting.OutdoorAmbient = a.ambiant or if nuit then rgb(62, 70, 104) else rgb(116, 108, 116)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 1, 1
 	air.Density, air.Offset = a.densite or 0.3, a.decalage or 0
 	air.Color, air.Decay = a.brume or rgb(200, 196, 190), a.ciel or rgb(120, 116, 124)

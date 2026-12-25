@@ -39,7 +39,7 @@ function Annonce.demarrer()
 		page.Enabled, occupe = false, false
 	end
 	Contexte.sur("partie_annonce", function(nom: string, id: string, qui: number)
-		table.insert(attente, { nom, id, qui })
+		table.insert(attente, { nom, id, qui } :: { any })
 		if not occupe then
 			montrer()
 		end

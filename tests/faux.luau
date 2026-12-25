@@ -949,6 +949,13 @@ METHODES.WorldRoot = {
 	Blockcast = function(_, cf, t, d, p) return Faux.rayon(cf.Position, d, p, math.min(t.X, t.Y, t.Z) / 2) end,
 	GetPartBoundsInRadius = function() return {} end, GetPartBoundsInBox = function() return {} end, BulkMoveTo = function(_, l, c) if #l ~= #c then vraiErreur("BulkMoveTo : listes inégales", 3) end for i, p in l do p.__p.CFrame = c[i] end end,
 }
+METHODES.Lighting = METHODES.Lighting or {}
+-- Le soleil se lève à l'est (+X) et se couche à l'ouest (-X), un peu vers le sud selon la latitude.
+METHODES.Lighting.GetSunDirection = function(l)
+	local a, la = l.ClockTime / 24 * math.pi * 2, math.rad(l.GeographicLatitude)
+	local h = -math.cos(a)
+	return require("@lune/roblox").Vector3.new(math.sin(a), h * math.cos(la), h * math.sin(la))
+end
 METHODES.Workspace = { GetServerTimeNow = function() return 1.7e9 + Faux.temps end }
 -- Seules matières que le vrai terrain de Roblox accepte.
 local MATIERES_TERRAIN = {}

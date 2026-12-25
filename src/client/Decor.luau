@@ -1,364 +1,558 @@
 --!strict
--- La scène 3D de l'accueil : un rempart sous l'orage, les titans derrière, des soldats en vol,
--- et le joueur debout au bord du mur. Construite chez le joueur, loin des maps.
-local Players = game:GetService("Players")
+-- La scène 3D de l'accueil : du haut du mur, la ville au coucher du soleil, et le joueur debout sur le bord avec sa tenue.
+-- Un titan marche parfois au loin, des soldats passent avec leurs câbles, les oiseaux tournent, les cheminées fument.
+-- Construite chez le joueur, loin des maps, et enlevée dès que la partie commence.
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local KitMap = require(Vertige.Maps.Kit) :: any
-local Harnais = require(Vertige.Commun.Harnais)
 local Maths = require(Vertige.Commun.Maths)
-local Butin = require(Vertige.Config.Boutique)
 local Contexte = require(script.Parent.Contexte)
 local Ambiance = require(script.Parent.Ambiance)
+local Animaux = require(script.Parent.Animaux)
 local Corps = require(script.Parent.Corps) :: any
 local Effets = require(script.Parent.Effets)
 local Modeles = require(script.Parent.Modeles)
+local Soldat = require(script.Parent.Soldat)
+local Sons = require(script.Parent.Sons)
 local Decor = {}
 local V, CF, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local M = Enum.Material
-local rad = math.rad
-local ORIGINE = CF(9000, 260, 9000) -- loin de tout : aucune map ne s'y trouve
+local rad, sin, cos = math.rad, math.sin, math.cos
+-- La scène regarde vers l'ouest : le soleil se couche derrière la ville, un peu à gauche.
+local ORIGINE = CF(9000, 260, 9000) * A(0, rad(79), 0)
 Decor.origine = ORIGINE
 
 local AMBIANCE = {
-	heure = 16.6, latitude = 20, brillance = 1.1, exposition = -0.15, densite = 0.5, decalage = 0.1, brume = rgb(96, 82, 82), ciel = rgb(44, 32, 34), voile = 2.4,
-	teinte = rgb(255, 232, 226), contraste = 0.2, saturation = -0.16, rayons = 0, nuages = 0.94,
+	heure = 17.52, latitude = 6, brillance = 2.7, exposition = 0.1, densite = 0.34, decalage = 0.28, brume = rgb(238, 178, 126), ciel = rgb(128, 88, 96), voile = 1.9,
+	teinte = rgb(255, 238, 220), contraste = 0.12, saturation = 0.12, rayons = 0.2, nuages = 0.56, ambiant = rgb(168, 146, 142),
 }
--- Les titans derrière le mur : modèle, taille, place des pieds, vers où ils regardent.
-local TITANS: { { any } } = {
-	{ "colossal", 620, V(66, -430, -530), -0.1 },
-	{ "colossal", 560, V(205, -372, -430), 0.2 },
-	{ "cuirasse", 330, V(-34, -222, -500), 0.02 },
-	{ "assaillant", 330, V(-112, -214, -525), -0.16 },
-	{ "feminin", 330, V(-212, -222, -500), -0.3 },
+local SOL = -124 -- la rue, en bas du mur
+-- Le mur fait le tour de la ville ; au fond, une brèche s'ouvre sur la plaine.
+local GAUCHE = { V(-9, 0, 2), V(-60, 0, -6), V(-150, 0, -62), V(-236, 0, -160), V(-286, 0, -290), V(-280, 0, -430), V(-214, 0, -545), V(-128, 0, -612) }
+local DROITE = { V(9, 0, 2), V(70, 0, -10), V(170, 0, -76), V(256, 0, -180), V(304, 0, -310), V(296, 0, -446), V(236, 0, -556), V(168, 0, -616) }
+local PIERRE, PIERRE2, OMBRE = rgb(176, 160, 138), rgb(152, 136, 118), rgb(112, 100, 90)
+local PLACE = V(2.95, -5.2, -14.6) -- où se tient le joueur
+-- Les maisons utilisées et les toits, choisis au hasard.
+local MAISONS = { "grand_pignon", "longue", "encorbellement", "boutique", "bourgeoise", "etroite", "deux_pignons", "tourelle", "hotel" }
+-- Les soldats qui passent : leur route au-dessus des toits, puis leur tenue.
+local ROUTES: { { Vector3 } } = {
+	{ V(196, -30, -150), V(120, -62, -118), V(52, -36, -96), V(-16, -60, -88), V(-84, -30, -104), V(-150, -58, -132), V(-214, -36, -190) },
+	{ V(-240, -44, -260), V(-160, -76, -236), V(-92, -46, -214), V(-24, -78, -206), V(48, -44, -214), V(118, -74, -232), V(196, -48, -262), V(262, -66, -300) },
+	{ V(-120, -26, -84), V(-72, -58, -132), V(-30, -40, -196), V(24, -76, -250), V(66, -50, -316), V(96, -80, -390), V(130, -60, -460) },
+	{ V(230, -52, -330), V(150, -78, -290), V(76, -44, -262), V(4, -72, -250), V(-70, -42, -262), V(-146, -74, -296), V(-232, -52, -350) },
 }
--- Soldats en vol : place, inclinaison, sens, ampleur du mouvement.
-local VOLS: { { any } } = {
-	{ V(-17, 11, -46), 0.35, 1, 5 },
-	{ V(-6.5, 16, -64), 0.2, 1, 6 },
-	{ V(7, 19, -88), 0.28, 1, 7 },
-	{ V(-6, -11, -52), 0.3, 1, 4 },
-	{ V(9.5, -12, -56), -0.3, -1, 5 },
-	{ V(16.5, -8, -40), -0.35, -1, 4 },
-}
+local TENUES = { { tenue = "tenue_eclaireur", cape = "cape_suie" }, { tenue = "tenue_garde", cape = "cape_canal" }, { tenue = "tenue_recrue", cape = "cape_suie" } }
+local TITANS = { "assaillant", "cuirasse", "bestial", "feminin" }
 
-local monde: Model? = nil
-local corps: { any } = {}
-local soldats: { any } = {}
-local modele: Model? = nil -- l'avatar du joueur, avec son équipement
-local enCours = false
-
-local function tourner(perso: Model, angles: { [string]: { number } })
-	for _, j in perso:GetDescendants() do
-		if j:IsA("Motor6D") then
-			local a = angles[j.Name]
-			if a then
-				j.C0 *= A(rad(a[1]), rad(a[2]), rad(a[3]))
-			end
-		end
-	end
-end
-local VOL = {
-	Root = { -52, 0, 0 }, Waist = { 8, 0, 0 }, Neck = { 38, 0, 0 },
-	RightShoulder = { -28, 0, 34 }, LeftShoulder = { -36, 0, -30 }, RightElbow = { 26, 0, 0 }, LeftElbow = { 18, 0, 0 },
-	RightHip = { 46, 0, 6 }, LeftHip = { 8, 0, -4 }, RightKnee = { -78, 0, 0 }, LeftKnee = { -42, 0, 0 }, RightAnkle = { -20, 0, 0 }, LeftAnkle = { -28, 0, 0 },
-}
-local DEBOUT = {
-	Root = { -8, 0, 0 }, Waist = { -6, 14, 0 }, Neck = { 12, -14, 0 },
-	RightShoulder = { -30, 0, 34 }, LeftShoulder = { 18, 0, -16 }, RightElbow = { 22, 0, 0 }, LeftElbow = { 30, 0, 0 },
-	RightHip = { -10, 0, 8 }, LeftHip = { 34, 0, -8 }, RightKnee = { -8, 0, 0 }, LeftKnee = { -40, 0, 0 }, LeftAnkle = { 8, 0, 0 },
-}
-
--- L'avatar du joueur équipé pour le vol. Prend un court instant la première fois.
-function Decor.soldat(): Model?
-	while enCours do
-		task.wait()
-	end
-	if not modele then
-		enCours = true
-		local ok, m = pcall(function(): Model
-			return Players:CreateHumanoidModelFromUserIdAsync(math.max(1, Contexte.joueur.UserId))
-		end)
-		if not ok then
-			ok, m = pcall(function(): Model
-				return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
-			end)
-		end
-		if ok and m then
-			for _, d in m:GetDescendants() do
-				if d:IsA("BaseScript") then
-					d:Destroy()
-				elseif d:IsA("BasePart") then
-					d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
-				end
-			end
-			local h = m:FindFirstChildOfClass("Humanoid")
-			if h then
-				h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-				h.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-				h.EvaluateStateMachine = false
-			end
-			local cape = Contexte.profil and Contexte.profil.equipe.cape
-			local objet = Butin.Objets[cape or "cape_suie"]
-			Harnais.equiper(m, objet and objet.couleur or rgb(62, 62, 70))
-			modele = m
-		end
-		enCours = false
-	end
-	local c = modele and modele:Clone()
-	local r = c and c:FindFirstChild("HumanoidRootPart")
-	if r and r:IsA("BasePart") then
-		r.Anchored = true
-	end
-	return c
-end
--- La cape ou l'avatar ont changé : on le refera au prochain accueil.
-function Decor.oublier()
-	if modele then
-		modele:Destroy()
-		modele = nil
-	end
-end
-function Decor.debout(perso: Model)
-	tourner(perso, DEBOUT)
+local function melange(a: number, b: number, k: number): number
+	return a + (b - a) * k
 end
 
--------------------------------------------------------------- Le rempart et les ruines
-local ARC = { V(-420, 0, -430), V(-300, 0, -448), V(-170, 0, -440), V(-50, 0, -405), V(56, 0, -340), V(136, 0, -250), V(186, 0, -140), V(204, 0, -30), V(206, 0, 60) }
-local PIERRE, PIERRE2, OMBRE = rgb(88, 84, 84), rgb(72, 68, 70), rgb(50, 47, 50)
--- Fausse perspective : le fond est construit plus petit et plus près. L'image est la même,
--- mais il y a moins d'ombres à calculer et les lumières des incendies l'éclairent vraiment.
-local E = 0.34
-local function loin(k: any, g: Instance, cf: CFrame, t: Vector3, m: Enum.Material, c: Color3, o: any?, coin: boolean?): BasePart
-	local ou = ORIGINE * CF(cf.Position * E) * cf.Rotation
-	return if coin then k:coin(g, ou, t * E, m, c, o) else k:bloc(g, ou, t * E, m, c, o)
-end
-local function mur(k: any)
-	local g = k:dossier("Mur")
-	for i = 1, #ARC - 1 do
-		local a, b = ARC[i], ARC[i + 1]
+local monde: any = nil
+local kit: any = nil
+local toits: { Vector3 } = {} -- où les câbles s'accrochent
+local heros: any = nil -- le joueur : { m, pans, corps, cle }
+local coureurs: { any } = {}
+local oiseaux: { any } = {}
+local titan: any = nil
+local prochainTitan = 0
+
+-------------------------------------------------------------- Le mur
+local function bord(k: any, g: Instance, points: { Vector3 }, sens: number)
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
 		local d = b - a
 		local L = d.Magnitude
-		local base = CF((a + b) / 2, b) * A(0, math.pi / 2, 0) -- X : le long du mur, Z : épaisseur
-		local o = base
-		loin(k, g, o * CF(0, -78, 0), V(L + 6, 200, 30), M.Slate, PIERRE)
-		loin(k, g, o * CF(0, 18, 0), V(L + 8, 5, 36), M.Slate, PIERRE2)
-		loin(k, g, o * CF(0, -58, 0), V(L + 7, 4, 33), M.Slate, OMBRE)
-		loin(k, g, o * CF(0, -112, 0), V(L + 7, 6, 36), M.Slate, OMBRE)
-		local n = math.floor(L / 13)
-		for j = 0, n - 1 do -- créneaux
-			for _, z in { -15, 15 } do
-				loin(k, g, o * CF(-L / 2 + (j + 0.5) * L / n, 25, z), V(7.4, 10 - (j * 7 % 3), 4.5), M.Slate, if j % 3 == 0 then PIERRE2 else PIERRE)
+		-- X : le long du mur, Z : son épaisseur, vers l'extérieur de la ville.
+		local base = ORIGINE * CFrame.fromMatrix((a + b) / 2, d.Unit, V(0, 1, 0)) * CF(0, 0, sens * -11)
+		k:bloc(g, base * CF(0, SOL / 2 - 4, 0), V(L + 9, -SOL - 2, 22), M.Limestone, PIERRE)
+		k:bloc(g, base * CF(0, -6.2, 0), V(L + 10, 2, 25), M.Limestone, PIERRE2)
+		k:bloc(g, base * CF(0, -34, 0), V(L + 9, 2.4, 23.4), M.Limestone, PIERRE2)
+		k:bloc(g, base * CF(0, SOL + 10, 0), V(L + 9, 20, 27), M.Limestone, OMBRE)
+		if i > 1 then
+			local n = math.floor(L / 11)
+			for j = 0, n - 1 do -- créneaux des deux côtés
+				for _, z in { -10.6, 10.6 } do
+					k:bloc(g, base * CF(-L / 2 + (j + 0.5) * L / n, -3, z), V(6, 4.6, 2.4), M.Limestone, if j % 3 == 0 then PIERRE2 else PIERRE)
+				end
+			end
+			for j = 0, math.floor(L / 30) do -- contreforts côté ville
+				k:bloc(g, base * CF(-L / 2 + j * 30 + 6, SOL / 2 - 6, sens * 12), V(5, -SOL - 12, 4), M.Limestone, PIERRE2)
+			end
+			-- Une tour à chaque angle, avec son drapeau.
+			local t = ORIGINE * CF(a) * CF(0, 0, -4)
+			k:cyl(g, t * CF(0, SOL / 2 + 6, 0), 34, -SOL + 12, M.Limestone, PIERRE)
+			k:cyl(g, t * CF(0, 13, 0), 38, 3, M.Limestone, PIERRE2)
+			for j = 0, 9 do
+				local an = j / 10 * math.pi * 2
+				k:bloc(g, t * A(0, an, 0) * CF(0, 16.6, -17.4), V(6, 5, 2.4), M.Limestone, PIERRE)
+			end
+			if i % 2 == 0 then
+				k:drapeau(g, (t * CF(0, 14, 0)).Position, 26, 15, 8, rgb(134, 32, 34))
 			end
 		end
-		for j = 0, math.floor(L / 34) do -- contreforts
-			for _, z in { -17, 17 } do
-				loin(k, g, o * CF(-L / 2 + j * 34 + 6, -70, z), V(6, 176, 7), M.Slate, PIERRE2)
-			end
-		end
-		-- Une tour à chaque angle
-		local t = CF(a) * A(0, math.atan2(-d.Z, d.X), 0)
-		loin(k, g, t * CF(0, -58, 0), V(38, 200, 44), M.Slate, PIERRE2)
-		loin(k, g, t * CF(0, 44, 0), V(42, 5, 48), M.Slate, OMBRE)
-		for x = -2, 2 do
-			for _, z in { -21, 21 } do
-				loin(k, g, t * CF(x * 9, 50, z), V(5, 8, 4), M.Slate, PIERRE)
-			end
-		end
-		for x = -1, 1, 2 do
-			loin(k, g, t * CF(x * 9, 22, 22.4), V(3, 11, 1), M.Slate, rgb(20, 18, 20))
-			loin(k, g, t * CF(x * 9, 22, -22.4), V(3, 11, 1), M.Slate, rgb(20, 18, 20))
-		end
+	end
+	-- Le bout du mur, écroulé.
+	local f = points[#points]
+	for j = 1, 9 do
+		local h = 96 - j * 9
+		k:bloc(g, ORIGINE * CF(f + V(sens * (j * 6), 0, sin(j * 2.3) * 7 - 8)) * CF(0, SOL + h / 2, 0) * A(sin(j) * 0.12, j * 0.5, cos(j * 1.7) * 0.14), V(11, h, 18), M.Limestone, if j % 2 == 0 then PIERRE2 else OMBRE)
+	end
+	for j = 1, 8 do
+		local t = 9 + (j * 5) % 8
+		k:bloc(g, ORIGINE * CF(f + V(sens * (22 + j * 8), SOL + 3, sin(j * 4.1) * 26)) * A(j, j * 2, j * 3), V(t, t * 0.8, t * 1.2), M.Limestone, OMBRE)
 	end
 end
-local function ruines(k: any): { BasePart }
-	local g = k:dossier("Ruines")
-	loin(k, g, CF(0, -104, -200), V(1400, 8, 900), M.Ground, rgb(46, 38, 36))
-	local foyers = {}
-	local function h(): number
-		return Maths.tirer(k.h)
+-- Le bord du mur où se tient le joueur : un balcon de guet qui dépasse au-dessus du vide.
+local function balcon(k: any)
+	local g = k:dossier("Balcon", nil, true)
+	local function b(x: number, y: number, z: number, l: number, h: number, p: number, c: Color3, m: Enum.Material?)
+		return k:bloc(g, ORIGINE * CF(x, y, z), V(l, h, p), m or M.Limestone, c)
 	end
-	for i = 1, 46 do
-		local x = -330 + (i * 97) % 520 + h() * 20
-		local z = -330 + (i * 61) % 250 + h() * 16
-		local cf = CF(x, -100, z) * A(0, h() * 6, 0)
-		local l, p, haut = 26 + h() * 16, 22 + h() * 10, 22 + h() * 26
-		loin(k, g, cf * CF(0, haut / 2, 0), V(l, haut, p), M.Slate, rgb(58, 52, 52):Lerp(rgb(80, 66, 60), h()))
-		if h() > 0.35 then
-			for _, s in { -1, 1 } do
-				loin(k, g, cf * CF(0, haut + 6, s * p / 4) * A(0, if s == 1 then 0 else math.pi, 0), V(l + 3, 12, p / 2 + 1), M.Slate, rgb(62, 34, 32), nil, true)
-			end
-		else -- toit effondré
-			for j = 1, 3 do
-				loin(k, g, cf * CF(-l / 3 + j * l / 5, haut + 2, 0) * A(h() * 0.7 - 0.3, 0, h() * 0.8 - 0.4), V(1.6, 1.6, p * 1.1), M.Wood, rgb(34, 26, 24))
-			end
-		end
-		if i % 4 == 0 then
-			table.insert(foyers, loin(k, g, cf * CF(0, haut * 0.7, 0), V(l * 0.7, 2, p * 0.7), M.Neon, rgb(255, 96, 34), { a = 0.35, coll = false, ombre = false }))
-		end
+	b(0, -6.2, 0, 40, 2, 18, PIERRE2)
+	b(4.6, -5.9, -14, 11.8, 1.4, 11, PIERRE)
+	b(4.6, -7.3, -13.2, 10, 1.6, 9.6, PIERRE2)
+	b(4.6, -9.2, -12.2, 7.6, 2.4, 7.6, OMBRE)
+	b(4.6, -11.8, -11.2, 5, 3, 5.4, OMBRE)
+	for _, x in { -1, 10.2 } do -- petit rebord, de chaque côté
+		b(x, -4.95, -14, 0.7, 0.6, 11, PIERRE2)
 	end
-	-- Grand éboulis en feu à droite, au premier plan
-	for i = 1, 26 do
-		local t = 6 + h() * 14
-		loin(k, g, CF(66 + h() * 70, -46 + h() * 16 - i * 0.5, -70 - h() * 90) * A(h() * 3, h() * 3, h() * 3), V(t, t * 0.7, t * 0.8), M.Slate, rgb(46, 42, 44))
+	b(4.6, -4.95, -19.3, 11.8, 0.6, 0.7, PIERRE2)
+	b(10.2, -3.9, -19.2, 1.7, 2.8, 1.7, PIERRE)
+	b(10.2, -2.3, -19.2, 2.1, 0.5, 2.1, PIERRE2)
+	for _, x in { -19, -13.4, 12.4, 18 } do
+		b(x, -4.2, -7.6, 3.8, 2.8, 2, PIERRE)
+		b(x, -2.7, -7.6, 4.2, 0.4, 2.4, PIERRE2)
 	end
-	for i = 0, 3 do
-		table.insert(foyers, loin(k, g, CF(76 + i * 17, -34 + i * 3, -96 - i * 14), V(12, 3, 12), M.Neon, rgb(255, 104, 38), { a = 0.3, coll = false, ombre = false }))
-	end
-	-- Le bord où se tient le joueur
-	k:bloc(g, ORIGINE * CF(-7.2, -11.6, -17), V(13, 8, 9), M.Slate, rgb(70, 66, 68))
-	k:bloc(g, ORIGINE * CF(-7.2, -7.5, -17), V(14, 0.8, 10), M.Slate, rgb(86, 82, 84))
-	k:bloc(g, ORIGINE * CF(-14.4, -6.4, -20.4), V(3, 3.4, 3), M.Slate, rgb(78, 74, 76))
-	return foyers
+	-- Un peu de vie de soldat : tonneau, caisse, étendard au vent, torche.
+	k:modele(g, ORIGINE * CF(10.8, -5.2, -5.4) * A(0, 0.6, 0), "tonneau", { persistant = true })
+	k:modele(g, ORIGINE * CF(13.6, -5.2, -4.4) * A(0, 0.2, 0), "caisse", { persistant = true })
+	local pied = ORIGINE * CF(10.2, -2, -19.2)
+	k:cyl(g, pied * CF(0, 6.4, 0), 0.34, 13, M.Wood, rgb(86, 60, 42))
+	k:boule(g, pied * CF(0, 13.1, 0), V(0.7, 0.9, 0.7), M.Metal, rgb(214, 168, 82))
+	k:bloc(g, pied * CF(2.35, 9.8, 0), V(4.4, 5.6, 0.12), M.Fabric, rgb(126, 26, 30), { coll = false, ombre = true, tag = "Drapeau", nom = "Drapeau" })
 end
 
-local function cable(k: any, depart: Attachment, vers: Vector3)
-	local p = k:bloc(nil, ORIGINE * CF(vers), V(0.4, 0.4, 0.4), M.Metal, OMBRE, { coll = false, a = 1 })
-	local fin = Instance.new("Attachment")
-	fin.Parent = p
-	local b = Instance.new("Beam")
-	b.Attachment0, b.Attachment1 = depart, fin
-	b.Width0, b.Width1 = 0.16, 0.16
-	b.FaceCamera = true
-	b.Color = ColorSequence.new(rgb(24, 24, 28))
-	b.LightInfluence = 1
-	b.Segments = 1
-	b.Parent = p
+-------------------------------------------------------------- La ville
+local function dansLesMurs(x: number, z: number, marge: number): boolean
+	for _, x2 in { { GAUCHE, 1 }, { DROITE, -1 } } :: { { any } } do
+		local pts: { Vector3 }, s: number = x2[1], x2[2]
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local u = math.clamp(((x - a.X) * (b.X - a.X) + (z - a.Z) * (b.Z - a.Z)) / ((b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2), 0, 1)
+			local p = a:Lerp(b, u)
+			if Vector2.new(x - p.X, z - p.Z).Magnitude < marge then
+				return false
+			end
+			if z <= a.Z and z >= b.Z and (x - p.X) * s < 0 then
+				return false
+			end
+		end
+	end
+	return z > -575
+end
+local function riviere(x: number): number -- la rivière traverse la ville de gauche à droite
+	return -352 + sin(x * 0.013) * 34 - x * 0.12
+end
+local function ville(k: any, pause: () -> boolean): boolean
+	local h = k.h
+	local function t(): number
+		return Maths.tirer(h)
+	end
+	local g = k:dossier("Ville", nil, true)
+	k:bloc(g, ORIGINE * CF(0, SOL - 4, -300), V(660, 8, 660), M.Cobblestone, rgb(150, 130, 108))
+	-- Dehors : la plaine et les collines.
+	k:bloc(g, ORIGINE * CF(0, SOL - 8, -1500), V(3600, 8, 2300), M.LeafyGrass, rgb(112, 118, 62))
+	for i = 0, 15 do
+		local x = (i - 7.5) * 210 + sin(i * 7.7) * 60
+		k:boule(g, ORIGINE * CF(x, SOL - 12, -1130 - (i * 137) % 620), V(460 + (i * 61) % 260, 90 + (i * 47) % 130, 300), M.LeafyGrass, if i % 2 == 0 then rgb(104, 106, 62) else rgb(122, 116, 70), { coll = false, ombre = false })
+	end
+	for i = 0, 8 do -- les montagnes, noyées dans la brume
+		k:coin(g, ORIGINE * CF((i - 4) * 420, SOL + 90 + (i * 53) % 90, -2300) * A(0, i * 1.3, 0), V(520, 330 + (i * 91) % 170, 420), M.Slate, rgb(120, 104, 108), { coll = false, ombre = false })
+	end
+	-- L'eau, ses quais et ses ponts.
+	for i = -8, 7 do
+		local x1, x2 = i * 36, (i + 1) * 36
+		local a, b = V(x1, SOL, riviere(x1)), V(x2, SOL, riviere(x2))
+		local d = b - a
+		local base = ORIGINE * CFrame.fromMatrix((a + b) / 2, d.Unit, V(0, 1, 0))
+		k:bloc(g, base * CF(0, 0.5, 0), V(d.Magnitude + 3, 1, 30), M.SmoothPlastic, rgb(196, 142, 104), { coll = false, ombre = false, reflet = 0.35 })
+		for _, z in { -16, 16 } do
+			k:bloc(g, base * CF(0, 1.2, z), V(d.Magnitude + 4, 3.4, 2.6), M.Limestone, PIERRE2)
+		end
+	end
+	for _, x in { -150, -30, 104 } do
+		local z = riviere(x)
+		local a, b = ORIGINE * V(x, SOL + 1, z + 22), ORIGINE * V(x, SOL + 1, z - 22)
+		k:pont(g, a, b, 16, 2.4, PIERRE)
+	end
+	if not pause() then
+		return false
+	end
+	-- L'église, repère de la ville.
+	local eglise = V(-96, SOL, -318)
+	k:modele(g, ORIGINE * CF(eglise) * A(0, math.pi + 0.35, 0), "eglise", { t = 19, k = 0.86, persistant = true })
+	local place = V(58, SOL, -262)
+	k:modele(g, ORIGINE * CF(place), "fontaine", { k = 1.4, persistant = true })
+	table.insert(toits, eglise + V(0, 96, 0))
+	-- Les maisons, en rangées un peu de travers.
+	local basse = Contexte.options.qualite == "basse"
+	local fumees = 0
+	local n = 0
+	for r = 0, 11 do
+		local z0 = -86 - r * 41
+		for c = -7, 7 do
+			local x = c * 42 + (if r % 2 == 0 then 0 else 19) + (t() - 0.5) * 9
+			local z = z0 + (t() - 0.5) * 8 - math.abs(c) * 3
+			local vers = math.abs(x) / math.max(30, -z)
+			if dansLesMurs(x, z, 34) and vers < 1.05 and math.abs(x - 14) > 11 -- la grande rue
+				and math.abs(z - riviere(x)) > 33 and (V(x, SOL, z) - eglise).Magnitude > 62 and (V(x, SOL, z) - place).Magnitude > 44
+				and not (basse and (r + c) % 3 == 0) then
+				local nom = MAISONS[math.floor(t() * #MAISONS) + 1]
+				local tourne = if x < 14 then rad(-90) else rad(90)
+				if r % 3 == 1 then
+					tourne = if t() < 0.5 then 0 else math.pi
+				end
+				local cf = ORIGINE * CF(x, SOL, z) * A(0, tourne + (t() - 0.5) * 0.24, 0)
+				k:modele(g, cf, nom, { t = math.floor(t() * 18) + 1, k = 0.94 + t() * 0.2, persistant = true })
+				table.insert(toits, V(x, SOL + 42, z))
+				n += 1
+				if n % 7 == 3 and fumees < (if basse then 4 else 9) then
+					fumees += 1
+					local p = k:bloc(g, ORIGINE * CF(x + 4, SOL + 50, z), V(2, 1, 2), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
+					local e = Effets.emetteur("fumeeNoire", 1.5, p)
+					e.Color = ColorSequence.new(rgb(204, 184, 170), rgb(236, 214, 196))
+					e.Rate, e.Enabled, e.Lifetime = 1.8, true, NumberRange.new(9, 14)
+					e:Emit(4)
+				end
+				if n % 14 == 0 and not pause() then
+					return false
+				end
+			end
+		end
+	end
+	for i = 0, 11 do -- des arbres le long des quais
+		local x = -230 + i * 42
+		local z = riviere(x) + (if i % 2 == 0 then 27 else -27)
+		if dansLesMurs(x, z, 30) then
+			k:modele(g, ORIGINE * CF(x, SOL, z) * A(0, i, 0), if i % 3 == 0 then "peuplier" else "hetre", { k = 1.1, persistant = true })
+		end
+	end
+	return pause()
 end
 
+-------------------------------------------------------------- Le joueur, debout sur le mur
+local function cleTenue(): string
+	local e = Contexte.profil and Contexte.profil.equipe or {}
+	local l = {}
+	for place, id in e do
+		table.insert(l, place .. "=" .. tostring(id))
+	end
+	table.sort(l)
+	return table.concat(l, ";")
+end
+local habille = 0
+local function vetir()
+	local moi, cle = monde, cleTenue()
+	if not moi or (heros and heros.cle == cle) then
+		return
+	end
+	habille += 1
+	local tour = habille
+	task.spawn(function()
+		local m = Soldat.equipe()
+		if not m or monde ~= moi or tour ~= habille then
+			if m then
+				m:Destroy()
+			end
+			return
+		end
+		Soldat.poser(m, Soldat.HEROS)
+		local change = heros ~= nil
+		if heros then
+			heros.m:Destroy()
+		end
+		local joints: { [string]: Motor6D } = {}
+		for _, j in m:GetDescendants() do
+			if j:IsA("Motor6D") then
+				joints[j.Name] = j
+			end
+		end
+		local h = m:FindFirstChildOfClass("Humanoid")
+		local r = m:FindFirstChild("HumanoidRootPart") :: BasePart
+		heros = { m = m, pans = Soldat.pans(m), joints = joints, cle = cle, haut = (if h then h.HipHeight else 2) + r.Size.Y / 2, tour = if heros then heros.tour else 0.5 }
+		m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
+		m.Parent = kit.racine
+		if change and Contexte.ecran == "menu" then
+			-- Un objet équipé se voit tout de suite : petit éclat sur le personnage.
+			local p = (ORIGINE * CF(PLACE + V(0, 3, 0))).Position
+			Effets.souffle("eclat", p, 8, 0.35)
+			Effets.souffle("vapeur", p, 4, 0.3)
+		end
+	end)
+end
+Contexte.sur("profil", vetir)
+
+-------------------------------------------------------------- Les soldats qui passent
+local function catmull(p: { Vector3 }, u: number): Vector3
+	local i = math.clamp(math.floor(u), 0, #p - 2)
+	local f = u - i
+	local a, b, c, d = p[math.max(1, i)], p[i + 1], p[i + 2], p[math.min(#p, i + 3)]
+	return (b * 2 + (c - a) * f + (a * 2 - b * 5 + c * 4 - d) * f * f + (b * 3 - a - c * 3 + d) * f * f * f) * 0.5
+end
+local function recruter(moi: any)
+	local n = if Contexte.options.qualite == "basse" then 1 elseif Contexte.options.qualite == "moyenne" then 2 else 3
+	for i = 1, n do
+		local m = Soldat.equipe(TENUES[i])
+		if not m or monde ~= moi then
+			return
+		end
+		Soldat.poser(m, Soldat.VOL)
+		local cables = {}
+		local eq = m:FindFirstChild("Equipement")
+		for _, bec in { "BecG", "BecD" } do
+			local p = eq and eq:FindFirstChild(bec, true)
+			local a = p and p:FindFirstChild("Cable")
+			if a and a:IsA("Attachment") then
+				local fin = Instance.new("Attachment")
+				local b = Instance.new("Beam")
+				b.Attachment0, b.Attachment1, b.Width0, b.Width1 = a, fin, 0.22, 0.22
+				b.FaceCamera, b.LightInfluence, b.Segments = true, 1, 1
+				b.Color = ColorSequence.new(rgb(30, 26, 26))
+				fin.Parent, b.Parent = kit.ancre, kit.ancre
+				table.insert(cables, { b = b, fin = fin, fil = 0 })
+			end
+		end
+		local gaz = nil
+		local jet = eq and eq:FindFirstChild("GazD", true)
+		if jet then
+			gaz = Effets.emetteur("gaz", 1.4, jet)
+			gaz.Rate, gaz.EmissionDirection = 26, Enum.NormalId.Back
+		end
+		m:PivotTo(ORIGINE * CF(0, -400, 0))
+		m.Parent = kit.racine
+		table.insert(coureurs, { m = m, pans = Soldat.pans(m), cables = cables, gaz = gaz, depart = os.clock() + 3 + i * 5, phase = i * 2.1, route = nil, u = 0 })
+		task.wait()
+	end
+end
+local function courir(s: any, dt: number, t: number)
+	if not s.route then
+		if t < s.depart then
+			return
+		end
+		s.route = ROUTES[math.random(#ROUTES)]
+		s.u, s.accroche = 0, -1
+		if s.gaz then
+			s.gaz.Enabled = true
+		end
+	end
+	local r = s.route
+	s.u += dt * (0.62 + 0.24 * sin(s.u * math.pi * 2 - 0.6)) -- il accélère dans le creux de chaque balancé
+	if s.u >= #r - 1 then
+		s.route, s.depart = nil, t + 5 + math.random() * 9
+		s.m:PivotTo(ORIGINE * CF(0, -400, 0))
+		if s.gaz then
+			s.gaz.Enabled = false
+		end
+		for _, c in s.cables do
+			c.b.Enabled = false
+		end
+		return
+	end
+	local p, q = catmull(r, s.u), catmull(r, math.min(#r - 1.001, s.u + 0.06))
+	local suite = catmull(r, math.min(#r - 1.001, s.u + 0.3))
+	local dir = Maths.unite(q - p, V(0, 0, -1))
+	local virage = dir:Cross(Maths.unite(suite - p, dir)).Y
+	s.m:PivotTo(ORIGINE * CFrame.lookAt(p, p + dir) * A(0, 0, math.clamp(virage * 3, -0.9, 0.9)))
+	Soldat.vent(s.pans, t, 0.62, s.phase)
+	-- Un nouveau point d'accroche à chaque balancé : le toit le mieux placé devant lui.
+	local i = math.floor(s.u + 0.35)
+	if i ~= s.accroche then
+		s.accroche = i
+		local but = p + dir * 58 + V(0, 16, 0)
+		for k, c in s.cables do
+			local cote = dir:Cross(V(0, 1, 0)) * (if k == 1 then -26 else 26)
+			local mieux, d = but + cote, math.huge
+			for _, x in toits do
+				local e = (x - but - cote).Magnitude
+				if e < d then
+					mieux, d = x, e
+				end
+			end
+			c.but, c.fil = mieux, 0
+			c.b.Enabled = true
+		end
+	end
+	for _, c in s.cables do
+		c.fil = math.min(1, c.fil + dt * 5)
+		c.fin.WorldPosition = ORIGINE * (p:Lerp(c.but, c.fil))
+	end
+end
+
+-------------------------------------------------------------- Le titan au loin
+local function lacher(moi: any)
+	local nom = TITANS[math.random(#TITANS)]
+	Modeles.preparer(nom)
+	if monde ~= moi or titan then
+		return
+	end
+	local sens = if math.random() < 0.5 then 1 else -1
+	local taille = if nom == "bestial" then 118 else 108
+	local depart = V(-250 * sens, SOL - 4, -705)
+	local racine = ORIGINE * CF(depart) * A(0, -sens * rad(90), 0)
+	local c = Corps.nouveau(nom, taille, 5, racine)
+	c:teinter(rgb(226, 188, 160))
+	titan = { c = c, p = depart, sens = sens, vitesse = 17 }
+	c.surPas = function()
+		if titan and math.abs(titan.p.X) < 190 then
+			-- Le sol tremble jusqu'ici, un tout petit peu.
+			titan.choc = 1
+			Sons.jouer("pas_titan", (ORIGINE * CF(titan.p * 0.2)).Position, 0.35, 0.6)
+			Effets.souffle("poussiere", (ORIGINE * CF(titan.p)).Position, 3, 3.4)
+		end
+	end
+end
+local choc = 0
+local function marcher(dt: number, t: number)
+	if not titan then
+		if t > prochainTitan then
+			prochainTitan = math.huge
+			task.spawn(lacher, monde)
+		end
+		return
+	end
+	titan.p += V(titan.sens * titan.vitesse * dt, 0, 0)
+	if titan.choc then
+		choc, titan.choc = 1, nil
+	end
+	if titan.p.X * titan.sens > 260 then
+		titan.c:detruire()
+		titan, prochainTitan = nil, t + 22 + math.random() * 20
+		return
+	end
+	local racine = ORIGINE * CF(titan.p) * A(0, -titan.sens * rad(90), 0)
+	titan.c:avancer(dt, racine, ORIGINE:VectorToWorldSpace(V(titan.sens * titan.vitesse, 0, 0)), { rythme = 0.5, cible = ORIGINE * V(0, 0, 0) })
+end
+
+-------------------------------------------------------------- Monter et démonter
 function Decor.montrer()
 	if monde then
 		return
 	end
-	local k = KitMap.nouveau("Accueil", 11)
-	monde = k.racine
-	mur(k)
-	local foyers = ruines(k)
-	k.racine.Parent = workspace
-	Ambiance.appliquer(AMBIANCE, false)
-	for i, f in foyers do
-		local e = Effets.emetteur("flamme", 2, f)
-		e.Rate, e.Enabled = 9, true
-		if i % 2 == 0 then
-			local s = Effets.emetteur("fumeeNoire", 1.5, f)
-			s.Color = ColorSequence.new(rgb(38, 32, 32), rgb(74, 66, 66))
-			s.Rate, s.Enabled = 2.4, true
-			s.Lifetime = NumberRange.new(6, 10)
-			s:Emit(6)
-		end
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 110, 44), 36, 2.4, false
-		l.Parent = f
-	end
-	-- Braises poussées par le vent devant la caméra
-	local vent = k:bloc(nil, ORIGINE * CF(14, -14, -30), V(60, 2, 24), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
-	local b = Effets.emetteur("braise", 1, vent)
-	b.Rate, b.Enabled = 26, true
-	b.Lifetime = NumberRange.new(4, 7)
-	b.Acceleration = V(-2.4, 2.6, 0)
-	b.LightInfluence = 0
-	local derriere = k:bloc(nil, ORIGINE * CF(14, -26, -80), V(110, 2, 40), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
-	local c = Effets.emetteur("braise", 2, derriere)
-	c.Rate, c.Enabled = 14, true
-	c.Lifetime = NumberRange.new(6, 10)
-	-- Lumière rouge des incendies sur les titans
-	for _, p in { V(20, 40, -440), V(120, 60, -390), V(200, 50, -300), V(-60, 30, -450), V(-160, 30, -450) } do
-		local s = k:bloc(nil, ORIGINE * CF(p * E), V(1, 1, 1), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 74, 40), 60, 1.8, false
-		l.Parent = s
-	end
+	local k = KitMap.nouveau("Accueil", 23)
+	kit, monde = k, k.racine
 	local moi = monde
-	task.spawn(function()
-		for _, t in TITANS do
-			Modeles.preparer(t[1])
-			if monde ~= moi then
-				return
-			end
-			local racine = ORIGINE * CF(t[3] * E) * A(0, math.pi + t[4], 0)
-			local x = Corps.nouveau(t[1], t[2] * E, #corps + 3, racine)
-			x:teinter(rgb(214, 190, 186))
-			table.insert(corps, { c = x, racine = racine })
-		end
-	end)
-	task.spawn(function()
-		local debout = Decor.soldat()
-		if monde ~= moi or not debout then
-			return
-		end
-		tourner(debout, DEBOUT)
-		debout:PivotTo(ORIGINE * CF(-6.9, -4.05, -17) * A(0, rad(-14), 0))
-		debout.Parent = k.racine
-		table.insert(soldats, { m = debout, pans = Decor.pans(debout), fixe = true })
-		for i, x in VOLS do
-			if Contexte.options.qualite == "basse" and i > 3 then
-				break
-			end
-			local s = Decor.soldat()
-			if not s or monde ~= moi then
-				return
-			end
-			tourner(s, VOL)
-			s.Parent = k.racine
-			local place, sens = x[1], x[3]
-			table.insert(soldats, { m = s, pans = Decor.pans(s), place = place, roulis = x[2], sens = sens, ampleur = x[4], phase = i * 1.7 })
-			local eq = s:FindFirstChild("Equipement")
-			for _, bec in { "BecG", "BecD" } do
-				local p = eq and eq:FindFirstChild(bec, true)
-				local a = p and p:FindFirstChild("Cable")
-				if a and a:IsA("Attachment") then
-					cable(k, a, place + V(sens * 26 + (if bec == "BecG" then -5 else 5), 13 + i, -22))
-				end
-			end
-			local jet = eq and eq:FindFirstChild("GazD", true)
-			if jet then
-				local g = Effets.emetteur("gaz", 1, jet)
-				g.Rate, g.Enabled = 22, true
-				g.EmissionDirection = Enum.NormalId.Back
-			end
-			task.wait()
-		end
-	end)
-end
-
-function Decor.pans(perso: Model): { Motor6D }
-	local r = {}
-	for _, j in perso:GetDescendants() do
-		if j:IsA("Motor6D") and j.Name == "Pan" then
-			table.insert(r, j)
-		end
+	toits = {}
+	Ambiance.appliquer(AMBIANCE, false)
+	-- Selon le soleil réel de Roblox, la scène se tourne toujours face à lui.
+	local s = Lighting:GetSunDirection()
+	if typeof(s) == "Vector3" and Maths.plat(s).Magnitude > 0.2 then
+		ORIGINE = CF(9000, 260, 9000) * A(0, math.atan2(-s.X, -s.Z) - rad(11), 0)
+		Decor.origine = ORIGINE
 	end
-	return r
+	local ancre = k:bloc(nil, ORIGINE * CF(0, -300, 0), V(1, 1, 1), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
+	k.ancre = ancre
+	balcon(k)
+	local g = k:dossier("Mur", nil, true)
+	bord(k, g, GAUCHE, 1)
+	bord(k, g, DROITE, -1)
+	for _, p in GAUCHE do
+		table.insert(toits, p + V(0, -2, 0))
+	end
+	for _, p in DROITE do
+		table.insert(toits, p + V(0, -2, 0))
+	end
+	k.racine.Parent = workspace
+	-- Une lumière douce de face : le joueur ne reste pas dans l'ombre du soleil couchant.
+	local l1 = k:bloc(nil, ORIGINE * CF(PLACE + V(-4, 6, 8)), V(1, 1, 1), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
+	local lampe = Instance.new("PointLight")
+	lampe.Color, lampe.Range, lampe.Brightness, lampe.Shadows = rgb(255, 214, 176), 17, 1.5, false
+	lampe.Parent = l1
+	-- De la poussière dorée passe dans la lumière.
+	local vent = k:bloc(nil, ORIGINE * CF(4, -2, -26), V(46, 16, 30), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
+	local grains = Effets.emetteur("braise", 0.55, vent)
+	grains.Color = ColorSequence.new(rgb(255, 222, 164))
+	grains.Rate, grains.Enabled, grains.Lifetime = if Contexte.options.qualite == "basse" then 5 else 14, true, NumberRange.new(4, 8)
+	grains.Speed, grains.Acceleration = NumberRange.new(0.6, 2), ORIGINE:VectorToWorldSpace(V(0.9, 0.1, 0.2))
+	vetir()
+	prochainTitan = os.clock() + 5
+	task.spawn(function()
+		local fait = ville(k, function(): boolean
+			task.wait()
+			return monde == moi
+		end)
+		if fait then
+			recruter(moi)
+		end
+	end)
 end
 
 function Decor.corps(): { any }
-	return corps
+	return if titan then { titan } else {}
+end
+function Decor.heros(): Model?
+	return heros and heros.m
+end
+-- Pour les essais : fait venir le titan tout de suite.
+function Decor.appeler()
+	prochainTitan = 0
 end
 
 function Decor.cacher()
 	if not monde then
 		return
 	end
-	for _, x in corps do
-		x.c:detruire()
+	if titan then
+		titan.c:detruire()
 	end
-	corps, soldats = {}, {}
-	monde:Destroy()
-	monde = nil
+	for _, o in oiseaux do
+		o.o:rendre()
+	end
+	local m = monde
+	titan, heros, coureurs, oiseaux, toits = nil, nil, {}, {}, {}
+	monde, kit = nil, nil
+	m:Destroy()
 end
 
--- Caméra lente de l'accueil : elle respire et suit un peu la souris.
-local decalage = Vector2.new()
+-------------------------------------------------------------- Caméra : elle respire, suit un peu la souris, et laisse la place aux fenêtres
+-- oeil : place de la caméra par rapport au joueur. x : où il apparaît, de -1 (à gauche) à 1 (à droite). tourne : vers où il regarde.
+local VUES: { [string]: any } = {
+	accueil = { oeil = V(-2.95, 5.2, 14.6), x = 0.25, bas = rad(-8.5), champ = 50, tourne = 0.62 },
+	inventaire = { oeil = V(-1.6, 4, 11.4), x = 0.69, bas = rad(-8), champ = 40, tourne = 0.16 },
+	fenetre = { oeil = V(-6, 6.6, 15.6), x = 0.62, bas = rad(-9), champ = 50, tourne = 0.62 },
+}
+local vue = "accueil"
+local ici = { oeil = V(-2.95, 7.4, 24), x = 0.1, bas = rad(-3), champ = 56 }
+function Decor.regarder(nom: string)
+	vue = nom
+end
+-- Au tout début, la caméra arrive de loin.
+function Decor.arriver()
+	ici = { oeil = V(-2.95, 9.5, 27), x = 0.05, bas = rad(-2), champ = 58 }
+end
+local decalage = Vector2.zero
 function Decor.camera(dt: number, _cf: CFrame, _f: number): (CFrame, number)
 	local t = os.clock()
-	local but = Vector2.new()
 	local cam = workspace.CurrentCamera
-	if cam and Contexte.ecran == "menu" then
-		local s = game:GetService("UserInputService"):GetMouseLocation()
-		but = Vector2.new(s.X / math.max(1, cam.ViewportSize.X) - 0.5, s.Y / math.max(1, cam.ViewportSize.Y) - 0.5)
+	local taille = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	local but = Vector2.zero
+	if Contexte.ecran == "menu" and UserInputService.MouseEnabled then
+		local s = UserInputService:GetMouseLocation()
+		but = Vector2.new(math.clamp(s.X / math.max(1, taille.X), 0, 1) - 0.5, math.clamp(s.Y / math.max(1, taille.Y), 0, 1) - 0.5)
 	end
 	decalage = decalage:Lerp(but, 1 - math.exp(-2.5 * dt))
-	local p = V(math.sin(t * 0.11) * 1.5 + decalage.X * 0.9, math.sin(t * 0.17) * 0.5 - decalage.Y * 0.5, math.sin(t * 0.07) * 1.2)
-	return ORIGINE * CF(p) * A(rad(7.5) + math.sin(t * 0.13) * 0.006 - decalage.Y * 0.02, -p.X * 0.007 - decalage.X * 0.03, 0), 50
+	local v = VUES[vue] or VUES.accueil
+	local k = Maths.lissage(3.2, dt)
+	ici.oeil, ici.x, ici.bas, ici.champ = ici.oeil:Lerp(v.oeil, k), melange(ici.x, v.x, k), melange(ici.bas, v.bas, k), melange(ici.champ, v.champ, k)
+	local lent = V(sin(t * 0.11) * 0.7 + decalage.X * 0.9, sin(t * 0.17) * 0.22 - decalage.Y * 0.5, sin(t * 0.07) * 0.5)
+	local oeil = PLACE + ici.oeil + lent
+	-- Le joueur garde sa place à l'écran, sur un téléphone comme sur un grand écran.
+	local alpha = math.atan2(PLACE.X - oeil.X, oeil.Z - PLACE.Z)
+	local beta = math.atan(ici.x * math.tan(rad(ici.champ / 2)) * taille.X / math.max(1, taille.Y))
+	choc = math.max(0, choc - dt * 2.4)
+	local secousse = choc * choc * Contexte.confort() * 0.0042
+	return ORIGINE * CF(oeil) * A(0, beta - alpha - decalage.X * 0.02, 0) * A(ici.bas - decalage.Y * 0.015 + sin(t * 47) * secousse, 0, sin(t * 39) * secousse * 0.6), ici.champ
 end
 
 function Decor.avancer(dt: number)
@@ -366,21 +560,38 @@ function Decor.avancer(dt: number)
 		return
 	end
 	local t = os.clock()
-	for i, x in corps do
-		-- Les titans respirent et suivent lentement un soldat du regard.
-		local cible = ORIGINE * V(math.sin(t * 0.16 + i * 2) * 40, 8, -50)
-		x.c:avancer(dt, x.racine, Vector3.zero, { cible = cible, rythme = 0.35 })
+	marcher(dt, t)
+	if heros then
+		local tourne = (VUES[vue] or VUES.accueil).tourne
+		heros.tour = melange(heros.tour, tourne, Maths.lissage(3.5, dt))
+		heros.m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
+		Soldat.vent(heros.pans, t, 0.5)
+		-- Il respire, bouge un peu les épaules et tourne la tête.
+		local j = heros.joints
+		local souffle = sin(t * 1.5)
+		for nom, a in { Waist = A(rad(0.9) * souffle, rad(2) * sin(t * 0.31), 0), Neck = A(rad(-0.8) * souffle, rad(7) * sin(t * 0.23 + 1), 0), RightShoulder = A(rad(1.4) * souffle, 0, rad(0.8) * souffle), LeftShoulder = A(rad(1.4) * souffle, 0, rad(-0.8) * souffle) } do
+			if j[nom] then
+				j[nom].Transform = a
+			end
+		end
 	end
-	for _, s in soldats do
-		if not s.fixe then
-			local u = t * 0.5 + s.phase
-			local d = V(math.sin(u) * s.ampleur * s.sens, math.sin(u * 1.7) * s.ampleur * 0.35, math.cos(u * 0.8) * s.ampleur * 0.5)
-			s.m:PivotTo(ORIGINE * CF(s.place + d) * A(0, -s.sens * rad(62) + math.cos(u) * 0.12, 0) * A(math.cos(u * 1.7) * 0.12, 0, s.roulis * 0.6 + math.cos(u) * 0.14))
+	for _, s in coureurs do
+		courir(s, dt, t)
+	end
+	-- Quelques oiseaux tournent au-dessus des toits.
+	local voulus = if Contexte.options.qualite == "basse" then 3 else 8
+	if #oiseaux < voulus then
+		local o = Animaux.volant()
+		if o then
+			local i = #oiseaux + 1
+			table.insert(oiseaux, { o = o, r = 34 + (i * 37) % 46, h = -14 + (i * 23) % 30, w = 0.2 + (i % 3) * 0.05, a = i * 0.85 + (if i > 4 then 3 else 0), c = if i > 4 then V(-80, 6, -230) else V(84, 8, -200) })
 		end
-		local force = if s.fixe then 0.34 else 0.62
-		for i, j in s.pans do
-			j.Transform = A(force * (0.5 + 0.28 * math.sin(t * 3.4 - i * 0.8 + (s.phase or 0))) * (if i == 1 then 1 else 0.6), math.sin(t * 2.3 - i * 0.7) * 0.07, 0)
-		end
+	end
+	for _, o in oiseaux do
+		local a = o.a + t * o.w
+		local p = o.c + V(cos(a) * o.r, o.h + sin(t * 0.5 + o.a) * 4, sin(a) * o.r * 0.7)
+		local dir = V(-sin(a), 0, cos(a) * 0.7)
+		o.o:poser(ORIGINE * CFrame.lookAt(p, p + dir) * A(0, 0, 0.28), t * 7 + o.a * 5, 0.5 + 0.5 * sin(t * 0.7 + o.a * 3))
 	end
 end
 

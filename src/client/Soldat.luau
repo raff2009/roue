@@ -23,6 +23,11 @@ Soldat.POSE = { -- pour les aperçus : droit, une lame basse, l'autre en avant
 	RightShoulder = { -14, 0, 20 }, LeftShoulder = { 30, 0, -14 }, RightElbow = { 12, 0, 0 }, LeftElbow = { 46, 0, 0 },
 	RightHip = { 0, 0, 7 }, LeftHip = { 10, 0, -7 }, RightKnee = { -4, 0, 0 }, LeftKnee = { -14, 0, 0 },
 } :: Pose
+Soldat.HEROS = { -- solide, les lames basses de chaque côté, le regard au loin
+	Waist = { 2, -9, 0 }, Neck = { -2, 12, 0 },
+	RightShoulder = { -10, 0, 17 }, LeftShoulder = { 2, 0, -19 }, RightElbow = { 16, 0, 0 }, LeftElbow = { 26, 0, 0 }, RightWrist = { -62, 0, -8 }, LeftWrist = { -70, 0, 10 },
+	RightHip = { -5, 0, 9 }, LeftHip = { 10, 0, -9 }, RightKnee = { -3, 0, 0 }, LeftKnee = { -13, 0, 0 },
+} :: Pose
 Soldat.REPOS = { -- bras le long du corps, sans lames
 	RightShoulder = { 4, 0, 9 }, LeftShoulder = { 4, 0, -9 }, RightElbow = { 10, 0, 0 }, LeftElbow = { 10, 0, 0 }, RightHip = { 0, 0, 3 }, LeftHip = { 0, 0, -3 },
 } :: Pose

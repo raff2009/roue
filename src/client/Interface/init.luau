@@ -6,7 +6,7 @@ local Interface = {}
 function Interface.demarrer()
 	Kit.demarrer()
 	-- Un écran qui échoue ne doit pas empêcher les autres de s'ouvrir.
-	for _, m in { script.Accueil, script.Hud, script.Alertes, script.MenuJeu, script.Chargement, script.Resultats, script.Tactile, script.Reglages, script.Avis } do
+	for _, m in { script.Accueil, script.Hud, script.Alertes, script.MenuJeu, script.Chargement, script.Serum, script.Resultats, script.Annonce, script.Tactile, script.Reglages, script.Avis } do
 		local ok, erreur = pcall(function()
 			(require(m) :: any).demarrer()
 		end)

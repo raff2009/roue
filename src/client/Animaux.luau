@@ -202,6 +202,38 @@ local function poser(a: any, t: number)
 	end
 end
 
+-- Un oiseau qui vole où on veut, sans foyer : pour le ciel de l'accueil. Rien tant que ses formes ne sont pas prêtes.
+function Animaux.volant(): any
+	if not pretes(TOUS.oiseau) then
+		return nil
+	end
+	local a: any = { sorte = "oiseau", c = CORPS.oiseau, pieces = {} }
+	for _, m in CORPS.oiseau.morceaux do
+		ajouter(a, m[1], m[2], m[3], m[4], 1.5, ROBES.oiseau[1])
+	end
+	return {
+		poser = function(_: any, cf: CFrame, phase: number, bat: number)
+			local b = sin(phase * 2.2) * (0.2 + 0.7 * bat)
+			for _, m in a.pieces do
+				local ici = cf * CF(m.place)
+				if m.nom ~= "corps" then
+					ici *= A(0, 0, if m.nom == "aileD" then b + 0.12 else -b - 0.12)
+				end
+				if m.miroir then
+					ici *= MIROIR
+				end
+				m.p.CFrame = ici * m.c
+			end
+		end,
+		rendre = function(_: any)
+			for _, m in a.pieces do
+				Reserve.rendre(m.p)
+			end
+			a.pieces = {}
+		end,
+	}
+end
+
 -- Il part voir ailleurs, pas loin de chez lui.
 local function flaner(a: any, t: number)
 	a.suite = t + 2 + math.random() * 7
