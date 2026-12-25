@@ -187,6 +187,7 @@ local DEFAUTS = {
 	ParticleEmitter = { Enabled = true, Rate = 20 }, Beam = { Enabled = true, Segments = 10 }, Trail = { Enabled = true }, Light = { Enabled = true },
 	Attachment = { Visible = false }, Weld = { Enabled = true }, JointInstance = { Enabled = true }, Constraint = { Enabled = true }, PostEffect = { Enabled = true },
 	Workspace = { Gravity = 196.2 }, UIScale = { Scale = 1 }, Model = { }, TextLabel = { TextSize = 14 }, TextButton = { TextSize = 14 }, TextBox = { TextSize = 14 }, SoundGroup = { Volume = 0.5 },
+	AudioPlayer = { Volume = 1, PlaybackSpeed = 1, AutoLoad = true, IsReady = true, TimeLength = 400 }, AudioFader = { Volume = 1 }, AudioFilter = { Frequency = 2000 }, AudioStreamWriter = { SampleRate = 48000 }, Wire = { Connected = true },
 	ScrollingFrame = { ScrollBarThickness = 12 }, Highlight = { Enabled = true }, BillboardGui = { Enabled = true }, SurfaceGui = { Enabled = true }, SpecialMesh = { Scale = V3.new(1, 1, 1) },
 	EditableMesh = {}, Player = { AccountAge = 100 },
 }
@@ -275,6 +276,7 @@ local LECTURES = {
 		Position = function(a) return (a.__p.CFrame or CF.new()).Position end,
 		Orientation = function(a) local x, y, z = (a.__p.CFrame or CF.new()):ToOrientation(); return V3.new(math.deg(x), math.deg(y), math.deg(z)) end,
 	},
+	AudioPlayer = { IsPlaying = function(s) return s.__p.__joue == true end, IsReady = function(s) return not (Faux.sonsRefuses and Faux.sonsRefuses[s.Asset]) end },
 	Sound = { Playing = function(s) return s.__p.__joue == true end, IsPlaying = function(s) return s.__p.__joue == true end },
 	GuiObject = {
 		AbsoluteSize = function() return roblox.Vector2.new(200, 60) end, AbsolutePosition = function() return roblox.Vector2.new(100, 100) end,
@@ -641,6 +643,31 @@ METHODES.Sound = {
 	Play = function(s) s.__p.__joue = true; Faux.stats["♪" .. s.__nom] = (Faux.stats["♪" .. s.__nom] or 0) + 1; if not s.Looped then task_.delay(0.5, function() s.__p.__joue = false; emettre(s.Ended, nil, "") end) end end,
 	Stop = function(s) s.__p.__joue = false end, Pause = function(s) s.__p.__joue = false end, Resume = function(s) s.__p.__joue = true end,
 }
+METHODES.AudioPlayer = {
+	Play = function(s, quand)
+		if quand ~= nil and type(quand) ~= "number" then vraiErreur("AudioPlayer:Play attend une heure", 3) end
+		s.__p.__joue = true; s.__p.__depart = quand
+		Faux.stats["♪" .. s.__nom] = (Faux.stats["♪" .. s.__nom] or 0) + 1
+		if Faux.surSon then Faux.surSon(s) end
+		local r = s.PlaybackRegion
+		local n = (s.__p.__n or 0) + 1; s.__p.__n = n
+		if not s.Looping then task_.delay(math.min(3, r.Max - r.Min) / math.max(0.05, s.PlaybackSpeed), function() if s.__p.__n == n then s.__p.__joue = false; emettre(s.Ended, nil) end end) end
+	end,
+	Stop = function(s) s.__p.__joue = false; s.__p.__n = (s.__p.__n or 0) + 1 end,
+}
+METHODES.AudioEmitter = { SetDistanceAttenuation = function(_, c)
+	for d, v in c do if type(d) ~= "number" or type(v) ~= "number" or d < 0 or v < 0 or v > 1 then vraiErreur("courbe de distance incorrecte", 3) end end
+end }
+METHODES.AudioStreamWriter = {
+	Space = function(s) return 4096 - (s.__p.__plein or 0) end,
+	Write = function(s, canaux)
+		local n = buffer.len(canaux[1]) / 4
+		if #canaux ~= (if s.Layout == Enum.AudioChannelLayout.Stereo then 2 else 1) then vraiErreur("AudioStreamWriter : mauvais nombre de canaux", 3) end
+		if Faux.surEcoute then Faux.surEcoute(s, canaux) end
+		return n
+	end,
+}
+METHODES.SoundService = { GetMixerTime = function() return Faux.temps end }
 METHODES.ParticleEmitter = { Emit = function(p, n) if n ~= nil and type(n) ~= "number" then vraiErreur("Emit attend un nombre", 3) end if Faux.surEmit then Faux.surEmit(p, n or 16) end end, Clear = function() end }
 METHODES.Debris = { AddItem = function(_, o, t) task_.delay(t or 10, function() if o then o:Destroy() end end) end }
 -- Tweens : la valeur finale est posée à la fin.

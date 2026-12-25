@@ -36,6 +36,8 @@ return function(o)
 	ok("affichage en jeu", pg.Hud.Enabled and not pg.Accueil.Enabled and not pg.Chargement.Enabled)
 	local e = Etat.joueurs[o.joueur]; e.protege = 1e12
 	partout("hud")
+	o.cote(function() Contexte.profil.actives = { or_ = 1500 }; Contexte.dire("profil") end); Faux.avancer(0.7)
+	ok("potion active affichée en jeu", voit("Potions", "Hud") and voit("or_", "Hud")); dessiner("potion")
 	-- Situation tendue : peu de gaz, lame usée, sérum prêt, touché, câble tendu.
 	o.demande("serum", "assaillant"); Faux.avancer(0.3)
 	e.jauge = 1; e.lame, e.paires = 18, 1; Joueurs.envoyerArmes(e)
@@ -67,14 +69,28 @@ return function(o)
 	Recompenses.donner = function(...)
 		local g = vrai(...)
 		g.or_, g.xp, g.cristaux = 420, 260, 6
-		g.avant, g.apres = { niveau = 1, xp = 40 }, { niveau = 2, xp = 95 }
+		g.avant, g.apres = { niveau = 1, xp = 40, demande = 120, pass = 0 }, { niveau = 2, xp = 95, demande = 150, pass = 200 }
+		g.etoiles = { nombre = 2, temps = true, titans = true, chutes = false }
+		g.bonus = { etoiles = 1.25, jour = 2 }
 		g.lots = { { genre = "serum", id = "assaillant", rarete = "epique" }, { genre = "objet", id = o.objet("commun"), rarete = "commun" }, { genre = "objet", id = o.objet("rare"), rarete = "rare", doublon = true } }
 		return g
 	end
 	Partie.terminer(true, "Tous les titans sont abattus"); Faux.avancer(1)
 	dessiner("victoire")
 	Faux.avancer(3.4); ok("résultats affichés", pg.Resultats.Enabled)
-	Faux.avancer(7); partout("resultats")
+	Faux.avancer(1.6); dessiner("resultats_debut")
+	for _ = 1, 200 do Faux.image(1 / 30) if M("Interface/Serum").enCours then break end end
+	ok("le sérum gagné a sa scène", M("Interface/Serum").enCours == true)
+	Faux.avancer(6); dessiner("serum_scene")
+	-- Un clic accélère, puis « Continuer » ramène aux cartes.
+	for _ = 1, 12 do
+		if not M("Interface/Serum").enCours then break end
+		local g = pg:FindFirstChild("Serum")
+		for _, d in g:GetDescendants() do if d:IsA("TextButton") then Faux.cliquer(d, "joueur1") end end
+		Faux.avancer(1.2)
+	end
+	ok("la scène du sérum se termine", not M("Interface/Serum").enCours)
+	Faux.avancer(6); partout("resultats")
 	Recompenses.donner = vrai
 	cliquer("Accueil", "Resultats"); Faux.avancer(1)
 	ok("retour à l'accueil", pg.Accueil.Enabled and not pg.Resultats.Enabled and not pg.Hud.Enabled)

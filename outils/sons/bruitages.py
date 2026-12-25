@@ -1,216 +1,461 @@
-"""Fabrique tous les bruitages du jeu, sans aucun enregistrement : tout est calculé ici.
-Utilisation : python3 outils/sons/bruitages.py assets/sons [nom]   (demande numpy, scipy et ffmpeg)"""
-import subprocess, sys, zlib
-import numpy as np
-from scipy.signal import butter, sosfilt, fftconvolve
-
-SR = 44100
-R = np.random.default_rng(7)
-
-def t(d): return np.arange(int(SR * d)) / SR
-def bruit(d): return R.standard_normal(int(SR * d))
-def filtre(x, bas=None, haut=None, ordre=2):
-    if haut: x = sosfilt(butter(ordre, min(haut, SR / 2.1), 'low', fs=SR, output='sos'), x)
-    if bas: x = sosfilt(butter(ordre, bas, 'high', fs=SR, output='sos'), x)
-    return x
-def env(d, a, r, courbe=1.0):
-    """attaque a (s), puis chute exponentielle de constante r (s)"""
-    k = t(d); e = np.minimum(1, k / max(a, 1e-4)) ** courbe * np.exp(-np.maximum(0, k - a) / r)
-    n = int(0.006 * SR); e[-n:] *= np.linspace(1, 0, n); return e
-def balaye(x, f0, f1, q=1.2, courbe=1.0):
-    """filtre passe-bande qui glisse de f0 à f1 (filtre d'état, échantillon par échantillon par blocs)"""
-    n = len(x); y = np.zeros(n); lo = bd = 0.0
-    f = f0 * (f1 / f0) ** (np.linspace(0, 1, n) ** courbe); g = 2 * np.sin(np.pi * np.minimum(f, SR / 7) / SR); d = 1 / q
-    for i in range(n):
-        lo += g[i] * bd; hi = x[i] - lo - d * bd; bd += g[i] * hi; y[i] = bd
-    return y
-def glisse(d, f0, f1, tau):
-    """sinus dont la hauteur tombe de f0 vers f1"""
-    f = f1 + (f0 - f1) * np.exp(-t(d) / tau); return np.sin(2 * np.pi * np.cumsum(f) / SR)
-def metal(d, f, partiels, r, brillance=0.7):
-    """corps métallique : partiels qui ne sont pas en harmonie"""
-    y = np.zeros(int(SR * d)); k = t(d)
-    for i, p in enumerate(partiels):
-        y += brillance ** i * np.sin(2 * np.pi * f * p * k + R.uniform(0, 6)) * np.exp(-k / (r / (1 + 0.45 * i)))
-    return y
-def piece(x, taille=0.9, clair=3200, part=0.3):
-    """réverbération : bruit filtré qui s'éteint"""
-    n = int(SR * taille); q = R.standard_normal(n) * np.exp(-np.arange(n) / SR / (taille / 5)); q = filtre(q, 120, clair)
-    q /= np.sqrt((q ** 2).sum()); m = fftconvolve(np.concatenate([x, np.zeros(n)]), q)[:len(x) + n]
-    s = np.concatenate([x, np.zeros(n)]) + part * m
-    n2 = int(0.05 * SR); s[-n2:] *= np.linspace(1, 0, n2); return s
-def mele(*l):
-    n = max(int(d * SR) + len(x) for d, x in l); y = np.zeros(n)
-    for d, x in l: i = int(d * SR); y[i:i + len(x)] += x
-    return y
-def sature(x, k): return np.tanh(x * k) / np.tanh(k)
-def norme(x): return x / (np.abs(x).max() + 1e-9)
-def boucle(x, fondu=0.4):
-    """raccorde la fin au début, sans clic"""
-    n = int(fondu * SR); a = np.linspace(0, 1, n); y = x[n:].copy(); y[-n:] = y[-n:] * np.sqrt(1 - a) + x[:n] * np.sqrt(a); return y
-
+"""Tous les bruitages du jeu, un par fonction. `@son(planche, variantes, boucle)` : la fonction reçoit le numéro de la variante.
+On part de vraies prises de son (domaine public) et des sons fournis pour le jeu, puis on les transforme."""
+from atelier import *
 S = {}
-def son(f): S[f.__name__] = f; return f
+def son(planche, n=1, boucle=False, crete=.89):
+    def d(f): S[f.__name__] = dict(f=f, planche=planche, n=n, boucle=boucle, crete=crete); return f
+    return d
+E, T, D, U = 'equipement', 'titans', 'decor', 'interface'
+num = lambda i, l: l[i % len(l)]
+def air(i=0, v=1.): return pris(num(i, ('t:sfx100v2_air_01', 't:sfx100v2_air_02')), v=v)
+def verrou(v=1.): return pris('k:metalLatch', v=v)
+def tinte(i=0, v=1., bas=900): return filtre(pris(f'n:Big Knife - Tap {1 + i % 3}', v=v), bas)
+def cailloux(i, v=1.): return pris(f'b:bfh1_rock_falling_0{1 + i % 9}', v=v)
+def tonnerre(i=0, v=1.):
+    x = num(i, (lambda: pris('x:4-156993-A', .72, 3.9, v), lambda: pris('x:3-144891-B', .82, 4.9, v), lambda: pris('x:5-156999-A', 1.12, 4.2, v)))(); d = len(x) / SR; return forme(x, (0, 1), (d * .45, .8), (d, 0))
 
-# ----- équipement
-@son
-def cable_part():
-    souffle = balaye(bruit(.26), 900, 4200, 1.6) * env(.26, .008, .07)
-    claque = filtre(bruit(.05), 1500, 9000) * env(.05, .001, .008)
-    acier = metal(.3, 1480, [1, 1.51, 2.27, 3.1], .05) * .35
-    return mele((0, claque * .9), (0, glisse(.09, 260, 90, .02) * env(.09, .001, .03)), (.004, souffle * 1.1), (.01, acier))
-@son
-def cable_accroche():
-    choc = glisse(.12, 330, 120, .018) * env(.12, .001, .03)
-    pointe = metal(.45, 2150, [1, 1.34, 1.92, 2.71, 3.6], .11) * env(.45, .001, .2)
-    return piece(mele((0, choc), (0, filtre(bruit(.06), 900, 7000) * env(.06, .001, .012)), (.002, pointe * .45)), .35, 5000, .18)
-@son
-def cable_retour():
-    d = .34; r = balaye(bruit(d), 2600, 900, 2.2) * env(d, .03, .12)
-    cli = np.zeros(int(SR * d)); p = 0.0
-    while p < d - .03:
-        i = int(p * SR); c = metal(.02, 3400, [1, 1.7, 2.6], .004); cli[i:i + len(c)] += c * (1 - p / d); p += .014 + p * .03
-    return mele((0, r * .7), (0, cli * .5), (d - .03, metal(.08, 900, [1, 1.6], .02) * .6))
-@son
-def decrochage_parfait():
-    y = mele(*[(i * .045, np.sin(2 * np.pi * f * t(.5)) * env(.5, .002, .12) + .3 * np.sin(2 * np.pi * f * 2.01 * t(.5)) * env(.5, .001, .05)) for i, f in enumerate((587.3, 880, 1174.7))])
-    return piece(y, .5, 6000, .25)
-@son
-def gaz():
-    x = filtre(bruit(2.6), 700, 7500) + .5 * filtre(bruit(2.6), 180, 520); k = t(2.6)
-    return boucle(x * (1 + .12 * np.sin(2 * np.pi * 31 * k) + .06 * filtre(bruit(2.6), None, 9) * 8), .5)
-@son
-def vent():
-    k = t(6.5); a = filtre(bruit(6.5), 90, 700); b = balaye(bruit(6.5), 520, 640, 3); m = 1 + .3 * np.sin(2 * np.pi * k / 3) + .18 * np.sin(2 * np.pi * k / 1.3 + 1)
-    return boucle((a + .5 * b) * m, .5)
-@son
-def saut(): return mele((0, filtre(bruit(.16), 250, 1800) * env(.16, .012, .04)), (0, glisse(.14, 150, 90, .04) * env(.14, .004, .04) * .7))
-@son
-def double_saut(): return mele((0, balaye(bruit(.34), 600, 3000, 1.1) * env(.34, .012, .1)), (0, glisse(.12, 220, 80, .03) * env(.12, .001, .035)))
-@son
-def reception(): return mele((0, glisse(.22, 130, 52, .035) * env(.22, .001, .06) * 1.2), (0, filtre(bruit(.18), 160, 1400) * env(.18, .001, .03)), (.03, metal(.2, 1700, [1, 1.44, 2.3], .035) * .12))
-@son
-def glissade():
-    d = .75; k = t(d); grain = filtre(bruit(d), 350, 3400) * (.6 + .4 * np.abs(filtre(bruit(d), None, 60)) * 6)
-    return grain * np.minimum(1, k / .03) * np.exp(-k / .28)
-@son
-def caisse(): return mele((0, glisse(.12, 200, 110, .02) * env(.12, .001, .03)), (0, filtre(bruit(.1), 400, 3500) * env(.1, .001, .02)), (.1, metal(.3, 1250, [1, 1.5, 2.4], .06) * .4), (.2, balaye(bruit(.4), 1500, 4500, 1.4) * env(.4, .05, .1) * .5))
+# ================================================================ LES LAMES
+@son(E)
+def lame_sortir(i):
+    a = filtre(pris('n:Big Knife - Unsheath 1', .15, 1.75), 700); b = filtre(pris('n:Big Knife - Unsheath 2', .1, 1.4, 1.08), 900)
+    return piece(mele((0, a), (.05, b, .55), (.98, tinte(2, .82), .55), (1.02, tinte(0, 1.05), .3)), .8, 6500, .2)
+@son(E)
+def lame_ranger(i): return piece(mele((0, filtre(pris('n:Big Knife - Sheath 2', .35, 1.05, 1.1), 500), .9), (.62, verrou(.9)), (.63, pris('w:metal_close_01', v=1.3), .5)), .4, 5000, .15)
+@son(E, 2)
+def fourreau(i): return mele((0, filtre(pris(f'k:drawKnife{1 + i}', v=1.15), 600), .6), (.2, verrou(.95 + .1 * i)), (.21, pris('i:impactMetal_light_00%d' % i), .5), (.215, tinte(1, 1.2), .18))
+@son(E)
+def lame_garde(i): return mele((0, pris('k:handleSmallLeather'), .8), (.05, filtre(pris('n:Small Knife - Scrape 5', .2, .85, 1.2), 1600), .5), (.12, pris('k:cloth2', v=1.1), .3))
+@son(E, 4)
+def lame(i):
+    w = pris(num(i, ('o:Swish 1', 'o:Swish 4', 'o:Classic Swish 1', 'o:Swish 5')), v=num(i, (1.05, .95, 1.1, 1.))); s = filtre(pris(f'r:blade_0{1 + i % 3}'), 2500)
+    return mele((0, filtre(w, 240)), (.02, filtre(w, 2200), .7), (.05, s, .22), (.06, tinte(i, 1.35, 2500), .1))
+@son(E, 2)
+def lame_lourde(i):
+    w = pris(num(i, ('o:Swish 3', 'o:Whistle 5')), v=.72); return mele((0, w), (.0, balaye(bruit(.42), 380, 1500, 1.4, .6) * env(.42, .13, .09, 2), .4), (.1, filtre(pris('r:blade_02', v=.8), 1800), .28), (.12, tinte(2, .9, 1600), .16))
+@son(E)
+def lame_tourbillon(i): return mele((0, pris('o:Twirl Smol 5', v=1.15)), (.06, filtre(pris('o:Twirl 2', .1, 1.3, 1.25), 900), .6), (.2, tinte(2, 1.1, 1800), .14))
+@son(E, crete=.6)
+def lame_prete(i): return tinte(1, 1.5, 2600)
+@son(E, 4)
+def lame_touche(i):
+    c = pris(f'i:impactSoft_heavy_00{i}', v=.92 + .05 * i); t_ = pris(num(i, ('k:knifeSlice', 'k:knifeSlice2')), .06, None, 1.05)
+    return mele((0, filtre(t_, 900), .75), (.02, c, 1.1), (.02, glisse(.16, 190, 62, .03) * env(.16, .001, .05), .8), (.05, coupe(filtre(air(1, 1.25), 1500), .32, .28), .22), (.03, tinte(i, 1.2, 2200), .1))
+@son(E, 2)
+def nuque_tranchee(i):
+    y = mele((0, filtre(pris('k:knifeSlice2', .04, None, .85), 700), .9), (.015, pris(f'i:impactPunch_heavy_00{1 + i}', v=.62), 1.1), (.015, sous(.8, 150, 36, .001, .22), 1.1), (.03, tinte(2, .55, 500), .3), (.05, coupe(air(0, .9), .9, .8), .32), (.02, pris('m:356ec8d3', 0, .7, .9), .35))
+    return piece(compresse(norme(y)), 1.1, 3500, .28)
+@son(E, 3)
+def lame_rebond(i): return piece(mele((0, pris(f'i:impactMetal_medium_00{i}', v=1.1)), (0, tinte(i, .95 + .12 * i), .75), (0, filtre(bruit(.09), 4500) * env(.09, .001, .018), .5), (.03, filtre(pris(f'r:chain_0{1 + i % 2}', v=1.3), 4000), .22)), .5, 7000, .2)
+@son(E, 2)
+def lame_casse(i):
+    return piece(mele((0, pris(num(i, ('b:bfh1_metal_hit_02', 'b:bfh1_metal_hit_04')), v=1.05)), (0, filtre(pris(num(i, ('b:bfh1_glass_breaking_02', 'b:bfh1_glass_breaking_05')), v=.9), 1500), .6), (.01, tinte(2, 1.25), .7), (.12, filtre(pris('b:bfh1_metal_falling_01', v=1.15), 900), .55), (.4, filtre(pris('b:bfh1_metal_falling_05', v=1.3), 900), .35)), .5, 7000, .16)
+@son(E)
+def lame_jeter(i): return mele((0, pris('w:metal_spring_02', v=1.2)), (.02, verrou(1.1), .8), (.05, pris('o:Swish 4', v=1.2), .5), (.5, pris('b:bfh1_metal_falling_02'), .5), (.62, tinte(0, .9), .2))
+@son(E, 3)
+def lame_tombe(i): return mele((0, pris(num(i, ('b:bfh1_metal_falling_02', 'b:bfh1_metal_falling_03', 'b:bfh1_metal_falling_04')), v=1.05)), (0, tinte(i, 1.05), .4))
+@son(E)
+def lame_change(i): return mele((0, verrou(1.05), .7), (.03, pris('w:metal_spring_01', v=1.3), .35), (.2, filtre(pris('n:Small Knife - Unsheath 1', .1, None, 1.3), 900), .6), (.52, verrou(.9)), (.6, verrou(.97), .85), (.55, tinte(2, 1.1), .3))
 
-# ----- lames
-def tranche(d, f0, f1, r): return balaye(bruit(d), f0, f1, 1.8, .6) * env(d, d * .22, r, 2)
-@son
-def lame(): return mele((0, tranche(.24, 1200, 5200, .045)), (.012, tranche(.24, 900, 3800, .05) * .7), (.02, metal(.2, 3300, [1, 1.6, 2.2], .03) * .07))
-@son
-def lame_touche():
-    chair = filtre(bruit(.2), 180, 2100) * env(.2, .002, .05)
-    return mele((0, chair), (0, glisse(.16, 190, 62, .03) * env(.16, .001, .05) * 1.1), (0, tranche(.18, 2500, 6000, .03) * .7), (.004, metal(.35, 2700, [1, 1.5, 2.2, 3.1], .07) * .16))
-@son
-def lame_rebond(): return piece(mele((0, metal(.8, 1830, [1, 1.41, 2.13, 2.9, 3.77], .2) * .8), (0, filtre(bruit(.05), 2000, 12000) * env(.05, .001, .009)), (0, glisse(.08, 400, 180, .02) * env(.08, .001, .02) * .6)), .5, 7000, .22)
-@son
-def lame_change(): return mele((0, balaye(bruit(.22), 2200, 5200, 2.6) * env(.22, .05, .06) * .8), (.16, metal(.3, 1650, [1, 1.5, 2.6], .05) * .6), (.17, filtre(bruit(.04), 1500, 8000) * env(.04, .001, .008)), (.4, metal(.5, 2350, [1, 1.33, 2.1, 2.9], .13) * .5), (.39, filtre(bruit(.04), 1800, 9000) * env(.04, .001, .007) * .8))
-@son
-def nuque_tranchee():
-    coup = glisse(.7, 170, 38, .06) * env(.7, .001, .2) * 1.4
-    y = mele((0, tranche(.2, 2200, 7000, .035) * .9), (.015, sature(coup, 2)), (.015, filtre(bruit(.3), 150, 1800) * env(.3, .001, .07)), (.02, metal(.9, 1320, [1, 1.52, 2.24, 3.05], .22) * .22), (.06, balaye(bruit(.8), 2600, 500, 1.0) * env(.8, .05, .22) * .5))
-    return piece(y, 1.1, 3500, .3)
-@son
-def degats(): return mele((0, sature(glisse(.24, 150, 55, .04) * env(.24, .001, .07), 2)), (0, filtre(bruit(.14), 200, 1600) * env(.14, .001, .03)))
+# ================================================================ LE GAZ
+def souffle(d, v=1., g=1): return norme(texture(pris('t:sfx100v2_air_01', .05, 1.5, v), d, .22, .97, 1.03, g))
+@son(E, 3)
+def gaz_depart(i):
+    d = .95; q = souffle(d, .8, 5 + i); q = forme(q, (0, 0), (.012, 1), (.12, .85), (.3, .4), (d, 0)); q = balaye(q, 3200, 700, .7, .7) + .45 * q
+    y = mele((0, pris('x:3-166546-A', 1.08, 1.32, .9 + .06 * i), .8), (0, sous(.34, 210, 55, .001, .08), 1.05), (.004, norme(q), .95), (.004, forme(pris('m:5adea3b9', 0, 1.0, 1.05 - .05 * i), (0, 1), (.8, 0)), .4))
+    return piece(compresse(norme(y)), .5, 3600, .14)
+@son(E, 1, True, .7)
+def gaz(i):
+    d = 3.; b = souffle(d, 1., 2) + .5 * filtre(norme(texture(brut('l:noise_02'), d, .3, 1, 1, 3)), 500, 6000) + .45 * filtre(norme(texture(brut('l:machine_09'), d, .3, .8, .85, 4)), 90, 420)
+    return cloche_eq(b, 900, 1.2, 3)
+@son(E, 2)
+def gaz_arret(i): return mele((0, forme(balaye(souffle(.34, 1.1, 8 + i), 3800, 900, .8), (0, 1), (.1, .5), (.34, 0)), .9), (.22, verrou(1.25 + .1 * i), .45))
+@son(E, 1, True, .7)
+def gaz_faible(i):
+    d = 2.4; b = souffle(d, 1.25, 11); k = np.arange(len(b)) / SR; g = np.random.default_rng(5); e = np.zeros(len(b)); q = .02
+    while q < d - .12: r = g.uniform(.03, .13); a, z = int(q * SR), int((q + r) * SR); e[a:z] = np.hanning(z - a) ** .4 * g.uniform(.35, 1); q += r + g.uniform(.01, .11)
+    return filtre(b * e, 700, 7000) + .25 * filtre(b * e, 150, 500)
+@son(E, 2)
+def gaz_vide(i): return mele((0, pris('k:metalClick', .08, .2, 1. + .12 * i)), (.03, coupe(filtre(air(1, 1.5), 2500), .09, .07), .35), (.09, verrou(1.4), .3))
+@son(E, crete=.75)
+def gaz_alerte(i): return mele((0, coupe(filtre(air(1, 1.35), 2200), .13, .09), .7), (.02, tinte(1, 1.9, 2500), .3), (.2, coupe(filtre(air(1, 1.45), 2200), .1, .07), .5))
+@son(E)
+def valve(i): return mele((0, pris('w:lock_open_01', v=.95)), (.08, filtre(pris('n:Small Knife - Scrape 2', .3, .75, .8), 900), .35), (.3, pris('k:creak3', v=1.2), .3), (.45, pris('w:metal_close_01', v=1.1), .6))
+@son(E)
+def gaz_plein(i):
+    q = souffle(1.15, 1.15, 21); q = balaye(q, 700, 5200, 1.1, .8); q = forme(norme(q), (0, 0), (.08, .55), (.9, 1), (1.02, .9), (1.15, 0)); return mele((0, pris('w:metal_close_01', v=.8)), (.02, pris('i:impactPlate_medium_002', v=.75), .5), (.16, q, .75), (1.27, verrou(.8), .8), (1.29, coupe(air(1), .2, .16), .35))
+@son(E, 2)
+def bonbonne_tombe(i): return piece(mele((0, pris(num(i, ('k:metalPot1', 'k:metalPot3')), v=.72)), (0, pris(f'i:impactTin_medium_00{i}', v=.6), .7), (.28, forme(pris('l:rolling', 0, .9, .9), (0, 0), (.1, .5), (1., 0)), .35)), .4, 4000, .15)
+@son(E)
+def caisse(i): return mele((0, pris('s:wooded_box_open', v=.9)), (.25, pris('w:tools_08', v=1.05), .6), (.5, verrou(.95), .7), (.62, pris('k:beltHandle1'), .6), (.75, verrou(1.05), .6))
 
-# ----- titans
-def grave(d, f, seuil=700, souffle=.4):
-    """voix énorme : corde basse irrégulière à travers un grand corps"""
-    k = t(d); vib = 1 + .035 * filtre(bruit(d), None, 7) * 12 + .02 * np.sin(2 * np.pi * 5.2 * k); ph = np.cumsum(f * vib) / SR
-    corde = 2 * (ph % 1) - 1 + .6 * (2 * ((ph * .503) % 1) - 1); rauque = 1 + .5 * np.sign(np.sin(2 * np.pi * ph * .5)) * .6
-    x = corde * rauque + souffle * bruit(d); y = np.zeros(len(x))
-    for f0, q, g in ((190, 2, 1), (430, 3, .8), (820, 4, .45), (1500, 4, .2)): y += g * balaye(x, f0 * 1.08, f0 * .9, q)
-    return filtre(y, 35, seuil * 3)
-@son
-def pas_titan(): return piece(mele((0, sature(glisse(.6, 95, 30, .05) * env(.6, .002, .17), 2.4) * 1.3), (0, filtre(bruit(.35), 60, 700) * env(.35, .002, .08)), (.04, filtre(bruit(.5), 300, 1600) * env(.5, .02, .1) * .18)), .9, 900, .3)
-@son
-def coup_titan(): return piece(mele((0, sature(glisse(.7, 130, 34, .045) * env(.7, .001, .2), 3) * 1.3), (0, filtre(bruit(.4), 90, 1500) * env(.4, .001, .09)), (.05, filtre(bruit(.8), 250, 2600) * env(.8, .02, .2) * .3)), 1.1, 1600, .32)
-@son
-def cri_titan():
-    d = 2.3; k = t(d); f = 62 + 34 * np.sin(np.pi * np.minimum(1, k / 1.5)) ** 1.5; y = grave(d, f, 900, .5) * np.minimum(1, k / .16) * np.minimum(1, (d - k) / .8) ** 1.3
-    return piece(sature(norme(y), 2.2), 2.2, 2200, .45)
-@son
-def effondrement():
-    y = [(0, sature(glisse(1.4, 88, 26, .12) * env(1.4, .004, .4), 2.6) * 1.3), (0, filtre(bruit(1.6), 50, 900) * env(1.6, .01, .4))]
-    for i in range(16): d = R.uniform(.05, 1.3); y.append((d, filtre(bruit(.14), 200, R.uniform(900, 2600)) * env(.14, .001, .03) * R.uniform(.2, .5) * (1.4 - d)))
-    return piece(mele(*y), 1.6, 1300, .35)
-@son
-def maison_brisee():
-    y = [(0, sature(glisse(.9, 120, 34, .06) * env(.9, .001, .22), 2.4)), (0, filtre(bruit(1.1), 120, 2400) * env(1.1, .003, .25))]
-    for i in range(34):
-        d = R.uniform(0, 1.2) ** 1.3; bois = metal(.12, R.uniform(280, 900), [1, 2.4, 4.1], .02) if i % 2 else filtre(bruit(.1), 500, 4000) * env(.1, .001, .018)
-        y.append((d, bois * R.uniform(.15, .55) * (1.5 - d)))
-    return piece(mele(*y), .9, 2600, .22)
-@son
-def vapeur():
-    d = 1.7; k = t(d); return (filtre(bruit(d), 1400, 9500) + .5 * balaye(bruit(d), 700, 2200, 1.2)) * np.minimum(1, k / .08) * np.exp(-np.maximum(0, k - .5) / .4)
-@son
-def explosion():
-    d = 4.2; y = mele((0, sature(glisse(d, 80, 19, .35) * env(d, .004, 1.3), 3.4) * 1.5), (0, filtre(bruit(d), 25, 520) * env(d, .006, 1.0) * 1.3), (0, filtre(bruit(.9), 300, 6000) * env(.9, .001, .16) * .9), (.25, balaye(bruit(3.6), 1500, 120, .8) * env(3.6, .2, 1.0) * .8))
-    return piece(sature(norme(y), 1.7), 2.6, 1500, .4)
-@son
-def cristaux():
-    y = [(R.uniform(0, .5) ** 1.4, metal(.5, R.uniform(1900, 5200), [1, 1.62, 2.5], R.uniform(.05, .14)) * R.uniform(.12, .35)) for _ in range(26)]
-    return piece(mele((0, filtre(bruit(.3), 1500, 9000) * env(.3, .002, .06) * .6), *y), .8, 8000, .3)
+# ================================================================ LES CÂBLES
+@son(E, 3)
+def cable_part(i):
+    fil = balaye(bruit(.42), 1500, 7200, 2.4, .8) * env(.42, .02, .14); acier = filtre(pris(f'r:chain_0{1 + i % 2}', v=1.25), 3000)
+    return mele((0, pris('x:2-117615-B', num(i, (.33, 2.52, 4.13)), num(i, (.45, 2.63, 4.26)), 1.15), .95), (0, sous(.16, 260, 85, .001, .035), .9), (.01, pris('w:metal_spring_01', v=1.45 + .1 * i), .4), (.03, fil, .13), (.04, forme(acier, (0, 1), (.35, 0)), .3), (.03, pris('o:Swish 5', v=1.35), .35))
+@son(E, 1, True, .6)
+def cable_vol(i):
+    d = 1.2; k = t(d); f = filtre(norme(texture(pris('o:Twirl Smol 6', .1, 1.6, 1.6), d, .12, .95, 1.05, 3)), 1200); q = balaye(bruit(d), 3000, 3000, 5) * (.6 + .4 * np.sin(2 * np.pi * 25 * k)); return norme(f) + .5 * norme(boucle(np.concatenate([q, q[:int(.1 * SR)]]), .1))
+@son(E, 3)
+def cable_pierre(i): return piece(mele((0, pris(f'i:impactMining_00{i}', v=1.15)), (0, pris(f'i:impactMetal_light_00{i}', v=.9), .5), (.03, cailloux(1 + i, 1.2), .5), (0, sous(.12, 300, 110, .001, .03), .6)), .4, 5000, .16)
+@son(E, 3)
+def cable_bois(i): return mele((0, pris(f'i:impactWood_heavy_00{i}', v=.92)), (.01, pris(f'w:wood_cracking_0{1 + i}', v=.8), .7), (0, pris('i:impactMetal_light_001', v=.8), .25), (.05, pris(num(i, ('w:wood_squeak_01', 'w:wood_squeak_02')), v=.8), .15))
+@son(E, 2)
+def cable_tuile(i): return mele((0, pris(num(i, ('s:dishes_02', 's:dishes_04')), v=.82), .8), (0, pris(f'i:impactMining_00{3 + i}', v=1.3), .6), (.07, pris(num(i, ('b:bfh1_glass_falling_01', 'b:bfh1_glass_falling_03')), v=.62), .45), (.12, cailloux(4 + i, 1.1), .4))
+@son(E, 3)
+def cable_chair(i): return mele((0, pris(f'i:impactSoft_heavy_00{1 + i}', v=.78)), (0, sous(.2, 170, 58, .001, .05), .8), (.03, coupe(filtre(air(1, .95), 900), .4, .34), .35))
+@son(E, 2)
+def cable_accroche(i): return mele((0, pris(f'i:impactMetal_heavy_00{i}', v=1.15)), (0, tinte(i, .8), .4), (0, sous(.12, 280, 110, .001, .03), .6))
+@son(E, 2)
+def cable_tendu(i): return mele((0, filtre(pris(num(i, ('s:spring_06', 's:spring_02')), 0, .8, .55), 90), .8), (0, pris('k:creak3', v=.75), .3), (.0, glisse(.5, 75, 120, .2) * env(.5, .02, .16), .4))
+@son(E, 1, True, .6)
+def cable_moteur(i): return cloche_eq(norme(texture(brut('l:machine_06'), 2., .3, 1.75, 1.8, 6)), 1300, 2, 4) + .3 * filtre(norme(texture(brut('l:machine_08'), 2., .3, 2., 2.05, 7)), 300, 3500)
+@son(E, 2)
+def cable_retour(i):
+    d = .42; cli = [(p, verrou(1.7 + .5 * p), .28) for p in np.cumsum(.022 + .0022 * np.arange(13)) if p < d]
+    return mele((0, forme(balaye(bruit(d), 5200, 1600, 2.4), (0, 0), (.05, .16), (.3, .12), (d, 0))), (0, forme(filtre(pris('r:chain_03', v=1.5), 2500), (0, .3), (.45, 0))), *cli, (d, verrou(.95 + .08 * i), 1.), (d + .01, pris('w:metal_close_01', v=1.5), .3))
+@son(E, crete=.6)
+def cable_rate(i): return filtre(mele((0, pris('o:Gentle Swish', v=1.2), .5), (.05, cable_retour(1), .6)), 700, 6000)
+@son(E, crete=.7)
+def decrochage_parfait(i):
+    y = mele(*[(j * .05, np.sin(2 * np.pi * f * t(.6)) * env(.6, .002, .14) + .3 * np.sin(2 * np.pi * f * 2.01 * t(.6)) * env(.6, .001, .05), .5) for j, f in enumerate((587.3, 880, 1174.7))], (0, pris('o:Swish 2', v=1.3), .5), (.02, tinte(2, 1.2), .25)); return piece(y, .5, 6000, .25)
 
-# ----- lieux
-@son
-def cloche():
-    f = 196; k = t(5.5); y = sum(g * np.sin(2 * np.pi * f * p * k + R.uniform(0, 6)) * np.exp(-k / r) for p, g, r in ((.5, .6, 2.6), (1, .8, 2.1), (1.19, .6, 1.5), (1.5, .4, 1.2), (2, .5, .9), (2.51, .28, .6), (2.99, .22, .45), (4.07, .16, .3)))
-    return piece(mele((0, y), (0, filtre(bruit(.03), 800, 5000) * env(.03, .001, .006))), 2.4, 2800, .35)
+# ================================================================ LE CORPS DU SOLDAT ET L'AIR
+@son(E, 1, True, .8)
+def vent(i): return norme(texture(pris('x:5-117773-A', 0, 5, 1., False), 7., 1.4, .97, 1.03, 2)) + .55 * norme(texture(pris('x:3-117504-A', 0, 5, 1.15, False), 7., 1.4, .97, 1.03, 3)) * (1 + .25 * np.sin(2 * np.pi * np.arange(7 * SR) / SR / 3.5))
+@son(E, 1, True, .7)
+def cape(i):
+    g = np.random.default_rng(4); d = 2.4; y = np.zeros(int(d * SR)); q = 0.
+    while q < d: s = filtre(pris(f'k:cloth{g.integers(1, 5)}', v=g.uniform(1.1, 1.7)), 260) * g.uniform(.4, 1); k = (int(q * SR) + np.arange(len(s))) % len(y); np.add.at(y, k, s); q += g.uniform(.09, .24)
+    return y
+@son(E, 2)
+def saut(i): return mele((0, pris(f'k:cloth{1 + 2 * i}', v=1.25), .7), (0, pris(f'k:footstep0{1 + i}'), .6), (.02, filtre(pris('o:Gentle Swish', v=1.1), 300), .4))
+@son(E, 2)
+def double_saut(i): return mele((0, coupe(gaz_depart(i), .5, .4), .85), (0, pris('o:Swish 3', v=1.1), .5))
+@son(E, 3)
+def reception(i): return mele((0, pris(f'i:impactSoft_medium_00{i}', v=.85)), (0, pris(f'k:footstep0{3 + i}', v=.9), .8), (.02, pris('k:clothBelt', v=1.3), .4), (.03, pris('k:metalClick', v=1.2), .16))
+@son(E, 2)
+def glissade(i): return mele((0, forme(filtre(pris('x:3-94344-A', .3, 1.6, 1.3 + .1 * i), 250, 5500), (0, 0), (.05, 1), (.4, .7), (.95, 0))), (0, pris('k:clothBelt2'), .5), (0, forme(bruit(.7) * .12, (0, 0), (.04, 1), (.7, 0)), 1.))
+@son(E, 4, crete=.6)
+def pas_pierre(i): return mele((0, pris(f'i:footstep_concrete_00{i}', v=.95)), (0, pris(f'k:footstep0{i}', v=.9), .35), (.02, pris('k:clothBelt', v=1.5), .1))
+@son(E, 4, crete=.6)
+def pas_terre(i): return mele((0, pris(f'i:footstep_grass_00{i}', v=.95)), (0, pris(f'k:footstep0{4 + i}', v=.85), .4), (.02, pris('k:cloth1', v=1.5), .1))
+@son(E, 4, crete=.6)
+def pas_bois(i): return mele((0, pris(f'i:footstep_wood_00{i}', v=.95)), (.02, pris('k:clothBelt', v=1.5), .1))
+@son(E, 3)
+def degats(i): return mele((0, pris(f'i:impactPunch_medium_00{i}', v=.85)), (0, sous(.24, 150, 55, .001, .06), .8), (.01, pris('k:dropLeather', v=1.1), .4))
+@son(E, 3)
+def bois_brise(i): return mele((0, pris(num(i, ('w:wood_breaking_01', 'w:wood_breaking_02', 'b:bfh1_wood_breaking_03')), v=.85)), (0, pris(f'i:impactPlank_medium_00{i}', v=.8), .8), (.18, pris(f'w:wood_falling_0{1 + i}', v=.95), .5))
+@son(E, 3)
+def tuile(i): return mele((0, pris(num(i, ('s:dishes_01', 's:dishes_03', 's:dishes_04')), v=.85), .8), (.02, cailloux(3 + i, 1.2), .5))
 
-# ----- transformation
-@son
-def serum_souffle():
-    d = 2.6; k = t(d); a = np.exp(-((k - .55) / .3) ** 2); b = np.exp(-((k - 1.75) / .42) ** 2)
-    return balaye(bruit(d), 900, 1000, 2) * a * .8 + balaye(bruit(d), 700, 420, 1.6) * b
-@son
-def serum_declic(): return mele((0, metal(.1, 2600, [1, 1.7, 2.9], .012)), (0, filtre(bruit(.02), 2000, 11000) * env(.02, .0005, .003)), (.07, metal(.12, 1500, [1, 1.6, 2.7], .02) * .8), (.09, balaye(bruit(.35), 3500, 6500, 2) * env(.35, .01, .08) * .4))
-@son
-def serum_coeur():
-    b = lambda f: sature(glisse(.34, f, f * .5, .05) * env(.34, .006, .075), 2)
-    return filtre(mele((0, b(92)), (.23, b(74) * .75), (.6, np.zeros(200))), None, 420)
-@son
-def serum_sceau(): return piece(mele((0, filtre(bruit(.08), 1200, 12000) * env(.08, .001, .014)), *[(R.uniform(0, .1), metal(.7, R.uniform(1700, 4300), [1, 1.55, 2.4], .12) * .3) for _ in range(9)], (.02, glisse(.4, 300, 60, .05) * env(.4, .002, .1))), 1.0, 7000, .35)
-@son
-def serum_eclair():
-    d = 3.2; crac = np.zeros(int(SR * .5))
-    for _ in range(46):
-        i = int(R.uniform(0, .34) ** 1.5 * SR); c = filtre(bruit(.03), 700, 14000) * env(.03, .0004, .005) * R.uniform(.3, 1); crac[i:i + len(c)] += c[:len(crac) - i]
-    y = mele((0, crac * 1.2), (.01, sature(glisse(d, 110, 24, .16) * env(d, .002, .8), 3.2) * 1.4), (.02, filtre(bruit(d), 35, 700) * env(d, .01, .75)))
-    return piece(sature(norme(y), 1.8), 2.6, 1800, .45)
-@son
-def serum_gronde():
-    d = 3.0; k = t(d); y = sature(np.sin(2 * np.pi * np.cumsum(28 + 26 * (k / d) ** 2) / SR), 2.5) + .7 * filtre(bruit(d), 30, 260) * 3 + .25 * filtre(bruit(d), 300, 1500) * (.4 + .6 * (R.random(len(k)) > .996).astype(float))
-    return y * (k / d) ** 1.4 * np.minimum(1, (d - k) / .05)
+# ================================================================ LES LANCES
+def fusee(d, v0=1.2, v1=.7): return norme(glissando(souffle(d * 1.1, 1., 31), v0, v1)[:int(d * SR)])
+@son(E, 2)
+def lance_part(i):
+    y = mele((0, pris('x:2-117616-A', 0, .62, .8 + .06 * i), 1.), (0, sous(.5, 180, 42, .001, .13), 1.1), (.02, forme(fusee(1., 1.3, .7), (0, 0), (.03, 1), (.4, .5), (1., 0)), .6), (0, pris('m:5adea3b9', 0, 1.1, .9), .5)); return piece(compresse(norme(y)), .8, 3000, .2)
+@son(E)
+def lance_vol(i): d = 1.6; return forme(fusee(d, 1.25, .6), (0, 0), (.06, 1), (.6, .6), (d, 0)) + forme(filtre(bruit(d), 60, 260), (0, 0), (.1, .5), (d, 0))[:int(d * SR)]
+@son(E, 2)
+def lance_plante(i): return mele((0, pris(f'i:impactPlate_heavy_00{i}', v=.9), .8), (0, pris(f'i:impactSoft_heavy_00{2 + i}', v=.7), 1.), (0, sous(.25, 160, 55, .001, .06), .8), (.05, coupe(air(1, .9), .4, .3), .25))
+@son(E)
+def lance_meche(i):
+    d = 1.02; q = balaye(souffle(d, 1.3, 41), 1500, 7500, 3, 1.6); s = np.sin(2 * np.pi * np.cumsum(1700 * (3.1 ** (t(d) / d) ** 1.4)) / SR); return forme(norme(q) + .16 * s[:len(q)], (0, .1), (.15, .3), (.95, 1), (d, 0))
+@son(E, 3)
+def lance_explose(i):
+    v = (1., .9, 1.12)[i]; loin = filtre(tonnerre(i, .7), 40, 700)
+    y = mele((0, pris('m:356ec8d3', v=v)), (0, pris('m:3c7eddc2', .1, 2.4, 1.25 * v), .7), (0, sous(1.4, 95, 26, .002, .4), .9), (.32, cailloux(i, .8), .3), (.5, pris(f'b:bfh1_falling_0{4 + i}', v=.8), .25), (.42, forme(loin, (0, 0), (.3, .5), (3, 0)), .4)); return compresse(norme(y), .3, 3)
+@son(E)
+def lance_recharge(i): return mele((0, pris('w:metal_open_01'), .8), (.2, pris('n:Big Knife - Sheath 1', .6, 1.4, 1.2), .45), (.55, pris('w:metal_close_01', v=.85)), (.7, verrou(.85), .9))
 
-# ----- interface
-@son
-def ui_survol(): return np.sin(2 * np.pi * 1320 * t(.06)) * env(.06, .002, .012) * .6 + filtre(bruit(.06), 3000, 9000) * env(.06, .001, .004) * .3
-@son
-def ui_clic(): return mele((0, glisse(.09, 900, 420, .012) * env(.09, .001, .02)), (0, filtre(bruit(.03), 1500, 9000) * env(.03, .0005, .004) * .7), (.012, metal(.12, 2100, [1, 1.5], .02) * .25))
-@son
-def ui_recompense(): return piece(mele((0, glisse(.18, 240, 90, .03) * env(.18, .001, .05) * .8), *[(i * .03, (np.sin(2 * np.pi * f * t(.9)) + .25 * np.sin(2 * np.pi * f * 2.76 * t(.9))) * env(.9, .002, .22) * .4) for i, f in enumerate((440, 659.3, 880))]), .9, 6500, .3)
-@son
-def ui_victoire():
-    def cuivre(f, d, g):
-        k = t(d); x = sum(np.sin(2 * np.pi * f * h * k * (1 + dt)) / h ** 1.1 for h in range(1, 11) for dt in (-.0016, .0019)); return filtre(sature(norme(x), 1.4), 70, 2600) * np.minimum(1, k / .05) * np.minimum(1, (d - k) / (d * .5)) * g
-    y = [(q, cuivre(f, d, .5)) for q, d, l in ((0, .34, (146.8, 220)), (.34, .3, (174.6, 261.6)), (.62, 2.4, (220, 293.7, 440))) for f in l]
-    y += [(q, sature(glisse(.9, 120, 48, .05) * env(.9, .001, .25), 2) * .9) for q in (0, .34, .62)]
-    return piece(mele(*y), 2.2, 3200, .4)
+# ================================================================ LES TITANS : pas, coups, corps
+def gravats(d=1., v=.6, n=5, g=1):
+    r = np.random.default_rng(g); return mele(*[(r.uniform(0, d) ** 1.3 * d ** -.3, cailloux(r.integers(0, 9), v * r.uniform(.8, 1.25)), r.uniform(.3, 1)) for _ in range(n)])
+@son(T, 4)
+def pas_titan(i): return piece(compresse(norme(mele((0, pris(f'i:impactSoft_heavy_00{i}', v=.36), .9), (0, sous(.75, 88, 27, .002, .2), 1.3), (0, pris(f'i:impactPunch_heavy_00{i}', v=.33), .5), (.05, gravats(.5, .6, 5, i), .22)))), .9, 900, .25)
+@son(T, 3)
+def pas_metal(i): return piece(compresse(norme(mele((0, pas_titan(i), 1.), (.01, pris(f'i:impactPlate_heavy_00{i}', v=.45), .55), (.06, pris(num(i, ('w:metal_slam_01', 'b:bfh1_metal_falling_01', 'w:metal_sheet_06')), v=.5), .3)))), .7, 2200, .2)
+@son(T, 2)
+def pas_colosse(i): return piece(compresse(norme(mele((0, sous(2., 62, 19, .004, .55), 1.4), (0, pris('m:3c7eddc2', .12, 2.2, .72 + .06 * i), .75), (0, forme(filtre(tonnerre(1, .6), 30, 500), (0, 1), (2.2, 0)), .6), (.12, gravats(1.1, .5, 9, 20 + i), .22)))), 1.5, 700, .3)
+@son(T, 3)
+def pas_leger(i): return mele((0, pris(f'i:impactSoft_medium_00{i}', v=.45)), (0, sous(.3, 120, 45, .001, .07), .7), (.02, pris(f'n:Serrated Knife - Scrape {2 + i}', .5, .9, .8), .1), (.03, cailloux(i, .9), .25))
+@son(T, 4)
+def coup_titan(i): return piece(compresse(norme(mele((0, pris(f'i:impactPunch_heavy_00{i}', v=.42), 1.2), (0, sous(.8, 125, 32, .001, .22), 1.2), (0, pris('m:3c7eddc2', .12, 1.4, 1.05 + .06 * i), .45), (.03, gravats(.6, .7, 5, 30 + i), .25)))), 1., 1500, .28)
+@son(T, 3)
+def coup_sec(i): return piece(compresse(norme(mele((0, pris(f'i:impactPunch_heavy_00{i}', v=.72), 1.1), (0, pris(f'b:bfh1_hit_0{(2, 7, 8)[i]}', v=.7), .6), (0, sous(.4, 170, 52, .001, .09), .9)))), .6, 2600, .22)
+@son(T, 3)
+def coup_air(i): return mele((0, pris(num(i, ('o:Whistle 5', 'o:Swish 3', 'o:Whistle 2')), v=.45)), (0, balaye(bruit(.7), 200, 900, 1.2, .7) * env(.7, .22, .14, 2), .45))
+@son(T, 2)
+def coup_pied(i): return mele((0, pris(num(i, ('o:Swish 6', 'o:Classic Swish 3')), v=.62)), (.02, balaye(bruit(.55), 500, 2600, 1.8, .6) * env(.55, .16, .1, 2), .5), (.03, filtre(pris('o:Whistle 3', v=.6), 700), .5))
+@son(T, 4)
+def grognement(i):
+    a = etire(pris('m:3ee3e417', v=(.85, .7, 1., .76)[i]), 1.25); b = pris(num(i, ('d:grunt_09', 'c:grunt_01', 'd:grunt_06', 'c:grunt_03')), v=(.62, .7, .55, .8)[i]); return piece(sature(norme(mele((0, a, .9), (.03, b, .7))), 1.6), .8, 1800, .22)
+@son(T, 1, True, .8)
+def respiration_titan(i):
+    a = filtre(pris('x:1-18631-A', .9, 1.65, .5), 60, 1500); b = filtre(pris('x:1-18631-A', 2.1, 2.8, .42), 50, 900); g = pris('c:snore', v=.35); return tourne(mele((0, forme(a, (0, 0), (.5, 1), (1.5, 0))), (.1, g, .3), (2., forme(b, (0, 0), (.4, 1), (1.7, 0)), 1.1), (2.05, forme(grave(1.5, 34, 300, .5), (0, 0), (.4, .4), (1.5, 0)), .5), (4.4, np.zeros(10))), 4.4)
+@son(T, 2)
+def effondrement(i): return compresse(norme(mele((0, pris('m:3c7eddc2', v=.72 + .08 * i)), (0, sous(1.8, 80, 23, .003, .5), 1.1), (.1, gravats(1.6, .55, 14, 40 + i), .3), (.12, pris(num(i, ('w:wood_breaking_02', 'w:wood_breaking_01')), v=.5), .25), (.35, forme(filtre(souffle(1.8, .7, 50), 200, 1800), (0, 0), (.3, 1), (1.8, 0)), .12))), .3, 3)
+@son(T)
+def evaporation(i): d = 3.4; return forme(norme(souffle(d, .72, 61) + .5 * filtre(norme(texture(brut('l:water_boiling'), d, .3, .8, .9, 5)), 300)), (0, 0), (.25, 1), (1.4, .6), (d, 0))
+@son(T, 2)
+def vapeur(i): d = 1.7 + .3 * i; return forme(norme(balaye(souffle(d, .85 + .15 * i, 62 + i), 1500, 3800, .7) + .5 * souffle(d, .8, 64)), (0, 0), (.06, 1), (.6, .6), (d, 0))
+@son(T, 1, True, .85)
+def vapeur_pression(i): d = 3.; return souffle(d, .75, 66) + .7 * filtre(norme(texture(pris('x:5-117773-A', 0, 5, .7, False), d, .6, 1, 1, 8)), 40, 500) + .35 * filtre(souffle(d, 1.4, 67), 2500)
+@son(T)
+def morsure(i): return mele((0, pris('k:chop', v=.9), .7), (.0, pris('c:eat_03'), .5), (.03, pris('w:wood_cracking_02', v=1.1), .4), (.02, sous(.12, 200, 90, .001, .03), .5))
+def verre(i, v=1.): return pris(f'b:bfh1_glass_breaking_0{1 + i % 6}', v=v)
+def pousse(d, n, v=.7, g=1):
+    r = np.random.default_rng(g); return mele(*[(d * (k / n) ** 1.3 + r.uniform(0, .02), pris(num(r.integers(0, 9), [f'i:impactGlass_heavy_00{q}' for q in range(5)] + [f'i:impactGlass_medium_00{q}' for q in range(4)]), v=v * (1 + .7 * k / n) * r.uniform(.92, 1.08)), .35 + .65 * k / n) for k in range(n)])
+@son(T, 3)
+def cristaux(i): return piece(mele((0, pousse(.5, 12, .62, i), 1.), (.02, verre(i, .6), .6), (0, sous(.4, 130, 50, .002, .1), .6), (.4, tinte(i, 1.7, 2500), .15)), .9, 8000, .25)
+@son(T, 2)
+def cristal_fissure(i): return piece(mele((0, pris('x:5-263491-A', .2 + i, .9 + i, .7), .8), (.05, verre(3 + i, .72), .6), (.1, pousse(.3, 5, .8, 9 + i), .4)), .5, 7000, .2)
+@son(T, 1, True)
+def coeur_rage(i):
+    b = lambda f: sature(glisse(.4, f, f * .5, .05) * env(.4, .006, .09), 2.4); y = tourne(mele((0, b(88)), (.21, b(70), .8), (.62, b(88), .95), (.83, b(70), .75), (1.24, np.zeros(10))), 1.24); return y + .3 * filtre(norme(texture(grave(2, 33, 260, .5), 1.24, .3, 1, 1, 3)), 25, 260)
+@son(T, 1, True)
+def charge_train(i):
+    y = np.zeros(int(1.2 * SR)); r = np.random.default_rng(3)
+    for k in range(6): s = mele((0, pris(f'i:impactPlate_heavy_00{k % 5}', v=.55), .5), (0, pas_titan(k % 4)[:int(.6 * SR)], .9)); j = (int(k * .2 * SR) + np.arange(len(s))) % len(y); np.add.at(y, j, s * (1 if k % 2 == 0 else .72))
+    return compresse(norme(y) + .5 * filtre(norme(texture(pris('x:4-165845-A', 0, 5, .8, False), 1.2, .3, 1, 1, 4)), 50, 1400))
+@son(T, 3)
+def plaque(i): return piece(mele((0, pris(num(i, ('w:metal_slam_01', 'w:metal_falling_01', 'b:bfh1_metal_falling_01')), v=.55)), (0, pris(f'i:impactPlate_heavy_00{1 + i}', v=.5), .9), (.03, cristal_fissure(i % 2), .3), (0, sous(.3, 150, 50, .001, .08), .6)), .7, 4500, .2)
+@son(T, 3)
+def maison_brisee(i): return compresse(norme(mele((0, pris('m:3c7eddc2', .1, 1.8, 1.05 + .1 * i), .7), (0, pris(num(i, ('w:wood_breaking_01', 'w:wood_breaking_02', 'w:wood_slam_02')), v=.55), .9), (.08, pris(num(i, ('b:bfh1_falling_04', 'b:bfh1_falling_02', 'b:bfh1_falling_07')), v=.7), .6), (.1, gravats(1.2, .65, 12, 60 + i), .4), (.25, pris(f'w:wood_falling_0{1 + i}', v=.6), .5), (.5, pris(f'w:wood_falling_0{4 + i % 2}', v=.7), .35), (.3, pris('s:dishes_01', v=.7), .2))), .3, 3)
+@son(T, 2)
+def explosion(i): return compresse(norme(mele((0, pris('m:3c7eddc2', v=.62 + .08 * i)), (0, sous(3.2, 70, 18, .003, .9), 1.2), (0, pris('m:356ec8d3', v=.7), .7), (.2, tonnerre(i, .62), .6), (.4, gravats(1.8, .5, 12, 70), .2))), .3, 3)
 
-NIVEAU = {'gaz': .5, 'vent': .5, 'ui_survol': .4, 'ui_clic': .55, 'saut': .6, 'glissade': .6, 'cable_retour': .6}
-def ecrire(nom, x, dossier, ):
-    x = norme(filtre(np.asarray(x, float), 24)) * NIVEAU.get(nom, .89)
-    if nom not in ('gaz', 'vent'): n = 60; x[:n] *= np.linspace(0, 1, n) ** .5
-    p = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', '-map_metadata', '-1', f'{dossier}/{nom}.ogg'], input=x.astype(np.float32).tobytes())
-    return p.returncode, len(x) / SR, float(np.sqrt((x ** 2).mean()))
+# ----- outils propres à certains titans
+@son(T, 2)
+def marteau_creation(i): return piece(mele((0, pris('m:4d7cfc3c', v=1.15 + .15 * i), .9), (.12, pousse(.65, 16, .8, 80 + i), .8), (.8, tinte(2, .7, 400), .5), (.8, pris('i:impactBell_heavy_000', v=.8), .4)), 1., 7000, .25)
+@son(T, 2)
+def marteau_lame(i): return piece(mele((0, coup_air(i), .9), (.12, tinte(2, .62 + .08 * i, 500), .5), (.1, filtre(pris('n:Big Knife - Scrape 4', .3, 1., .6), 500), .4)), .8, 6000, .22)
+@son(T, 2)
+def marteau_ecrase(i): return piece(compresse(norme(mele((0, coup_titan(i), 1.), (0, pris(f'i:impactBell_heavy_00{i}', v=.42), .6), (.04, cristal_fissure(i), .35)))), .9, 2600, .2)
+@son(T, 2)
+def roche_broyee(i): return mele((0, pris(num(i, ('b:bfh1_rock_breaking_02', 'b:bfh1_rock_breaking_01')), v=.45), 1.), (.05, filtre(pris('x:3-94344-A', .5 + i, 1.4 + i, .5), 120, 4000), .7), (0, sous(.6, 90, 40, .01, .2), .6), (.4, gravats(.7, .7, 8, 90 + i), .5))
+@son(T)
+def lancer_bras(i): return mele((0, coup_air(0), 1.), (.05, coupe(pris('o:Twirl Smol 3', v=.45), 1.4, .6), .7), (.1, balaye(bruit(.8), 120, 900, 1.2, .6) * env(.8, .3, .14, 2), .6))
+@son(T, 3)
+def pierre_siffle(i): d = 1.1; f = (2100, 1700, 2500)[i]; return forme(norme(balaye(bruit(d), f, f * .28, 7, 1.2)) + .5 * norme(balaye(souffle(d, 1, 95 + i), f * 1.6, f * .5, 1.5)), (0, 0), (.35, .7), (.85, 1), (d, 0))
+@son(T)
+def pluie_pierres(i): return compresse(norme(mele((0, gravats(1.8, .55, 26, 101), .9), *[(k * .23 + .02 * (k % 3), pris(f'i:impactMining_00{k % 5}', v=.5), .8 - .06 * k) for k in range(8)], (0, sous(1.2, 80, 30, .01, .4), .5))), .3, 3)
+@son(T, 3)
+def griffes(i): return mele((0, filtre(pris(f'n:Serrated Knife - Scrape {(2, 3, 5)[i]}', .3, 1.2, .55), 250), .8), (0, pris(f'i:impactMining_00{i}', v=.75), .8), (.05, pris('o:Slash', v=.6), .5), (.1, cailloux(i, .8), .4))
+@son(T, 2)
+def machoire_claque(i): return piece(mele((0, pris(f'w:wood_hammer_0{1 + i}', v=.62)), (0, pris('k:chop', v=.6), .8), (0, sous(.25, 190, 60, .001, .06), .8), (.01, pris(f'i:impactGeneric_light_00{i}', v=.5), .5)), .4, 4000, .16)
+@son(T, 2)
+def machoire_broie(i): return mele((0, machoire_claque(i), .9), (.06, pris('b:bfh1_rock_breaking_01', v=.55), .8), (.1, pris(num(i, ('w:wood_breaking_01', 'w:wood_breaking_02')), v=.6), .5), (.1, pris('d:monster_08', v=.7), .35), (.35, gravats(.5, .7, 5, 110 + i), .4))
+@son(T)
+def onde_sonore(i): d = 1.7; return piece(mele((0, forme(balaye(bruit(d), 900, 90, 2.2, .7), (0, 0), (.04, 1), (d, 0)), .7), (0, sous(d, 75, 24, .01, .5), 1.1), (0, anneau(forme(voix_bestial(1)[:int(d * SR)], (0, 1), (d, 0)), 34, .7), .5)), 1.4, 1600, .35)
 
-if __name__ == '__main__':
-    for nom, f in S.items():
-        if len(sys.argv) > 2 and nom not in sys.argv[2:]: continue
-        R = np.random.default_rng(zlib.crc32(nom.encode()))
-        c, d, r = ecrire(nom, f(), sys.argv[1]); print(f'{nom:20s} {d:5.2f} s  énergie {r:.3f}', '' if c == 0 else 'ERREUR')
+# ================================================================ LES VOIX : on reconnaît chaque titan les yeux fermés
+def ampli(x, k=2., clair=2600, lieu=1.8, part=.35): return piece(compresse(sature(norme(x), k), .3, 3), lieu, clair, part)
+@son(T, 2)
+def voix_assaillant(i):   # rage : rauque, long, qui se casse
+    a = etire(pris('x:2-158746-A', .02, 2., .62 + .05 * i), 1.05); d = len(a) / SR; b = pris('x:4-174860-B', .3, 1.68, .5 + .03 * i); c = texture(pris('m:3ee3e417', .1, .5, .8), d, .14, .85, 1.1, 5)
+    y = mele((0, forme(gorge(a, 31, .45), (0, 0), (.12, 1), (d * .7, .95), (d, 0)), 1.), (.08, forme(b, (0, 0), (.3, 1), (2.2, .8), (len(b) / SR, 0)), .75), (0, forme(norme(c), (0, 0), (.2, .8), (d * .75, .7), (d, 0)), .55), (0, forme(grave(d, 52 + 18 * np.sin(np.pi * np.minimum(1, t(d) / d * 1.3)), 700, .4), (0, 0), (.2, 1), (d, 0)), .4)); return ampli(cloche_eq(y, 420, 1.4, 4), 2.6, 2800, 2., .32)
+@son(T, 2)
+def voix_cuirasse(i):   # grave et étouffé, enfermé dans l'armure
+    a = etire(pris('x:1-202111-A', .62, 1.95, .52 + .04 * i), 1.05); d = len(a) / SR; b = pris('x:2-158746-B', .9, 1.8, .42); y = mele((0, forme(a, (0, 0), (.25, 1), (d * .75, .9), (d, 0))), (.05, forme(gorge(b, 22, .4), (0, 0), (.3, 1), (len(b) / SR, 0)), .6), (0, forme(grave(d, 40, 400, .3), (0, 0), (.3, 1), (d, 0)), .55))
+    return ampli(filtre(armure(filtre(norme(y), 35, 1100), 118, .55), 40, 1500), 1.8, 900, 1.6, .3)
+@son(T, 2)
+def voix_feminin(i):   # perçant, aigu, qui résonne loin
+    a = pris('x:3-233151-A', 0, 1.45, .92 + .06 * i); a = etire(a, 1.5); b = pris(num(i, ('c:scream_01', 'c:scream_02')), v=.72); c = etire(pris('x:1-260640-A', .2, 1.7, .82), 1.2); d = len(a) / SR
+    y = mele((0, forme(a, (0, 0), (.07, 1), (d * .7, .9), (d, 0))), (0, etire(b, 1.7), .55), (.06, forme(c, (0, 0), (.15, 1), (1.7, 0)), .5)); y = cloche_eq(filtre(y, 260), 2300, 1.2, 4); return echo(ampli(y, 1.9, 6500, 2.8, .5), .42, .3, 3, 2800)
+@son(T, 2)
+def voix_colossal(i):   # un souffle immense, presque plus un cri
+    a = norme(pris('m:2d35f544', .9, 6.5, 1.05 - .08 * i)); d = 5.; b = forme(pris('x:4-174860-B', .3, 1.68, .3 + .02 * i), (0, 0), (.9, 1), (3.4, .8), (4.5, 0)); c = forme(filtre(pris('x:2-54961-A', .55, 3., .5), 60, 900), (0, 0), (.6, 1), (4.6, 0))
+    y = mele((0, forme(a, (0, 0), (.4, 1), (3.5, .8), (5.2, 0)), .8), (.1, b, .9), (0, c, .6), (0, forme(sature(grave(d, 27, 260, .5), 1.5), (0, 0), (.7, 1), (3.6, .8), (d, 0)), .8), (0, forme(np.sin(2 * np.pi * 31 * t(d)), (0, 0), (1, .6), (d, 0)), .5)); return ampli(filtre(y, 22), 2., 800, 3., .4)
+@son(T, 2)
+def voix_marteau(i):   # froid, métallique, léger écho
+    a = etire(pris('x:3-163727-A', .1, 1.95, .8 + .07 * i), 1.0); d = len(a) / SR; y = forme(a, (0, 0), (.15, 1), (d * .8, .85), (d, 0)); y = anneau(norme(y), 173, .5)
+    m = armure(y, 330, .4); g = forme(filtre(pris('s:gong_01', v=.5), 300), (0, .0), (.3, 1), (2.6, 0)); return echo(ampli(mele((0, norme(m)), (0, g, .3), (0, filtre(norme(y), 1800), .3)), 1.5, 7000, 1.6, .35), .31, .38, 4, 4500)
+@son(T, 2)
+def voix_bestial(i):   # hurlement de bête
+    a = pris('x:5-194899-D', 0, 2.2, .66 + .05 * i); b = etire(pris('x:2-158746-B', 1.95, 2.6, .55), 2.2); c = etire(pris('c:howl', v=.36), 1.6); d = len(a) / SR
+    y = mele((0, forme(gorge(a, 24, .3), (0, 0), (.3, 1), (d * .75, 1), (d, 0))), (.1, forme(b, (0, 0), (.4, .8), (2.4, 0)), .65), (.15, forme(c, (0, 0), (.4, 1), (len(c) / SR, 0)), .45), (0, forme(grave(d, 45, 600, .5), (0, 0), (.4, 1), (d, 0)), .4)); return ampli(cloche_eq(y, 330, 1.3, 4), 2.3, 2200, 2.3, .4)
+@son(T, 2)
+def voix_machoire(i):   # feulement aigu et nerveux
+    a = pris(num(i, ('x:4-132383-B', 'x:1-260640-B')), *num(i, ((4.25, 4.98), (1.7, 2.6))), .85); b = etire(pris('c:monster_01', v=.85 + .08 * i), 1.3); c = pris('d:monster_19', v=.8); s = pris('x:3-146972-A', .15, .75, .9)
+    y = mele((0, forme(gorge(etire(a, 1.3), 44, .5), (0, 0), (.05, 1), (.7, .9), (1.2, 0))), (0, b, .9), (.05, c, .7), (.02, s, .5)); return ampli(cloche_eq(filtre(y, 220), 2900, 1.1, 5), 2.4, 6000, .9, .25)
+# ----- efforts : une voix courte à chaque attaque
+def effort(v, a, b, i, k=1.): x = v(i); return bords(vit(x[int(a * SR):int(b * SR)], k * (1 + .07 * i)), .01, .16)
+@son(T, 2)
+def effort_assaillant(i): return effort(voix_assaillant, .1 + .9 * i, .72 + .9 * i, i, 1.18)
+@son(T, 2)
+def effort_cuirasse(i): return effort(voix_cuirasse, .25 + .7 * i, .95 + .7 * i, i, 1.12)
+@son(T, 2)
+def effort_feminin(i): return effort(voix_feminin, .05 + .5 * i, .5 + .5 * i, i, .95)
+@son(T, 2)
+def effort_colossal(i): return effort(voix_colossal, .6 + 1.2 * i, 1.9 + 1.2 * i, i, 1.1)
+@son(T, 2)
+def effort_marteau(i): return effort(voix_marteau, .15 + .8 * i, .7 + .8 * i, i, 1.1)
+@son(T, 2)
+def effort_bestial(i): return effort(voix_bestial, .3 + 1.1 * i, 1. + 1.1 * i, i, 1.15)
+@son(T, 2)
+def effort_machoire(i): return effort(voix_machoire, .02 + .2 * i, .45 + .2 * i, i, 1.15)
+
+# ================================================================ LES TITANS ENNEMIS : quatre voix et une cinquième pour les imprévisibles
+def etrange(x, clair=1700): return piece(compresse(sature(norme(x), 1.7), .3, 3), 1.1, clair, .28)
+@son(T, 2)
+def ennemi_1(i): return etrange(mele((0, pris(num(i, ('c:troll_02', 'c:troll_01')), v=.52)), (0, gorge(pris('d:grunt_07', v=.5), 20, .4), .5)))
+@son(T, 2)
+def ennemi_2(i): return etrange(gorge(etire(pris('x:2-158746-B', num(i, (.95, 2.0)), num(i, (1.7, 2.65)), .6), 1.1), 26, .35))
+@son(T, 2)
+def ennemi_3(i): return etrange(mele((0, etire(pris(num(i, ('d:human_05', 'd:human_07')), v=.45), 1.15)), (.1, pris('d:human_01', v=.38), .4)), 1400)
+@son(T, 2)
+def ennemi_4(i): return etrange(mele((0, pris(num(i, ('c:monster_07', 'd:monster_12')), v=.6)), (.05, forme(filtre(pris('x:1-18631-A', 2.1, 2.8, .6), 200, 2600), (0, 0), (.3, 1), (1.1, 0)), .5)))
+@son(T, 2)
+def ennemi_deviant(i): return etrange(gorge(mele((0, pris(num(i, ('d:die_03', 'd:monster_10')), v=.55)), (.2, pris('d:human_06', v=.55), .7), (.5, pris('d:human_06', v=.62), .5)), 13, .55), 2400)
+@son(T)
+def ennemi_cri_1(i): return ampli(mele((0, etire(pris('d:monster_20', v=.55), 1.2)), (0, etire(pris('c:troll_03', v=.42), 1.6), .6)), 1.8, 1800, 1.5, .32)
+@son(T)
+def ennemi_cri_2(i): x = etire(pris('x:2-158746-A', 2.45, 3.3, .55), 1.35); return ampli(forme(gorge(x, 29, .4), (0, 0), (.15, 1), (1.4, .9), (len(x) / SR, 0)), 2.1, 2000, 1.5, .32)
+@son(T)
+def ennemi_cri_3(i): return ampli(mele((0, glissando(pris('x:3-146964-A', .05, 1.9), .36, .27)), (.1, etire(pris('d:human_03', v=.42), 1.5), .4)), 1.6, 1700, 2., .4)
+@son(T)
+def ennemi_cri_4(i): return ampli(mele((0, etire(pris('r:creature_roar_03', v=.62), 1.4)), (.05, etire(pris('c:roar_03', v=.6), 1.7), .55)), 2., 2200, 1.4, .3)
+@son(T, 2)
+def ennemi_mort(i): return etrange(mele((0, glissando(pris(num(i, ('x:1-202111-A', 'x:4-174860-B')), .4, 1.6), .55, .3), .9), (.2, etire(pris('d:die_02', v=.45), 1.3), .35)), 1300)
+
+# ================================================================ LES TRANSFORMATIONS ET LES SÉRUMS
+@son(T, 3)
+def serum_eclair(i): return piece(mele((0, pris('m:4d7cfc3c', v=(1., .82, 1.2)[i])), (0, pris(num(i, ('x:2-117615-B', 'x:2-117615-D', 'x:2-117615-B')), *num(i, ((.33, .7), (.2, .55), (2.52, 2.9))), 1.1), .5), (.01, sous(.8, 130, 34, .001, .2), .7)), 1.2, 4000, .25)
+@son(T)
+def transfo_assaillant(i): return compresse(norme(mele((0, tonnerre(0, .92), 1.1), (0, pris('m:4d7cfc3c'), .8), (0, pris('m:fe042b36'), .8), (.02, sous(2.4, 85, 22, .002, .7), 1.), (.9, forme(vapeur_pression(0), (0, 0), (.6, .8), (2.9, 0)), .28))), .3, 3)
+@son(T)
+def transfo_cuirasse(i): return compresse(norme(mele((0, tonnerre(1, .78), 1.), (0, pris('m:fe042b36', v=.85), .8), (0, sous(2.4, 75, 20, .002, .7), 1.), *[(.75 + k * (.26 - .018 * k), pris(f'i:impactPlate_heavy_00{k % 5}', v=.5 + .03 * k), .55 + .03 * k) for k in range(8)], (2.3, plaque(0), .7))), .3, 3)
+@son(T)
+def transfo_feminin(i): s = np.sin(2 * np.pi * np.cumsum(4600 * .42 ** (t(1.1) / 1.1)) / SR) * env(1.1, .02, .3); return piece(compresse(norme(mele((0, tonnerre(2, 1.35), 1.), (0, pris('m:4d7cfc3c', v=1.35), .9), (.02, filtre(s, 900), .22), (0, sous(1.2, 120, 34, .001, .3), .8), (.4, forme(souffle(1.6, 1.2, 130), (0, 0), (.2, .7), (1.6, 0)), .22))), .3, 3), 1.8, 6500, .3)
+@son(T)
+def transfo_colossal(i): b = mele((0, pris('m:3c7eddc2', 0, 1.1, .8), 1.2), (0, tonnerre(0, .7)[:int(1.1 * SR)], .8), (0, sous(1.1, 90, 25, .001, .4), 1.)); b = bords(b[:int(1.15 * SR)], .001, .05); return norme(mele((0, compresse(norme(b), .3, 3), 1.), (1.65, compresse(norme(mele((0, pris('m:3c7eddc2', v=.5), 1.1), (0, sous(4., 52, 15, .01, 1.3), 1.4), (0, pris('m:2d35f544', .9, 6.5, .9), .8), (.1, tonnerre(1, .5), .7), (.3, forme(vapeur_pression(0), (0, 0), (.8, 1), (2.9, 0)), .3))), .3, 3), 1.)))
+@son(T)
+def transfo_marteau(i): return piece(compresse(norme(mele((0, pris('m:4d7cfc3c', v=1.1), 1.), (0, tonnerre(2, 1.1), .6), (0, sous(1.4, 110, 32, .001, .35), .8), (.35, pousse(1.3, 26, .75, 140), .9), (1.6, pris('i:impactBell_heavy_001', v=.6), .6), (1.62, tinte(2, .55, 300), .5))), .3, 3), 1.6, 7000, .28)
+@son(T)
+def transfo_bestial(i): return compresse(norme(mele((0, tonnerre(1, .66), 1.1), (0, pris('m:fe042b36', v=.7), .9), (0, sous(2.6, 70, 20, .003, .8), 1.), (.5, forme(etire(pris('x:2-158746-B', .9, 1.8, .4), 1.2), (0, 0), (.6, 1), (2.6, 0)), .6), (.7, forme(grave(2.2, 38, 400, .6), (0, 0), (.7, 1), (2.2, 0)), .45))), .3, 3)
+@son(T)
+def transfo_machoire(i): return piece(compresse(norme(mele((0, pris('m:4d7cfc3c', 0, .8, 1.6), 1.), (0, tonnerre(2, 1.7)[:int(.9 * SR)], .7), (.02, pris('w:wood_breaking_01', v=.9), .6), (.1, machoire_claque(0), .6), (0, sous(.5, 160, 45, .001, .12), .8))), .3, 3), .8, 5000, .2)
+@son(T)
+def serum_gronde(i): d = 3.2; return forme(mele((0, pris('m:fe042b36', v=.85), 1.), (0, forme(grave(d, 30, 260, .8), (0, 0), (2.4, 1), (d, 0)), .8), (.4, gravats(2., .5, 10, 150), .15)), (0, .5), (.4, 1), (2.6, 1), (3.4, 0))
+@son(U, crete=.7)
+def serum_souffle(i): return mele((0, forme(filtre(pris('x:1-18631-A', 1.55, 2.0, .7), 200), (0, 0), (.25, .7), (.6, 0))), (.75, pris('x:1-18631-A', 2.1, 2.8, .85), .9))
+@son(U)
+def serum_declic(i): return mele((0, verrou(1.3)), (.07, pris('k:metalClick', .08, .2, .9), .8), (.12, coupe(filtre(air(1, 1.4), 2500), .28, .22), .5), (.02, tinte(0, 1.6, 2500), .15))
+@son(U)
+def serum_coeur(i): b = lambda f: sature(glisse(.42, f, f * .5, .05) * env(.42, .006, .09), 2.2); return filtre(mele((0, b(90)), (.23, b(72), .75), (.7, np.zeros(200))), None, 420)
+@son(U)
+def serum_sceau(i): return piece(mele((0, pris('s:glass_02'), .7), (0, verre(1, 1.1), .6), (.03, tinte(1, 1.5), .3), (.02, sous(.3, 240, 60, .001, .07), .6)), 1., 7000, .3)
+@son(U)
+def serum_montee(i): return forme(pris('m:b35793f6'), (0, .6), (3.6, 1), (4.2, 0))
+@son(U)
+def serum_trouve(i): return piece(mele((0, sous(1.6, 80, 26, .002, .45), 1.), (0, pris('m:3c7eddc2', v=.9), .5), (0, pris('s:gong_01', v=.6), .6), (.05, forme(filtre(pris('m:39161def', 1.5, 8.), 200), (0, 0), (.7, 1), (4.5, 0)), .5), (.1, pousse(.9, 14, 1.1, 160), .22)), 2., 6000, .3)
+
+# ================================================================ LE DÉCOR
+def pose_boucle(d, l):
+    n = int(d * SR); y = np.zeros(n)
+    for o, s, a in l: k = (int(o * SR) + np.arange(len(s))) % n; np.add.at(y, k, s * a)
+    return y
+def vent_doux(d, haut=900, g=1, v=1.): return norme(filtre(texture(pris('x:3-117504-B', 0, 5, v, False), d, 1.2, .96, 1.04, g), 80, haut)) * (1 + .3 * np.sin(2 * np.pi * np.arange(int(d * SR)) / SR / d * 2))
+def loin(x, clair=1300, lieu=2.2, part=.9): return norme(piece(filtre(x, 150, clair), lieu, clair, part))
+def chants(d, g, n, prises, a=(.2, .6), v=(.9, 1.15)):
+    r = np.random.default_rng(g); return [(r.uniform(0, d), piece(filtre(pris(q[0], q[1], q[2], r.uniform(*v)), 1800), 1., 7000, .3), r.uniform(*a)) for q in (prises[k % len(prises)] for k in range(n))]
+OISEAUX = [('x:2-122616-A', 0, 1.4), ('x:2-122616-A', 2.4, 4.3), ('x:3-181132-A', .8, 1.4), ('x:3-181132-A', 3.2, 4.4), ('x:4-187769-B', .75, 1.6), ('x:4-187769-B', 2.6, 4.9), ('x:4-223127-A', 1.6, 2.4)]
+def foule(d, n, g=1):
+    r = np.random.default_rng(g); V = ['d:human_0%d' % k for k in (1, 2, 3, 5, 6, 7, 8)]; return norme(filtre(pose_boucle(d, [(r.uniform(0, d), hauteur(pris(V[r.integers(0, 7)], v=1.), r.uniform(.75, 1.2))[:int(.5 * SR)] * 1., r.uniform(.2, 1)) for _ in range(n)]), 180, 1500))
+def enclume(i=0, v=1.): return piece(mele((0, pris(f'w:hammer_0{1 + i % 4}', v=v)), (0, tinte(2, .9 * v, 500), .7), (0, pris(f'i:impactMetal_medium_00{i % 5}', v=v), .5)), 1., 4000, .3)
+@son(D, 1, True, .75)
+def ville(i):
+    d = 18; r = np.random.default_rng(3); l = [(0, vent_doux(d, 700, 4), .28), (0, foule(d, 130, 5), .3)] + chants(d, 6, 7, OISEAUX, (.08, .22)) + [(3.1, loin(pris('k:creak1', v=.7)), .16), (11.4, loin(pris('k:creak2', v=.8)), .14)] + [(q, loin(enclume(k), 2200, 1.6, .7), .1) for k, q in enumerate((6.2, 6.75, 7.3, 7.85))]
+    pas = [(1.5 + k * .27 + r.uniform(-.02, .02), loin(pris(f'i:impactWood_light_00{k % 5}', v=.8), 1500, .8, .5), .13 * np.sin(np.pi * k / 16)) for k in range(17)]; return pose_boucle(d, l + pas + [(1.3, forme(filtre(np.tile(pris('l:rolling', v=.7), 4)[:int(5 * SR)], 120, 900), (0, 0), (2.4, 1), (5, 0)), .13)])
+@son(D, 1, True, .75)
+def foret(i): d = 18; f = filtre(norme(texture(pris('x:3-157149-A', 0, 5, .9, False), d, .8, .95, 1.05, 7)), 1500, 7000); return pose_boucle(d, [(0, vent_doux(d, 1300, 8), .4), (0, norme(f) * (.6 + .4 * np.sin(2 * np.pi * np.arange(len(f)) / SR / d * 3) ** 2), .16)] + chants(d, 9, 13, OISEAUX, (.15, .42)) + [(2.7, loin(pris('w:wood_squeak_01', v=.45), 1800), .22), (9.3, loin(pris('x:5-191497-A', .5, 2., .6), 1500), .2), (14.8, loin(pris('w:wood_squeak_02', v=.4), 1600), .2)])
+@son(D, 1, True, .8)
+def rempart(i): d = 15; r = np.random.default_rng(12); q = [(o, filtre(pris(f'k:cloth{1 + k % 4}', v=r.uniform(.6, .8)), 120), r.uniform(.15, .4)) for k, o in enumerate(np.sort(np.concatenate([r.uniform(1, 4, 9), r.uniform(8, 11.5, 11)])))]; return pose_boucle(d, [(0, norme(texture(pris('x:5-117773-A', 0, 5, 1., False), d, 1.4, .96, 1.04, 13)), .75), (0, norme(filtre(texture(pris('x:5-179496-A', 0, 5, 1., False), d, 1.2, .96, 1.04, 14), 200, 2600)), .28), (0, foule(d, 60, 15), .05)] + q)
+@son(D, 1, True, .8)
+def riviere(i): d = 9; return norme(texture(brut('t:sfx100v2_loop_water_01'), d, .7, .97, 1.03, 16)) + .6 * norme(texture(brut('t:sfx100v2_loop_water_03'), d, .7, .97, 1.03, 17)) + .15 * norme(filtre(texture(brut('l:water_flowing'), d, .5, .9, 1, 18), 200, 2500))
+@son(D, 1, True, .7)
+def champs(i): d = 16; return pose_boucle(d, [(0, vent_doux(d, 1600, 21), .35), (0, norme(filtre(texture(pris('x:4-202749-A', 0, 5, 1., False), d, 1., .99, 1.01, 22), 2500)), .16), (0, norme(filtre(texture(pris('x:3-134802-A', 0, 5, .95, False), d, 1.6, .99, 1.01, 23), 3000)), .09)] + chants(d, 24, 7, OISEAUX, (.12, .3)))
+@son(D, 1, True, .85)
+def bataille(i):
+    d = 20; r = np.random.default_rng(31); l = [(0, vent_doux(d, 300, 32), .3)] + [(q, loin(pris('m:356ec8d3', 0, 1.6, .7), 420, 2.4, 1.2), a) for q, a in ((1.2, .8), (5.9, .5), (6.6, .7), (12.4, .9), (17.1, .55))] + [(8.6, loin(voix_assaillant(0), 600), .3), (15., loin(ennemi_cri_3(0), 600), .3)] + [(9.8 + k * .85, loin(pas_titan(k % 4), 300, 1.4, .7), .45) for k in range(5)]
+    return pose_boucle(d, l + [(2.4 + k * 1.1, loin(cloche(1)[:int(1.6 * SR)], 1500, 2.4, 1.), .1) for k in range(5)] + [(r.uniform(0, d), loin(pris(num(k, ('d:human_03', 'd:human_07', 'd:human_01'))), 1100), .1) for k in range(6)])
+@son(D, 1, True, .75)
+def pluie(i): d = 7; return norme(texture(pris('x:4-161127-A', 0, 5, 1., False), d, .9, .97, 1.03, 41)) + .6 * norme(texture(pris('x:1-26222-A', 0, 5, 1., False), d, .9, .97, 1.03, 42))
+@son(D, 1, True, .75)
+def vent_monde(i): d = 12; return norme(texture(pris('x:3-117504-A', 0, 5, .9, False), d, 1.3, .95, 1.05, 43)) * (1 + .4 * np.sin(2 * np.pi * np.arange(d * SR) / SR / 6)) + .5 * norme(filtre(texture(pris('x:5-179496-B', 0, 5, .9, False), d, 1.3, .96, 1.04, 44), 200, 1800))
+@son(D, 2)
+def cloche(i): return piece(num(i, (lambda: pris('x:5-219044-A', 1.55, 5., .72), lambda: pris('x:2-56926-A', 1.08, 3.1, .62)))(), 2.2, 3000, .25)
+@son(D)
+def cloche_alerte(i): return mele(*[(k * .42, pris('x:2-56926-A', 1.08, 2.6, .92), .9 - .04 * (k % 2)) for k in range(7)])
+@son(D, 2)
+def tonnerre_loin(i): return filtre(tonnerre(i, .72), 25, 650)
+@son(D, 2)
+def oiseaux_envol(i):
+    r = np.random.default_rng(50 + i); return mele(*[(r.uniform(0, .25) + k * r.uniform(.045, .075), filtre(pris(f'k:cloth{1 + k % 4}', v=r.uniform(2., 3.)), 500), max(.05, .8 - k * .028)) for k in range(26)], (.05, filtre(pris('x:4-223127-A', 1.6, 2.4, 1.1), 1800), .5), (.5, filtre(pris('x:3-181132-A', .8, 1.4, 1.2), 1800), .3))
+@son(D, 2)
+def corbeau(i): return piece(filtre(num(i, (lambda: pris('x:1-75162-A', 0, .85), lambda: pris('x:4-188287-A', 0, 1.3)))(), 400), 1., 4500, .22)
+@son(D, 2)
+def poule(i): return filtre(num(i, (lambda: pris('x:3-187549-B', 1.45, 2.15), lambda: pris('x:4-232495-A', .9, 1.9)))(), 300)
+@son(D)
+def coq(i): return piece(filtre(pris('x:3-154957-A'), 300), 1.4, 3500, .3)
+@son(D, 2)
+def cheval(i):   # hennissement : un cri qui tremble en descendant, puis un ébrouement
+    d = 1.35; x = etire(pris('x:3-163727-A', .2, 1.7, 1.), 1.); f = 2.6 - 1.3 * np.linspace(0, 1, int(d * SR)) + .22 * np.sin(2 * np.pi * 11 * t(d)); p = np.cumsum(f * (1 + .08 * i)); q = np.interp(p % (len(x) - 2), np.arange(len(x)), x); q = forme(q * (.65 + .35 * np.sin(2 * np.pi * 11 * t(d))), (0, 0), (.06, 1), (.9, .7), (d, 0)); s = bruit(.5) * (.5 + .5 * np.sign(np.sin(2 * np.pi * 27 * t(.5)))) * env(.5, .04, .16)
+    return piece(mele((0, filtre(q, 500, 5000)), (1.35, filtre(s, 200, 2500), .25)), .5, 3500, .16)
+@son(D)
+def charrette(i): d = 3.2; r = np.random.default_rng(61); return forme(mele((0, filtre(np.tile(pris('l:rolling', v=.75), 4)[:int(d * SR)], 80, 1500), .6), *[(k * .27 + r.uniform(0, .03), pris(f'i:footstep_concrete_00{k % 5}', v=.7), .6) for k in range(11)], (.6, pris('k:creak1', v=.8), .35), (2., pris('k:creak3', v=.7), .35)), (0, 0), (.8, 1), (2.3, 1), (d, 0))
+@son(D, 3)
+def volet(i): return mele((0, pris(num(i, ('k:creak1', 'k:creak2', 'x:4-107120-A')), 0, 1.4, .85)), (.75, pris(f'w:wood_close_0{1 + i % 2}', v=.9), .5))
+@son(D, 2)
+def enseigne(i): return filtre(pris(num(i, ('x:1-51805-C', 'x:1-51805-F')), 0, 1.6, .95), 300)
+@son(D, 2)
+def drapeau(i): return mele(*[(k * (.13 + .02 * i), filtre(pris(f'k:cloth{1 + (k + i) % 4}', v=.75 + .06 * k), 100), .9 - .12 * k) for k in range(6)])
+@son(D, 3)
+def cri_habitant(i): return piece(num(i, (lambda: etire(pris('d:human_02', v=.92), 1.1), lambda: etire(pris('d:die_01', v=.85), 1.3), lambda: etire(pris('d:human_05', v=1.0), 1.2)))(), .8, 4000, .2)
+@son(D, 3)
+def cri_habitante(i): return piece(num(i, (lambda: etire(pris('c:hurt_02', v=.95), 1.6), lambda: etire(pris('d:human_08', v=1.2), 1.2), lambda: etire(pris('d:human_04', v=1.25), 1.2)))(), .8, 5000, .2)
+@son(D, 3)
+def forge(i): return enclume(i, .95 + .05 * i)
+@son(D, 2)
+def canon(i): return piece(mele((0, pris('m:356ec8d3', 0, 1.8, .75 + .1 * i)), (0, sous(1., 90, 30, .001, .28), 1.)), 2.2, 900, .5)
+@son(D, 2)
+def plouf(i): return mele((0, pris(num(i, ('x:3-164592-A', 'x:3-164593-A')), v=.85)), (0, sous(.25, 140, 60, .001, .06), .4))
+@son(D, 1, True, .7)
+def feu(i): return norme(texture(pris('x:5-189212-A', 0, 5, 1., False), 5., .8, .98, 1.02, 71)) + .5 * norme(texture(pris('x:4-181563-A', 0, 5, 1., False), 5., .8, .98, 1.02, 72))
+
+# ================================================================ L'INTERFACE : métal, cuir et papier
+@son(U, crete=.5)
+def ui_survol(i): return coupe(filtre(pris('k:handleSmallLeather2', v=1.7), 500), .09, .06)
+@son(U, 2, crete=.75)
+def ui_clic(i): return mele((0, verrou(1.35 + .1 * i), .9), (0, pris('k:handleSmallLeather', v=1.4), .4), (.0, sous(.07, 260, 130, .001, .018), .5))
+@son(U, crete=.7)
+def ui_onglet(i): return mele((0, pris('k:bookFlip3', v=1.1)), (.05, pris('k:beltHandle1', v=1.4), .35))
+@son(U, crete=.65)
+def ui_ouvre(i): return mele((0, pris('k:bookOpen', v=.95)), (.02, pris('k:cloth2', v=1.2), .5), (.08, verrou(1.1), .3))
+@son(U, crete=.6)
+def ui_ferme(i): return mele((0, pris('k:bookClose', v=1.05)), (.01, pris('k:handleSmallLeather'), .4))
+@son(U, crete=.6)
+def ui_refus(i): return mele((0, pris('i:impactWood_light_002', v=.75)), (.09, pris('i:impactWood_light_003', v=.65), .8))
+@son(U, crete=.4)
+def ui_compte(i): return coupe(verrou(2.1), .05, .03)
+@son(U, 2, crete=.7)
+def ui_carte(i): return mele((0, pris(num(i, ('k:bookFlip2', 'k:bookFlip3')), v=1.15)), (.03, pris('o:Gentle Swish', v=1.5), .3))
+@son(U, crete=.8)
+def ui_retourne(i): return mele((0, pris('k:dropLeather', v=1.1)), (.03, pris('k:bookPlace1', v=1.1), .7), (.06, tinte(1, 1.3), .12))
+@son(U, crete=.8)
+def ui_achat(i): return mele((0, pris('k:handleCoins2')), (.1, pris('k:handleCoins', v=1.1), .6), (.32, pris('k:bookPlace2', v=.9), .7))
+@son(U, crete=.8)
+def ui_equiper(i): return mele((0, pris('k:clothBelt', v=1.2), .8), (.22, verrou(1.), .9), (.24, tinte(0, 1.2), .22))
+@son(U, crete=.8)
+def ui_recompense(i): return piece(mele((0, sous(.3, 200, 80, .001, .07), .7), (0, pris('k:handleCoins2', v=1.1), .35), *[(k * .05, tinte(2, v, 600), .5) for k, v in enumerate((.75, 1.0, 1.26))]), .9, 6500, .25)
+@son(U, crete=.8)
+def ui_etoile(i): return piece(mele((0, pris('i:impactBell_heavy_001', v=1.4), .8), (0, tinte(1, 1.5), .5), (0, sous(.18, 240, 90, .001, .045), .6)), 1., 7000, .28)
+@son(U, crete=.85)
+def ui_niveau(i): return piece(mele((0, pris('s:gong_02', v=.8), .6), (0, sous(.6, 110, 45, .001, .16), .8), (.03, pris('i:impactBell_heavy_000', v=1.), .5), (.12, tinte(2, 1.), .4), (.22, tinte(2, 1.26), .4), (.32, tinte(2, 1.5), .5)), 1.4, 6500, .3)
+@son(U, crete=.7)
+def ui_message(i): return mele((0, pris('k:bookPlace3', v=1.2)), (.05, pris('k:bookFlip3', v=1.3), .5))
+@son(U, crete=.85)
+def ui_double(i): return piece(mele((0, sous(.35, 150, 50, .001, .09), 1.), (0, enclume(2, .9)[:int(.8 * SR)], .6), (.09, tinte(2, 1.2), .4)), .8, 6000, .22)
+@son(U, 1, crete=.8)
+def ui_annonce(i): return piece(mele((0, pris('s:gong_01', v=.75), .8), (0, sous(.7, 90, 40, .002, .2), .7)), 1.4, 4500, .25)
