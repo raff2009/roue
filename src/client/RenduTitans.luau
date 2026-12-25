@@ -55,6 +55,7 @@ function RenduTitans.naitre(f: any)
 		Effets.souffle("poussiere", p, if t.taille > 60 then 5 else 2, math.clamp(k * 1.1, 0.5, 5))
 		Sons.jouer("pas_titan", p, math.clamp(0.25 + k * 0.45, 0.2, 1), math.clamp(1.25 - k * 0.25, 0.5, 1.4))
 		trembler(p, 0.1 + 0.28 * k, t.taille * 4 + 40)
+		Contexte.dire("pas", p, t.taille)
 	end
 	RenduTitans.liste[f.id] = t
 	if f.look then

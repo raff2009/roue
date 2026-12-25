@@ -11,6 +11,9 @@ local Contexte = require(script.Parent.Contexte)
 local Camera = require(script.Parent.Camera)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Vent = require(script.Parent.Vent)
+local Details = require(script.Parent.Details)
+local Monde = require(Vertige.Config.Monde)
 local Ambiance = {}
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -59,9 +62,14 @@ function Ambiance.appliquer(a: any, nuit: boolean)
 	local nuages = objet("Clouds", "Nuages", workspace.Terrain)
 	nuages.Cover, nuages.Density = a.nuages or 0.62, 0.55
 	nuages.Color = if nuit then rgb(80, 88, 116) else (a.brume or rgb(236, 230, 224))
+	Vent.regler(Monde.Maps[Contexte.idMap])
+	-- Fenêtres et lanternes s'allument le soir, la nuit et par temps de pluie.
+	Ambiance.sombre = nuit or a.heure > 17 or a.heure < 6.5 or Vent.pluie
+	Details.eclairage(Ambiance.sombre)
 	Ambiance.qualite()
 	Ambiance.rallumer()
 end
+Ambiance.sombre = false
 
 function Ambiance.qualite()
 	local q = Contexte.options.qualite
@@ -73,7 +81,6 @@ Contexte.sur("options", Ambiance.qualite)
 
 -------------------------------------------------------------- Objets vivants
 local rotors: { [Instance]: { cf: CFrame, axe: CFrame, vitesse: number } } = {}
-local draps: { [BasePart]: { cf: CFrame, phase: number } } = {}
 local lampes: { [BasePart]: { l: PointLight, e: ParticleEmitter?, phase: number } } = {}
 
 local function suivre(tag: string, venu: (Instance) -> (), parti: ((Instance) -> ())?)
@@ -87,7 +94,7 @@ local function suivre(tag: string, venu: (Instance) -> (), parti: ((Instance) ->
 end
 
 local function allumer(x: any)
-	local actif = Ambiance.nuit or Lighting.ClockTime > 18 or Lighting.ClockTime < 6
+	local actif = Ambiance.sombre
 	x.l.Enabled = actif
 	if x.e then
 		x.e.Enabled = actif
@@ -127,13 +134,6 @@ function Ambiance.demarrer()
 	end, function(i)
 		rotors[i] = nil
 	end)
-	suivre("Drap", function(i)
-		if i:IsA("BasePart") then
-			draps[i] = { cf = i.CFrame, phase = i.Position.X * 0.3 + i.Position.Z * 0.2 }
-		end
-	end, function(i)
-		draps[i :: BasePart] = nil
-	end)
 	suivre("Torche", function(i)
 		lampe(i, true)
 	end, function(i)
@@ -147,7 +147,17 @@ function Ambiance.demarrer()
 	suivre("Fumee", function(i)
 		local e = Effets.emetteur("fumeeNoire", 0.8, i)
 		e.Color = ColorSequence.new(rgb(196, 190, 186), rgb(226, 222, 218))
-		e.Rate, e.Enabled = 2.2, true
+		e.Rate, e.Enabled = 2.2 * Vent.qualite().particules, true
+	end)
+	-- Un feu de cheminée ou de forge
+	suivre("Foyer", function(i)
+		if i:IsA("BasePart") then
+			local e = Effets.emetteur("flamme", 0.8, i)
+			e.Rate, e.Enabled = 9, true
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 150, 70), 22, 1.6, false
+			l.Parent = i
+		end
 	end)
 	suivre("Cascade", function(i)
 		if i:IsA("BasePart") then
@@ -244,12 +254,6 @@ function Ambiance.avancer(dt: number)
 	cumul += dt
 	if cumul > 1 / 30 then
 		cumul = 0
-		for p, d in draps do
-			if (d.cf.Position - oeil).Magnitude < 260 then
-				local a = math.sin(t * 1.9 + d.phase) * 0.16 + math.sin(t * 3.3 + d.phase * 2) * 0.06
-				p.CFrame = d.cf * CFrame.new(0, p.Size.Y / 2, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, -p.Size.Y / 2, 0)
-			end
-		end
 		for p, x in lampes do
 			if x.e and x.l.Enabled and (p.Position - oeil).Magnitude < 420 then
 				x.l.Brightness = 2.2 + math.sin(t * 9 + x.phase) * 0.3 + math.sin(t * 17 + x.phase) * 0.2

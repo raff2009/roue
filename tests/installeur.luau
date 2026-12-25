@@ -36,13 +36,15 @@ if sorte == "complet" then
 	ok("première tentative : incomplète, mais elle s'arrête proprement", fini and dossier:FindFirstChild("Integres") ~= nil)
 	installer()
 end
+local nDecor = 0
+for _, f in Faux.requerir(Monde.partage.Commun.PiecesDecor, "serveur") do nDecor += #f.couches + (if f.loin then 1 else 0) end
 local vus, doubles = {}, 0
 for _, x in Faux.compte do if vus[x.nom] then doubles += 1 end; vus[x.nom] = true end
 ok("rien envoyé deux fois", doubles == 0, doubles)
 if sorte == "sansos" then
 	ok("squelette perdu : le titan n'est pas remplacé par un modèle raide", dossier:FindFirstChild("assaillant") == nil and dossier:FindFirstChild("Integres") ~= nil)
 else
-	ok("tout est enregistré", #Faux.compte == 13 + 13 + 12 * 3 + 11 + 58 + 8 + 10 + 10, #Faux.compte)
+	ok("tout est enregistré", #Faux.compte == 13 + 13 + 12 * 3 + 11 + 58 + 8 + 10 + 10 + 4 + 5 + nDecor, #Faux.compte)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		local m = dossier:FindFirstChild(id)
 		local a = m and m.PrimaryPart:FindFirstChildOfClass("SurfaceAppearance")

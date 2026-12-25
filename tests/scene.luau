@@ -13,7 +13,7 @@ local a = Faux.arriver("Alba", 1)
 local dos = Monde.client(a, true)
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos[string.split(n, "/")[1]][string.split(n, "/")[2]] else dos[n], "joueur1") end
 Faux.avancer(1)
-local X = { Faux = Faux, M = M, Monde = Monde, a = a, V3 = V3, CF = CF, V2 = V2, mots = mots }
+local X = { carte = carte, Faux = Faux, M = M, Monde = Monde, a = a, V3 = V3, CF = CF, V2 = V2, mots = mots }
 X.Contexte, X.Camera, X.Rendu, X.Vol = M("Contexte"), M("Camera"), M("RenduTitans"), M("Vol")
 X.Etat, X.Titans, X.Partie, X.Donnees = Monde.module("Etat"), Monde.module("Titans"), Monde.module("Partie"), Monde.module("Donnees")
 function X.demande(...) local x = table.pack(...); local c = Faux.cote; Faux.cote = "joueur1"; Faux.jeu:GetService("ReplicatedStorage").Messages.Demande:FireServer(table.unpack(x, 1, x.n)); Faux.cote = c end
@@ -46,9 +46,16 @@ local function lancer(e, n)
 end
 Faux.surEmit = lancer
 local reste = {}
+local emetteurs, tourEm = {}, 0
 function X.pas(dt)
 	Faux.image(dt)
-	for _, d in W:GetDescendants() do
+	-- La map est grande : on ne refait la liste des effets que toutes les cinq images.
+	tourEm -= 1
+	if tourEm <= 0 then
+		tourEm = 5; table.clear(emetteurs)
+		for _, d in W:GetDescendants() do if d.ClassName == "ParticleEmitter" or d.ClassName == "Trail" then table.insert(emetteurs, d) end end
+	end
+	for _, d in emetteurs do
 		if d.ClassName == "ParticleEmitter" and d.Enabled and d.Rate > 0 then
 			local n = (reste[d] or 0) + d.Rate * dt; local k = math.floor(n); reste[d] = n - k
 			if k > 0 then lancer(d, k) end
@@ -78,6 +85,7 @@ local function piece(d, liste, cam)
 	local forme = d:GetAttribute("Forme")
 	if forme then f = "objet_" .. forme
 	elseif d.ClassName == "WedgePart" then f = "coin"
+	elseif d.ClassName == "CornerWedgePart" then f = "cornier"
 	elseif d.ClassName == "Part" and d.Shape == E.PartType.Cylinder then f = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z)
 	elseif d.ClassName == "Part" and (d.Shape == E.PartType.Ball or d:FindFirstChildOfClass("SpecialMesh")) then f = "boule" end
 	table.insert(liste, { f = f, t = vec(t), c = { cf:GetComponents() }, k = rvb(d.Color), m = d.Material.Name, a = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier), r = d.Reflectance })
@@ -152,16 +160,37 @@ function ecrire(nom, vue)
 	for _, t in X.Rendu.liste do corps(t.corps) end
 	for _, f in M("Forme").actives or {} do corps(f.corps) end
 	for _, s in M("Transformation").scenes or {} do if s.corps then corps(s.corps) end end
+	-- Les habitants : même calcul, avec leur propre squelette.
+	local R = Faux.requerir(Monde.partage.Commun.RigsHabitants, "joueur1")
+	for _, h in M("Habitants").liste do
+		local os_ = {}
+		for _, nom in R.Os do table.insert(os_, { (h.angles[nom] or CF.identity):GetComponents() }) end
+		local base = CF.new(h.pos) * CF.Angles(0, h.lacet, 0) * CF.new(R.Rigs[h.sorte].bassin * 5.4)
+		table.insert(o.corps, { titan = "hab_" .. h.sorte, taille = 5.4, base = { base:GetComponents() }, os = os_, a = 1 - (h.visibles[1] and h.visibles[1].Transparency or 0), peau = "hab_" .. (h.palette or 1) })
+	end
 	-- Le sol, en grille autour de la caméra.
 	if not X.sol then
-		local n, pas = 90, 14
+		local n, pas = X.grille or 90, X.pasSol or 14
 		local c = X.centre or cam.Position
 		local h, k = {}, {}
 		for z = 0, n - 1 do for x = 0, n - 1 do
 			local q = V3.new(c.X + (x - (n - 1) / 2) * pas, c.Y, c.Z + (z - (n - 1) / 2) * pas)
-			table.insert(h, X.Rendu.sol(q)); table.insert(k, 0.42); table.insert(k, 0.40); table.insert(k, 0.32)
+			local y = X.Rendu.sol(q)
+			local c1 = { 0.42, 0.40, 0.32 }
+			local carte = X.Contexte.carte
+			if carte and carte.matiere then
+				local pente = math.max(math.abs(carte.hauteur(q.X + 4, q.Z) - y), math.abs(carte.hauteur(q.X, q.Z + 4) - y)) / 4
+				local nom = carte.matiere(q.X, q.Z, pente).Name
+				local t = carte.couleurs and carte.couleurs[nom]
+				c1 = if t then rvb(t) else ({ Grass = { 0.44, 0.5, 0.24 }, LeafyGrass = { 0.36, 0.44, 0.2 }, Rock = { 0.5, 0.46, 0.42 }, Ground = { 0.52, 0.42, 0.3 }, Mud = { 0.36, 0.28, 0.2 }, Sand = { 0.76, 0.66, 0.48 }, Cobblestone = { 0.6, 0.55, 0.48 }, Pavement = { 0.68, 0.65, 0.6 }, Limestone = { 0.7, 0.66, 0.56 } })[nom] or c1
+			end
+			table.insert(h, y); for _, v in c1 do table.insert(k, v) end
 		end end
 		X.sol = { n = n, pas = pas, h = h, k = k, x = c.X, z = c.Z }
+	end
+	if X.solParImage then
+		o.sol = X.sol; X.sol = nil
+		table.move(decor, 1, #decor, #o.pieces + 1, o.pieces); decor = nil
 	end
 	table.insert(images, o)
 end
@@ -173,7 +202,7 @@ function X.vue(f, lacet, tangage, dist, haut)
 	return CF.lookAt(c + (dir * V3.new(0, 0, -H * dist)), c)
 end
 require("./scenes/" .. mots[1])(X)
-fs.writeFile(sortie, serde.encode("json", { images = images, decor = decor, sol = X.sol }))
+fs.writeFile(sortie, serde.encode("json", { images = images, decor = decor or {}, sol = X.sol }))
 print(#images .. " images")
 local e = Faux.bilan()
 process.exit(if e > 0 then 1 else 0)

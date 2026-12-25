@@ -45,6 +45,15 @@ return {
 	cri_titan = { id = S .. "bass.wav", volume = 1, vitesse = 0.3, portee = 600 }, -- grondement
 	effondrement = { id = S .. "impact_explosion_03.mp3", volume = 0.8, vitesse = 0.7, portee = 500 }, -- un titan s'effondre
 	maison_brisee = { id = S .. "impact_explosion_03.mp3", volume = 0.7, vitesse = 1, portee = 400 }, -- une maison s'écroule
+	bois_brise = { id = S .. "collide.wav", volume = 0.7, vitesse = 0.7, portee = 220 }, -- un tonneau ou un étal écrasé
+	tuile = { id = S .. "glassbreak.wav", volume = 0.3, vitesse = 0.7, portee = 90 }, -- une tuile se casse au sol
+	pluie = { id = S .. "action_falling.ogg", volume = 0.35, vitesse = 2.6, boucle = true }, -- pluie continue
+	vent_monde = { id = S .. "action_falling.ogg", volume = 0.28, vitesse = 0.5, boucle = true }, -- souffle du vent sur la map
+	oiseaux_envol = { id = "", volume = 0.6, portee = 160 }, -- une volée d'oiseaux part
+	cheval = { id = "", volume = 0.7, portee = 180 }, -- hennissement
+	poule = { id = "", volume = 0.5, portee = 80 }, -- poule affolée
+	cri_habitant = { id = "", volume = 0.7, portee = 160 }, -- un homme s'enfuit en criant
+	cri_habitante = { id = "", volume = 0.7, portee = 160 }, -- une femme s'enfuit en criant
 	caisse = { id = S .. "switch.wav", volume = 0.6 }, -- ravitaillement
 	degats = { id = S .. "hit.wav", volume = 0.6, vitesse = 0.8 }, -- le joueur est touché
 	cloche = { id = S .. "electronicpingshort.wav", volume = 0.8, vitesse = 0.35, portee = 600 }, -- cloche du clocher

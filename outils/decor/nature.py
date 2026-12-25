@@ -83,8 +83,14 @@ def souche(g): b = N(g); ecorce(b.c['bois'],[(0,-1,0),(0,1,0),(0,3,0)],[2.4,1.8,
 def brins(f, r, n, h, larg, ouv, rayon):
     for _ in range(n):
         a, q = r.uniform(0,6.28), rayon*math.sqrt(r.random()); c = V(math.cos(a)*q,0,math.sin(a)*q); t = r.uniform(0,6.28); d = V(math.cos(t),0,math.sin(t)); s = V(-d[2],0,d[0])*larg*.5; H = h*r.uniform(.6,1.1); m = c + d*ouv*.35*H + V(0,H*.6,0); e = c + d*ouv*H + V(0,H,0); f.face(c - s,c + s,m + s*.7,m - s*.7); f.face(m - s*.7,m + s*.7,e)
-def herbe(g): b = N(g); brins(b.c['feuilles'],b.r,44,2.4,.22,.45,2.2); return b
-def herbes_hautes(g): b = N(g); brins(b.c['feuilles'],b.r,34,4.6,.24,.3,1.8); return b
+def touffes_brins(f, r, t, n, h, larg, ouv, rayon):
+    """Des petites touffes : les brins partent du même pied et s'ouvrent vers dehors."""
+    for i in range(t):
+        a, q = i*2.39996 + r.uniform(-.4,.4), rayon*math.sqrt((i + .5)/t); c = V(math.cos(a)*q,0,math.sin(a)*q); g = r.uniform(.7,1.15)
+        for j in range(n):
+            t0 = (j + r.uniform(-.3,.3))/n*6.283; d = V(math.cos(t0),0,math.sin(t0)); s = V(-d[2],0,d[0])*larg*.5*g; H = h*g*r.uniform(.6,1.1); o = c + d*.12; m = o + d*ouv*.3*H + V(0,H*.6,0); e = o + d*ouv*H + V(0,H,0); f.face(o - s,o + s,m + s*.72,m - s*.72); f.face(m - s*.72,m + s*.72,e)
+def herbe(g): b = N(g); touffes_brins(b.c['feuilles'],b.r,9,7,2.1,.4,.5,2.9); return b
+def herbes_hautes(g): b = N(g); brins(b.c['feuilles'],b.r,40,4.6,.34,.28,2.4); return b
 def fleurs(g):
     b = N(g); brins(b.c['feuilles'],b.r,16,1.5,.2,.4,1.5)
     for i in range(9): a, q = b.r.uniform(0,6.28), 1.6*math.sqrt(b.r.random()); c = V(math.cos(a)*q,b.r.uniform(1.3,2.3),math.sin(a)*q); barre(b.c['feuilles'],(c[0]*.8,0,c[2]*.8),c,.07,.07); [b.c['accent'].face(c + V(0,.05,0),c + V(math.cos(t - .5)*.3,.16,math.sin(t - .5)*.3),c + V(math.cos(t)*.46,.1,math.sin(t)*.46),c + V(math.cos(t + .5)*.3,.16,math.sin(t + .5)*.3)) for t in np.arange(5)*1.2566]; boule(b.c['enduit'],c + V(0,.12,0),.13,5,3)
@@ -110,6 +116,6 @@ def roc(r, k):
     o = Forme(); [o.face(*(P[t]*V(1.25,.85,1)*k)) for t in T]; return o
 def ble(g):
     b = N(g); f = b.c['feuilles']; r = b.r
-    for _ in range(30): a, q = r.uniform(0,6.28), 2.6*math.sqrt(r.random()); c = V(math.cos(a)*q,0,math.sin(a)*q); e = c + V(r.uniform(-.3,.3),r.uniform(2.6,3.5),r.uniform(-.3,.3)); barre(f,c,e,.08,.08,None,('-y','+y')); barre(f,e,e + V(r.uniform(-.3,.3),.8,r.uniform(-.3,.3)),.24,.2)
+    for _ in range(30): a, q = r.uniform(0,6.28), 2.6*math.sqrt(r.random()); c = V(math.cos(a)*q,0,math.sin(a)*q); e = c + V(r.uniform(-.3,.3),r.uniform(2.6,3.5),r.uniform(-.3,.3)); barre(f,c,e,.08,.08,None,('-y','+y')); barre(f,e,e + V(r.uniform(-.3,.3),.75,r.uniform(-.3,.3)),.17,.15)
     return b
 MODELES = dict(chene=chene,hetre=hetre,bouleau=bouleau,peuplier=peuplier,sapin=sapin,saule=saule,mort=mort,geant=geant,souche=souche,touffe=touffe,touffe_b=lambda g: touffe(g + 7,120,.8,.5,.36),aiguilles=aiguilles,retombant=retombant,herbe=herbe,herbes_hautes=herbes_hautes,fleurs=fleurs,fougere=fougere,buisson=buisson,roseau=roseau,rocher=rocher,rocher_b=lambda g: rocher(g + 11),ble=ble)

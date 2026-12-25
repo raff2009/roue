@@ -410,11 +410,13 @@ Inst.__newindex = function(self, k, v)
 			local i = table.find(l, self)
 			if i then table.remove(l, i) end
 		end
+		if ancien then Faux.etiquetes(self, ancien, "-") end
 		rawset(self, "__parent", v)
 		if v then
 			table.insert(rawget(v, "__enfants"), self)
 			local s = rawget(v, "__s").ChildAdded
 			if s then emettre(s, nil, self) end
+			Faux.etiquetes(self, v, "+")
 		end
 		Faux.change(self)
 		return
@@ -433,7 +435,9 @@ Inst.__newindex = function(self, k, v)
 end
 Faux.version = 0
 function Faux.change(p) -- la grille des collisions doit être refaite
-	if classeDe(p, "BasePart") or #rawget(p, "__enfants") > 0 then Faux.version += 1 end
+	if classeDe(p, "BasePart") then
+		if rawget(p, "__p").CanQuery ~= false then Faux.version += 1 end -- une pièce que les rayons ignorent ne change rien
+	elseif #rawget(p, "__enfants") > 0 then Faux.version += 1 end
 end
 function Faux.nouvelle(classe, parent)
 	local i = setmetatable({ __c = classe, __nom = classe, __p = {}, __enfants = {}, __s = {}, __attr = {}, __tags = {}, __parent = nil }, Inst)
@@ -526,9 +530,9 @@ METHODES.Instance = {
 		s.__s["~" .. k] = s.__s["~" .. k] or Faux.signal("~" .. k)
 		return s.__s["~" .. k]
 	end,
-	AddTag = function(s, t) s.__tags[t] = true; Faux.marquer(s) end,
+	AddTag = function(s, t) if s.__tags[t] then return end s.__tags[t] = true; Faux.marquer(s); Faux.etiquete(s, t, "+") end,
 	HasTag = function(s, t) return s.__tags[t] == true end,
-	RemoveTag = function(s, t) s.__tags[t] = nil end,
+	RemoveTag = function(s, t) if s.__tags[t] then s.__tags[t] = nil; Faux.etiquete(s, t, "-") end end,
 	GetTags = function(s) local r = {}; for t in s.__tags do table.insert(r, t) end return r end,
 }
 local etiquettes = {}
@@ -540,14 +544,44 @@ function Faux.marquer(n)
 end
 local jeu
 local function dansLeJeu(x) while x do if x == jeu then return true end; x = x.__parent end return false end
+-- Ce qui est rangé côté serveur n'existe pas chez les joueurs.
+local function cacheAuxJoueurs(x)
+	while x do
+		if x.__c == "ServerStorage" or x.__c == "ServerScriptService" then return true end
+		x = x.__parent
+	end
+	return false
+end
+function Faux.etiquete(n, t, signe)
+	local s = Faux.collection and rawget(Faux.collection, "__s")[signe .. t]
+	if s and dansLeJeu(n) then emettre(s, if cacheAuxJoueurs(n) then "serveur" else nil, n) end
+end
+-- Prévient les scripts qui suivent une étiquette quand un objet entre dans le jeu ou en sort.
+function Faux.etiquetes(x, parent, signe)
+	if next(rawget(x, "__tags")) == nil and #rawget(x, "__enfants") == 0 then return end
+	local cs = Faux.collection
+	if not cs or not dansLeJeu(parent) then return end
+	local cache = cacheAuxJoueurs(parent)
+	local function voir(n)
+		for t in rawget(n, "__tags") do
+			local s = rawget(cs, "__s")[signe .. t]
+			if s then
+				if not cache then emettre(s, nil, n) else emettre(s, "serveur", n) end
+			end
+		end
+		for _, e in table.clone(rawget(n, "__enfants")) do voir(e) end
+	end
+	voir(x)
+end
 METHODES.CollectionService = {
 	GetTagged = function(_, t)
 		local r = {}
-		for n in etiquettes[t] or {} do if n.__tags[t] and dansLeJeu(n) then table.insert(r, n) end end
+		local joueur = Faux.cote ~= "serveur"
+		for n in etiquettes[t] or {} do if n.__tags[t] and dansLeJeu(n) and not (joueur and cacheAuxJoueurs(n)) then table.insert(r, n) end end
 		return r
 	end,
-	GetInstanceAddedSignal = function(s, t) s.__s["+" .. t] = s.__s["+" .. t] or Faux.signal("+" .. t); return s.__s["+" .. t] end,
-	GetInstanceRemovedSignal = function(s, t) s.__s["-" .. t] = s.__s["-" .. t] or Faux.signal("-" .. t); return s.__s["-" .. t] end,
+	GetInstanceAddedSignal = function(s, t) Faux.collection = s; s.__s["+" .. t] = s.__s["+" .. t] or Faux.signal("+" .. t); return s.__s["+" .. t] end,
+	GetInstanceRemovedSignal = function(s, t) Faux.collection = s; s.__s["-" .. t] = s.__s["-" .. t] or Faux.signal("-" .. t); return s.__s["-" .. t] end,
 	HasTag = function(_, o, t) return o.__tags[t] == true end, AddTag = function(_, o, t) o:AddTag(t) end,
 }
 local function boite(m)

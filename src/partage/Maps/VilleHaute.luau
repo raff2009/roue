@@ -2,6 +2,7 @@
 -- MAP 4, la ville haute, en plein jour : maisons de pierre claire, avenues plantées d'arbres, place à fontaine, palais et opéra.
 -- Autour : un grand parc et ses bassins à l'est, des vergers et des fermes au nord, les artisans, une forêt géante à l'ouest.
 local Cite = require(script.Parent.Cite)
+local Monde = require(script.Parent.Parent.Config.Monde)
 local Maths = require(script.Parent.Parent.Commun.Maths)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -19,7 +20,7 @@ return Cite.creer({
 	arrivees = { V(-600, 0, 260), V(600, 0, 260), V(-440, 0, 380), V(440, 0, 380), V(-680, 0, 60), V(680, 0, 60) },
 	boss = V(0, 0, 60), reperes = { "Grande porte", "Vieille porte", "Palais", "Grande place", "Opéra", "Parc", "Église", "Forêt géante" },
 	caisses = { V(-60, 0, -120), V(60, 0, 200), V(-240, 0, 20), V(240, 0, 80), V(600, 0, 500), V(-430, 0, 640), V(-680, 0, 40), V(640, 0, -160), V(420, 0, -500), V(-440, 0, -480), V(60, 0, 760) },
-	ambiance = { heure = 12.6, latitude = 30, densite = 0.23, decalage = 0.2, brume = rgb(202, 216, 232), ciel = rgb(146, 162, 182), brillance = 3.2, teinte = rgb(255, 253, 247), contraste = 0.08, saturation = 0.13, voile = 1, exposition = 0.02, rayons = 0.06, nuages = 0.5 },
+	ambiance = Monde.Maps.villehaute.ambiance,
 	couleurs = { Grass = rgb(104, 136, 62), LeafyGrass = rgb(92, 126, 58), Ground = rgb(150, 126, 94), Mud = rgb(112, 90, 66), Cobblestone = rgb(180, 172, 158), Pavement = rgb(192, 184, 170), Sand = rgb(212, 194, 156) },
 	decor = function(k: any, _: any, o: any)
 		local h, H = o.h, o.H

@@ -909,7 +909,7 @@ function Cite.creer(q: any): any
 					elseif MAISONS[g] and i % 10 == 4 then
 						k:modele(nil, face, if i % 20 == 4 then "etal" else "etal_b", { t = 1 + i % 6 })
 						local m = (face * CFrame.new(0, 0, 3.4)).Position
-						k:noter("etal", m.X, m.Z, select(2, face:ToEulerAnglesYXZ()))
+						k:noter("etal", m.X, m.Z, (select(2, face:ToEulerAnglesYXZ())))
 					else
 						k:modele(nil, face, "charrette")
 					end

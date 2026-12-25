@@ -117,10 +117,10 @@ MODELES = dict(
     homme=dict(regl=macro(muscle=.55, poids=.5), tunique=.62, coiffe='chapeau'), paysan=dict(regl={**macro(muscle=.5, poids=.72, vieux=.45), 'stomach/stomach-pregnant-incr': .4}, tunique=.55, barbe=True, coiffe='bonnet'),
     femme=dict(regl=macro(muscle=.4, poids=.5, sexe='female'), robe=True, coiffe='foulard'), garde=dict(regl=macro(muscle=.75, poids=.5), tunique=.6, soldat=True, coiffe='casque'))
 PALETTES = [ # peau cheveux haut bas cuir blanc coiffe oeil iris bouche metal haut2 bottes cape paille peau2
-    ['#d8a585', '#4a3020', '#8c5a3c', '#5a4a3c', '#4a3020', '#e6dcc8', '#a84a3a', '#f0ece4', '#3a2a1c', '#a86458', '#8a9098', '#6c452e', '#3c2a20', '#7a2c28', '#c8a464', '#c08a6c'],
+    ['#d8a585', '#4a3020', '#4c6b5e', '#5a4a3c', '#4a3020', '#e6dcc8', '#a84a3a', '#f0ece4', '#3a2a1c', '#a86458', '#8a9098', '#385046', '#3c2a20', '#7a2c28', '#c8a464', '#c08a6c'],
     ['#e6bc9c', '#8c6438', '#4e6a80', '#6a5444', '#523624', '#ece4d4', '#e0d4bc', '#f0ece4', '#3c5668', '#b4705f', '#8a9098', '#3a5268', '#44301f', '#7a2c28', '#b89458', '#d09c7c'],
     ['#b47c58', '#241a14', '#6e7a48', '#4a4038', '#46301f', '#dcd0b8', '#c08c3c', '#f0ece4', '#2c1c12', '#8c4c40', '#8a9098', '#545e36', '#2e2018', '#7a2c28', '#cfae70', '#9c6846'],
-    ['#dcac8c', '#a8a098', '#a08c6c', '#5c4c50', '#503624', '#f0e8d8', '#6c5470', '#f0ece4', '#48584c', '#a86458', '#8a9098', '#80704f', '#3a2a20', '#7a2c28', '#bc9c60', '#c08a6c'],
+    ['#dcac8c', '#a8a098', '#74806c', '#5c4c50', '#503624', '#f0e8d8', '#6c5470', '#f0ece4', '#48584c', '#a86458', '#8a9098', '#5a6454', '#3a2a20', '#7a2c28', '#bc9c60', '#c08a6c'],
     ['#d8a585', '#3c281c', '#39435a', '#c8bca4', '#4a3020', '#e6dcc8', '#39435a', '#f0ece4', '#33261c', '#a86458', '#9aa0a8', '#b08c48', '#2c221c', '#6a2430', '#c8a464', '#c08a6c']]
 if __name__ == '__main__':
     import math

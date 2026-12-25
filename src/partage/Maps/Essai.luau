@@ -2,6 +2,7 @@
 -- TERRAIN d'entraînement : un mur de départ, une longue rue, des poteaux d'accroche en boucle,
 -- un village, une forêt géante, des ruines et des champs : un peu de tout pour régler le vol.
 local Maths = require(script.Parent.Parent.Commun.Maths)
+local Monde = require(script.Parent.Parent.Config.Monde)
 local Palettes = require(script.Parent.Parent.Commun.Palettes)
 local Cite = require(script.Parent.Cite)
 local V = Vector3.new
@@ -15,7 +16,7 @@ local Map = {
 	arrivees = { V(-60, 0, -60), V(60, 0, -200), V(0, 0, -340) },
 	objectif = V(0, 0, 300), porte = V(0, 0, 400), boss = V(0, 0, -200), rayonJeu = 1240,
 	reperes = { "Mur de départ", "Grand mât", "Moulin d'essai", "Village", "Forêt géante", "Ruines" },
-	ambiance = { heure = 16.4, latitude = 30, densite = 0.28, decalage = 0.15, brume = rgb(214, 206, 190), ciel = rgb(150, 144, 140), brillance = 2.8, teinte = rgb(255, 248, 236), contraste = 0.06, saturation = 0.1, voile = 1.2, exposition = 0 },
+	ambiance = Monde.Maps.essai.ambiance,
 	eau = {} :: { any }, terrain = true,
 }
 

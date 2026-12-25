@@ -127,6 +127,7 @@ local function debuter(userId: number, id: string, duree: number)
 		Effets.souffle("poussiere", p, 4, math.clamp(k * 1.1, 0.6, 5))
 		Sons.jouer("pas_titan", p, math.clamp(0.4 + k * 0.4, 0.3, 1), math.clamp(1.2 - k * 0.25, 0.5, 1.3))
 		Contexte.dire("tremble", p, if moi then 0.22 + 0.12 * k else 0.14 + 0.24 * k, f.taille * 4 + 40)
+		Contexte.dire("pas", p, f.taille)
 		if f.surToit then
 			Effets.gravats(p, 2, 1.1, 14, rgb(150, 78, 58)) -- des tuiles se décrochent
 		end

@@ -14,6 +14,10 @@ local Liste = require(ReplicatedStorage.Vertige.Commun.PiecesTitans)
 local BASE = Liste.Taille
 Pieces.Formes, Pieces.Peaux = Liste.Formes, Liste.Peaux
 local LUEURS = Liste.Lueurs
+-- Les pièces du décor (« d_… ») sont déjà à leur vraie taille ; les autres sont faites dix fois plus grandes.
+local function base(nom: string): number
+	return if string.sub(nom, 1, 2) == "d_" then 1 else BASE
+end
 
 type Gabarit = { p: BasePart?, taille: Vector3, centre: Vector3 }
 local gabarits: { [string]: Gabarit } = {}
@@ -46,7 +50,7 @@ function Pieces.preparer(nom: string): Gabarit
 			if not b then
 				error("données absentes", 0)
 			end
-			local mesh, ce = Modeles.forme(b, BASE)
+			local mesh, ce = Modeles.forme(b, base(nom))
 			local r = Modeles.pieceFigee(mesh)
 			r.Anchored = true
 			r.CanCollide, r.CanQuery, r.CanTouch = false, false, false
@@ -66,6 +70,11 @@ function Pieces.pret(nom: string): boolean
 	return gabarits[nom] ~= nil and gabarits[nom].p ~= nil
 end
 
+-- La forme si elle est déjà prête (sans attendre), pour les fichiers qui gèrent eux-mêmes leurs exemplaires.
+function Pieces.gabarit(nom: string): Gabarit?
+	return gabarits[nom]
+end
+
 -- Un exemplaire d'une forme, ou rien si elle n'est pas disponible.
 function Pieces.creer(nom: string, couleur: Color3, matiere: Enum.Material?): any
 	local g = Pieces.preparer(nom)
@@ -80,7 +89,7 @@ function Pieces.creer(nom: string, couleur: Color3, matiere: Enum.Material?): an
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 	p:SetAttribute("Forme", nom)
 	p.Parent = Effets.dossier
-	return { p = p, taille = g.taille / BASE, centre = g.centre / BASE }
+	return { p = p, taille = g.taille / base(nom), centre = g.centre / base(nom) }
 end
 -- Pose une pièce : `cf` est l'origine de la forme, `k` sa taille dans chaque sens.
 function Pieces.poser(x: any, cf: CFrame, k: Vector3)

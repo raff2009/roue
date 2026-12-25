@@ -316,14 +316,14 @@ local function donnees(nom: string): (buffer, buffer)
 	return bf, bi
 end
 
--- Ajoute les os à une pièce, à la taille des gabarits.
-function Modeles.ajouterOs(p: MeshPart, centre: Vector3, liste: { Os })
+-- Ajoute les os à une pièce, à la taille des gabarits (ou à une autre).
+function Modeles.ajouterOs(p: MeshPart, centre: Vector3, liste: { Os }, taille: number?)
 	local os_: { [string]: Bone } = {}
 	local places: { [string]: Vector3 } = {}
 	for _, o in liste do
 		local b = Instance.new("Bone")
 		b.Name = o.nom
-		local ici = o.place * TAILLE
+		local ici = o.place * (taille or TAILLE)
 		places[o.nom] = ici
 		b.CFrame = CFrame.new(if o.parent then ici - places[o.parent] else ici - centre)
 		b.Parent = if o.parent then os_[o.parent] else p

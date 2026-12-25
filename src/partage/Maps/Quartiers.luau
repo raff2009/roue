@@ -2,6 +2,7 @@
 -- MAP 3, les bas-quartiers sous la pluie : ruelles serrées, toits de toutes les tailles, grande église au centre,
 -- linge tendu et passerelles. Autour : ateliers aux hautes cheminées, quartier détruit, champs détrempés, forêt.
 local Cite = require(script.Parent.Cite)
+local Monde = require(script.Parent.Parent.Config.Monde)
 local Maths = require(script.Parent.Parent.Commun.Maths)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -18,7 +19,7 @@ return Cite.creer({
 	arrivees = { V(-500, 0, 220), V(500, 0, 220), V(-390, 0, 300), V(390, 0, 300), V(-570, 0, 40), V(570, 0, 40) },
 	boss = V(150, 0, 48), reperes = { "Grande porte", "Vieille porte", "Église", "Vieux canal", "Ateliers", "Forêt" },
 	caisses = { V(104, 0, 56), V(-48, 0, 150), V(-190, 0, -120), V(48, 0, -210), V(470, 0, 420), V(-520, 0, 360), V(-560, 0, -220), V(560, 0, -180), V(330, 0, -500), V(50, 0, 640), V(-300, 0, -480) },
-	ambiance = { heure = 10.2, latitude = 40, densite = 0.37, decalage = 0.1, brume = rgb(166, 176, 188), ciel = rgb(112, 120, 134), brillance = 2, teinte = rgb(232, 240, 255), contraste = 0.09, saturation = -0.03, voile = 1.4, exposition = 0.14, rayons = 0.02, nuages = 0.92, pluie = 1 },
+	ambiance = Monde.Maps.quartiers.ambiance,
 	couleurs = { Grass = rgb(92, 112, 62), LeafyGrass = rgb(82, 102, 58), Ground = rgb(104, 86, 68), Mud = rgb(80, 66, 54), Cobblestone = rgb(126, 124, 122), Sand = rgb(150, 136, 110) },
 	decor = function(k: any, _: any, o: any)
 		local h, H = o.h, o.H

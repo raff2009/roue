@@ -2,6 +2,7 @@
 -- MAP 1, la cité du rempart, au coucher du soleil. Vieille ville à colombages, canal et port au centre ;
 -- autour : champs et fermes à l'est, artisans et quartier pauvre au nord-est, forêt géante et quartier détruit à l'ouest.
 local Cite = require(script.Parent.Cite)
+local Monde = require(script.Parent.Parent.Config.Monde)
 local V = Vector3.new
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -17,7 +18,7 @@ return Cite.creer({
 	arrivees = { V(-560, 0, 250), V(560, 0, 250), V(-430, 0, 330), V(430, 0, 330), V(-640, 0, 60), V(640, 0, 60) },
 	boss = V(-215, 0, 30), reperes = { "Grande porte", "Vieille porte", "Église", "Caserne", "Port", "Forêt géante", "Grand marché" },
 	caisses = { V(-196, 0, 58), V(270, 0, -30), V(62, 0, 214), V(-62, 0, -60), V(-500, 0, 640), V(620, 0, 330), V(640, 0, -200), V(-640, 0, -60), V(-560, 0, -470), V(60, 0, 720), V(330, 0, -470) },
-	ambiance = { heure = 17.35, latitude = 34, densite = 0.27, decalage = 0.2, brume = rgb(236, 204, 168), ciel = rgb(168, 140, 130), brillance = 3, teinte = rgb(255, 243, 226), contraste = 0.09, saturation = 0.13, voile = 1.5, exposition = 0.06, rayons = 0.14, nuages = 0.58 },
+	ambiance = Monde.Maps.rempart.ambiance,
 	couleurs = { Grass = rgb(118, 126, 62), LeafyGrass = rgb(104, 118, 56), Ground = rgb(136, 108, 78), Mud = rgb(98, 76, 56), Cobblestone = rgb(158, 146, 128), Sand = rgb(188, 162, 120) },
 	decor = function(k: any, _: any, o: any)
 		local h, H = o.h, o.H

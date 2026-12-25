@@ -3,6 +3,7 @@
 -- un hameau et son moulin près de la rivière ; plus loin, un bourg, une abbaye et ses vignes, un champ de bataille, une forêt noire
 -- et le camp de l'armée. Au couchant en rang C, de nuit avec lune et torches en B et A.
 local Maths = require(script.Parent.Parent.Commun.Maths)
+local Monde = require(script.Parent.Parent.Config.Monde)
 local Cite = require(script.Parent.Cite)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -19,8 +20,8 @@ local Map = {
 	boss = V(0, 0, -300),
 	reperes = { "Grande tour", "Porte en ruine", "Moulin", "Bourg", "Abbaye", "Champ de bataille", "Camp", "Forêt noire" },
 	couleurs = { Grass = rgb(108, 116, 58), LeafyGrass = rgb(96, 104, 52), Ground = rgb(128, 100, 72), Mud = rgb(88, 70, 52), Sand = rgb(170, 146, 108), Rock = rgb(138, 128, 114), Cobblestone = rgb(150, 138, 120) },
-	ambiance = { heure = 17.7, latitude = 24, densite = 0.3, decalage = 0.25, brume = rgb(240, 200, 158), ciel = rgb(150, 116, 118), brillance = 2.8, teinte = rgb(255, 240, 216), contraste = 0.1, saturation = 0.16, voile = 1.8, exposition = 0.05 },
-	nuit = { heure = 0.4, latitude = 24, densite = 0.36, decalage = 0.1, brume = rgb(96, 112, 156), ciel = rgb(52, 58, 88), brillance = 2, teinte = rgb(214, 226, 255), contraste = 0.14, saturation = -0.04, voile = 0.8, exposition = 0.35 },
+	ambiance = Monde.Maps.chateau.ambiance,
+	nuit = Monde.Maps.chateau.nuit,
 	eau = {} :: { any },
 	terrain = true,
 }

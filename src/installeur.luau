@@ -4,7 +4,8 @@
 --
 --     require(game.ServerStorage.INSTALLER)()
 --
--- Elle enregistre tes 6 titans, tes 7 sérums, les titans ennemis, leurs pièces et les images des menus sur ton compte Roblox, puis les range dans le jeu.
+-- Elle enregistre tes 6 titans, tes 7 sérums, les titans ennemis, leurs pièces, les images des menus, les habitants
+-- et tous les détails du décor (tuiles, volets, arbres, tonneaux…) sur ton compte Roblox, puis les range dans le jeu.
 -- Suis l'avancement dans Fenêtre > Sortie. Si ça s'arrête en route, relance la même ligne : elle reprend où elle en était.
 local AssetService: any = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,9 @@ local TITANS = (require(Config.Titans) :: any).Fournis
 local SERUMS = (require(Config.Formes) :: any).Ordre
 local Pieces = require(ReplicatedStorage.Vertige.Commun.PiecesEnnemis) :: any
 local PIECES = require(ReplicatedStorage.Vertige.Commun.PiecesTitans)
+local DECOR = require(ReplicatedStorage.Vertige.Commun.PiecesDecor) :: any
+local Rigs = require(ReplicatedStorage.Vertige.Commun.RigsHabitants) :: any
+local TAILLE_HABITANT = (require(Config.Monde) :: any).Habitants.taille
 local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal" }
 
 local function dire(texte: string)
@@ -143,7 +147,18 @@ return function()
 
 	local rates: { string } = {}
 	local ENNEMIS = Pieces.toutes()
-	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux
+	-- Toutes les formes du décor, une par couche de chaque modèle.
+	local decor: { string } = {}
+	for nom, fiche in DECOR do
+		for _, couche in fiche.couches do
+			table.insert(decor, `{nom}_{couche}`)
+		end
+		if fiche.loin then
+			table.insert(decor, nom .. "_loin")
+		end
+	end
+	table.sort(decor)
+	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux + 4 + Rigs.Palettes + #decor
 	local function etape(nom: string, f: () -> ())
 		local ok, e = pcall(function(): any
 			f()
@@ -232,7 +247,7 @@ return function()
 		return p, centre
 	end
 
-	dire("je commence, ça prend dix à vingt minutes. Laisse Studio ouvert.")
+	dire("je commence, ça prend vingt à trente minutes. Laisse Studio ouvert.")
 	for _, id in TITANS do
 		etape("titan " .. id, function()
 			if not dossier:FindFirstChild(id) then
@@ -318,6 +333,61 @@ return function()
 				v.Parent = menus
 			end
 		end)
+	end
+
+	-- Les habitants : quatre corps, cinq jeux de vêtements.
+	local habitants = dossier:FindFirstChild("Habitants") or Instance.new("Folder")
+	habitants.Name = "Habitants"
+	habitants.Parent = dossier
+	for sorte in Rigs.Rigs do
+		etape("habitant " .. sorte, function()
+			if not habitants:FindFirstChild(sorte) then
+				local os_ = Rigs.osDe(sorte)
+				local p, centre = piece("habitant_" .. sorte, TAILLE_HABITANT, os_)
+				Modeles.ajouterOs(p, centre, os_, TAILLE_HABITANT)
+				p.Name = sorte
+				p:SetAttribute("Centre", centre)
+				p.Parent = habitants
+			end
+		end)
+	end
+	for n = 1, Rigs.Palettes do
+		etape(`vêtements {n}`, function()
+			local cle = "palette_" .. n
+			if not habitants:FindFirstChild(cle) then
+				local carte: { [string]: Content } = { ColorMap = Content.fromUri(envoyer(function(): any
+					return Images.construire(Images.lire(`habitant_{n}_image`))
+				end, `habitant_{n}`, Enum.AssetType.Image)) }
+				local boite = Instance.new("Folder")
+				boite.Name = cle
+				AssetService:CreateSurfaceAppearanceAsync(carte).Parent = boite
+				boite.Parent = habitants
+			end
+		end)
+	end
+	-- Le décor : beaucoup de petites formes, envoyées quatre par quatre.
+	dire(`maintenant le décor : {#decor} petites formes.`)
+	local suivante, ouvriers = 0, 0
+	for _ = 1, 4 do
+		ouvriers += 1
+		task.spawn(function()
+			while suivante < #decor do
+				suivante += 1
+				local cle = "objet_d_" .. decor[suivante]
+				etape("décor " .. string.gsub(decor[suivante], "_", " "), function()
+					if not pieces:FindFirstChild(cle) then
+						local p, centre = piece(cle, 1, nil)
+						p.Name = cle
+						p:SetAttribute("Centre", centre)
+						p.Parent = pieces
+					end
+				end)
+			end
+			ouvriers -= 1
+		end)
+	end
+	while ouvriers > 0 do
+		task.wait(0.5)
 	end
 
 	if #rates > 0 then
