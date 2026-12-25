@@ -37,7 +37,7 @@ return function(o)
 	cliquer("Boucle"); cliquer("Normal")
 	-- Tout le monde, toutes les animations
 	local total = 0
-	for _, id in { "soldat", "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire", "normal", "rapide", "quatre", "deviant" } do
+	for _, id in { "soldat", "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "normal", "rapide", "quatre", "deviant" } do
 		cliquer("Perso_" .. id); Faux.avancer(0.4)
 		local l, k = page:FindFirstChild("Animations", true):FindFirstChild("Liste"), 0
 		for _, b in l:GetChildren() do

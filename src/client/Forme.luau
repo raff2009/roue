@@ -1,5 +1,5 @@
 --!strict
--- Le joueur en titan : ce qui est commun aux sept. Marche, course, sauts, grimpe, garde, combos, énergie, capacités, coups reçus, sortie.
+-- Le joueur en titan : ce qui est commun à tous. Marche, course, sauts, grimpe, garde, combos, énergie, capacités, coups reçus, sortie.
 -- Ce que chaque titan a en propre est dans le dossier Formes, un fichier par titan. Affiche aussi les autres joueurs transformés.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -8,6 +8,7 @@ local C = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
 local T = require(Vertige.Config.Transformation)
 local Gestes = require(Vertige.Commun.Gestes)
+local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Contexte = require(script.Parent.Contexte)
@@ -34,7 +35,6 @@ local Modules: { [string]: any } = {
 	colossal = require(script.Parent.Formes.Colossal),
 	bestial = require(script.Parent.Formes.Bestial),
 	marteau = require(script.Parent.Formes.Marteau),
-	machoire = require(script.Parent.Formes.Machoire),
 }
 
 Forme.actives = {} :: { [number]: any }
@@ -100,8 +100,8 @@ local function debuter(userId: number, id: string, duree: number)
 		s.donne = true
 		Transformation.fermer(userId, true)
 	else
-		corps = Corps.nouveau(forme.modele, forme.taille, userId % 97, CFrame.new(pos))
-		Skins.poser(corps, j, id)
+		local modele, style = Skins.modele(j, id)
+		corps = Corps.nouveau(modele, forme.taille, userId % 97, CFrame.new(pos), style)
 		if s then
 			Transformation.fermer(userId)
 		end
@@ -267,7 +267,7 @@ function Forme.jouer(f: any, nom: string?, rythme: number?, visee: number?, reta
 			-- Un effort de la voix, pas à chaque coup.
 			if os.clock() > (f.prochainEffort or 0) then
 				f.prochainEffort = os.clock() + 0.9 + math.random()
-				Sons.titan(f.id, "effort", f.corps:os("tete").Position, 0.85)
+				Sons.titan(f.id, "effort", f.corps:os("tete").Position, 0.85) -- muet si ce titan n'a pas de voix
 			end
 		end
 	end)
@@ -304,6 +304,9 @@ local function occupe(f: any): boolean
 		return false
 	end
 	local t = (os.clock() - f.tGeste) * f.rythmeGeste
+	if g.cri then
+		return t < 1.3 -- le début du cri le retient ; ensuite il peut repartir, la bouche encore ouverte
+	end
 	return t < (g.impacts[1] or g.duree) + 0.12 and t < g.duree
 end
 Forme.occupe = occupe
@@ -549,7 +552,7 @@ local function accrocher(f: any, x: RaycastResult)
 	for _, c in { "G", "D" } do
 		Effets.gravats(f.corps:main(c), 3, f.taille * 0.02, 14, rgb(150, 142, 132))
 	end
-	Sons.jouer(if f.id == "machoire" then "griffes" else "coup_sec", x.Position, 0.6)
+	Sons.jouer("coup_sec", x.Position, 0.6)
 end
 local function decrocher(f: any, vit: Vector3, vy: number)
 	f.grimpe = nil
@@ -954,7 +957,7 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			Effets.souffle("eclat", p, if genre == "coup" then 12 else 24, 3)
 			Effets.souffle("poussiere", p, 4, 2.4, dir)
 			Sons.titan(f.id, "coup", p, 0.9)
-			if math.random() < 0.5 then
+			if Cris.de(f.id).crie and math.random() < 0.5 then
 				Sons.jouer("grognement", f.corps:os("tete").Position, 0.8, math.clamp(math.sqrt(50 / f.taille), 0.6, 1.2))
 			end
 			-- Il plie sous le coup, sauf s'il est déjà lancé dans un geste.

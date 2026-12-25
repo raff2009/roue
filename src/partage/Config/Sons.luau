@@ -1,4 +1,5 @@
 --!strict
+local Cris = require(script.Parent.Cris)
 -- TOUS LES SONS DU JEU SONT ICI.
 --
 -- Il n'y a que 5 fichiers à importer dans Roblox (dossier assets/sons). Chacun contient des dizaines de sons rangés à la suite.
@@ -9,7 +10,7 @@ local Sons = {}
 Sons.Planches = {
 	equipement = "", -- lames, gaz, câbles, lances, boutons des menus
 	titans = "", -- pas, coups, cris, transformations
-	decor = "", -- ville, forêt, rempart, pluie, animaux, cloches
+	decor = "", -- ville, forêt, rempart, animaux, cloches
 	musique_lobby = "", -- accueil, lobby, scène du sérum
 	musique_combat = "", -- mission, raids, victoire, défaite
 } :: { [string]: string }
@@ -51,18 +52,16 @@ Sons.Musiques = {
 	raid_colossal = { couches = { "musique_raid", "raid_colossal" }, plein = true },
 	raid_marteau = { couches = { "musique_raid", "raid_marteau" }, plein = true },
 	raid_bestial = { couches = { "musique_raid", "raid_bestial" }, plein = true },
-	raid_machoire = { couches = { "musique_raid", "raid_machoire" }, plein = true },
 } :: { [string]: any }
 
--- LES SONS PROPRES À CHAQUE TITAN
+-- LES SONS PROPRES À CHAQUE TITAN (les cris sont dans Config/Cris : seuls l'Assaillant et le Bestial ont une voix)
 Sons.Titans = {
-	assaillant = { cri = "voix_assaillant", effort = "effort_assaillant", transfo = "transfo_assaillant", pas = "pas_titan", coup = "coup_titan", vide = "coup_air" },
-	cuirasse = { cri = "voix_cuirasse", effort = "effort_cuirasse", transfo = "transfo_cuirasse", pas = "pas_metal", coup = "coup_titan", vide = "coup_air" },
-	feminin = { cri = "voix_feminin", effort = "effort_feminin", transfo = "transfo_feminin", pas = "pas_titan", coup = "coup_sec", vide = "coup_pied" },
-	colossal = { cri = "voix_colossal", effort = "effort_colossal", transfo = "transfo_colossal", pas = "pas_colosse", coup = "coup_titan", vide = "coup_air" },
-	marteau = { cri = "voix_marteau", effort = "effort_marteau", transfo = "transfo_marteau", pas = "pas_titan", coup = "marteau_ecrase", vide = "coup_air" },
-	bestial = { cri = "voix_bestial", effort = "effort_bestial", transfo = "transfo_bestial", pas = "pas_titan", coup = "coup_titan", vide = "lancer_bras" },
-	machoire = { cri = "voix_machoire", effort = "effort_machoire", transfo = "transfo_machoire", pas = "pas_leger", coup = "griffes", vide = "coup_pied" },
+	assaillant = { effort = "effort_assaillant", transfo = "transfo_assaillant", pas = "pas_titan", coup = "coup_titan", vide = "coup_air" },
+	cuirasse = { transfo = "transfo_cuirasse", pas = "pas_metal", coup = "coup_titan", vide = "coup_air" },
+	feminin = { transfo = "transfo_feminin", pas = "pas_titan", coup = "coup_sec", vide = "coup_pied" },
+	colossal = { transfo = "transfo_colossal", pas = "pas_colosse", coup = "coup_titan", vide = "coup_air" },
+	marteau = { transfo = "transfo_marteau", pas = "pas_titan", coup = "marteau_ecrase", vide = "coup_air" },
+	bestial = { effort = "effort_bestial", transfo = "transfo_bestial", pas = "pas_titan", coup = "coup_titan", vide = "lancer_bras" },
 } :: { [string]: { [string]: string } }
 
 -- LA LISTE
@@ -112,8 +111,7 @@ Sons.Liste = {
 	cable_retour = { cat = "equipement", volume = 0.45, portee = 100, secours = "swoosh.wav", allure = 1.4 }, -- le câble rentre dans la bobine
 	cable_rate = { cat = "equipement", volume = 0.4, portee = 80, secours = "swoosh.wav", allure = 0.8 }, -- rien à portée : le câble revient
 	decrochage_parfait = { cat = "equipement", volume = 0.4, portee = 30, secours = "electronicpingshort.wav", allure = 1.6 }, -- décrochage au bon moment
-	vent = { cat = "decor", volume = 0.6, portee = 0, secours = "action_falling.ogg", allure = 0.8 }, -- le vent dans les oreilles, en continu
-	cape = { cat = "equipement", volume = 0.35, portee = 60 }, -- la cape claque au vent, en continu
+	cape = { cat = "equipement", volume = 0.35, portee = 60 }, -- la cape claque pendant le vol, en continu
 	saut = { cat = "equipement", volume = 0.4, portee = 60, secours = "action_jump.mp3" }, -- saut
 	double_saut = { cat = "equipement", volume = 0.65, portee = 130, secours = "Rocket whoosh 01.wav", allure = 1.4 }, -- double saut au gaz
 	reception = { cat = "equipement", volume = 0.55, portee = 90, secours = "action_jump_land.mp3" }, -- atterrissage
@@ -132,9 +130,9 @@ Sons.Liste = {
 	lance_recharge = { cat = "equipement", volume = 0.6, portee = 90, secours = "unsheath.wav", allure = 0.7 }, -- lances neuves sur les bras
 	-- LES TITANS
 	pas_titan = { cat = "titans", volume = 0.85, portee = 420, secours = "bass.wav", allure = 0.55 }, -- pas d'un titan
+	pas_leger = { cat = "titans", volume = 0.8, portee = 420 }, -- pas d'un petit titan
 	pas_metal = { cat = "titans", volume = 0.85, portee = 460, secours = "bass.wav", allure = 0.6 }, -- pas du Cuirassé
 	pas_colosse = { cat = "titans", volume = 1, portee = 1500, secours = "bass.wav", allure = 0.35, loin = true, sous = "Des pas énormes" }, -- pas du Colossal
-	pas_leger = { cat = "titans", volume = 0.6, portee = 240, secours = "bass.wav", allure = 0.9 }, -- pas de la Mâchoire
 	coup_titan = { cat = "titans", volume = 0.95, portee = 460, secours = "collide.wav", allure = 0.45 }, -- gros coup d'un titan
 	coup_sec = { cat = "titans", volume = 0.8, portee = 360, secours = "collide.wav", allure = 0.7 }, -- coup sec et rapide
 	coup_air = { cat = "titans", volume = 0.6, portee = 260, secours = "swoosh.wav", allure = 0.5 }, -- un bras fend l'air
@@ -161,23 +159,9 @@ Sons.Liste = {
 	pierre_siffle = { cat = "titans", volume = 0.7, portee = 260, secours = "Rocket whoosh 01.wav", allure = 1.3 }, -- une pierre siffle
 	pluie_pierres = { cat = "titans", volume = 0.9, portee = 480, secours = "collide.wav", allure = 0.7 }, -- la pluie de pierres frappe
 	griffes = { cat = "titans", volume = 0.8, portee = 360, secours = "swordslash.wav", allure = 0.7 }, -- griffes sur la pierre
-	machoire_claque = { cat = "titans", volume = 0.85, portee = 340, secours = "snap.mp3", allure = 0.6 }, -- la mâchoire claque
-	machoire_broie = { cat = "titans", volume = 0.9, portee = 360, secours = "glassbreak.wav", allure = 0.6 }, -- la mâchoire broie
 	onde_sonore = { cat = "titans", volume = 0.95, portee = 900, secours = "bass.wav", allure = 0.3, loin = true }, -- l'onde du hurlement
-	voix_assaillant = { cat = "titans", volume = 1, portee = 1500, secours = "bass.wav", allure = 0.32, prio = 3, loin = true, sous = "L'Assaillant rugit" }, -- cri de l'Assaillant
-	voix_cuirasse = { cat = "titans", volume = 1, portee = 1300, secours = "bass.wav", allure = 0.26, prio = 3, loin = true, sous = "Le Cuirassé gronde" }, -- cri du Cuirassé
-	voix_feminin = { cat = "titans", volume = 1, portee = 1700, secours = "bass.wav", allure = 0.6, prio = 3, loin = true, sous = "Le Féminin crie" }, -- cri du Féminin
-	voix_colossal = { cat = "titans", volume = 1, portee = 2600, secours = "bass.wav", allure = 0.2, prio = 3, loin = true, sous = "Le Colossal souffle" }, -- cri du Colossal
-	voix_marteau = { cat = "titans", volume = 1, portee = 1300, secours = "bass.wav", allure = 0.4, prio = 3, loin = true, sous = "Le Marteau d'armes crie" }, -- cri du Marteau d'armes
-	voix_bestial = { cat = "titans", volume = 1, portee = 1800, secours = "bass.wav", allure = 0.3, prio = 3, loin = true, sous = "Le Bestial hurle" }, -- cri du Bestial
-	voix_machoire = { cat = "titans", volume = 1, portee = 1000, secours = "bass.wav", allure = 0.7, prio = 3, loin = true, sous = "La Mâchoire feule" }, -- cri de la Mâchoire
 	effort_assaillant = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : assaillant
-	effort_cuirasse = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : cuirasse
-	effort_feminin = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : feminin
-	effort_colossal = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : colossal
-	effort_marteau = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : marteau
 	effort_bestial = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : bestial
-	effort_machoire = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : machoire
 	ennemi_1 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.55 }, -- voix de titan ordinaire n° 1
 	ennemi_2 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.65 }, -- voix de titan ordinaire n° 2
 	ennemi_3 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.5 }, -- voix de titan ordinaire n° 3
@@ -195,7 +179,6 @@ Sons.Liste = {
 	transfo_colossal = { cat = "titans", volume = 1, portee = 4000, secours = "impact_explosion_03.mp3", allure = 0.45, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : colossal
 	transfo_marteau = { cat = "titans", volume = 1, portee = 2000, secours = "impact_explosion_03.mp3", prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : marteau
 	transfo_bestial = { cat = "titans", volume = 1, portee = 2200, secours = "impact_explosion_03.mp3", allure = 0.6, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : bestial
-	transfo_machoire = { cat = "titans", volume = 1, portee = 1600, secours = "impact_explosion_03.mp3", allure = 1.4, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : machoire
 	serum_gronde = { cat = "titans", volume = 0.85, portee = 900, secours = "bass.wav", allure = 0.35, prio = 2, loin = true }, -- le corps du titan se forme
 	-- LE DÉCOR
 	ville = { cat = "decor", volume = 0.42, portee = 0 }, -- fond de la ville, en continu
@@ -204,12 +187,9 @@ Sons.Liste = {
 	riviere = { cat = "decor", volume = 0.4, portee = 0 }, -- fond près de l'eau, en continu
 	champs = { cat = "decor", volume = 0.4, portee = 0 }, -- fond des champs, en continu
 	bataille = { cat = "decor", volume = 0.3, portee = 0 }, -- la bataille au loin, en continu
-	pluie = { cat = "decor", volume = 0.55, portee = 0, secours = "action_falling.ogg", allure = 2.6 }, -- la pluie, en continu
-	vent_monde = { cat = "decor", volume = 0.4, portee = 0, secours = "action_falling.ogg", allure = 0.5 }, -- le vent qui souffle sur la map, en continu
 	feu = { cat = "decor", volume = 0.5, portee = 90 }, -- un feu, en continu
 	cloche = { cat = "decor", volume = 0.6, portee = 900, secours = "electronicpingshort.wav", allure = 0.35 }, -- la cloche du clocher
 	cloche_alerte = { cat = "decor", volume = 0.7, portee = 1200, secours = "electronicpingshort.wav", allure = 0.5, loin = true, sous = "La cloche d'alerte sonne" }, -- la cloche d'alerte
-	tonnerre_loin = { cat = "decor", volume = 0.55, portee = 0 }, -- tonnerre au loin, pendant l'orage
 	oiseaux_envol = { cat = "decor", volume = 0.6, portee = 170 }, -- une volée d'oiseaux part
 	corbeau = { cat = "decor", volume = 0.35, portee = 220 }, -- un corbeau
 	poule = { cat = "decor", volume = 0.45, portee = 90 }, -- une poule affolée
@@ -218,7 +198,6 @@ Sons.Liste = {
 	charrette = { cat = "decor", volume = 0.5, portee = 140 }, -- une charrette passe
 	volet = { cat = "decor", volume = 0.4, portee = 110 }, -- un volet grince et claque
 	enseigne = { cat = "decor", volume = 0.3, portee = 90 }, -- une enseigne grince
-	drapeau = { cat = "decor", volume = 0.4, portee = 110 }, -- un drapeau claque
 	cri_habitant = { cat = "decor", volume = 0.6, portee = 190, sous = "Un habitant crie" }, -- un homme s'enfuit
 	cri_habitante = { cat = "decor", volume = 0.6, portee = 190, sous = "Une habitante crie" }, -- une femme s'enfuit
 	forge = { cat = "decor", volume = 0.45, portee = 130 }, -- le marteau du forgeron
@@ -264,10 +243,33 @@ Sons.Liste = {
 	raid_colossal = { cat = "musique", volume = 0.55, portee = 0 }, -- raid : la couleur du titan (colossal)
 	raid_marteau = { cat = "musique", volume = 0.55, portee = 0 }, -- raid : la couleur du titan (marteau)
 	raid_bestial = { cat = "musique", volume = 0.55, portee = 0 }, -- raid : la couleur du titan (bestial)
-	raid_machoire = { cat = "musique", volume = 0.55, portee = 0 }, -- raid : la couleur du titan (machoire)
 	musique_victoire = { cat = "musique", volume = 0.8, portee = 0, secours = "victory.wav" }, -- victoire
 	musique_defaite = { cat = "musique", volume = 0.75, portee = 0 }, -- défaite
 	musique_serum = { cat = "musique", volume = 0.8, portee = 0 }, -- scène d'un sérum gagné
 } :: { [string]: Son }
+
+-- Les cris viennent de Config/Cris, avec leur numéro, leur volume et leur distance.
+for _, c in Cris.Titans do
+	if c.crie then
+		Sons.Liste[c.son] = { cat = "titans", volume = c.volume, portee = c.distance, prio = 3, sous = c.sousTitre, id = c.id }
+	end
+end
+
+-- LES SONS QUE TU DOIS ENCORE FOURNIR. L'emplacement est prêt : tant que le son n'est pas là, le jeu reste silencieux à cet endroit.
+-- Pour en ajouter un : importe ton fichier dans Roblox, puis écris id = "son numéro" sur sa ligne.
+-- (Ou range un objet Sound qui porte ce nom dans ReplicatedStorage > Sons.)
+Sons.AFournir = {
+	bombe_atomique = { cat = "titans", volume = 1, portee = 6000, prio = 3, loin = true, sous = "Une explosion énorme", id = "" }, -- « bombe-atomique » : l'explosion du Colossal
+	scene_eclair = { cat = "titans", volume = 1, portee = 2600, prio = 3, sous = "L'éclair", id = "" }, -- « eclair » : l'éclair de 3 secondes de la transformation
+	scene_boule = { cat = "titans", volume = 0.9, portee = 900, prio = 3, id = "" }, -- « boule » : la boule d'énergie qui bat
+	eclair_main = { cat = "titans", volume = 0.7, portee = 420, id = "" }, -- « eclair-main » : le petit éclair dans la paume
+	durcissement = { cat = "titans", volume = 0.8, portee = 420, id = "" }, -- « durcissement » : les plaques qui poussent sur les doigts
+	arme_formee = { cat = "titans", volume = 0.8, portee = 460, id = "" }, -- « arme-formee » : l'arme du Marteau est finie
+	carre_casse = { cat = "equipement", volume = 0.6, portee = 0, id = "" }, -- « carre-casse » : un carré de lame se casse, en bas de l'écran
+	atout_pret = { cat = "interface", volume = 0.6, portee = 0, id = "" }, -- « atout-pret » : un atout est de nouveau prêt
+} :: { [string]: Son }
+for nom, d in Sons.AFournir do
+	Sons.Liste[nom] = d
+end
 
 return Sons

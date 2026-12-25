@@ -9,7 +9,6 @@ local Rigs = require(Vertige.Commun.RigsHabitants)
 local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
 local Modeles = require(script.Parent.Modeles)
-local Vent = require(script.Parent.Vent)
 local Vie = require(script.Parent.Vie)
 local Sons = require(script.Parent.Sons)
 local Habitants = {}
@@ -448,7 +447,7 @@ function Habitants.avancer(dt: number)
 		numero = Vie.numero
 		Habitants.vider()
 	end
-	local q = Vent.qualite()
+	local q = Contexte.qualite()
 	local combien = math.floor(q.habitants * (Vie.reglage().habitants or 1) + 0.5)
 	if combien <= 0 or not preparer() then
 		return

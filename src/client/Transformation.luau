@@ -22,6 +22,7 @@ local Ciel = require(script.Parent.Ciel)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local Skins = require(script.Parent.Skins)
+local Crier = require(script.Parent.Crier)
 local Transformation = {}
 local V = Vector3.new
 local A = CFrame.Angles
@@ -144,8 +145,8 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	s.auSol = sol ~= nil
 	s.hautSol = if sol then sol.Position.Y else racine.Position.Y - 3
 	-- Le titan est préparé tout de suite, caché, pour apparaître sans attente.
-	s.corps = Corps.nouveau(forme.modele, forme.taille, userId % 97, s.pied)
-	Skins.poser(s.corps, j, idForme)
+	local modele, style = Skins.modele(j, idForme)
+	s.corps = Corps.nouveau(modele, forme.taille, userId % 97, s.pied, style)
 	s.corps:montrer(0)
 	s.corps.anim:jouer("accroupi")
 	s.rouge = idForme == "colossal"
@@ -365,7 +366,6 @@ local function former(s: any, st: number, dt: number)
 	-- 1. Le squelette
 	if st >= T.Squelette and not s.os and not s.fait.muscles then
 		s.os = Pieces.squelette(corps)
-		Sons.jouer("machoire_broie", s.place, 0.5, 0.8) -- les os se mettent en place
 	end
 	if s.os then
 		s.os.avancer(Maths.plage(st, T.Squelette, T.Muscles - 0.1), Maths.plage(st, T.Muscles - 0.35, T.Muscles + 0.1))
@@ -428,13 +428,14 @@ local function former(s: any, st: number, dt: number)
 		Sons.titan(s.id, "pas", s.place, 1, 0.9)
 		Contexte.dire("tremble", s.place, 0.5, 300)
 	end)
-	des(s, st, T.Corps + 3.6, "cri", function()
-		local tete = corps:os("tete").Position
-		Sons.titan(s.id, "cri", tete, 1)
+	des(s, st, T.Corps + 3.2, "cri", function()
+		Crier.lancer({ id = s.id, cle = s, corps = corps, actif = function(): boolean
+			return not corps.detruit
+		end })
+	end)
+	des(s, st, T.Corps + 3.6, "souffle", function()
 		Effets.onde(s.place, T.RayonSouffle * taille / 54, s.couleur, 0.7)
 		Contexte.dire("tremble", s.place, 1.1, 520)
-		Effets.cri(tete + s.pied.LookVector * taille * 0.05, s.pied.LookVector, taille, nil, 5)
-		Effets.souffle("vapeur", tete + s.pied.LookVector * taille * 0.05, 5, math.clamp(taille / 40, 0.5, 3), s.pied.LookVector)
 	end)
 end
 

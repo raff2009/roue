@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Config = require(Vertige.Config.Sons)
+local Cris = require(Vertige.Config.Cris)
 local Decoupe = require(Vertige.Config.SonsDecoupe)
 local Contexte = require(script.Parent.Contexte)
 local Apercu = require(script.Parent.SonsApercu)
@@ -115,6 +116,9 @@ local function prises(nom: string): { Prise }
 		end
 	elseif d.secours then
 		table.insert(liste, entiere("rbxasset://sounds/" .. d.secours, d.allure or 1))
+	elseif Config.AFournir[nom] then
+		memoire[nom] = liste -- pas encore fourni : silence, jamais un autre son à la place
+		return liste
 	elseif not RunService:IsStudio() or id ~= "" then
 		prevenir("planche_" .. planche, `le fichier de sons « {planche} » n'est pas encore importé : ses sons sont ignorés (voir Config/Sons).`)
 	end
@@ -323,6 +327,8 @@ local function prendre(nom: string, prio: number, force: number): Voix?
 	return nil
 end
 
+local priorite = 0 -- jusqu'à cette heure, la musique et le décor restent bas
+
 -- ===== Les sous-titres
 local dits: { [string]: number } = {}
 local function sousTitrer(texte: string, pos: Vector3?)
@@ -341,7 +347,6 @@ local function sousTitrer(texte: string, pos: Vector3?)
 end
 
 -- ===== Jouer un son
-local priorite = 0 -- jusqu'à cette heure, la musique et le décor restent bas
 local function maintenant_(nom: string, d: Config.Son, l: { Prise }, ou: any, pos: Vector3?, portee: number, volume: number, vitesse: number)
 	local dist = if pos then (pos - oreille()).Magnitude else 0
 	local force = volume * (if pos and portee > 0 then attenuation(dist, portee) else 1)
@@ -386,10 +391,77 @@ function Sons.jouer(nom: string, ou: any?, volume: number?, vitesse: number?, am
 	end
 	maintenant_(nom, d, l, ou, pos, portee, v, vitesse or 1)
 end
--- Le son propre à un titan : « cri », « effort », « transfo », « pas », « coup » ou « vide ».
+-- Le son propre à un titan : « effort », « transfo », « pas », « coup » ou « vide ». Un titan sans voix n'a pas d'« effort ».
 function Sons.titan(id: string, sorte: string, ou: any?, volume: number?, vitesse: number?, ampleur: number?)
-	local x = Config.Titans[id] or Config.Titans.assaillant
-	Sons.jouer(x[sorte], ou, volume, vitesse, ampleur)
+	local x = Config.Titans[id] or Config.Titans.feminin
+	if x[sorte] then
+		Sons.jouer(x[sorte], ou, volume, vitesse, ampleur)
+	end
+end
+
+-- ===== Les cris (Config/Cris) : seulement l'Assaillant et le Bestial
+local longueurs: { [string]: number } = {} -- durée des sons donnés par un numéro, lue dans le fichier
+local cris: { [any]: { voix: Voix, debut: number, fin: number } } = {}
+-- Durée du cri de ce titan, lue dans le vrai son. Rien si ce titan ne crie pas, ou si son cri n'est pas dans le jeu.
+function Sons.dureeCri(id: string): number?
+	local c = Cris.de(id)
+	if not c.crie then
+		return nil
+	end
+	local p = prises(c.son)[1]
+	if not p then
+		return nil
+	end
+	local d = if p.entier then longueurs[p.id :: string] else p.b - p.a
+	return if d and d > 0 then d / c.vitesse else nil
+end
+-- Lance le cri. `cle` : le titan (jamais deux cris à la fois). Renvoie sa durée, ou rien s'il ne crie pas.
+function Sons.crier(id: string, cle: any, ou: any): number?
+	local d = Sons.dureeCri(id)
+	if not d then
+		return nil
+	end
+	local deja = cris[cle]
+	if deja and os.clock() < deja.fin then
+		return nil
+	end
+	local c = Cris.de(id)
+	local pos = position(ou)
+	local dist = if pos then (pos - oreille()).Magnitude else 0
+	if dist <= c.distance then
+		local force = c.volume * attenuation(dist, c.distance)
+		local v = prendre(c.son, 3, force)
+		if v then
+			v.prio, v.force = 3, force
+			v.ou = if typeof(ou) == "Vector3" then nil else ou
+			lancer(v, c.son, "titans", prises(c.son)[1], false, c.volume, c.vitesse)
+			placer(v, pos, c.distance)
+			v.fin = v.debut + d + 0.1
+			cris[cle] = { voix = v, debut = v.debut, fin = v.debut + d }
+			priorite = math.max(priorite, os.clock() + d)
+			sousTitrer(c.sousTitre, pos)
+		end
+	end
+	return d
+end
+-- Le titan est mort ou parti : son cri s'éteint proprement.
+function Sons.taire(cle: any)
+	local x = cris[cle]
+	cris[cle] = nil
+	if x and x.voix.occupee and x.voix.debut == x.debut then
+		local v = x.voix
+		task.spawn(function()
+			local depart = v.volume
+			for i = 9, 0, -1 do
+				if not v.occupee or v.debut ~= x.debut then
+					return
+				end
+				regler(v, depart * i / 10, v.vitesse)
+				task.wait(0.02)
+			end
+			arreter(v)
+		end)
+	end
 end
 -- Un son un peu à gauche (-1) ou à droite (1) de la caméra.
 function Sons.cote(nom: string, cote: number, volume: number?, vitesse: number?)
@@ -707,9 +779,26 @@ function Sons.precharger()
 			table.insert(vides, nom)
 		end
 	end
+	-- Les sons donnés par leur numéro (cris, sons fournis) : chargés d'avance, et leur vraie durée est lue dans le fichier.
+	local seuls: { [string]: any } = {}
+	for nom, d in Config.Liste do
+		if d.id and d.id ~= "" or (ReplicatedStorage:FindFirstChild("Sons") and ReplicatedStorage.Sons:FindFirstChild(nom)) then
+			for _, p in prises(nom) do
+				if p.entier and p.id and not seuls[p.id] then
+					local l = noeud("AudioPlayer", "Chargement " .. nom)
+					l.Asset = p.id
+					seuls[p.id] = l
+					table.insert(liste, l)
+				end
+			end
+		end
+	end
 	pcall(function()
 		ContentProvider:PreloadAsync(liste)
 	end)
+	for id, l in seuls do
+		longueurs[id] = l.TimeLength
+	end
 	for nom, l in lecteurs do
 		local limiteDeTemps = os.clock() + 15
 		while not l.IsReady and os.clock() < limiteDeTemps do

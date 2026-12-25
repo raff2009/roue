@@ -63,9 +63,16 @@ def etirer(P,J,prop):
     for c in 'GD':
         for k,r in (('phalange',s),('pouce',s),('orteil',z)): N['B:'+k+c]=N[k+c]+(J['B:'+k+c]-J[k+c])*r
     return Q,N
+def mannequin(P,J):
+    """Le bas du corps devient totalement lisse, comme un mannequin de vitrine : aucun détail, aucun trou."""
+    E=np.array(sorted({tuple(sorted((a[0],b[0]))) for q in G['body'] for a,b in zip(q,q[1:]+q[:1])})); hy=.5*(J['hancheG'][1]+J['hancheD'][1]); n=np.bincount(E.ravel(),minlength=len(P))+1e-9
+    k=sm((hy+.045-P[:,1])/.035)*sm((P[:,1]-hy+.072)/.045)*sm((.088-abs(P[:,0]))/.035); P=P.copy()
+    for _ in range(34):
+        m=np.zeros_like(P); np.add.at(m,E[:,0],P[E[:,1]]); np.add.at(m,E[:,1],P[E[:,0]]); P+=(.5*k*(n>.5))[:,None]*(m/n[:,None]-P)
+    return P
 def corps(nom):
     d=CORPS[nom]; P=tourner(deformer(d['regl'])); J=joints(P); P,J=etirer(P,J,d['prop']); P=coudre(P,d['tete'],J['tete']); J['cou']=(J0['cou']-J0['tete'])*d['tete']+J['tete']   # même articulation du cou pour la tête et pour le corps
-    lo=P[BODY,1].min(); h=P[BODY,1].max()-lo; f=lambda p:(p-[0,lo,0])/h; return f(P),{k:f(v) for k,v in J.items()},d['tete']*H0/h
+    lo=P[BODY,1].min(); h=P[BODY,1].max()-lo; f=lambda p:(p-[0,lo,0])/h; P=f(P); J={k:f(v) for k,v in J.items()}; return mannequin(P,J),J,d['tete']*H0/h
 # Peau du crâne sous les cheveux : la même pour toutes les têtes, pour que toutes les coiffures aillent à tout le monde.
 def crane(): 
     q=(S0-J0['tete'])/H0; ligne=.0615+.20*np.clip(-q[:,2]-.028,-.5,.03)-1.05*np.clip(q[:,2]-.004,0,.09); return sm((q[:,1]-ligne+.004)/.010)
@@ -132,17 +139,14 @@ def sans_doigts(W):
         R_[:,LEGERS.index(n)]+=W[:,i]
     return R_
 if __name__=='__main__':
-    from pagne import pagne; from cheveux import coiffures
+    from cheveux import coiffures
     S=sys.argv[1]; os.makedirs(S,exist_ok=True); rigs={}
     import textures as tx
     for n in ORDRE:
         P,J,ech=corps(n); fa=FC+RC; Q,F,uv,W,ids=prendre(fa,P,WC); bande={i for f in RC for i,_ in f}; Q=rentrer(Q,ids,bande); an=np.array([i in ANNEAU or i in bande for i in ids],float)
         fin=O[ids][:,[IT[x+c] for x in ('doigts','phalange','pouce') for c in 'GD']].sum(1); prot=np.maximum(an,.55*(fin>.4)*0)
-        bras=O[:,[IT[x+c] for x in ('epaule','coude','poignet','doigts','phalange','pouce') for c in 'GD']].sum(1); pp,pf,pu,pw=pagne(P,J,WC,S0,H0,(P,[[i for i,_ in f] for f in FC if max(bras[i] for i,_ in f)<.3]))
-        def avec(c): 
-            a=alleger(Q,F,uv,W,c,prot); k=len(a[0]); return np.concatenate([a[0],pp]),np.concatenate([a[1],pf+k]),np.concatenate([a[2],pu]),np.concatenate([a[3],pw])
-        for niv,c in (('pres',5200),('moyen',1500)): p,t,u,w=avec(c); w=ventre(p,J,w)[0] if niv=='pres' else sans_doigts(w); k,q=quatre(w); np.savez(f'{S}/corps_{n}_{niv}.npz',P=p,T=t,uv=u,J=k,W=q); print(n,niv,len(p),len(t))
-        E,F2,u2,W2,_=prendre(G['body'],P,WC); a=alleger(E,F2,u2,W2,620); k=len(a[0]); m=np.arange(len(pf))%2==0; p,t,u,w=np.concatenate([a[0],pp]),np.concatenate([a[1],pf+k]),np.concatenate([a[2],pu]),np.concatenate([a[3],pw]); k,q=quatre(sans_doigts(w)); np.savez(f'{S}/corps_{n}_loin.npz',P=p,T=t,uv=u,J=k,W=q)
+        for niv,c in (('pres',5200),('moyen',1500)): p,t,u,w=alleger(Q,F,uv,W,c,prot); w=ventre(p,J,w)[0] if niv=='pres' else sans_doigts(w); k,q=quatre(w); np.savez(f'{S}/corps_{n}_{niv}.npz',P=p,T=t,uv=u,J=k,W=q); print(n,niv,len(p),len(t))
+        E,F2,u2,W2,_=prendre(G['body'],P,WC); p,t,u,w=alleger(E,F2,u2,W2,620); k,q=quatre(sans_doigts(w)); np.savez(f'{S}/corps_{n}_loin.npz',P=p,T=t,uv=u,J=k,W=q)
         som=np.argmax(WC,1); ray={}; enf={'bassin':'colonne','buste':'cou'}; bouts={k[2:]:v for k,v in J.items() if k[:2]=='B:'}; bouts['tete']=np.array([0,1,J['tete'][2]])
         for x,_ in OS:
             e=enf.get(x) or next((m for m,p_ in OS if p_==x),None); a,b=J[x],J[e] if e else bouts[x]; q=P[BODY][som[BODY]==NOMS.index(x)]

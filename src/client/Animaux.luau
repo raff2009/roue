@@ -8,7 +8,6 @@ local Palettes = require(Vertige.Commun.Palettes)
 local Maths = require(Vertige.Commun.Maths)
 local Contexte = require(script.Parent.Contexte)
 local Reserve = require(script.Parent.Reserve)
-local Vent = require(script.Parent.Vent)
 local Vie = require(script.Parent.Vie)
 local Sons = require(script.Parent.Sons)
 local Animaux = {}
@@ -320,7 +319,7 @@ function Animaux.avancer(dt: number)
 		numero = Vie.numero
 		Animaux.vider()
 	end
-	local q = Vent.qualite()
+	local q = Contexte.qualite()
 	local k = Vie.reglage().animaux or 1
 	local maxBetes, maxOiseaux = math.floor(q.animaux * k + 0.5), math.floor(q.oiseaux * k + 0.5)
 	local oeil = cam.CFrame.Position
@@ -407,14 +406,14 @@ function Animaux.avancer(dt: number)
 				if a.pos.Y > a.haut then
 					a.montee = false
 				end
-				-- En l'air, il tourne en large cercle, porté par le vent.
+				-- En l'air, il tourne en large cercle.
 				local cap = if a.montee then a.dir else (Maths.plat(a.dir).Unit + V(0, -0.02, 0))
 				if not a.montee then
 					local tourne = (if a.graine > 4.5 then 0.55 else -0.55) * e
 					a.dir = CFrame.fromAxisAngle(V(0, 1, 0), tourne):VectorToWorldSpace(a.dir)
 					a.penche = if a.graine > 4.5 then 0.45 else -0.45
 				end
-				a.pos += (cap * a.c.course + Vent.dir * Vent.force * 3) * e
+				a.pos += cap * a.c.course * e
 				a.lacet = Maths.lacet(a.dir)
 				if t > a.fin then
 					retirer(i)

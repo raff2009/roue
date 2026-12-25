@@ -9,7 +9,6 @@ local Palettes = require(Vertige.Commun.Palettes)
 local Maths = require(Vertige.Commun.Maths)
 local Contexte = require(script.Parent.Contexte)
 local Reserve = require(script.Parent.Reserve)
-local Vent = require(script.Parent.Vent)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local Details = {}
@@ -19,7 +18,7 @@ local TOUFFE_B = "d_touffe_b_feuilles"
 local MURS = { pan_mur = true, pan_mur_b = true, fissure = true, mousse_mur = true, chaine = true }
 local LUEUR = Color3.fromRGB(255, 196, 112)
 
-type Fiche = { m: Instance, d: string, f: any, cf: CFrame, t: number, e: number, s: Vector3?, n: number, haut: number, sorte: string, k: number, niveau: number, pieces: { MeshPart }, extras: { Instance }, vitres: { { p: MeshPart, c: Color3 } }, arbre: any, pendus: { any }, casse: boolean, sans: boolean, graine: number }
+type Fiche = { m: Instance, d: string, f: any, cf: CFrame, t: number, e: number, s: Vector3?, n: number, haut: number, sorte: string, k: number, niveau: number, pieces: { MeshPart }, extras: { Instance }, vitres: { { p: MeshPart, c: Color3 } }, casse: boolean, sans: boolean, graine: number }
 local liste: { Fiche } = {}
 local par: { [Instance]: Fiche } = {}
 Details.liste = liste
@@ -67,7 +66,7 @@ local function venu(m: Instance)
 		m = m, d = d :: string, f = f, cf = cf, t = (m:GetAttribute("T") or 1) :: number, e = e, s = s, n = nombre, haut = haut, sorte = sorte,
 		-- Les grands modèles se voient de plus loin.
 		k = if sorte == "objet" then math.clamp(haut / 5, 0.7, 2) elseif sorte == "arbre" then math.clamp(haut / 22, 0.45, 3) elseif sorte == "maison" then math.clamp(haut / 45, 0.85, 2.4) else 1,
-		niveau = 0, pieces = {}, extras = {}, vitres = {}, arbre = nil, pendus = {}, casse = false, sans = false, graine = (cf.X * 12.9 + cf.Z * 78.2) % 6.28,
+		niveau = 0, pieces = {}, extras = {}, vitres = {}, casse = false, sans = false, graine = (cf.X * 12.9 + cf.Z * 78.2) % 6.28,
 	}
 	par[m] = x
 	table.insert(liste, x)
@@ -91,14 +90,6 @@ local function vider(x: Fiche)
 	end
 	table.clear(x.extras)
 	table.clear(x.vitres)
-	if x.arbre then
-		Vent.lacherArbre(x.arbre)
-		x.arbre = nil
-	end
-	for _, p in x.pendus do
-		Vent.lacherPendu(p)
-	end
-	table.clear(x.pendus)
 end
 
 local function parti(m: Instance)
@@ -207,7 +198,6 @@ local function poser(x: Fiche, niveau: number)
 	local mur = Contexte.carte and Contexte.carte.mur
 	local k = (x.s or V(1, 1, 1)) * x.e
 	local ombre = niveau == 2 and x.sorte ~= "objet" and Contexte.options.qualite == "haute"
-	local tronc: MeshPart? = nil
 	for etage = 1, x.n do
 		local cf = if etage > 1 then x.cf * CF(0, 60 * (etage - 1) * k.Y, 0) else x.cf
 		for _, b in formes(x, niveau) do
@@ -217,8 +207,6 @@ local function poser(x: Fiche, niveau: number)
 				table.insert(x.pieces, p)
 				if b.couche == "vitres" and x.sorte == "maison" then
 					table.insert(x.vitres, { p = p, c = c })
-				elseif b.couche == "bois" then
-					tronc = p
 				end
 			end
 		end
@@ -233,11 +221,6 @@ local function poser(x: Fiche, niveau: number)
 	local ta, tb = touffes(x)
 	if ta and tb then
 		local c, m = Palettes.ton(f, "feuilles", x.t, mur)
-		local arbre = { base = x.cf, phase = x.graine, haut = x.haut, k = math.clamp(x.e, 0.6, 2.2), tronc = if x.d == "geant" then nil else tronc, tronc0 = if tronc then tronc.CFrame else CFrame.identity, touffes = {} }
-		local haut = f.haut[2]
-		for _, t in f.touffes do
-			haut = math.max(haut, t[2])
-		end
 		for i, t in f.touffes do
 			local nom = if i % 2 == 0 then tb else ta
 			local clair = 0.86 + 0.28 * ((i * 37 % 11) / 11)
@@ -246,11 +229,8 @@ local function poser(x: Fiche, niveau: number)
 			local p = Reserve.prendre(nom, Color3.new(math.min(1, c.R * clair), math.min(1, c.G * clair), math.min(1, c.B * clair)), m, ici, taille, ombre and i % 3 == 0)
 			if p then
 				table.insert(x.pieces, p)
-				table.insert(arbre.touffes, { p = p, cf = p.CFrame, y = math.clamp(t[2] / haut, 0.2, 1), phase = x.graine + i * 1.3 })
 			end
 		end
-		x.arbre = arbre
-		Vent.arbre(arbre)
 	end
 	-- Lanternes, fumée des cheminées, feux et enseignes
 	for i, l in f.lampes or {} do
@@ -268,18 +248,13 @@ local function poser(x: Fiche, niveau: number)
 		local g = Fiches[o.o]
 		if g then
 			local pivot = x.cf * CF(o.p[1] * x.e, o.p[2] * x.e, o.p[3] * x.e) * A(0, o.a, 0)
-			local rideau = o.o == "rideau"
-			local pendu = { parts = {}, pivot = pivot, souple = if rideau then 0.42 else 0.2, phase = x.graine + o.p[1], cote = if rideau then 0.25 else 1, mur = rideau }
 			for _, couche in g.couches do
 				local c, m = Palettes.ton(g, couche, x.t, mur)
 				local p = Reserve.prendre("d_" .. o.o .. "_" .. couche, c, m, pivot, V(1, 1, 1) * x.e)
 				if p then
 					table.insert(x.pieces, p)
-					table.insert(pendu.parts, { p = p, cf = pivot:ToObjectSpace(p.CFrame) })
 				end
 			end
-			table.insert(x.pendus, pendu)
-			Vent.pendu(pendu)
 		end
 	end
 end
@@ -310,7 +285,7 @@ function Details.avancer(dt: number)
 		return
 	end
 	local oeil = cam.CFrame.Position
-	local q = Vent.qualite()
+	local q = Contexte.qualite()
 	local presse = Contexte.ecran ~= "jeu" -- pendant le chargement et dans les menus, on se dépêche
 	local total = #liste
 	for _ = 1, math.min(total, math.ceil(total * math.min(1, dt * (if presse then 12 else 3.5)))) do

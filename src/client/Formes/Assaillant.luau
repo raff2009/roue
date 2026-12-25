@@ -2,10 +2,12 @@
 -- Titan Assaillant, à l'écran : poings de diamant, mode enragé, charge.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Formes)
+local Cris = require(Vertige.Config.Cris)
 local Client = script.Parent.Parent
 local Contexte = require(Client.Contexte)
 local Effets = require(Client.Effets)
 local Sons = require(Client.Sons)
+local Crier = require(Client.Crier)
 local Pieces = require(Client.Pieces)
 local Commun = require(script.Parent.Commun)
 local K = C.Capacites.assaillant
@@ -92,9 +94,14 @@ function M.pouvoirs.Rage(f: any, retard: number, duree: number, fatigue: number)
 			f.peauRage = true
 		end
 	end)
+	-- Le cri commence pendant le geste ; la bouche reste ouverte jusqu'à la fin du son, même s'il repart au combat.
+	Commun.apres(f, 0.62 - Cris.Inspire - retard, function()
+		Crier.lancer({ id = "assaillant", cle = f, corps = corps, geste = false, actif = function(): boolean
+			return Commun.actif(f)
+		end })
+	end)
 	Commun.apres(f, 0.62 - retard, function()
 		local p = corps:os("tete").Position
-		Sons.titan("assaillant", "cri", p, 1)
 		Sons.pendant("coeur_rage", function(): Vector3
 			return f.corps:os("buste").Position
 		end, 12, 1)

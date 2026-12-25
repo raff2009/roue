@@ -44,7 +44,7 @@ local ICI = if game.JobId ~= "" then game.JobId else "studio"
 local function neuf(): Profil
 	return {
 		version = 2, or_ = 0, cristaux = 0, xp = 0, niveau = 1,
-		objets = { lames_fer = true, cape_suie = true }, equipe = { lames = "lames_fer", cape = "cape_suie" },
+		objets = { lames_fer = true }, equipe = { lames = "lames_fer" },
 		serums = {}, serum = nil, pitie = 0, scenes = {},
 		options = { volume = 0.8, musique = 0.7, sonDecor = 1, sonEquipement = 1, sonTitans = 1, sonInterface = 1, sousTitres = false, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
 		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
@@ -90,6 +90,22 @@ local function reparer(p: any): Profil
 			p.equipe[type_] = nil
 		end
 	end
+	-- Un titan retiré du jeu : son sérum disparaît de la sauvegarde, sans erreur.
+	for id in p.serums do
+		if not Formes.Formes[id] then
+			p.serums[id] = nil
+		end
+	end
+	for id in p.nouveaux do
+		local serum = string.match(id, "^serum_(.+)$")
+		if not Butin.Objets[id] and not (serum and Formes.Formes[serum]) then
+			p.nouveaux[id] = nil
+		end
+	end
+	if not p.objets.lames_fer then
+		p.objets.lames_fer = true
+	end
+	p.equipe.lames = p.equipe.lames or "lames_fer"
 	if p.serum and not p.serums[p.serum] then
 		p.serum = nil
 	end
@@ -139,7 +155,11 @@ function Donnees.envoyer(j: Player)
 	j:SetAttribute("Niveau", p.niveau)
 	-- Tout le monde voit le skin de titan équipé, au moment de la transformation.
 	for id in Formes.Formes do
-		j:SetAttribute("Skin_" .. id, p.equipe["skin_" .. id])
+		j:SetAttribute("Skin_" .. id, Butin.skinTitan(p.equipe, id))
+	end
+	-- Et ses lames, son équipement et son sac (voir client/Parures).
+	for _, s in { "lames", "equipement", "sac" } do
+		j:SetAttribute("Skin_" .. s, p.equipe["skin_" .. s])
 	end
 end
 

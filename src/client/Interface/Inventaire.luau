@@ -1,5 +1,5 @@
 --!strict
--- L'inventaire : tenues, lames, équipement, skins de titan, potions et sérums.
+-- L'inventaire : les quatre catégories de skins (titans, lames, équipement, sacs à dos), puis le matériel, les potions et les sérums.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
 local Butin = require(Vertige.Config.Boutique)
@@ -15,8 +15,8 @@ local Inventaire = {}
 Inventaire.EFFETS = { lames = "de solidité", reservoir = "de gaz", bobine = "de portée des câbles" }
 -- Les catégories et les types d'objets qu'elles rangent.
 Inventaire.CATEGORIES = {
-	{ "tenues", "TENUES", "tenue", { "tenue", "cape" } }, { "lames", "LAMES", "lames", { "skin_lames", "lames" } }, { "equipement", "ÉQUIPEMENT", "bobine", { "skin_equipement", "reservoir", "bobine" } },
-	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "potions", "POTIONS", "potion", { "potion" } }, { "serums", "SÉRUMS", "serum", {} },
+	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "lames", "LAMES", "lames", { "skin_lames" } }, { "equipement", "ÉQUIPEMENT", "bobine", { "skin_equipement" } }, { "sacs", "SACS À DOS", "cape", { "skin_sac" } },
+	{ "materiel", "MATÉRIEL", "bobine", { "lames", "reservoir", "bobine" } }, { "potions", "POTIONS", "potion", { "potion" } }, { "serums", "SÉRUMS", "serum", {} },
 } :: { { any } }
 
 -- Tous les objets d'une liste de types, toujours dans le même ordre.
@@ -47,7 +47,7 @@ function Inventaire.effet(id: string): { any }
 	elseif o.type == "potion" then
 		return { "temps", `{o.minutes} min de jeu, durées additionnées` }
 	elseif o.type == "skin_titan" then
-		return { "titan", "Pour le " .. Noms.Titans[o.titan].nom }
+		return { "titan", if o.titan then "Pour le " .. Noms.Titans[o.titan].nom else "Pour tous tes titans" }
 	end
 	return { "diamant", "Apparence seulement, aucun bonus" }
 end
@@ -62,7 +62,7 @@ end
 local LISTESERUMS = serums()
 
 function Inventaire.construire(parent: Frame): any
-	local actuel = "tenues"
+	local actuel = "titans"
 	local types: { [string]: { string } } = {}
 	local liste: { { any } } = {}
 	for _, x in Inventaire.CATEGORIES do
@@ -147,7 +147,7 @@ function Inventaire.construire(parent: Frame): any
 					end }
 					else { nom = "Voir", texte = if o.exclusif then "DANS LE PASS DE COMBAT" else "À GAGNER EN MISSION", style = "sombre", actif = false, action = function() end } }
 			else
-				local fixe = place == "cape" or place == "lames" -- on en porte toujours une
+				local fixe = place == "lames" -- on en porte toujours une
 				actions = { { nom = "Equiper", texte = if not porte then "ÉQUIPER" elseif fixe then "ÉQUIPÉ" else "RETIRER", style = if porte then "sombre" else "vert", actif = not (porte and fixe), action = function()
 					Reseau.Demande:FireServer("equiper", e.id)
 				end } }
@@ -180,7 +180,7 @@ function Inventaire.construire(parent: Frame): any
 			vue.avancer(dt)
 		end
 	end)
-	montrer("tenues")
+	montrer("titans")
 	return {
 		ouvrir = function()
 			montrer(actuel)

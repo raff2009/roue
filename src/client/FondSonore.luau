@@ -10,7 +10,6 @@ local Maths = require(Vertige.Commun.Maths)
 local Contexte = require(script.Parent.Contexte)
 local Sons = require(script.Parent.Sons)
 local Vie = require(script.Parent.Vie)
-local Vent = require(script.Parent.Vent)
 local Vol = require(script.Parent.Vol)
 local Cables = require(script.Parent.Cables)
 local FondSonore = {}
@@ -39,7 +38,7 @@ local danger, dernierCoup = 0, -99
 local function ecouter(oeil: Vector3)
 	table.clear(vises)
 	if Contexte.ecran == "menu" then
-		-- L'accueil : le vent en haut du mur, la ville tout en bas.
+		-- L'accueil : en haut du mur, la ville tout en bas.
 		vises.rempart, vises.ville = 0.7, 0.2
 		danger = 0
 		return
@@ -67,7 +66,7 @@ local function ecouter(oeil: Vector3)
 		end
 	end
 	vises[ici] = math.max(vises[ici] or 0, pres)
-	-- En hauteur, la rue s'éloigne et le vent prend toute la place.
+	-- En hauteur, la rue s'éloigne.
 	local haut = Maths.plage(oeil.Y - carte.hauteur(oeil.X, oeil.Z), 40, 130)
 	for k, v in vises do
 		vises[k] = v * (1 - 0.75 * haut)
@@ -102,10 +101,10 @@ local function place(quoi: string, oeil: Vector3, r: number): Vector3?
 	local l = Vie.autour(quoi, oeil, r)
 	return if #l > 0 then l[math.random(1, #l)].p else nil
 end
-local prochain, tonnerre = 4, 12
+local prochain = 4
 local function petitBruit(oeil: Vector3)
 	if Contexte.ecran == "menu" then
-		Sons.jouer(if math.random() < 0.7 then "drapeau" else "corbeau", autour(oeil, 25, 80, oeil.Y + 10), 0.8)
+		Sons.jouer("corbeau", autour(oeil, 25, 80, oeil.Y + 10), 0.8)
 		return
 	end
 	local carte = Contexte.carte
@@ -132,7 +131,7 @@ local function petitBruit(oeil: Vector3)
 				Sons.jouer(if x < 0.82 then "cheval" else "poule", p, 0.7)
 			end
 		else
-			Sons.jouer("drapeau", autour(oeil, 20, 70, sol + 26))
+			Sons.jouer("volet", autour(oeil, 20, 70, sol + 14), 0.7)
 		end
 	elseif (vises.champs or 0) > 0.35 and calme then
 		if x < 0.55 then
@@ -146,7 +145,7 @@ local function petitBruit(oeil: Vector3)
 		Sons.jouer(if x < 0.7 then "corbeau" else "oiseaux_envol", autour(oeil, 40, 120, sol + 30), 0.8)
 	elseif (vises.rempart or 0) > 0.5 then
 		if x < 0.75 then
-			Sons.jouer("drapeau", autour(oeil, 15, 70, oeil.Y))
+			Sons.jouer("corbeau", autour(oeil, 40, 120, oeil.Y + 10), 0.7)
 		elseif Contexte.idMap ~= "essai" and not Contexte.fini then
 			Sons.jouer("canon", autour(oeil, 500, 1100, oeil.Y))
 		end
@@ -255,13 +254,6 @@ function FondSonore.avancer(dt: number)
 	if prochain <= 0 then
 		prochain = 3 + math.random() * 6
 		petitBruit(oeil)
-	end
-	if Vent.pluie and Contexte.ecran == "jeu" then
-		tonnerre -= dt
-		if tonnerre <= 0 then
-			tonnerre = 16 + math.random() * 26
-			Sons.jouer("tonnerre_loin", nil, 0.6 + math.random() * 0.4)
-		end
 	end
 	pas(oeil)
 end

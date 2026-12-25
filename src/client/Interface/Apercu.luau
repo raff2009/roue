@@ -1,6 +1,6 @@
 --!strict
 -- Le grand aperçu 3D : on fait tourner l'objet à la souris, au doigt ou avec le stick droit.
--- Tenues, lames et équipement se voient sur ton personnage ; un skin de titan, sur le vrai titan.
+-- Lames, sacs et équipement se voient sur ton personnage ; un skin de titan, sur le vrai titan.
 local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
@@ -19,11 +19,10 @@ local Apercu = {}
 
 -- Ces objets se montrent sur le personnage : oeil, point visé, angle, et le personnage tourné de combien.
 local SUR_SOI: { [string]: { any } } = {
-	tenue = { V(0, 0.9, -13.4), V(0, -0.1, 0), 32, 0.35 },
-	cape = { V(0, 1, -13.4), V(0, -0.1, 0), 32, math.pi + 0.45 },
 	skin_lames = { V(0, 0.9, -14.6), V(0, -0.2, 0), 32, 0.5 },
 	lames = { V(0, 0.9, -14.6), V(0, -0.2, 0), 32, 0.5 },
 	skin_equipement = { V(0, 0.8, -11), V(0, -0.5, 0), 32, math.pi - 0.6 },
+	skin_sac = { V(0, 1, -12), V(0, 0.1, 0), 32, math.pi - 0.5 },
 }
 
 export type Vue = { o: ViewportFrame, montrer: (string?, boolean?) -> (), avancer: (number) -> (), elancer: (number) -> () }
@@ -113,11 +112,13 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				cam.FieldOfView, cam.CFrame = s[3], CFrame.lookAt(s[1], s[2])
 				objet, depart = m, s[4]
 			elseif o.type == "skin_titan" then
-				local f = Formes.Formes[o.titan]
-				local c = Corps.nouveau(f.modele, 10, 3, CFrame.identity)
-				Skins.habiller(c, id)
+				Skins.preparer(o.modele, o.titan)
+				if moi ~= numero or Modeles.source(o.modele) == "manquant" then
+					return
+				end
+				local c = Corps.nouveau(o.modele, 10, 3, CFrame.identity, Formes.Formes[o.titan or "assaillant"].modele)
 				local fin = os.clock() + 10
-				while (not c.v or c.enPeinture) and os.clock() < fin do
+				while not c.v and os.clock() < fin do
 					task.wait()
 				end
 				if moi ~= numero or not c.v then
@@ -168,7 +169,7 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				corps:avancer(dt, cf, Vector3.zero, { rythme = 0.7 })
 			elseif objet then
 				objet:PivotTo(if objet:IsA("BasePart") then cf * A(0, 0, rad(-14)) else cf)
-				Soldat.vent(pans, os.clock(), 0.22)
+				Soldat.cape(pans, os.clock(), 0.22)
 			end
 		end,
 	}

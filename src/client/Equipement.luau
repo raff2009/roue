@@ -108,7 +108,7 @@ local function de(perso: Model?): any
 	end
 	local e = tous[perso]
 	local eq = perso:FindFirstChild("Equipement")
-	if e and e.eq == eq then
+	if e and e.eq == eq and e.parure == (eq :: Instance):GetAttribute("Parure") then
 		return e
 	end
 	if not eq then
@@ -119,7 +119,7 @@ local function de(perso: Model?): any
 		local w = p and p:FindFirstChildOfClass("Weld")
 		return if w then { p = p, w = w, c0 = w.C0, angle = 0, vitesse = 0 } else nil
 	end
-	e = { eq = eq, perso = perso, etat = -1, paires = -1, arme = "", lances = "", bobines = {}, gachettes = {}, turbine = poids("Turbine"), detail = true, valve = { G = poids("ValveGazG"), D = poids("ValveGazD") } }
+	e = { eq = eq, parure = eq:GetAttribute("Parure"), perso = perso, etat = -1, paires = -1, arme = "", lances = "", bobines = {}, gachettes = {}, turbine = poids("Turbine"), detail = true, valve = { G = poids("ValveGazG"), D = poids("ValveGazD") } }
 	for _, c in { "G", "D" } do
 		e.bobines[c] = poids("Bobine" .. c)
 		local g = eq:FindFirstChild("Poignee" .. c)
@@ -147,13 +147,15 @@ local function peindreLames(e: any, etat: number, visibles: boolean)
 			for i = 1, Harnais.Segments do
 				local s, f, r = l:FindFirstChild("Segment" .. i) :: BasePart?, l:FindFirstChild("Fil" .. i) :: BasePart?, l:FindFirstChild("Rayure" .. i) :: BasePart?
 				local la = visibles and (etat < 3 or i <= Harnais.Casse)
-				if s and f and r then
+				if s then
 					s.Transparency = if la then 0 else 1
+					s.Reflectance = if etat == 0 then 0.12 else 0
+				end
+				if s and f and r then
 					-- Ébréchée : le fil a sauté par endroits.
 					local breche = etat == 2 and (i * 3 + (if c == "D" then 1 else 0)) % 5 < 2
 					f.Transparency = if la and not breche then 0 else 1
 					f.Reflectance = if etat == 0 then 0.2 else 0.05
-					s.Reflectance = if etat == 0 then 0.12 else 0
 					r.Transparency = if la and etat >= 1 and (etat >= 2 or i % 2 == 0) then (if etat >= 2 then 0 else 0.35) else 1
 				end
 			end
@@ -379,7 +381,7 @@ function Equipement.demarrer()
 			if not perso.Parent then
 				tous[perso] = nil
 			elseif not (Poses.de(perso) or {}).cache then
-				avancerUn(e, dt, cam.CFrame.Position)
+				avancerUn(de(perso) or e, dt, cam.CFrame.Position)
 			end
 		end
 		for perso in Poses.tous do

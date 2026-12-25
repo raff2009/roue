@@ -15,7 +15,6 @@ local Journal = require(script.Parent.Journal)
 local Recompenses = {}
 local alea = Random.new()
 local MEMOIRE = 40 -- missions déjà récompensées, retenues par joueur
-local TYPES_RAID = { lames = true, reservoir = true, bobine = true, cape = true }
 
 -- Un sérum forcé par la commande de test, dans Studio seulement.
 Recompenses.force = {} :: { [Player]: string }
@@ -32,7 +31,7 @@ function Recompenses.rarete(chances: { [string]: number }): string
 	return "commun"
 end
 local function objetRaid(p: Donnees.Profil, chances: { [string]: number }): any
-	local liste = Tirage.objets(Recompenses.rarete(chances), TYPES_RAID)
+	local liste = Tirage.objets(Recompenses.rarete(chances), "materiel")
 	return Gains.objet(p, liste[alea:NextInteger(1, #liste)])
 end
 local function serumRaid(p: Donnees.Profil, id: string, chance: number): any?
@@ -128,7 +127,7 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 			Recompenses.force[j] = nil
 		end
 		cristaux = q.cristaux
-		for _, id in { q.potion or false, q.skin or false, q.mythique or false } :: { any } do
+		for _, id in { q.potion or false, q.materiel or false, q.skin or false } :: { any } do
 			if id then
 				table.insert(lots, Gains.objet(p, id))
 			end

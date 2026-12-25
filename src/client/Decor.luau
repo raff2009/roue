@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local KitMap = require(Vertige.Maps.Kit) :: any
 local Maths = require(Vertige.Commun.Maths)
+local Tenues = require(Vertige.Commun.Tenues)
 local Contexte = require(script.Parent.Contexte)
 local Ambiance = require(script.Parent.Ambiance)
 local Animaux = require(script.Parent.Animaux)
@@ -44,7 +45,11 @@ local ROUTES: { { Vector3 } } = {
 	{ V(-120, -26, -84), V(-72, -58, -132), V(-30, -40, -196), V(24, -76, -250), V(66, -50, -316), V(96, -80, -390), V(130, -60, -460) },
 	{ V(230, -52, -330), V(150, -78, -290), V(76, -44, -262), V(4, -72, -250), V(-70, -42, -262), V(-146, -74, -296), V(-232, -52, -350) },
 }
-local TENUES = { { tenue = "tenue_eclaireur", cape = "cape_suie" }, { tenue = "tenue_garde", cape = "cape_canal" }, { tenue = "tenue_recrue", cape = "cape_suie" } }
+local TENUES = { -- les uniformes des soldats qui passent
+	{ veste = rgb(72, 88, 60), pantalon = rgb(196, 186, 160), bottes = rgb(58, 42, 34), gants = rgb(66, 52, 40), accent = rgb(168, 148, 98), pieces = { "col", "echarpe" } },
+	{ veste = rgb(52, 62, 84), pantalon = rgb(88, 92, 104), bottes = rgb(34, 34, 40), gants = rgb(44, 46, 54), accent = rgb(186, 190, 198), pieces = { "col", "epaulieres" }, metal = true },
+	{ veste = rgb(126, 88, 56), pantalon = rgb(214, 204, 182), bottes = rgb(70, 46, 34), gants = rgb(92, 62, 42), accent = rgb(196, 176, 138), pieces = { "col" } },
+}
 local TITANS = { "assaillant", "cuirasse", "bestial", "feminin" }
 
 local function melange(a: number, b: number, k: number): number
@@ -127,13 +132,14 @@ local function balcon(k: any)
 		b(x, -4.2, -7.6, 3.8, 2.8, 2, PIERRE)
 		b(x, -2.7, -7.6, 4.2, 0.4, 2.4, PIERRE2)
 	end
-	-- Un peu de vie de soldat : tonneau, caisse, étendard au vent, torche.
+	-- Un peu de vie de soldat : tonneau, caisse, étendard, torche.
 	k:modele(g, ORIGINE * CF(10.8, -5.2, -5.4) * A(0, 0.6, 0), "tonneau", { persistant = true })
 	k:modele(g, ORIGINE * CF(13.6, -5.2, -4.4) * A(0, 0.2, 0), "caisse", { persistant = true })
 	local pied = ORIGINE * CF(10.2, -2, -19.2)
 	k:cyl(g, pied * CF(0, 6.4, 0), 0.34, 13, M.Wood, rgb(86, 60, 42))
 	k:boule(g, pied * CF(0, 13.1, 0), V(0.7, 0.9, 0.7), M.Metal, rgb(214, 168, 82))
-	k:bloc(g, pied * CF(2.35, 9.8, 0), V(4.4, 5.6, 0.12), M.Fabric, rgb(126, 26, 30), { coll = false, ombre = true, tag = "Drapeau", nom = "Drapeau" })
+	k:cyl(g, pied * CF(1.8, 12.4, 0) * A(0, 0, math.rad(90)), 0.2, 4, M.Wood, rgb(86, 60, 42))
+	k:bloc(g, pied * CF(2, 8.6, 0), V(3, 7.4, 0.12), M.Fabric, rgb(126, 26, 30), { coll = false, ombre = true, nom = "Drapeau" })
 end
 
 -------------------------------------------------------------- La ville
@@ -306,10 +312,12 @@ end
 local function recruter(moi: any)
 	local n = if Contexte.options.qualite == "basse" then 1 elseif Contexte.options.qualite == "moyenne" then 2 else 3
 	for i = 1, n do
-		local m = Soldat.equipe(TENUES[i])
+		local m = Soldat.brut()
 		if not m or monde ~= moi then
 			return
 		end
+		Tenues.habiller(m, TENUES[i])
+		Tenues.equiper(m)
 		Soldat.poser(m, Soldat.VOL)
 		local cables = {}
 		local eq = m:FindFirstChild("Equipement")
@@ -367,7 +375,7 @@ local function courir(s: any, dt: number, t: number)
 	local dir = Maths.unite(q - p, V(0, 0, -1))
 	local virage = dir:Cross(Maths.unite(suite - p, dir)).Y
 	s.m:PivotTo(ORIGINE * CFrame.lookAt(p, p + dir) * A(0, 0, math.clamp(virage * 3, -0.9, 0.9)))
-	Soldat.vent(s.pans, t, 0.62, s.phase)
+	Soldat.cape(s.pans, t, 0.62, s.phase)
 	-- Un nouveau point d'accroche à chaque balancé : le toit le mieux placé devant lui.
 	local i = math.floor(s.u + 0.35)
 	if i ~= s.accroche then
@@ -633,7 +641,7 @@ function Decor.avancer(dt: number)
 		local tourne = (VUES[vue] or VUES.accueil).tourne
 		heros.tour = melange(heros.tour, tourne, Maths.lissage(3.5, dt))
 		heros.m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
-		Soldat.vent(heros.pans, t, 0.5)
+		Soldat.cape(heros.pans, t, 0.5)
 		-- Il respire, bouge un peu les épaules et tourne la tête.
 		local j = heros.joints
 		local souffle = sin(t * 1.5)

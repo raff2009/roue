@@ -25,6 +25,7 @@ local Ennemis = require(script.Parent.Ennemis.Commun)
 local MoteurVol = require(Vertige.Commun.MoteurVol)
 local CV = require(Vertige.Config.Vol)
 local Mv = require(Vertige.Config.Mouvements)
+local GestesCris = require(Vertige.Commun.GestesCris)
 local Partie = {}
 local V = Vector3.new
 
@@ -319,7 +320,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 			vue = 2000, delai = b.delai, attaques = {}, position = map.boss, lacet = lacet, boss = comportement, fixe = false,
 		})
 		comportement.t = p.boss
-		p.boss.finEtat = p.debut + Mv.Scenes.raid + 0.3
+		p.boss.finEtat = p.debut + GestesCris.arrivee(r.id) + 0.3
 	elseif r.mode == "mission" then
 		if r.objectif == "defense" then
 			-- Les plus proches de la porte partent en premier.
@@ -343,7 +344,7 @@ function Partie.lancer(r: any, joueurs: { Player })
 	-- Personne ne prend de coup pendant la scène de départ.
 	if r.mode ~= "essai" then
 		for _, e in Etat.joueurs do
-			e.protege = math.max(e.protege, p.debut + (if r.mode == "raid" then Mv.Scenes.raid else Mv.Scenes.lancement) + 2)
+			e.protege = math.max(e.protege, p.debut + (if r.mode == "raid" then GestesCris.arrivee(r.id) else Mv.Scenes.lancement) + 2)
 		end
 	end
 	tous("debut", r, idMap, workspace:GetServerTimeNow(), if p.boss then { id = p.boss.id, taille = p.boss.taille } else nil)

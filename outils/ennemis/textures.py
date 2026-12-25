@@ -84,9 +84,10 @@ def peau(P,N,ao,cav,J,uv0):
     for s in 'GD':
         for q in ONGLES[s]:
             d=np.linalg.norm(P-q[0],axis=1); k=sm((q[2]-d)/(.25*q[2]))*(N@q[1]>.45); c=melange(c,[232,200,184],.75*k); c=melange(c,[150,100,86],.5*sm((q[2]*1.25-d)/(.3*q[2]))*(N@q[1]>.45)*(1-k))
-    # Sous le pagne : le corps porte un linge noué, peint dessus. Rien n'est jamais découvert, même quand il court.
-    hy=.5*(J['hancheG'][1]+J['hancheD'][1]); bo=.004*fbm(P,16,1); linge=sm((hy+.034+bo-P[:,1])/.003)*sm((P[:,1]-hy+.088+bo)/.003)*(abs(P[:,0])<.14); tis=.62+.12*fbm(P,30,2)+.10*np.sin(P[:,1]*2*np.pi/.0032)*np.sin((P[:,0]+P[:,2])*2*np.pi/.0032); tis=tis*(.55+.45*ao); c=melange(c,np.stack([tis*132,tis*122,tis*92],1),linge); H=H*(1-linge)+linge*(1.2*np.sin(P[:,1]*2*np.pi/.0032)*np.sin((P[:,0]+P[:,2])*2*np.pi/.0032)+1.5*fbm(P,12,3))
-    br=.60-.16*np.exp(-((P-nez)**2).sum(1)/(2*.02**2))-.08*fr+.05*fbm(P,20,1); br=np.where(lv<1,.42,br); br=br*(1-linge)+.92*linge
+    # Bas du corps : une peau unie, comme un mannequin. Ni ombre, ni pli, ni relief.
+    hy=.5*(J['hancheG'][1]+J['hancheD'][1]); lisse=sm((hy+.060-P[:,1])/.030)*sm((P[:,1]-hy+.125)/.035)*(abs(P[:,0])<.14)*sm((.112-abs(P[:,0]))/.02)
+    c=melange(c,np.array([226.,182.,154.])*(1+.035*fbm(P,2.2,0)+.012*bruit(P,170,1))[:,None],.94*lisse); H=H*(1-lisse)
+    br=.60-.16*np.exp(-((P-nez)**2).sum(1)/(2*.02**2))-.08*fr+.05*fbm(P,20,1); br=np.where(lv<1,.42,br); br=br*(1-lisse)+.60*lisse
     return np.clip(c,0,255),H,np.clip(br,.2,.95)
 U=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-12)
 LEVRE=(.9095,.4838,.0165,.0330); ONGLES={'G':[],'D':[]}
@@ -118,10 +119,7 @@ def peindre(S,cote=2048):
         t=T[sel]; u=np.array([uvf(VT[x]) for x in TU[sel]]); o=VT[TU[sel]]; v=vals[t.reshape(-1)]; v=np.concatenate([v,o.reshape(-1,2)],1); im,pr=rasteriser(np.arange(len(t)*3).reshape(-1,3),u,v,cote); y,x=np.nonzero(pr); q=im[y,x]; n=U(q[:,3:6]); c,H,br=peau(q[:,:3],n,q[:,6],q[:,7],J,q[:,8:10])
         C=np.zeros((cote,cote,3)); C[y,x]=c; HH=np.zeros((cote,cote)); HH[y,x]=H; B=np.full((cote,cote),.6); B[y,x]=br; return etaler(C,pr),etaler(HH,pr),etaler(B,pr),pr
     tf={tuple(i for i,_ in q) for q in k.FT+k.RT}; tet=np.array([tuple(i for i,_ in q) in tf for q in F for a in range(1,len(q)-1)]); C,H,B,_=zone(np.arange(len(T)),lambda u:u)
-    # Tissu
-    from pagne import ZONE
     def cadre(z): return slice(int((1-z[3])*cote),int((1-z[2])*cote)),slice(int(z[0]*cote),int(z[1]*cote))
-    ys,xs=cadre(ZONE); a,b_=np.mgrid[0:1:(ys.stop-ys.start)*1j,0:1:(xs.stop-xs.start)*1j]; q=np.stack([a.ravel()*.9,b_.ravel()*2.2,np.zeros(a.size)],1); tr=.5+.25*np.sin(2*np.pi*a*90)+.25*np.sin(2*np.pi*b_*150); ta=fbm(q,1.3,1).reshape(a.shape); t2=fbm(q*[1,.25,1],6,2).reshape(a.shape); x=np.clip(.66+.09*ta+.10*t2+.10*(tr-.5)-.34*sm((a-.72)/.28)+.10*sm((.14-a)/.05),.1,1.1); C[ys,xs]=x[...,None]*np.array([214,192,158]); H[ys,xs]=2*tr+3*t2; B[ys,xs]=.95
     corps=(C,H,B); C,H,B,_=zone(np.nonzero(tet)[0],uv_tete); 
     # Intérieur de la bouche
     ys,xs=cadre((.53,.735,.695,.84)); C[ys,xs]=C[ys,xs]*.12+np.array([116,34,36])*.88; B[ys,xs]=.35

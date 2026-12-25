@@ -23,7 +23,7 @@ return function(L: { [string]: any }, o: Outils): { string }
 	end
 
 	-------------------------------------------------------------- Transformation
-	-- Un genou et un poing au sol, tête baissée ; puis il se relève lentement, ouvre les yeux et crie.
+	-- Un genou et un poing au sol, tête baissée ; puis il se relève lentement et ouvre les yeux. Le cri (ou le premier pas) vient après : Commun/GestesCris.
 	local ACCROUPI: Os = main(poing({
 		bassin = { -34, 0, 0 }, colonne = { -16, 4, 0 }, buste = { -16, 8, 0 }, cou = { -16, 0, 0 }, tete = { -20, 0, 0 },
 		epauleD = { 74, 0, 8 }, coudeD = { 4, 0, 0 }, epauleG = { 52, 0, -10 }, coudeG = { 62, 0, 0 },
@@ -39,7 +39,7 @@ return function(L: { [string]: any }, o: Outils): { string }
 		},
 	}
 	L.eveil = {
-		debout = true, duree = 4.9, libre = true, impacts = { 3.62 }, main = "tete",
+		debout = true, duree = 4, libre = true, impacts = {}, main = "tete",
 		cles = {
 			{ t = 0.01, f = "doux", bas = -0.93, os = ACCROUPI },
 			{ t = 1.2, f = "doux", bas = -0.92, os = fusion(ACCROUPI, { colonne = { -13, 4, 0 }, buste = { -11, 8, 0 } }) },
@@ -53,19 +53,7 @@ return function(L: { [string]: any }, o: Outils): { string }
 				bassin = { -8, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -14, 0, 0 }, cou = { -10, 0, 0 }, tete = { -6, 0, 0 }, epauleD = { 26, 0, 16 }, coudeD = { 40, 0, 0 }, epauleG = { 26, 0, -16 }, coudeG = { 40, 0, 0 },
 				hancheG = { 26, 0, -7 }, genouG = { -30, 0, 0 }, chevilleG = { 12, 0, 0 }, hancheD = { -2, 0, 7 }, genouD = { -24, 0, 0 }, chevilleD = { 18, 0, 0 },
 			}) },
-			{ t = 3.45, f = "doux", bas = 0.05, os = poings({
-				bassin = { -10, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -20, 0, 0 }, cou = { -8, 0, 0 }, tete = { 0, 0, 0 }, epauleD = { 52, 0, -6 }, coudeD = { 92, 0, 0 }, epauleG = { 52, 0, 6 }, coudeG = { 92, 0, 0 },
-				hancheG = { 36, 0, -9 }, genouG = { -42, 0, 0 }, chevilleG = { 16, 0, 0 }, hancheD = { 14, 0, 9 }, genouD = { -36, 0, 0 }, chevilleD = { 24, 0, 0 },
-			}) },
-			{ t = 3.64, f = "accelere", bas = 0.01, os = mains({
-				bassin = { 4, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 16, 0, 0 }, cou = { -14, 0, 0 }, tete = { -10, 0, 0 }, epauleD = { -20, 0, 58 }, coudeD = { 52, 0, 0 }, epauleG = { -20, 0, -58 }, coudeG = { 52, 0, 0 },
-				hancheG = { 12, 0, -11 }, genouG = { -20, 0, 0 }, chevilleG = { 6, 0, 0 }, hancheD = { -8, 0, 11 }, genouD = { -18, 0, 0 }, chevilleD = { 18, 0, 0 },
-			}) },
-			{ t = 4.3, f = "freine", bas = 0.01, os = mains({
-				bassin = { 4, 0, 0 }, colonne = { 11, 0, 0 }, buste = { 18, 0, 0 }, cou = { -13, 0, 0 }, tete = { -8, 0, 0 }, epauleD = { -24, 0, 62 }, coudeD = { 56, 0, 0 }, epauleG = { -24, 0, -62 }, coudeG = { 56, 0, 0 },
-				hancheG = { 12, 0, -11 }, genouG = { -20, 0, 0 }, chevilleG = { 6, 0, 0 }, hancheD = { -8, 0, 11 }, genouD = { -18, 0, 0 }, chevilleD = { 18, 0, 0 },
-			}) },
-			{ t = 4.9, f = "doux", bas = 0, os = {} },
+			{ t = 4, f = "doux", bas = 0, os = {} },
 		},
 	}
 
@@ -364,28 +352,7 @@ return function(L: { [string]: any }, o: Outils): { string }
 		cles = { { t = 0.2, f = "doux", os = prise(1) }, { t = 0.6, f = "doux", os = prise(-1) }, { t = 1, f = "doux", os = prise(1) } },
 	}
 
-	-------------------------------------------------------------- Mâchoire
-	L.griffe = coup(
-		main({ bassin = { 0, -26, 0 }, colonne = { 4, -14, 0 }, buste = { 6, -26, 0 }, cou = { 6, 20, 0 }, tete = { 4, 18, 0 }, epauleD = { 130, 0, 60 }, coudeD = { 74, 0, 0 }, epauleG = { 40, 0, -20 }, coudeG = { 60, 0, 0 } }, "D"),
-		main({ bassin = { -12, 24, 0 }, colonne = { -14, 14, 0 }, buste = { -16, 28, 0 }, cou = { 14, -18, 0 }, tete = { 8, -16, 0 }, epauleD = { 82, 44, 14 }, coudeD = { 20, 0, 0 }, epauleG = { -20, 0, -30 }, coudeG = { 50, 0, 0 } }, "D"),
-		main({ bassin = { -14, 36, 0 }, colonne = { -18, 20, 0 }, buste = { -20, 38, 0 }, cou = { 16, -26, 0 }, tete = { 8, -22, 0 }, epauleD = { 44, 50, -22 }, coudeD = { 30, 0, 0 }, epauleG = { -28, 0, -34 }, coudeG = { 50, 0, 0 } }, "D"),
-		{ elan = 0.17, frappe = 0.1, suite = 0.08, retour = 0.28, basElan = 0.05, basFrappe = 0.1, fenetre = 0.14 }
-	)
-	-- Accroché au dos : les bras serrent, les jambes agrippent, la mâchoire s'ouvre et brise.
-	local DOS_PRIS: Os = poings({ bassin = { -10, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -8, 0, 0 }, cou = { 16, 0, 0 }, tete = { 10, 0, 0 }, epauleD = { 104, 40, 12 }, coudeD = { 60, 0, 0 }, epauleG = { 104, -40, -12 }, coudeG = { 60, 0, 0 }, hancheD = { 84, 0, 30 }, genouD = { -96, 0, 0 }, hancheG = { 84, 0, -30 }, genouG = { -96, 0, 0 } })
-	L.mordre_nuque = {
-		debout = true, duree = 1.35, libre = true, impacts = { 0.62 }, main = "tete", fenetre = 0.2,
-		cles = {
-			{ t = 0.12, f = "freine", os = DOS_PRIS },
-			{ t = 0.45, f = "doux", os = fusion(DOS_PRIS, { colonne = { 6, 0, 0 }, buste = { 16, 0, 0 }, cou = { 26, 0, 0 }, tete = { 22, 0, 0 } }) },
-			{ t = 0.62, f = "accelere", os = fusion(DOS_PRIS, { bassin = { -16, 0, 0 }, colonne = { -22, 0, 0 }, buste = { -24, 0, 0 }, cou = { 4, 0, 0 }, tete = { -6, 0, 0 } }) },
-			{ t = 0.74, f = "doux", os = fusion(DOS_PRIS, { colonne = { -16, 12, 0 }, buste = { -16, 16, 0 }, cou = { 8, 14, 10 }, tete = { 0, 12, 12 } }) },
-			{ t = 0.86, f = "doux", os = fusion(DOS_PRIS, { colonne = { -14, -14, 0 }, buste = { -14, -18, 0 }, cou = { 8, -14, -10 }, tete = { 0, -12, -12 } }) },
-			{ t = 1.05, f = "accelere", os = fusion(DOS_PRIS, { colonne = { 10, 0, 0 }, buste = { 22, 0, 0 }, cou = { 20, 0, 0 }, tete = { 14, 0, 0 } }) },
-			{ t = 1.35, f = "doux", os = DOS_PRIS },
-		},
-	}
 
 	-- Ceux qui ont aussi une version gauche.
-	return { "sauvage", "low_kick", "circulaire", "griffe", "grand_bras" }
+	return { "sauvage", "low_kick", "circulaire", "grand_bras" }
 end

@@ -43,7 +43,6 @@ Allures.Styles = {
 	colossal = style({ bras = 0.75, coude = 10, buste = 0.8, roulis = 1.9, penche = 5, foulee = 0.85, large = 0.012, leve = 0.9, lourd = 2.4, course = { 0.9, 1.9 }, posture = { colonne = V(-4, 0, 0), buste = V(-4, 0, 0), cou = V(6, 0, 0), epauleG = V(0, 0, -7), epauleD = V(0, 0, 7) } }), -- très lent, chaque pas pèse
 	marteau = style({ bras = 0.55, coude = 16, buste = 0.7, hanches = 0.9, roulis = 0.5, penche = 0, foulee = 1.05, lourd = 0.9, doigts = 40, posture = { buste = V(3, 0, 0), cou = V(-3, 0, 0) } }), -- droit, élégant
 	bestial = style({ bras = 0.9, coude = 16, buste = 1.3, roulis = 1.7, penche = 9, pencheCourse = 10, large = 0.03, bas = 0.018, lourd = 1.3, foulee = 0.8, doigts = 34, posture = { colonne = V(-5, 0, 0), buste = V(-6, 0, 0), cou = V(8, 0, 0) } }), -- voûté, bras lourds
-	machoire = style({ quatre = true, bras = 1, coude = 30, foulee = 1, lourd = 0.6, doigts = 30, course = { 0.7, 1.4 } }), -- à quatre pattes, vif
 	-- Titans ennemis des missions
 	normal = style({ bras = 0.55, coude = 8, buste = 0.85, roulis = 1.7, penche = 5, pencheCourse = 5, foulee = 0.86, large = 0.006, leve = 0.8, lourd = 1.7, doigts = 14, course = { 0.5, 0.95 }, dandine = 0.17 }), -- bras qui pendent, tête qui balance
 	rapide = style({ bras = 1.5, coude = 16, buste = 1.35, hanches = 1.25, penche = 8, pencheCourse = 9, foulee = 1.12, leve = 1.1, lourd = 0.8, course = { 0.6, 1.1 }, doigts = 8, dandine = 0.06 }), -- sprinteur, bras qui s'agitent

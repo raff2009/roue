@@ -9,8 +9,8 @@ return {
 			xp = 50, -- XP gagnée à chaque victoire
 			cristaux = { chance = 0.05, nombre = 5 }, -- 5 % de chance de gagner 5 cristaux
 			potion = 0.03, -- 3 % de chance de gagner une potion de 15 minutes
-			skin = { chance = 0.05, rarete = "commun" }, -- 5 % de chance de gagner un objet commun
-			mythique = 0, -- skin mythique : impossible
+			materiel = { chance = 0.05, rarete = "commun" }, -- 5 % de chance de gagner une pièce de matériel commune
+			skins = {}, -- SKINS : aucun en rang C
 			serum = 0, -- SÉRUM : impossible en rang C
 		},
 		B = { -- moyen
@@ -18,8 +18,8 @@ return {
 			xp = 120, -- XP
 			cristaux = { chance = 0.15, nombre = 10 }, -- 15 % de chance de gagner 10 cristaux
 			potion = 0.06, -- 6 % de chance de gagner une potion
-			skin = { chance = 0.04, rarete = "rare" }, -- 4 % de chance de gagner un objet rare
-			mythique = 0, -- skin mythique : impossible
+			materiel = { chance = 0.04, rarete = "rare" }, -- 4 % de chance de gagner une pièce de matériel rare
+			skins = { epique = 0.03 }, -- SKINS : 3 % de chance d'un skin épique
 			serum = 0.001, -- SÉRUM : 0,1 %, une fois sur 1000
 		},
 		A = { -- très difficile
@@ -27,8 +27,8 @@ return {
 			xp = 300, -- XP
 			cristaux = { chance = 0.30, nombre = 20 }, -- 30 % de chance de gagner 20 cristaux
 			potion = 0.10, -- 10 % de chance de gagner une potion
-			skin = { chance = 0.02, rarete = "epique" }, -- 2 % de chance de gagner un objet épique
-			mythique = 0.005, -- 0,5 % de chance de gagner un skin mythique
+			materiel = { chance = 0.02, rarete = "epique" }, -- 2 % de chance de gagner une pièce de matériel épique
+			skins = { epique = 0.05, legendaire = 0.02, mythique = 0.005 }, -- SKINS : 5 % épique, 2 % légendaire, 0,5 % mythique
 			serum = 0.003, -- SÉRUM : 0,3 %, environ une fois sur 333
 		},
 		-- Un rang plus dur un jour ? Copie la ligne A, donne-lui une chance de sérum plus haute, et ajoute le rang

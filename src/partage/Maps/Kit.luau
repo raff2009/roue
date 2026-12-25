@@ -274,12 +274,14 @@ function Kit.caisse(k: any, parent: Instance?, pos: Vector3, angle: number?)
 	Kit.bloc(k, m, cf * CFrame.new(0, 20, 0), Vector3.new(0.5, 26, 0.5), M.Neon, rgb(196, 22, 28), { coll = false, ombre = false, a = 0.6, nom = "Balise" })
 end
 
--- Drapeau au bout d'un mât. Le tissu ondule chez chaque joueur, dans le sens du vent.
+-- Bannière pendue à un mât par une traverse : elle tombe tout droit, il n'y a pas de vent dans le jeu.
 function Kit.drapeau(k: any, parent: Instance?, pied: Vector3, haut: number, l: number, l2: number, c: Color3, sansMat: boolean?)
 	if not sansMat then
 		Kit.cyl(k, parent, CFrame.new(pied + Vector3.new(0, haut / 2, 0)), 0.7, haut, M.Wood, rgb(92, 70, 52), { nom = "MatDrapeau" })
 	end
-	Kit.bloc(k, parent, CFrame.new(pied + Vector3.new(l / 2, haut - l2 / 2 - 0.4, 0)), Vector3.new(l, l2, 0.2), M.Fabric, c, { coll = false, ombre = false, tag = "Drapeau", nom = "Drapeau" })
+	local large, long = l * 0.62, l2 * 1.5
+	Kit.bloc(k, parent, CFrame.new(pied + Vector3.new(large / 2 + 0.2, haut - 0.4, 0)), Vector3.new(large + 1, 0.3, 0.3), M.Wood, rgb(92, 70, 52), NU)
+	Kit.bloc(k, parent, CFrame.new(pied + Vector3.new(large / 2 + 0.5, haut - long / 2 - 0.5, 0)), Vector3.new(large, long, 0.2), M.Fabric, c, { coll = false, ombre = false, nom = "Drapeau" })
 end
 
 -- Torche : la flamme est à la place exacte du bol. Le mur est derrière, vers +Z.
@@ -342,7 +344,7 @@ function Kit.moulin(k: any, parent: Instance?, cf: CFrame, haut: number, aile: n
 	end
 end
 
--- Linge tendu entre deux points. Le vent l'agite côté client.
+-- Linge tendu entre deux points. Il ne bouge pas.
 function Kit.linge(k: any, parent: Instance?, a: Vector3, b: Vector3)
 	local h = k.h
 	local m = Kit.dossier(k, "Linge", parent)
@@ -352,7 +354,7 @@ function Kit.linge(k: any, parent: Instance?, a: Vector3, b: Vector3)
 	for i = 1, n - 1 do
 		local p = a:Lerp(b, i / n)
 		local base = CFrame.lookAt(p, b) * CFrame.Angles(0, rad(90), 0)
-		Kit.bloc(k, m, base * CFrame.new(0, -2.1, 0), Vector3.new(3.4, 4, 0.15), M.Fabric, Maths.choisir(h, tons), { coll = false, ombre = false, tag = "Drap" })
+		Kit.bloc(k, m, base * CFrame.new(0, -2.1, 0), Vector3.new(3.4, 4, 0.15), M.Fabric, Maths.choisir(h, tons), { coll = false, ombre = false })
 	end
 end
 
@@ -378,8 +380,6 @@ end
 
 function Kit.banniere(k: any, parent: Instance?, cf: CFrame, l: number, haut: number)
 	local m = Kit.dossier(k, "Banniere", parent)
-	m:AddTag("Banniere")
-	m:SetAttribute("Haut", cf)
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut / 2, 0), Vector3.new(l, haut, 0.4), M.Fabric, rgb(26, 24, 26), { coll = false })
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut * 0.02, 0), Vector3.new(l + 2, 0.9, 0.9), M.Metal, rgb(120, 116, 112), NU)
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut * 0.93, -0.25), Vector3.new(l, haut * 0.03, 0.1), M.Fabric, rgb(176, 26, 32), NU)

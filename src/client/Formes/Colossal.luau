@@ -22,7 +22,6 @@ function M.pouvoirs.Vapeur(f: any, retard: number, duree: number, rayon: number)
 	local t0 = os.clock() - retard
 	f.charge = { nom = "Vapeur", mode = "libre", part = 0.5, debut = t0, fin = t0 + duree }
 	Commun.jouer(f, "vapeur", 1, retard)
-	Sons.titan("colossal", "effort", f.corps:os("tete").Position, 0.8)
 	Sons.pendant("vapeur_pression", function(): Vector3
 		return f.corps:os("buste").Position
 	end, duree, 1)
@@ -103,7 +102,6 @@ function M.pouvoirs.CoupDePied(f: any, retard: number)
 		end
 		return t < f.charge.fin - 0.5
 	end, nil)
-	Sons.titan("colossal", "effort", f.corps:os("tete").Position, 1)
 	Commun.apres(f, dans - 0.3, function()
 		local p = f.corps:os("chevilleD").Position
 		Commun.trainee(f, function()

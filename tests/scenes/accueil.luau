@@ -7,7 +7,7 @@ return function(X)
 	local D = X.M("Decor")
 	local salue = false
 	X.Contexte.ecran = "menu"
-	if string.find(options, "tenue") then X.Contexte.profil.equipe = { tenue = "tenue_officier", cape = "cape_braise", skin_lames = "lames_or", skin_equipement = nil }; X.Contexte.dire("profil") end
+	if string.find(options, "tenue") then X.Contexte.profil.equipe = { skin_lames = "gunblade", skin_equipement = "odm" }; X.Contexte.dire("profil") end
 	D.montrer(); X.Camera.libre = D.camera
 	if string.find(options, "titan") then D.appeler() end
 	X.grille, X.pasSol = 2, 1

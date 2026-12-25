@@ -13,7 +13,7 @@
     "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
     "Workspace": {
       "$className": "Workspace",
-      "$properties": { "StreamingEnabled": true, "StreamingMinRadius": 512, "StreamingTargetRadius": 1536, "Gravity": 196.2, "FallenPartsDestroyHeight": -900, "GlobalWind": [14, 0, 6] },
+      "$properties": { "StreamingEnabled": true, "StreamingMinRadius": 512, "StreamingTargetRadius": 1536, "Gravity": 196.2, "FallenPartsDestroyHeight": -900, "GlobalWind": [0, 0, 0] },
       "Terrain": { "$className": "Terrain", "$properties": { "Decoration": true, "GrassLength": 0.35 } }
     },
     "Lighting": {

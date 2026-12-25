@@ -41,7 +41,8 @@ end
 -- La case d'une récompense : verrouillée, à récupérer, ou récupérée.
 local function case(parent: Instance, q: any, premium: boolean, prendre: () -> ()): (string) -> ()
 	local o = q.objet and Butin.Objets[q.objet]
-	local couleur: Color3 = if o then Butin.Couleurs[o.rarete] elseif q.c then C.Cristal else C.Or
+	local vide = not o and not q.c and not q.o -- place gardée pour un prochain skin
+	local couleur: Color3 = if o then Butin.Couleurs[o.rarete] elseif vide then C.TexteDoux elseif q.c then C.Cristal else C.Or
 	local b = Kit.bouton(parent, { nom = if premium then "Premium" else "Gratuit", style = "metal", rayon = 7, dim = UDim2.fromScale(1, 1), grossir = 1.05, action = prendre })
 	local f = Kit.fond(b.o, D2(3, 3), D(1, -6, 1, -6), couleur, 0, { Name = "Fond" })
 	Kit.coins(f, 5)
@@ -51,9 +52,9 @@ local function case(parent: Instance, q: any, premium: boolean, prendre: () -> (
 		local v = Vignettes.objet(b.o, q.objet, D2(4, 3), D(1, -8, 1, -24))
 		v.ZIndex = 2
 	else
-		Kit.icone(b.o, if q.c then "cristal" else "or_", 44, couleur, 2.4, D(0.5, 0, 0.5, -11), V2(0.5, 0.5)).ZIndex = 2
+		Kit.icone(b.o, if vide then "cadenas" elseif q.c then "cristal" else "or_", 44, couleur, 2.4, D(0.5, 0, 0.5, -11), V2(0.5, 0.5)).ZIndex = 2
 	end
-	Kit.texte(b.o, if o then o.nom else Kit.nombre(q.c or q.o), if o then 11 else 17, { titre = true, x = "c", pos = D(0, 4, 1, -25), dim = D(1, -8, 0, 21), coupe = true, contour = 0.5 }).ZIndex = 3
+	Kit.texte(b.o, if o then o.nom elseif vide then "Bientôt" else Kit.nombre(q.c or q.o), if o or vide then 11 else 17, { titre = true, x = "c", pos = D(0, 4, 1, -25), dim = D(1, -8, 0, 21), coupe = true, contour = 0.5 }).ZIndex = 3
 	local voile = Kit.fond(b.o, D2(3, 3), D(1, -6, 1, -6), C.Noir, 0.42, { ZIndex = 4, Name = "Voile" })
 	Kit.coins(voile, 5)
 	local cadenas = Kit.icone(voile, "cadenas", 22, C.TexteDoux, 1.8, D(1, -5, 0, 5), V2(1, 0))
@@ -106,14 +107,15 @@ function Passe.construire(parent: Frame): any
 	-- À droite : le dernier lot.
 	local grand = Kit.fond(parent, D(1, 0, 0, 84), D(0, 236, 1, -84), C.RougeSombre, 0.35, { AnchorPoint = V2(1, 0), Name = "Grand", ClipsDescendants = true })
 	Kit.coins(grand, 8)
-	local dernier = liste[#liste][2].objet
-	local od = Butin.Objets[dernier]
-	Kit.bord(grand, Butin.Couleurs[od.rarete], 2, 0.1)
+	local dernier = liste[#liste][2].objet -- rien pour l'instant : la place attend un skin
+	local od = if dernier then Butin.Objets[dernier] else nil
+	local teinte: Color3 = if od then Butin.Couleurs[od.rarete] else C.OrClair
+	Kit.bord(grand, teinte, 2, 0.1)
 	Kit.degrade(grand, 90, ColorSequence.new(Color3.new(0.4, 0.4, 0.4), Color3.new(1, 0.9, 0.8)))
 	local vue = Apercu.creer(grand, D2(0, 26), D(1, 0, 1, -104))
 	Kit.texte(grand, "NIVEAU " .. P.niveaux, 16, { titre = true, x = "c", couleur = C.OrClair, pos = D2(0, 6), dim = D(1, 0, 0, 22) })
-	Kit.texte(grand, od.nom, 21, { titre = true, x = "c", pos = D(0, 6, 1, -72), dim = D(1, -12, 0, 28), coupe = true })
-	Kit.texte(grand, `Skin {Noms.Raretes[od.rarete]} du pass premium`, 14, { x = "c", couleur = Butin.Couleurs[od.rarete], pos = D(0, 6, 1, -42), dim = D(1, -12, 0, 20) })
+	Kit.texte(grand, if od then od.nom else "Bientôt", 21, { titre = true, x = "c", pos = D(0, 6, 1, -72), dim = D(1, -12, 0, 28), coupe = true })
+	Kit.texte(grand, if od then `Skin {Noms.Raretes[od.rarete]} du pass premium` else "Un skin arrive ici", 14, { x = "c", couleur = teinte, pos = D(0, 6, 1, -42), dim = D(1, -12, 0, 20) })
 
 	-- La frise
 	local cadre = Kit.fond(parent, D2(0, 84), D(1, -250, 1, -84), C.Noir, 0.45, { Name = "Frise", ClipsDescendants = true })

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Tenues = require(Vertige.Commun.Tenues)
 local Contexte = require(script.Parent.Contexte)
+local Parures = require(script.Parent.Parures)
 local Soldat = {}
 local A, rad = CFrame.Angles, math.rad
 
@@ -90,12 +91,14 @@ end
 function Soldat.equipe(equipe: { [string]: string }?): Model?
 	local m = Soldat.brut()
 	if m then
-		Tenues.equiper(m, equipe or (Contexte.profil and Contexte.profil.equipe))
+		local e: any = equipe or (Contexte.profil and Contexte.profil.equipe) or {}
+		Tenues.equiper(m, e.skin_sac ~= nil)
+		Parures.poser(m, e)
 	end
 	return m
 end
 
--- Les pans de la cape, à faire bouger au vent.
+-- Les pans de la cape.
 function Soldat.pans(perso: Model): { Motor6D }
 	local r = {}
 	for _, j in perso:GetDescendants() do
@@ -105,9 +108,10 @@ function Soldat.pans(perso: Model): { Motor6D }
 	end
 	return r
 end
-function Soldat.vent(pans: { Motor6D }, t: number, force: number, phase: number?)
+-- Elle pend, et bouge à peine quand il respire.
+function Soldat.cape(pans: { Motor6D }, t: number, force: number, phase: number?)
 	for i, j in pans do
-		j.Transform = A(force * (0.5 + 0.28 * math.sin(t * 3.4 - i * 0.8 + (phase or 0))) * (if i == 1 then 1 else 0.6), math.sin(t * 2.3 - i * 0.7) * 0.07, 0)
+		j.Transform = A(force * (0.3 + 0.05 * math.sin(t * 1.6 - i * 0.5 + (phase or 0))) * (if i == 1 then 1 else 0.3), 0, 0)
 	end
 end
 

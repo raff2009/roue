@@ -1,5 +1,5 @@
 --!strict
--- MAP 3, les bas-quartiers sous la pluie : ruelles serrées, toits de toutes les tailles, grande église au centre,
+-- MAP 3, les bas-quartiers : ruelles serrées, toits de toutes les tailles, grande église au centre,
 -- linge tendu et passerelles. Autour : ateliers aux hautes cheminées, quartier détruit, champs détrempés, forêt.
 local Cite = require(script.Parent.Cite)
 local Monde = require(script.Parent.Parent.Config.Monde)

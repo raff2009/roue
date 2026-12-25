@@ -52,6 +52,6 @@ fib = rayures(420, .1, (10, 40), 3.1); v = .62 + (bruit(4, 6, .6) - .5) * .8 + f
 a = couleur(v, (150, 122, 84), (232, 215, 178)); th = np.clip((bruit(4, 5) - .6) * 5, 0, 1); a = a * (1 - th[..., None] * .16)
 ecrire('parchemin', Image.fromarray(np.clip(a, 0, 255).astype('uint8')))
 # Portraits des titans, fond transparent
-for id in ['assaillant', 'feminin', 'cuirasse', 'colossal', 'bestial', 'marteau', 'machoire']:
+for id in ['assaillant', 'feminin', 'cuirasse', 'colossal', 'bestial', 'marteau']:
     im = Image.open(f'{SRC}/portrait_{id}.png').convert('RGBA').resize((224, 224), Image.LANCZOS)
     ecrire('portrait_' + id, im, True)

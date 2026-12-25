@@ -249,7 +249,7 @@ end
 if partie == "serums" then
 de(a, "Demande", "essai"); Faux.avancer(5)
 local CF7 = Monde.config("Formes")
-for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "bestial", "machoire" } do
+for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "bestial" } do
 	ea = Etat.joueurs[a]; ea.protege = 0
 	de(a, "Demande", "serum", id); Faux.avancer(0.2)
 	ea.jauge = 1
@@ -333,17 +333,19 @@ if partie == "recompenses" then
 	local Tirage, Recompenses, Magasin, Boutique, CR = Monde.module("Tirage"), Monde.module("Recompenses"), Monde.module("Magasin"), Monde.config("Boutique"), Monde.config("Recompenses")
 	local function serum(id) local d = Monde.modeles:FindFirstChild("serum_" .. id) or Faux.nouvelle("MeshPart", Monde.modeles); d.__nom = "serum_" .. id; return d end
 	ok("aucun modèle de sérum : aucun tirage", #Tirage.serums() == 0)
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do serum(id) end
-	ok("sérum sans modèle ignoré", #Tirage.serums() == 6 and not table.find(Tirage.serums(), "machoire"))
-	serum("machoire")
-	ok("modèle ajouté : il entre dans le tirage", #Tirage.serums() == 7)
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial" } do serum(id) end
+	ok("sérum sans modèle ignoré", #Tirage.serums() == 5 and not table.find(Tirage.serums(), "marteau"))
+	serum("marteau")
+	ok("modèle ajouté : il entre dans le tirage", #Tirage.serums() == 6)
 	simuler(20000)
 	-- Chaque ligne du tableau
 	for rang, r in CR.Rangs do
-		local c, p2, s, m = 0, 0, 0, 0
-		for _ = 1, 40000 do local q = Tirage.mission(rang, alea, {}, 0); c += if q.cristaux > 0 then 1 else 0; p2 += if q.potion then 1 else 0; s += if q.skin then 1 else 0; m += if q.mythique then 1 else 0 end
+		local c, p2, s, k = 0, 0, 0, {}
+		for _ = 1, 40000 do local q = Tirage.mission(rang, alea, {}, 0); c += if q.cristaux > 0 then 1 else 0; p2 += if q.potion then 1 else 0; s += if q.materiel then 1 else 0; if q.skin then local x = Boutique.Objets[q.skin].rarete; k[x] = (k[x] or 0) + 1 end end
 		local function pres(k, chance) return math.abs(k / 40000 - chance) < 0.006 end
-		ok("chances du rang " .. rang, pres(c, r.cristaux.chance) and pres(p2, r.potion) and pres(s, r.skin.chance) and pres(m, r.mythique) and (r.mythique > 0 or m == 0), string.format("cristaux %.1f %%, potion %.1f %%, objet %.1f %%, mythique %.2f %%", c / 400, p2 / 400, s / 400, m / 400))
+		local bon, dit = true, ""
+		for _, x in Boutique.Raretes do bon = bon and pres(k[x] or 0, r.skins[x] or 0) and (r.skins[x] ~= nil or k[x] == nil); dit ..= string.format(", skin %s %.2f %%", x, (k[x] or 0) / 400) end
+		ok("chances du rang " .. rang, bon and pres(c, r.cristaux.chance) and pres(p2, r.potion) and pres(s, r.materiel.chance), string.format("cristaux %.1f %%, potion %.1f %%, matériel %.1f %%", c / 400, p2 / 400, s / 400) .. dit)
 	end
 	for id, o in Boutique.Objets do if o.exclusif and (table.find(Tirage.objets(o.rarete), id)) then ok("objet exclusif jamais tiré", false, id) end end
 	-- Une vraie mission, gagnée
@@ -424,20 +426,22 @@ if partie == "boutique" then
 		Partie.terminer(victoire ~= false, "essai")
 	end
 	-- Boutique
-	pa.or_, pa.cristaux = 1000, 0
-	pa.objets.cape_canal = nil
-	de(a, "Demande", "acheter", "cape_canal"); Faux.avancer(0.3)
-	ok("achat en or", pa.objets.cape_canal and pa.or_ == 100, pa.or_)
-	de(a, "Demande", "acheter", "cape_canal"); Faux.avancer(0.3)
-	ok("pas deux fois", pa.or_ == 100 and dernier(a, "Magasin", "refus") ~= nil)
-	de(a, "Demande", "acheter", "cape_pourpre"); Faux.avancer(0.3)
-	ok("pas assez d'or", not pa.objets.cape_pourpre and dernier(a, "Magasin", "manque")[3] == "or_" and dernier(a, "Magasin", "manque")[4] == 2700)
-	de(a, "Demande", "acheter", "lames_vertige"); de(a, "Demande", "acheter", "tenue_corbeau"); de(a, "Demande", "acheter", "nimporte"); Faux.avancer(0.3)
-	ok("objets hors vente refusés", not pa.objets.lames_vertige and not pa.objets.tenue_corbeau and pa.or_ == 100)
-	pa.cristaux = 300; de(a, "Demande", "acheter", "tenue_officier"); Faux.avancer(0.3)
-	ok("remise de la une", pa.objets.tenue_officier and pa.cristaux == 44, pa.cristaux)
-	de(a, "Demande", "equiper", "tenue_officier"); Faux.avancer(0.3)
-	ok("tenue équipée", pa.equipe.tenue == "tenue_officier")
+	pa.or_, pa.cristaux, pa.potions = 400, 0, {}
+	de(a, "Demande", "acheter", "potion_or_15"); Faux.avancer(0.3)
+	ok("achat en or", pa.potions.potion_or_15 == 1 and pa.or_ == 100, pa.or_)
+	de(a, "Demande", "acheter", "potion_or_15"); Faux.avancer(0.3)
+	ok("pas assez d'or", pa.potions.potion_or_15 == 1 and dernier(a, "Magasin", "manque")[3] == "or_" and dernier(a, "Magasin", "manque")[4] == 200)
+	de(a, "Demande", "acheter", "lames_vertige"); de(a, "Demande", "acheter", "oni"); de(a, "Demande", "acheter", "nimporte"); Faux.avancer(0.3)
+	ok("objets hors vente refusés", not pa.objets.lames_vertige and not pa.objets.oni and pa.or_ == 100)
+	-- Skins : un seul par catégorie, connu de tous
+	de(a, "Demande", "equiper", "oni"); Faux.avancer(0.3)
+	ok("skin non possédé refusé", pa.equipe.skin_titan == nil)
+	pa.objets.oni, pa.objets.metal, pa.objets.gunblade, pa.objets.odm = true, true, true, true
+	for _, id in { "oni", "gunblade", "odm", "metal" } do de(a, "Demande", "equiper", id); Faux.avancer(0.3) end
+	ok("skins équipés", pa.equipe.skin_titan == "metal" and pa.equipe.skin_lames == "gunblade" and pa.equipe.skin_equipement == "odm")
+	ok("skins connus de tous", a:GetAttribute("Skin_colossal") == "metal" and a:GetAttribute("Skin_marteau") == "metal" and a:GetAttribute("Skin_lames") == "gunblade" and a:GetAttribute("Skin_equipement") == "odm" and a:GetAttribute("Skin_sac") == nil)
+	de(a, "Demande", "equiper", "metal"); Faux.avancer(0.3)
+	ok("skin retiré", pa.equipe.skin_titan == nil and a:GetAttribute("Skin_colossal") == nil)
 	-- Potions
 	pa.potions = { potion_or_15 = 2 }
 	de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2); de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2)
@@ -474,7 +478,8 @@ if partie == "boutique" then
 	de(a, "Demande", "essayerProduit", "pass_1"); Faux.avancer(0.3)
 	ok("premium acheté", pa.premiums["1"] == true)
 	de(a, "Demande", "pass", nil); Faux.avancer(0.3)
-	ok("tout récupérer, rétroactif", pa.pass.premiums["1"] and pa.pass.premiums["5"] and pa.pass.gratuits["5"] and pa.objets.equip_saison1)
+	ok("tout récupérer, rétroactif", pa.pass.premiums["1"] and pa.pass.gratuits["5"])
+	ok("une case vide (« Bientôt ») reste à prendre", pa.pass.premiums["5"] == nil)
 	pa.pass.xp = 1e6
 	ok("niveau maximum 50", Monde.module("Pass").niveau(pa) == 50)
 	-- Quêtes
@@ -492,9 +497,10 @@ if partie == "boutique" then
 	-- Ancienne sauvegarde
 	Faux.partir(b); Faux.avancer(2)
 	local cle = Monde.config("General").CleSauvegarde
-	Faux.disque[cle]["j_2"] = { profil = { version = 1, or_ = 777, cristaux = 3, niveau = 4, xp = 10, objets = { cape_suie = true, lames_bleuies = true }, equipe = { cape = "cape_suie", lames = "lames_bleuies" }, serums = { feminin = true }, serum = "feminin", pitie = 6, scenes = {}, options = { volume = 0.4 }, stats = { titans = 9, missions = 2, raids = 1, plusGrosCoup = 88 } } }
+	Faux.disque[cle]["j_2"] = { profil = { version = 1, or_ = 777, cristaux = 3, niveau = 4, xp = 10, objets = { cape_suie = true, titan_braises = true, lames_bleuies = true }, equipe = { cape = "cape_suie", skin_assaillant = "titan_braises", lames = "lames_bleuies" }, serums = { feminin = true, machoire = 2 }, serum = "feminin", pitie = 6, scenes = {}, options = { volume = 0.4 }, stats = { titans = 9, missions = 2, raids = 1, plusGrosCoup = 88 } } }
 	b = Faux.arriver("Bruno", 2); brancher(b); Faux.avancer(2)
 	local pb = Donnees.de(b)
+	ok("anciens skins et Titan Mâchoire retirés sans rien casser", pb.objets.cape_suie == nil and pb.objets.titan_braises == nil and pb.equipe.cape == nil and pb.equipe.skin_assaillant == nil and pb.serums.machoire == nil and pb.objets.lames_bleuies == true)
 	ok("ancienne sauvegarde gardée", pb.or_ == 777 and pb.niveau == 4 and pb.serums.feminin == 1 and pb.equipe.lames == "lames_bleuies" and pb.options.volume == 0.4 and pb.pitie == 6 and pb.stats.missionsB == 0 and pb.pass.saison == 1)
 end
 -- Messages idiots : rien ne doit casser

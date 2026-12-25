@@ -80,7 +80,7 @@ Commandes.liste.titan = {
 }
 -- Force un sérum et montre la scène de la mallette, comme à la fin d'une mission.
 Commandes.liste.serum = {
-	aide = "/serum titan — force un sérum et montre la mallette (assaillant, feminin, cuirasse, colossal, bestial, marteau, machoire)",
+	aide = "/serum titan — force un sérum et montre la mallette (assaillant, feminin, cuirasse, colossal, bestial, marteau)",
 	faire = function(j: Player, mots: { string }): string
 		local dispo = Tirage.serums()
 		local id = mot(mots, dispo) or dispo[1]

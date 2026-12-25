@@ -2,12 +2,14 @@
 -- Titan Bestial, à l'écran : le rocher broyé puis lancé, le cri qui commande, le grand fauchage. La grimpe est dans Forme.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Formes)
+local Cris = require(Vertige.Config.Cris)
 local Cailloux = require(Vertige.Commun.Cailloux)
 local Maths = require(Vertige.Commun.Maths)
 local Client = script.Parent.Parent
 local Contexte = require(Client.Contexte)
 local Effets = require(Client.Effets)
 local Sons = require(Client.Sons)
+local Crier = require(Client.Crier)
 local RenduTitans = require(Client.RenduTitans)
 local Commun = require(script.Parent.Commun)
 local K = C.Capacites.bestial
@@ -209,10 +211,12 @@ end
 
 function M.pouvoirs.Cri(f: any, retard: number, rayon: number)
 	f.charge = { nom = "Cri", mode = "fixe", debut = os.clock(), fin = os.clock() + 1.3 - retard }
-	Commun.jouer(f, "rugir", 1.4, retard)
-	Commun.apres(f, 0.5 - retard, function()
+	Commun.jouer(f, Cris.de("bestial").geste, 1, retard)
+	Crier.lancer({ id = "bestial", cle = f, corps = f.corps, geste = false, retard = retard, actif = function(): boolean
+		return Commun.actif(f)
+	end })
+	Commun.apres(f, Cris.Inspire - retard, function()
 		local p = f.corps:os("tete").Position
-		Sons.titan("bestial", "cri", p, 1)
 		Sons.jouer("onde_sonore", p, 1)
 		Contexte.dire("tremble", p, 1.3, rayon * 2.4)
 		Effets.cri(p, Commun.avant(f), f.taille * 1.4, OR, 6)

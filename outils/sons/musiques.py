@@ -228,10 +228,3 @@ def raid_bestial():
     p = couleur(); l = 'D3:.5 A3:3.5 D3:.5 A3:1.5 G3:1 F3:1 D#3:.5 A#3:3.5 D3:.5 A3:3.5 D4:3 C4:1 E4:3 C4:1 D4:2 A#3:2 A3:4 '; p.ligne('cor', 0, l * 2, .95, 0, .015, .3); p.ligne('tb', 32, l, .9, 0, .015, .3)
     for k in range(16): o = k * 4; b = midi(BASSE(RAID)[k]); [p.tap('bat' if i % 3 == 0 else 'bat2', o + i / 3, .85 if i % 3 == 0 else .5, .85) for i in range(12)]; p.accord('vct', o, ' '.join(RAID[k].split()[:2]), 4.05, .85, .03, .2); p.tap('geant', o + 2, .9, .8)
     return p.fini(.8, 1.9)
-@musique
-def raid_machoire():
-    p = couleur()
-    for k in range(16):
-        a = [midi(n) for n in RAID[k].split()]; o = k * 4; g = (0, 1, 3, 1, 0, -1, 0, 1, 3, 4, 3, 1, 0, 1, 0, -1); [p.j('vlns', o + i * .25, a[2] + 12 + g[i], .2, .9 if i % 4 == 0 else .65) for i in range(16)]; [p.j('vlas', o + i * .25, a[1] + g[(i + 4) % 16], .2, .7) for i in range(16)]; p.tap('gratte', o + 2, .5, 1.4)
-        [p.tap('batp', o + i * .25, .6 if i % 2 == 0 else .4, 1.5) for i in range(16)]
-    return p.fini(.75, 1.6)

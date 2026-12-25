@@ -36,7 +36,6 @@ return {
 		colossal = { nom = "Titan Colossal", fort = "Immense, dévaste tout", faible = "Très lent", A = "Vapeur brûlante", E = "Coup de pied", R = "Grande explosion" },
 		bestial = { nom = "Titan Bestial", fort = "Frappe de loin, commande", faible = "Lent à la course", A = "Pluie de rochers", E = "Cri", R = "Grand fauchage" },
 		marteau = { nom = "Titan Marteau d'armes", fort = "Crée ses armes", faible = "Faible les mains vides", A = "Épée", E = "Grand marteau", R = "Attaque spéciale" },
-		machoire = { nom = "Titan Mâchoire", fort = "Le plus rapide, brise les nuques", faible = "Petit, peu de vie", A = "Brise-nuque", E = "Détente", R = "Rafale de griffes" },
 	} :: { [string]: any },
 
 	Raids = {

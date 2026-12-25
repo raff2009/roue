@@ -1,5 +1,5 @@
 --!strict
--- Le ciel des transformations : lumière jaune (rouge pour le Titan Colossal), nuages sombres qui tournent, vent, cendres.
+-- Le ciel des transformations : lumière jaune (rouge pour le Titan Colossal), nuages sombres qui tournent, cendres.
 -- Ne remplace pas l'ambiance de la map : il se pose par-dessus, puis disparaît sans laisser de trace.
 local Lighting = game:GetService("Lighting")
 local Contexte = require(script.Parent.Contexte)
@@ -12,7 +12,7 @@ local teinte = Instance.new("ColorCorrectionEffect")
 teinte.Name = "CielTransformation"
 teinte.Enabled = false
 teinte.Parent = Lighting
-Ciel.force = 0 -- lue par le vent : 1 = tempête
+Ciel.force = 0 -- 1 = plein effet
 type Demande = { centre: Vector3, couleur: Color3, force: number, sombre: number, fin: number }
 local demandes: { [any]: Demande } = {}
 local avant: { [string]: any }? = nil -- la vraie lumière, à remettre
@@ -112,7 +112,6 @@ function Ciel.avancer(dt: number)
 				(Lighting :: any)[n] = avant[n]
 			end
 			Lighting.Brightness = avant.Brightness
-			workspace.GlobalWind = avant.Vent
 			avant = nil
 			teinte.Enabled = false
 		end
@@ -126,7 +125,7 @@ function Ciel.avancer(dt: number)
 	end
 	local o = avant
 	if not o then
-		o = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, Vent = workspace.GlobalWind }
+		o = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
 		avant = o
 		teinte.Enabled = true
 	end
@@ -137,7 +136,6 @@ function Ciel.avancer(dt: number)
 	Lighting.Ambient = (vrai.Ambient :: Color3):Lerp(c, 0.22 * f)
 	Lighting.OutdoorAmbient = (vrai.OutdoorAmbient :: Color3):Lerp(c, 0.3 * f)
 	Lighting.Brightness = vrai.Brightness * (1 - d.sombre * 0.55 * f)
-	workspace.GlobalWind = (vrai.Vent :: Vector3):Lerp(V(52, 6, 30), f)
 	local liste = anneaux
 	if not liste then
 		liste = tourbillon()

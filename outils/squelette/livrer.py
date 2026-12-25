@@ -5,6 +5,7 @@ import numpy as np, zstandard, concurrent.futures as cf
 from PIL import Image
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..'))+'/'
 TITANS=['assaillant','feminin','cuirasse','colossal','bestial','marteau']
+SKINS=['samourai','metal','oni','seraphim','violet']   # modèles offerts comme skins (Config/Skins)
 def b64(nom,b,niveau=22,ou='integres'):
     c=zstandard.ZstdCompressor(level=niveau).compress(b); open(f'{R}assets/{ou}/{nom}.txt','wb').write(base64.b64encode(c)); return len(c)//1000
 def forme(P,T,uv,J=None,W=None,nos=0):
@@ -45,8 +46,8 @@ def rigs(d,noms):
         for b in ('repos','fins','axes','bouts'): L.append(f'\t\t{b} = {{ '+', '.join(f'{k} = {f(v)}' for k,v in r[b].items())+' },')
         for b in ('rayons','plie'): L.append(f'\t\t{b} = {{ '+', '.join(f'{k} = {v:g}' for k,v in r[b].items() if abs(v)>1e-3 or b=='rayons')+' },')
         L.append(f"\t\toeil = {f(r['oeil'])}, nuque = {f(r['nuque'])},"); L.append('\t},')
-    L[4]='local R: { [string]: any } = {'; L+=['}','-- PROVISOIRE : le Titan Mâchoire n\'a pas encore son modèle. Il prend le squelette du Marteau d\'armes, en plus petit et à quatre pattes.','R.machoire = R.marteau','-- Les corps des titans ennemis des missions.','for nom, corps in (require(script.Parent.RigsEnnemis) :: any).Corps do','\tR["ennemi_" .. nom] = corps','end','return R']; return '\n'.join(L)+'\n'
+    L[4]='local R: { [string]: any } = {'; L+=['}','-- Les corps des titans ennemis des missions.','for nom, corps in (require(script.Parent.RigsEnnemis) :: any).Corps do','\tR["ennemi_" .. nom] = corps','end','return R']; return '\n'.join(L)+'\n'
 if __name__=='__main__':
-    d=sys.argv[1]; s=list(zip(sys.argv[2::2],sys.argv[3::2])); open(R+'src/partage/Commun/Rigs.luau','w').write(rigs(d,TITANS))
+    d=sys.argv[1]; s=list(zip(sys.argv[2::2],sys.argv[3::2])); open(R+'src/partage/Commun/Rigs.luau','w').write(rigs(d,TITANS+SKINS))
     with cf.ProcessPoolExecutor(4) as e:
-        for r in list(e.map(titan,[(d,n) for n in TITANS]))+list(e.map(serum,s)): print(*r,'Ko')
+        for r in list(e.map(titan,[(d,n) for n in (TITANS+SKINS if len(sys.argv)<3 or sys.argv[2]!='skins' else SKINS)]))+list(e.map(serum,s)): print(*r,'Ko')

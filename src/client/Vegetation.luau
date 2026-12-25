@@ -7,22 +7,21 @@ local Palettes = require(Vertige.Commun.Palettes)
 local Maths = require(Vertige.Commun.Maths)
 local Contexte = require(script.Parent.Contexte)
 local Reserve = require(script.Parent.Reserve)
-local Vent = require(script.Parent.Vent)
 local Vegetation = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local M = Enum.Material
 
--- Chaque plante : ses formes { nom, couleur, matière }, sa taille mini et maxi, sa souplesse au vent, son écart au sol.
-type Plante = { formes: { { any } }, min: number, max: number, souple: number }
+-- Chaque plante : ses formes { nom, couleur, matière }, sa taille mini et maxi.
+type Plante = { formes: { { any } }, min: number, max: number }
 local PLANTES: { [string]: Plante } = {
-	herbe = { formes = { { "d_herbe_feuilles", nil, M.Grass } }, min = 0.7, max = 1.25, souple = 1 },
-	hautes = { formes = { { "d_herbes_hautes_feuilles", nil, M.Grass } }, min = 0.6, max = 0.95, souple = 1.1 },
-	fougere = { formes = { { "d_fougere_feuilles", nil, M.LeafyGrass } }, min = 0.9, max = 1.7, souple = 0.7 },
-	roseau = { formes = { { "d_roseau_feuilles", rgb(126, 138, 74), M.Grass }, { "d_roseau_bois", rgb(106, 72, 44), M.Fabric } }, min = 0.8, max = 1.2, souple = 0.8 },
-	ble = { formes = { { "d_ble_feuilles", rgb(216, 180, 94), M.Fabric } }, min = 0.95, max = 1.2, souple = 1.2 },
-	fleurs = { formes = { { "d_fleurs_feuilles", nil, M.Grass }, { "d_fleurs_accent", "petale", M.SmoothPlastic }, { "d_fleurs_enduit", rgb(232, 194, 84), M.SmoothPlastic } }, min = 0.8, max = 1.15, souple = 0.8 },
-	choux = { formes = { { "d_touffe_b_feuilles", rgb(112, 142, 84), M.LeafyGrass } }, min = 0.75, max = 1, souple = 0.1 },
+	herbe = { formes = { { "d_herbe_feuilles", nil, M.Grass } }, min = 0.7, max = 1.25 },
+	hautes = { formes = { { "d_herbes_hautes_feuilles", nil, M.Grass } }, min = 0.6, max = 0.95 },
+	fougere = { formes = { { "d_fougere_feuilles", nil, M.LeafyGrass } }, min = 0.9, max = 1.7 },
+	roseau = { formes = { { "d_roseau_feuilles", rgb(126, 138, 74), M.Grass }, { "d_roseau_bois", rgb(106, 72, 44), M.Fabric } }, min = 0.8, max = 1.2 },
+	ble = { formes = { { "d_ble_feuilles", rgb(216, 180, 94), M.Fabric } }, min = 0.95, max = 1.2 },
+	fleurs = { formes = { { "d_fleurs_feuilles", nil, M.Grass }, { "d_fleurs_accent", "petale", M.SmoothPlastic }, { "d_fleurs_enduit", rgb(232, 194, 84), M.SmoothPlastic } }, min = 0.8, max = 1.15 },
+	choux = { formes = { { "d_touffe_b_feuilles", rgb(112, 142, 84), M.LeafyGrass } }, min = 0.75, max = 1 },
 }
 
 -- Deux grilles : une serrée tout près, une plus large et plus clairsemée.
@@ -98,11 +97,7 @@ local function semer(carte: any, g: number, i: number, j: number, densite: numbe
 					local couleur: Color3 = if f[2] == "petale" then Palettes.Petales[1 + math.floor(h3 * 4.99)] elseif f[2] then f[2] else ton
 					local p = Reserve.prendre(f[1], couleur, f[3], base, V(k, k, k))
 					if p then
-						local e = { p = p, base = base, cf = base:ToObjectSpace(p.CFrame), phase = x * 0.21 + z * 0.17, souple = plante.souple }
-						table.insert(c.d, e)
-						if plante.souple > 0.2 then
-							Vent.herbe(e)
-						end
+						table.insert(c.d, p)
 					end
 				end
 			end
@@ -111,9 +106,8 @@ local function semer(carte: any, g: number, i: number, j: number, densite: numbe
 	return c
 end
 local function faucher(c: Case)
-	for _, e in c.d do
-		Vent.lacherHerbe(e)
-		Reserve.rendre(e.p)
+	for _, p in c.d do
+		Reserve.rendre(p)
 	end
 	table.clear(c.d)
 end
@@ -150,7 +144,7 @@ local complet: { number } = { 0, 0 } -- case où se trouvait la caméra quand to
 function Vegetation.avancer(_dt: number)
 	local cam = workspace.CurrentCamera
 	local carte = Contexte.carte
-	local q = Vent.qualite()
+	local q = Contexte.qualite()
 	local reglage = C.Maps[Contexte.idMap]
 	local densite = if carte then q.densite * ((reglage and reglage.herbe) or 1) else 0
 	if carte ~= carteActuelle or densite ~= densiteActuelle then

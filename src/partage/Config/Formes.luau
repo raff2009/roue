@@ -2,7 +2,7 @@
 -- Tous les réglages des titans jouables : un par sérum. C'est le seul endroit à toucher pour les équilibrer.
 -- « modele » est le nom du titan dans Config/Titans. Les noms affichés sont dans Config/Noms.
 return {
-	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" }, -- ordre d'affichage
+	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" }, -- ordre d'affichage
 	Duree = 60, -- secondes passées en titan
 	JaugeNuques = 5, -- nuques tranchées pour remplir la jauge
 	JaugeAide = 0.35, -- part gagnée quand un allié tranche une nuque que tu as aidé à ouvrir
@@ -39,7 +39,7 @@ return {
 	-- Force de chaque coup, 1 = un coup de base.
 	Force = {
 		direct = 1, crochet = 1.1, uppercut = 1.35, marteau = 1.45, coude = 0.95, genou = 1.1, pied_retourne = 1.35, balayage = 1.2, ecraser = 1.6, balayage_jambe = 1, morsure = 1.5,
-		low_kick = 0.95, circulaire = 1.4, sauvage = 1.25, griffe = 0.7, grand_bras = 1.3, epee_droite = 1.15, epee_revers = 1.15, epee_haut = 1.45, masse_large = 1.9, masse_haut = 2.6, coup_pied = 1.4,
+		low_kick = 0.95, circulaire = 1.4, sauvage = 1.25, grand_bras = 1.3, epee_droite = 1.15, epee_revers = 1.15, epee_haut = 1.45, masse_large = 1.9, masse_haut = 2.6, coup_pied = 1.4,
 	} :: { [string]: number },
 
 	-- coups : clic seul. avant, cote, arriere : clic en avançant, de côté ou en reculant. Chaque liste est un combo qui s'enchaîne.
@@ -80,11 +80,6 @@ return {
 				masse = { objet = "arme_marteau", longueur = 0.95, coups = { "masse_large", "masse_haut" }, avant = { "masse_haut" }, cote = { "masse_large" }, arriere = { "masse_large", "masse_haut" } },
 			},
 		},
-		-- Le plus rapide : toits, murs, nuques. Faible : petit, peu de vie.
-		machoire = {
-			modele = "machoire", taille = 34, vie = 420, vitesse = 50, course = 104, rythme = 1.45, rarete = "epique", couleur = Color3.fromRGB(255, 176, 74), garde = "garde", grimpe = 58, toits = true, quadrupede = true, saut = 1.15,
-			coups = { "griffe", "griffe_g", "morsure" }, avant = { "griffe", "griffe_g", "griffe", "morsure" }, cote = { "griffe", "griffe_g" }, arriere = { "griffe_g", "balayage" },
-		},
 	} :: { [string]: any },
 
 	-- Trois capacités par titan, sur A, E et R. cout : énergie. attente : secondes avant de pouvoir recommencer.
@@ -118,11 +113,6 @@ return {
 			A = { nom = "Rocher", icone = "rocher", cout = 30, attente = 9, cailloux = 14, vitesse = 430, ecart = 7, degats = 210, rayon = 13, portee = 900 }, -- garde A appuyé pour viser
 			E = { nom = "Cri", icone = "cri", cout = 40, attente = 28, rayon = 260, obeissance = 9, hypnose = 5 }, -- les titans obéissent, un joueur transformé perd le contrôle
 			R = { nom = "Fauchage", icone = "tour", cout = 25, attente = 9, degats = 300, rayon = 60, vitesse = 95, montee = 46 }, -- ses longs bras dégagent tout autour
-		},
-		machoire = {
-			A = { nom = "Nuque", icone = "crocs", cout = 30, attente = 9, portee = 170, vitesse = 210, joueur = 0.42, boss = 520 }, -- bondit sur le dos et brise la nuque
-			E = { nom = "Detente", icone = "bond", cout = 15, attente = 4, vitesse = 210, duree = 0.42 }, -- élan dans la direction regardée, même en l'air
-			R = { nom = "Rafale", icone = "griffes", cout = 25, attente = 9, coups = 6, tempo = 0.13, degats = 85 }, -- six griffes à la suite
 		},
 	} :: { [string]: { [string]: any } },
 

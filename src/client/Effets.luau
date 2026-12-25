@@ -70,7 +70,6 @@ function Effets.emetteur(sorte: string, k: number, parent: Instance): ParticleEm
 	e.SpreadAngle = Vector2.new(s.angle, s.angle)
 	e.Acceleration = s.accel or Vector3.zero
 	e.Drag = s.frein or 0
-	e.WindAffectsDrag = sorte == "poussiere" or sorte == "fumeeNoire" or sorte == "vapeur" -- la fumée et la poussière partent avec le vent
 	e.LightEmission = s.lumiere or 0
 	e.LightInfluence = if s.lumiere and s.lumiere > 0.6 then 0 else 1
 	e.Brightness = s.eclat or 1

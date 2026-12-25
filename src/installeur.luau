@@ -20,19 +20,26 @@ local PIECES = require(ReplicatedStorage.Vertige.Commun.PiecesTitans)
 local DECOR = require(ReplicatedStorage.Vertige.Commun.PiecesDecor) :: any
 local Rigs = require(ReplicatedStorage.Vertige.Commun.RigsHabitants) :: any
 local TAILLE_HABITANT = (require(Config.Monde) :: any).Habitants.taille
-local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal", "metal", "cuir", "parchemin", "portrait_assaillant", "portrait_feminin", "portrait_cuirasse", "portrait_colossal", "portrait_bestial", "portrait_marteau", "portrait_machoire" }
+local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal", "metal", "cuir", "parchemin", "portrait_assaillant", "portrait_feminin", "portrait_cuirasse", "portrait_colossal", "portrait_bestial", "portrait_marteau" }
 
--- Les skins de titan de la boutique : leur peau et leur portrait.
-local BUTIN = require(Config.Boutique) :: any
-local CT = require(Config.Titans) :: any
+-- Les titans des skins (voir Config/Skins) : ceux qui sont fournis avec le jeu. Un skin que tu ajoutes toi-même est déjà sur ton compte.
 local SKINS: { string } = {}
-for id, o in BUTIN.Objets do
-	if o.type == "skin_titan" then
-		table.insert(SKINS, id)
-		table.insert(MENUS, "portrait_" .. id)
+for _, s in require(Config.Skins) :: any do
+	if s.categorie == "titan" and not table.find(SKINS, s.modele) then
+		table.insert(SKINS, s.modele)
 	end
 end
 table.sort(SKINS)
+-- Les lames et équipements fournis avec le jeu, morceau par morceau.
+local PARURES: { string } = {}
+for cle, fiche in PIECES.Parures do
+	for nom in fiche do
+		if nom ~= "reflet" then
+			table.insert(PARURES, cle .. "_" .. nom)
+		end
+	end
+end
+table.sort(PARURES)
 
 local function dire(texte: string)
 	print("VERTIGE : " .. texte)
@@ -170,7 +177,15 @@ return function()
 		end
 	end
 	table.sort(decor)
-	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux + #SKINS + 4 + Rigs.Palettes + #decor
+	local titans, formes, menus_ = table.clone(TITANS), table.clone(PIECES.Formes), table.clone(MENUS)
+	for _, id in SKINS do
+		if textures:FindFirstChild("titan_" .. id .. "_couleur") then
+			table.insert(titans, id)
+			table.insert(menus_, "portrait_" .. id)
+		end
+	end
+	table.move(PARURES, 1, #PARURES, #formes + 1, formes)
+	local fait, total = 0, #titans + #SERUMS + #menus_ + #ENNEMIS + #formes + #PIECES.Peaux + 4 + Rigs.Palettes + #decor
 	local function etape(nom: string, f: () -> ())
 		local ok, e = pcall(function(): any
 			f()
@@ -185,48 +200,33 @@ return function()
 		end
 	end
 
-	-- Les images d'un modèle : couleur, relief, matière. « skin » : les mêmes, avec les couleurs d'un skin de la boutique.
-	-- La peau d'un titan sert aussi à ses skins, et la matière donne deux images : elles ne sont relues qu'une fois.
-	local relues: { [string]: { any } } = {}
-	local derniere = ""
+	-- Les images d'un modèle : couleur, relief, matière. La matière donne deux images : elle n'est relue qu'une fois.
+	local derniere, relue = "", nil :: { any }?
 	local function relire(range: Instance): (number, { buffer })
-		local x = relues[range.Name]
+		local x: { any }? = if derniere == range.Name then relue else nil
 		if not x then
+			relue = nil
 			local cote, c = couches(Images.recoller(range), Images.souffler)
-			if not string.match(derniere, "^titan_.+_couleur$") then
-				relues[derniere] = nil
-			end
-			x = { cote, c }
-			relues[range.Name], derniere = x, range.Name
+			local neuf: { any } = { cote, c }
+			x, relue, derniere = neuf, neuf, range.Name
 		end
-		return x[1], x[2]
+		return (x :: { any })[1], (x :: { any })[2]
 	end
-	local function cartes(nom: string, skin: string?): { [string]: Content }
+	local function cartes(nom: string): { [string]: Content }
 		local carte: { [string]: Content } = {}
-		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any, sous: string?)
+		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any)
 			local range = textures:FindFirstChild(nom .. "_" .. suffixe)
 			if range then
 				carte[cle] = Content.fromUri(envoyer(function(): any
 					return faire(relire(range))
-				end, (sous or nom) .. "_" .. string.lower(cle), Enum.AssetType.Image))
+				end, nom .. "_" .. string.lower(cle), Enum.AssetType.Image))
 			end
 		end
-		local function peindre(changer: ((number, number, number) -> (number, number, number))?): (number, { buffer }) -> any
-			return function(cote, c)
-				return image(cote, function(i)
-					local r, v, b = plein(buffer.readu8(c[1], i)), plein(buffer.readu8(c[2], i)), plein(buffer.readu8(c[3], i))
-					if changer then
-						r, v, b = changer(r, v, b)
-					end
-					return r + v * 256 + b * 65536
-				end, Images.souffler)
-			end
-		end
-		local look = if skin then BUTIN.Objets[skin].look else nil
-		ajouter("ColorMap", "couleur", peindre(if look then Images.peinture(look) else nil), skin and "peau_" .. skin)
-		if look and look.braises then
-			ajouter("EmissiveMask", "couleur", peindre(Images.braises(look)), "peau_" .. skin :: string)
-		end
+		ajouter("ColorMap", "couleur", function(cote, c)
+			return image(cote, function(i)
+				return plein(buffer.readu8(c[1], i)) + plein(buffer.readu8(c[2], i)) * 256 + plein(buffer.readu8(c[3], i)) * 65536
+			end, Images.souffler)
+		end)
 		ajouter("NormalMap", "relief", function(cote, c)
 			return image(cote, function(i)
 				local r, g = plein(buffer.readu8(c[1], i)), plein(buffer.readu8(c[2], i))
@@ -292,7 +292,7 @@ return function()
 	end
 
 	dire("je commence, ça prend vingt à trente minutes. Laisse Studio ouvert.")
-	for _, id in TITANS do
+	for _, id in titans do
 		etape("titan " .. id, function()
 			if not dossier:FindFirstChild(id) then
 				local p, centre = piece("titan_" .. id, Modeles.TAILLE, Modeles.osDe(id))
@@ -335,7 +335,7 @@ return function()
 	local pieces = dossier:FindFirstChild("Pieces") or Instance.new("Folder")
 	pieces.Name = "Pieces"
 	pieces.Parent = dossier
-	for _, nom in PIECES.Formes do
+	for _, nom in formes do
 		etape("pièce " .. string.gsub(nom, "_", " "), function()
 			local cle = "objet_" .. nom
 			if not pieces:FindFirstChild(cle) then
@@ -363,29 +363,16 @@ return function()
 			end
 		end)
 	end
-	for _, nom in SKINS do
-		etape("skin " .. string.gsub(nom, "_", " "), function()
-			local cle = "peau_" .. nom
-			if not pieces:FindFirstChild(cle) then
-				local titan = BUTIN.Objets[nom].titan
-				local source = if textures:FindFirstChild("titan_" .. titan .. "_couleur") then titan else CT.Modeles[titan].provisoire
-				local boite = Instance.new("Folder")
-				boite.Name = cle
-				AssetService:CreateSurfaceAppearanceAsync(cartes("titan_" .. source, nom)).Parent = boite
-				boite.Parent = pieces
-			end
-		end)
-	end
 	local menus = dossier:FindFirstChild("Menus") or Instance.new("Folder")
 	menus.Name = "Menus"
 	menus.Parent = dossier
-	for _, nom in MENUS do
+	for _, nom in menus_ do
 		etape("image " .. nom, function()
 			if not menus:FindFirstChild(nom) then
 				local v = Instance.new("StringValue")
 				v.Name = nom
 				v.Value = envoyer(function(): any
-					return Images.construire(Images.menu(nom))
+					return Images.construire(Images.lire("image_" .. nom))
 				end, "image_" .. nom, Enum.AssetType.Image)
 				v.Parent = menus
 			end

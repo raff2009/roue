@@ -197,7 +197,7 @@ local function selection(parent: Frame, raid: boolean): any
 	section(z, "CHANCES DE CARTES", 98)
 	-- Une ligne par récompense possible : icône, nom, chance.
 	local lignes: { any } = {}
-	for i = 1, 6 do
+	for i = 1, 8 do
 		local f = Kit.fond(z, D2(0, 118 + (i - 1) * 29), D(1, -8, 0, 26), C.Noir, 0.6, { Visible = false, Name = "Chance" .. i })
 		Kit.coins(f, 5)
 		lignes[i] = { f = f, bord = Kit.bord(f, SERUM, 1.4, 1), nom = Kit.texte(f, "", 15, { pos = D2(36, 0), dim = D(1, -100, 1, 0), coupe = true }), chance = Kit.texte(f, "", 16, { titre = true, x = "d", pos = D(1, -9, 0, 0), ancre = V2(1, 0), dim = D(0, 64, 1, 0) }) }
@@ -286,7 +286,7 @@ local function selection(parent: Frame, raid: boolean): any
 			end
 			ligne(1, "serum", `Sérum : {Noms.Titans[id].nom}`, SERUM, b.serum[choix.rang], true)
 			for i, r in Butin.Raretes do
-				ligne(i + 1, "tenue", `Objet {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], regle.chances[r])
+				ligne(i + 1, "titan", `Skin {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], regle.chances[r])
 			end
 			local p = Contexte.profil and Contexte.profil.pitie or 0
 			note.Text = `Sérum offert au bout de {Raids.Garantie} victoires sans l'avoir ({p}/{Raids.Garantie}).`
@@ -300,11 +300,14 @@ local function selection(parent: Frame, raid: boolean): any
 			end
 			ligne(1, "cristal", `{g.cristaux.nombre} cristaux`, C.Cristal, g.cristaux.chance * 100)
 			ligne(2, "potion", "Potion de 15 minutes", BLEU, g.potion * 100)
-			ligne(3, "tenue", `Objet {petit(Noms.Raretes[g.skin.rarete])}`, Butin.Couleurs[g.skin.rarete], g.skin.chance * 100)
+			ligne(3, "bobine", `Matériel {petit(Noms.Raretes[g.materiel.rarete])}`, Butin.Couleurs[g.materiel.rarete], g.materiel.chance * 100)
 			local n = 3
-			if g.mythique > 0 then
-				n += 1
-				ligne(n, "titan", "Skin mythique", Butin.Couleurs.mythique, g.mythique * 100)
+			for _, r in Butin.Raretes do
+				local chance = g.skins[r] or 0
+				if chance > 0 then
+					n += 1
+					ligne(n, "titan", `Skin {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], chance * 100)
+				end
 			end
 			if g.serum > 0 then
 				n += 1

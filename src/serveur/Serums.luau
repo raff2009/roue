@@ -27,7 +27,6 @@ local Modules: { [string]: any } = {
 	colossal = require(script.Parent.Formes.Colossal),
 	bestial = require(script.Parent.Formes.Bestial),
 	marteau = require(script.Parent.Formes.Marteau),
-	machoire = require(script.Parent.Formes.Machoire),
 }
 Serums.Modules = Modules
 

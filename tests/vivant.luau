@@ -1,5 +1,5 @@
 --!nocheck
--- Le monde vivant chez le joueur : détails du décor, vent, herbe, habitants, animaux, pluie, passage d'un titan.
+-- Le monde vivant chez le joueur : détails du décor, herbe, habitants, animaux, passage d'un titan.
 -- Utilisation : tests/vivant <map> (rempart, foret, quartiers, villehaute, chateau, essai)
 local Monde = require("./monde")
 local Faux = Monde.Faux
@@ -20,7 +20,7 @@ if id == "essai" then demande("essai"); Faux.avancer(6) else
 	for _ = 1, 60 do if M("Contexte").ecran == "jeu" then break end Faux.avancer(0.5) end -- tous les titans sont prêts
 	Faux.avancer(6) -- la scène de départ rend la caméra
 end
-local Contexte, Details, Vent, Vegetation, Habitants, Animaux, Vie, Reserve, Passage, Rendu = M("Contexte"), M("Details"), M("Vent"), M("Vegetation"), M("Habitants"), M("Animaux"), M("Vie"), M("Reserve"), M("Passage"), M("RenduTitans")
+local Contexte, Details, Vegetation, Habitants, Animaux, Vie, Reserve, Passage, Rendu = M("Contexte"), M("Details"), M("Vegetation"), M("Habitants"), M("Animaux"), M("Vie"), M("Reserve"), M("Passage"), M("RenduTitans")
 local Titans, Partie, Etat = Monde.module("Titans"), Monde.module("Partie"), Monde.module("Etat")
 Titans.vider(); Partie.active.prochain, Partie.active.verif = 1e12, 1e12
 Etat.joueurs[a].protege = 1e12
@@ -29,7 +29,7 @@ local cf = CF.new(0, 60, 0)
 local function voir() return cf, 70 end
 M("Camera").libre = voir
 local couts = {}
-for n, m in { Vent = Vent, Details = Details, Vegetation = Vegetation, Habitants = Habitants, Animaux = Animaux, Passage = Passage, Ambiance = M("Ambiance"), Pluie = M("Pluie") } do
+for n, m in { Details = Details, Vegetation = Vegetation, Habitants = Habitants, Animaux = Animaux, Passage = Passage, Ambiance = M("Ambiance") } do
 	local f = m.avancer
 	couts[n] = { t = 0, n = 0, pire = 0 }
 	m.avancer = function(...) local t = os.clock(); f(...); t = os.clock() - t; local c = couts[n]; c.t += t; c.n += 1; c.pire = math.max(c.pire, t) end
@@ -87,15 +87,18 @@ if objet then
 end
 for _ = 1, 9 * 30 do Faux.image(1 / 30) end
 ok("les gens partis ne restent pas figés", #Habitants.liste <= 40)
-if id == "quartiers" then
-	local g = M("Effets").dossier:FindFirstChild("Pluie")
-	ok("il pleut", g and g.Gouttes.Rate > 100, g and g.Gouttes.Rate)
+-- Ni vent ni pluie : rien ne bouge tout seul dans le décor.
+do
+	local w = Faux.jeu:GetService("Workspace").GlobalWind
+	local pluie = false
+	for _, x in M("Effets").dossier:GetDescendants() do if x.__nom == "Pluie" or x.__nom == "Gouttes" then pluie = true end end
+	local bouge, vus = 0, 0
+	local avant = {}
+	for _, p in Reserve.dossier:GetChildren() do avant[p] = p.CFrame end
+	for _ = 1, 45 do Faux.image(1 / 30) end
+	for p, c in avant do if p.__parent then vus += 1; if (p.CFrame.Position - c.Position).Magnitude > 0.01 then bouge += 1 end end end
+	ok("aucun vent, aucune pluie", (not w or w.Magnitude == 0) and not pluie and bouge < vus * 0.1, bouge .. " pièces sur " .. vus)
 end
-ok("le vent souffle", Vent.force > 0.1 and Vent.force < 4, string.format("%.2f", Vent.force))
--- Rideaux et bannières : ils bougent et ne rentrent jamais dans le mur.
-local tissus, dedans = 0, 0
-for _, x in Vent.pendusListe() do if x.mur then for _, m in x.parts do tissus += 1; local q, z = x.pivot:PointToObjectSpace(m.p.Position), m.cf.Position.Z; if q.Z < z - 0.05 then dedans += 1 end end end end
-ok("tissus contre les murs", dedans == 0, tissus .. " tissus")
 -- Qualité automatique : elle baisse quand ça rame, remonte quand c'est fluide.
 local Q = M("Qualite")
 Contexte.options.qualiteAuto = true

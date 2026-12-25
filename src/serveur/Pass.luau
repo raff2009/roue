@@ -10,7 +10,8 @@ function Pass.niveau(p: any): number
 	return math.min(C.niveaux, 1 + math.floor(p.pass.xp / C.xp))
 end
 
-local function donner(p: any, q: any): any
+-- Une case vide ne donne rien (et ne casse rien).
+local function donner(p: any, q: any): any?
 	if q.o then
 		p.or_ += q.o
 		return { genre = "or_", nombre = q.o, rarete = "commun" }
@@ -18,7 +19,7 @@ local function donner(p: any, q: any): any
 		p.cristaux += q.c
 		return { genre = "cristaux", nombre = q.c, rarete = "rare" }
 	end
-	return Gains.objet(p, q.objet)
+	return if q.objet and Boutique.Objets[q.objet] then Gains.objet(p, q.objet) else nil
 end
 
 -- Tout ce qui est atteint et pas encore pris.
@@ -27,11 +28,11 @@ local function toutPrendre(p: any, saison: any): { any }
 	local liste = C.recompenses[saison.recompenses]
 	for n = 1, Pass.niveau(p) do
 		local cle = tostring(n)
-		if not p.pass.gratuits[cle] then
+		if not p.pass.gratuits[cle] and next(liste[n][1]) then
 			p.pass.gratuits[cle] = true
-			table.insert(lots, donner(p, liste[n][1]))
+			table.insert(lots, donner(p, liste[n][1]) :: any)
 		end
-		if p.premiums[tostring(saison.numero)] and not p.pass.premiums[cle] then
+		if p.premiums[tostring(saison.numero)] and not p.pass.premiums[cle] and next(liste[n][2]) then
 			p.pass.premiums[cle] = true
 			table.insert(lots, donner(p, liste[n][2]))
 		end
@@ -70,8 +71,12 @@ function Pass.prendre(p: any, n: any, premium: any): { any }?
 	if pris[cle] then
 		return nil
 	end
+	local q = C.recompenses[s.recompenses][n][if premium == true then 2 else 1]
+	if not next(q) then
+		return nil -- case vide : elle reste à prendre, pour le jour où un skin y sera rangé
+	end
 	pris[cle] = true
-	return { donner(p, C.recompenses[s.recompenses][n][if premium == true then 2 else 1]) }
+	return { donner(p, q) :: any }
 end
 
 return Pass

@@ -1,15 +1,14 @@
 --!strict
 -- Les petites images des objets : chaque objet est fabriqué en 3D, vu de près. Aucune image à importer.
--- Un skin de titan montre le portrait du titan, repeint avec les couleurs du skin.
+-- Un skin de titan montre son portrait.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
 local Noms = require(Vertige.Config.Noms)
 local Harnais = require(Vertige.Commun.Harnais)
-local Tenues = require(Vertige.Commun.Tenues)
 local Kit = require(script.Parent.Kit)
 local Images = require(script.Parent.Parent.Images)
 local Modeles = require(script.Parent.Parent.Modeles) :: any
-local Soldat = require(script.Parent.Parent.Soldat)
+local Parures = require(script.Parent.Parent.Parures)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local V, CF, A, rgb, M, rad = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB, Enum.Material, math.rad
@@ -42,7 +41,7 @@ local FABRIQUES: { [string]: (string, any) -> Scene? } = {}
 
 local function lames(o: any): Scene?
 	local m = Instance.new("Model")
-	local a = Harnais.apparence(o.look or { lame = METAUX[o.rarete]:Lerp(rgb(210, 216, 224), 0.55), lame2 = METAUX[o.rarete]:Lerp(rgb(160, 168, 178), 0.3), laiton = METAUX[o.rarete] })
+	local a = Harnais.apparence({ lame = METAUX[o.rarete]:Lerp(rgb(210, 216, 224), 0.55), lame2 = METAUX[o.rarete]:Lerp(rgb(160, 168, 178), 0.3), laiton = METAUX[o.rarete] })
 	local pied = part(m, CFrame.identity, V(0.2, 0.2, 0.2), M.Metal, a.sombre, nil, 1)
 	for _, s in { -1, 1 } do
 		local g = CF(-s * 1.28, 0, s * 0.14) * A(0, 0, -s * 0.5) * A(0, rad(90 - s * 14), 0)
@@ -61,23 +60,12 @@ end
 FABRIQUES.lames = function(_, o)
 	return lames(o)
 end
-FABRIQUES.skin_lames = FABRIQUES.lames
-FABRIQUES.skin_equipement = function(_, o)
-	local m = Instance.new("Model")
-	local a = Harnais.apparence(o.look)
-	local bas = part(m, CFrame.identity, V(2, 0.4, 1), M.SmoothPlastic, a.cuir, nil, 1)
-	Harnais.mecanisme(m, bas, a)
-	part(m, CF(0, 0.1, 0.36), V(2.7, 0.36, 0.2), M.Leather, a.cuir)
-	for _, s in { -1, 1 } do -- les deux bonbonnes
-		local b = CF(s * 1.75, -0.1, 0.5) * A(0, 0, s * 0.16)
-		part(m, b * COUCHE, V(1.7, 0.62, 0.62), M.Metal, a.clair, "cyl")
-		part(m, b * CF(0, 0.85, 0), V(0.61, 0.61, 0.61), M.Metal, a.clair, "boule")
-		for _, y in { -0.55, 0.5 } do
-			part(m, b * CF(0, y, 0) * COUCHE, V(0.14, 0.7, 0.7), M.Metal, a.sombre, "cyl")
-		end
-		part(m, b * CF(0, 1.2, 0) * COUCHE, V(0.3, 0.24, 0.24), M.Metal, a.laiton, "cyl")
+local VUES: { [string]: { any } } = { skin_lames = { V(0, 2.6, -11.6), V(0, 2.1, 0), 30 }, skin_equipement = { V(-3.4, 2.6, -7.2), V(0, 0, 0), 32 }, skin_sac = { V(2, 1, 6.4), V(0, 0, 0), 30 } }
+for sorte, v in VUES do
+	FABRIQUES[sorte] = function(_, o)
+		local m = Parures.exposer(o)
+		return if m then { m = m, oeil = v[1], vers = v[2], angle = v[3] } else nil
 	end
-	return { m = m, oeil = V(2.2, 1.7, 7.4), vers = V(0, 0.1, 0.4), angle = 30 }
 end
 FABRIQUES.reservoir = function(id, o)
 	local m = Instance.new("Model")
@@ -117,23 +105,6 @@ FABRIQUES.bobine = function(_, o)
 	part(m, b * CF(0.1, -1.24, -1.86) * A(0.5 - math.pi / 2, 0, 0), V(0.2, 0.6, 0.3), M.Metal, rgb(214, 220, 228), "coin")
 	return { m = m, oeil = V(0, 0.4, -7.6), vers = V(0, -0.08, 0), angle = 30 }
 end
-FABRIQUES.cape = function(_, o)
-	local m = Instance.new("Model")
-	local c: Color3 = o.couleur
-	for i = -3, 3 do -- les plis
-		local x = i / 3
-		part(m, CF(x * 1.02, -0.2, math.cos(i * 1.9) * 0.16) * A(rad(5), math.cos(i * 1.9) * 0.34, x * 0.13), V(0.46, 3.7 - math.abs(x) * 0.35, 0.12), M.Fabric, c:Lerp(if i % 2 == 0 then rgb(0, 0, 0) else rgb(255, 255, 255), if i % 2 == 0 then 0.18 else 0.05))
-	end
-	part(m, CF(0, 1.72, -0.02), V(1.7, 0.34, 0.6), M.Fabric, c:Lerp(rgb(0, 0, 0), 0.1))
-	part(m, CF(0, 1.72, -0.36) * A(rad(90), 0, 0) * COUCHE, V(0.12, 0.34, 0.34), M.Metal, rgb(214, 172, 84), "cyl")
-	local clair = rgb(226, 220, 208)
-	for _, s in { -1, 1 } do -- l'emblème
-		part(m, CF(s * 0.3, 0.5, -0.3) * A(0, 0, s * -0.5), V(0.66, 0.13, 0.05), M.Fabric, clair)
-		part(m, CF(s * 0.26, 0.24, -0.3) * A(0, 0, s * -0.5), V(0.46, 0.11, 0.05), M.Fabric, clair)
-	end
-	part(m, CF(0, 0.16, -0.3), V(0.12, 0.84, 0.05), M.Fabric, clair)
-	return { m = m, oeil = V(1.6, 0.6, -9.6), vers = V(0, -0.1, 0), angle = 28 }
-end
 FABRIQUES.potion = function(_, o)
 	local m = Instance.new("Model")
 	local k = if o.minutes >= 60 then 1.12 elseif o.minutes >= 30 then 1 else 0.86
@@ -147,17 +118,6 @@ FABRIQUES.potion = function(_, o)
 	part(m, b * CF(0.42 * k, -0.1 * k, -0.78 * k) * A(0, -0.5, 0), V(0.62, 0.62, 0.06) * k, M.Fabric, rgb(228, 212, 176))
 	return { m = m, oeil = V(0, 0.5, -8), vers = V(0, 0.1, 0), angle = 28 }
 end
-FABRIQUES.tenue = function(id, _)
-	local m = Soldat.brut()
-	if not m then
-		return nil
-	end
-	Tenues.habiller(m, id)
-	Soldat.poser(m, Soldat.REPOS)
-	m:PivotTo(A(0, rad(-20), 0))
-	return { m = m, oeil = V(0, 1.05, -8.4), vers = V(0, 0.55, 0), angle = 34 }
-end
-
 -- Fabrique la scène d'un objet (ou nil si son type n'a pas de modèle).
 function Vignettes.scene(id: string): Scene?
 	local o = Butin.Objets[id]
@@ -213,11 +173,11 @@ function Vignettes.objet(parent: Instance, id: string, pos: UDim2, dim: UDim2): 
 	local o = Butin.Objets[id]
 	if o.type == "skin_titan" then
 		local f = Kit.cadre(parent, pos, dim, { Name = "Vue" })
-		local halo = Kit.fond(f, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.86, 0.86), o.look.lueur, 0.55, { AnchorPoint = V2(0.5, 0.5), ZIndex = 0 })
+		local halo = Kit.fond(f, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.86, 0.86), METAUX[o.rarete], 0.55, { AnchorPoint = V2(0.5, 0.5), ZIndex = 0 })
 		Kit.coins(halo, 200)
 		Kit.degrade(halo, 90, nil, NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }))
 		local im = Kit.neuf("ImageLabel", f, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit })
-		Images.mettre(im, "portrait_" .. id)
+		Images.mettre(im, "portrait_" .. o.modele)
 		return f
 	end
 	local v, monde, cam = vue(parent, pos, dim, "objet_" .. id)

@@ -44,7 +44,7 @@ ok("rien envoyé deux fois", doubles == 0, doubles)
 if sorte == "sansos" then
 	ok("squelette perdu : le titan n'est pas remplacé par un modèle raide", dossier:FindFirstChild("assaillant") == nil and dossier:FindFirstChild("Integres") ~= nil)
 else
-	ok("tout est enregistré", #Faux.compte == 13 + 13 + 9 + 9 + 1 + 12 * 3 + 21 + 58 + 8 + 10 + 10 + 4 + 5 + nDecor, #Faux.compte)
+	ok("tout est enregistré", #Faux.compte == 18 + 13 + 9 + 9 + 1 + 12 * 3 + 21 + 58 + 8 + 10 + 10 + 4 + 5 + nDecor, #Faux.compte)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		local m = dossier:FindFirstChild(id)
 		local a = m and m.PrimaryPart:FindFirstChildOfClass("SurfaceAppearance")
@@ -72,11 +72,11 @@ else
 		local n = 0
 		for _, nom in PT.Formes do local x = PT.creer(nom, require("@lune/roblox").Color3.new(1, 1, 1)); if x and x.taille.Magnitude > 0.01 then n += 1 end end
 		for _, nom in PT.Peaux do if PT.peau(nom) then n += 1 end end
-		ok("en jeu : os, armes et peaux", n == 19, n); Faux.cote = c
+		ok("en jeu : os, armes et peaux", n == 19 + 0, n); Faux.cote = c
 	end
 	ok("en jeu : aucun avis", a.PlayerGui.Avis.Enabled == false)
 	local c = Faux.cote; Faux.cote = "joueur1"
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do local p = Modeles.serum(id, 3); ok("en jeu : sérum " .. id, p.ClassName == "MeshPart" and math.abs(math.max(p.Size.X, p.Size.Y, p.Size.Z) - 3) < 0.01) end
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do local p = Modeles.serum(id, 3); ok("en jeu : sérum " .. id, p.ClassName == "MeshPart" and math.abs(math.max(p.Size.X, p.Size.Y, p.Size.Z) - 3) < 0.01) end
 	local im = 0
 	for _, d in a.PlayerGui:GetDescendants() do if d:IsA("ImageLabel") and d:GetAttribute("Image") == "logo" and d.ImageTransparency == 0 then im += 1 end end
 	ok("en jeu : le logo s'affiche sans permission", im == 1, im)

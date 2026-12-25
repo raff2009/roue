@@ -1,5 +1,5 @@
 --!strict
--- La boutique : à la une, or et cristaux, tenues, skins et potions.
+-- La boutique : à la une, or et cristaux, potions.
 -- On ne vend que de l'apparence, des potions et de la monnaie. Jamais de sérum, ni de chance d'en avoir.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
@@ -15,8 +15,8 @@ local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Boutique = {}
 
-local ONGLETS: { { any } } = { { "une", "À LA UNE", "etoile" }, { "monnaie", "OR ET CRISTAUX", "or_" }, { "tenues", "TENUES", "tenue" }, { "skins", "SKINS", "lames" }, { "potions", "POTIONS", "potion" } }
-local TYPES: { [string]: { string } } = { tenues = { "tenue", "cape" }, skins = { "skin_lames", "skin_equipement", "skin_titan" }, potions = { "potion" } }
+local ONGLETS: { { any } } = { { "une", "À LA UNE", "etoile" }, { "monnaie", "OR ET CRISTAUX", "or_" }, { "potions", "POTIONS", "potion" } }
+local TYPES: { [string]: { string } } = { potions = { "potion" } }
 local MONNAIES = Confirmer.MONNAIES
 
 -- Seulement ce qui se vend vraiment.
@@ -92,8 +92,7 @@ local function une(parent: Frame, aller: (string) -> (), pass: () -> ()): any
 		elseif pack then
 			Vignettes.pack(b.o, pack, D(1, -8, 0, 8), D2(196, 180)).AnchorPoint = V2(1, 0)
 		else
-			local l = Butin.Pass.recompenses[s.recompenses]
-			Vignettes.objet(b.o, l[#l][2].objet, D(1, -8, 0, 8), D2(196, 196)).AnchorPoint = V2(1, 0)
+			Kit.icone(b.o, "etoile", 120, C.OrClair, 3, D(1, -30, 0, 34), V2(1, 0))
 		end
 		local bas = Kit.fond(b.o, D(0, 5, 1, -5), D(1, -10, 0, 66), C.Noir, 0.25, { AnchorPoint = V2(0, 1), ZIndex = 3 })
 		Kit.coins(bas, 6)

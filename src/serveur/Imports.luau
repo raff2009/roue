@@ -7,7 +7,7 @@ local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Rigs = require(Vertige.Commun.Rigs) :: any
 local Imports = {}
 local TITANS = require(Vertige.Config.Titans).Fournis
-local SERUMS = { { "assaillant", "assaillant" }, { "femini", "feminin" }, { "femal", "feminin" }, { "cuirasse", "cuirasse" }, { "colos", "colossal" }, { "bestial", "bestial" }, { "marteau", "marteau" }, { "machoir", "machoire" } }
+local SERUMS = { { "assaillant", "assaillant" }, { "femini", "feminin" }, { "femal", "feminin" }, { "cuirasse", "cuirasse" }, { "colos", "colossal" }, { "bestial", "bestial" }, { "marteau", "marteau" } }
 local MESURES = { { "bassin", "buste" }, { "epauleG", "epauleD" }, { "epauleD", "coudeD" }, { "coudeD", "poignetD" }, { "hancheD", "genouD" }, { "genouD", "chevilleD" } }
 
 local function simple(nom: string): string

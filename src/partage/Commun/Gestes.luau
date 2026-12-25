@@ -9,8 +9,10 @@ export type Geste = {
 	duree: number, cles: { Cle }, impacts: { number }, main: string?, jambe: string?, libre: boolean?, tenu: boolean?,
 	boucle: { number }?, -- { a, b } : arrivé à b, le geste tenu reprend à a
 	fenetre: number?, -- durée pendant laquelle le coup peut toucher
+	cri: number?, -- geste de cri : secondes avant le début du son
 }
 local Formes = require(script.Parent.GestesFormes)
+local GestesCris = require(script.Parent.GestesCris)
 local Gestes = {}
 
 local RETARD = { bassin = 0, colonne = 0.02, buste = 0.04, cou = 0.03, tete = 0.05, epaule = 0.055, coude = 0.085, poignet = 0.115, doigts = 0.13, phalange = 0.15, pouce = 0.13, hanche = 0, genou = 0.025, cheville = 0.05, orteil = 0.06 }
@@ -122,12 +124,6 @@ L.repere = coup(
 	{ bassin = { 2, 0, 0 }, colonne = { 6, 0, 0 }, buste = { 10, 0, 0 }, cou = { 6, 0, 0 }, tete = { 8, 0, 0 }, epauleG = { -16, 0, -28 }, epauleD = { -16, 0, 28 }, coudeG = { 46, 0, 0 }, coudeD = { 46, 0, 0 } },
 	{ bassin = { 2, 0, 0 }, colonne = { 6, 0, 0 }, buste = { 12, 0, 0 }, cou = { 6, 0, 0 }, tete = { 10, 0, 0 }, epauleG = { -18, 0, -30 }, epauleD = { -18, 0, 30 }, coudeG = { 50, 0, 0 }, coudeD = { 50, 0, 0 } },
 	{ elan = 0.3, frappe = 0.3, suite = 0.5, retour = 1 }
-)
-L.rugir = coup(
-	poing(poing({ bassin = { -8, 0, 0 }, colonne = { -16, 0, 0 }, buste = { -20, 0, 0 }, cou = { -10, 0, 0 }, epauleG = { 50, 0, 8 }, epauleD = { 50, 0, -8 }, coudeG = { 96, 0, 0 }, coudeD = { 96, 0, 0 } }, "D"), "G"),
-	main(main({ bassin = { 4, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 16, 0, 0 }, cou = { -14, 0, 0 }, tete = { -10, 0, 0 }, epauleG = { -20, 0, -58 }, epauleD = { -20, 0, 58 }, coudeG = { 52, 0, 0 }, coudeD = { 52, 0, 0 } }, "D"), "G"),
-	main(main({ bassin = { 4, 0, 0 }, colonne = { 11, 0, 0 }, buste = { 18, 0, 0 }, cou = { -13, 0, 0 }, tete = { -8, 0, 0 }, epauleG = { -24, 0, -62 }, epauleD = { -24, 0, 62 }, coudeG = { 56, 0, 0 }, coudeD = { 56, 0, 0 } }, "D"), "G"),
-	{ elan = 0.55, frappe = 0.2, suite = 0.9, retour = 1.5, basElan = 0.06, main = "tete" }
 )
 L.durcir = coup(
 	poing(poing({ bassin = { -4, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -12, 0, 0 }, cou = { -10, 0, 0 }, epauleG = { 70, 0, 34 }, epauleD = { 70, 0, -34 }, coudeG = { 104, 0, 0 }, coudeD = { 104, 0, 0 } }, "D"), "G"),
@@ -322,6 +318,8 @@ L.mort_cote = {
 	},
 }
 
+GestesCris.ajouter(L, { poing = poing, main = main })
+
 -- Version gauche de chaque geste, en miroir : direct_g, crochet_g...
 local function inverse(os: { [string]: { number } }): { [string]: { number } }
 	local r = {}
@@ -356,7 +354,8 @@ end
 -- Prépare les rotations une fois pour toutes.
 local PRET: { [string]: { { t: number, f: string, os: { [string]: CFrame }, bas: number } } } = {}
 local ZERO = CFrame.new()
-for nom, g in L do
+local function preparer(nom: string)
+	local g = L[nom]
 	local p = {}
 	for i, c in g.cles do
 		local os = {}
@@ -367,7 +366,18 @@ for nom, g in L do
 	end
 	PRET[nom] = p
 end
+for nom in L do
+	preparer(nom)
+end
 Gestes.Liste = L
+-- Recale un geste de cri sur la durée exacte de son son, une fois le fichier chargé.
+function Gestes.reglerCri(nom: string, duree: number)
+	local neuf = GestesCris.fabriquer(nom, duree, { poing = poing, main = main })
+	if math.abs(neuf.duree - L[nom].duree) > 0.01 then
+		L[nom] = neuf
+		preparer(nom)
+	end
+end
 
 -- Un numéro par geste, pour l'envoyer sur le réseau en un seul octet.
 local NOMS: { string } = {}
@@ -445,7 +455,11 @@ end
 
 -- Le visage pendant un geste : bouche ouverte, yeux fermés, sourcils froncés (0 à 1). Chaque ligne : temps, bouche, yeux, sourcils.
 local VISAGES: { [string]: { { number } } } = {
-	rugir = { { 0, 0, 0, 0 }, { 0.45, 0.05, 0.5, 1 }, { 0.72, 1, 0.25, 1 }, { 1.7, 0.92, 0.35, 1 }, { 2.1, 0.2, 0, 0.6 } },
+	-- Bouche à zéro : pendant un cri, elle suit le son (Commun/Animateur).
+	crier_ciel = { { 0, 0, 0, 0.4 }, { 0.35, 0, 0.6, 1 }, { 0.7, 0, 0.25, 1 }, { 60, 0, 0.25, 1 } },
+	crier_devant = { { 0, 0, 0, 0.4 }, { 0.35, 0, 0.5, 1 }, { 0.7, 0, 0.1, 1 }, { 60, 0, 0.1, 1 } },
+	dresser = { { 0, 0, 0, 0.4 }, { 1.2, 0, 0, 0.7 }, { 2.7, 0, 0, 0.4 } },
+	defier = { { 0, 0, 0.4, 0.8 }, { 0.85, 0, 0, 1 }, { 2.2, 0, 0, 0.6 } },
 	morsure = { { 0, 0, 0, 0 }, { 0.45, 1, 0, 1 }, { 0.72, 0.95, 0, 1 }, { 0.8, 0, 0.3, 1 }, { 1.3, 0.1, 0, 0.3 } },
 	repere = { { 0, 0, 0, 0 }, { 0.3, 0.1, 0, 0 }, { 0.6, 0.45, 0, 0.4 }, { 1.5, 0.2, 0, 0.3 } },
 	aveugle = { { 0, 0.3, 0.6, 1 }, { 0.25, 0.7, 1, 1 }, { 1.5, 0.4, 1, 1 } },
@@ -462,13 +476,12 @@ local VISAGES: { [string]: { { number } } } = {
 	touche = { { 0, 0.2, 0.6, 1 }, { 0.3, 0.3, 0.2, 0.6 }, { 0.6, 0, 0, 0 } },
 	voler = { { 0, 0.2, 0, 0.6 }, { 0.3, 0.8, 0, 1 } },
 	plonger = { { 0, 0, 0, 0.4 }, { 0.6, 0.9, 0, 1 }, { 1.05, 0.9, 0.2, 1 }, { 1.3, 0.2, 0.7, 0.8 }, { 2.4, 0.1, 0, 0.3 } },
-	eveil = { { 0, 0, 1, 0.2 }, { 2.6, 0, 1, 0.3 }, { 2.95, 0.05, 0, 0.7 }, { 3.4, 0.1, 0.1, 1 }, { 3.64, 1, 0.2, 1 }, { 4.35, 0.9, 0.3, 1 }, { 4.8, 0.1, 0, 0.5 } },
+	eveil = { { 0, 0, 1, 0.2 }, { 2.6, 0, 1, 0.3 }, { 2.95, 0, 0, 0.7 }, { 4, 0, 0, 0.5 } },
 	accroupi = { { 0, 0, 1, 0.2 } },
-	enrage = { { 0, 0, 0, 1 }, { 0.55, 0.05, 0.6, 1 }, { 0.85, 1, 0.1, 1 }, { 1.45, 0.95, 0.2, 1 }, { 1.9, 0.3, 0, 1 } },
+	enrage = { { 0, 0, 0, 1 }, { 0.55, 0, 0.6, 1 }, { 0.85, 0, 0.1, 1 }, { 1.9, 0, 0, 1 } },
 	epuise = { { 0, 0.3, 0.4, 0.3 }, { 0.5, 0.55, 0.6, 0.4 } },
 	saisi = { { 0, 0.4, 0.2, 1 }, { 0.3, 0.7, 0.5, 1 } },
 	projete = { { 0, 0.6, 0.3, 1 } },
-	mordre_nuque = { { 0, 0.2, 0, 1 }, { 0.45, 1, 0, 1 }, { 0.6, 1, 0, 1 }, { 0.66, 0.02, 0.5, 1 }, { 1.05, 0.1, 0.3, 1 }, { 1.2, 0.8, 0, 1 } },
 	garde = { { 0, 0, 0, 1 } },
 	durcir = { { 0, 0, 0.6, 1 }, { 0.6, 0, 0.2, 1 }, { 1.2, 0, 0, 0.4 } },
 }

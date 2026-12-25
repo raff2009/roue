@@ -105,6 +105,7 @@ ok("toutes les images des menus", #sans == 0, table.concat(sans, ", "))
 Faux.avancer(1)
 local vides = Faux.vides({ Faux.workspace, a.PlayerGui })
 ok("rien d'affiché n'est vide", #vides == 0, #vides .. " " .. table.concat(vides, ", ", 1, math.min(4, #vides)))
+attendre(function() return Faux.occupe + 9.5 <= Faux.budget end, 20) -- un modèle du décor peut être en train de se construire
 ok("il reste de la place", Faux.occupe + 9.5 <= Faux.budget, string.format("%.1f Mo gardés sur %d, %.1f au plus haut, %d refus", Faux.occupe, Faux.budget, Faux.pointe, Faux.pleins))
 local e = Faux.bilan()
 print(string.format("%d réussis, %d ratés, %d erreurs", bons, rates, e))

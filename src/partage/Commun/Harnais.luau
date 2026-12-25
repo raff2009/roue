@@ -24,6 +24,7 @@ function Harnais.apparence(skin: { [string]: any }?): Apparence
 	return a
 end
 Harnais.Segments = 7 -- segments d'une lame
+Harnais.Prise = CFrame.new(0, -0.12, -0.1) * A(math.rad(-90), 0, 0) -- la poignée dans la main, lame vers +Y
 Harnais.Casse = 3 -- segments qui restent sur une lame cassée
 
 local function poser(p: BasePart, m: Instance, sur: BasePart, cf: CFrame, t: Vector3, mat: Enum.Material, c: Color3): BasePart
@@ -202,7 +203,17 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 		end
 	end
 
+	-- Chaque pièce porte le nom de son groupe : un skin remplace un groupe entier (voir client/Parures).
+	local function grouper(nom: string)
+		for _, q in m:GetChildren() do
+			if not q:GetAttribute("Groupe") then
+				q:SetAttribute("Groupe", nom)
+			end
+		end
+	end
+	grouper("harnais")
 	Harnais.mecanisme(m, bas, a)
+	grouper("mecanisme")
 
 	-------------------------------------------------------------- Fourreaux, bonbonnes, tuyaux
 	for _, s in { -1, 1 } do
@@ -258,12 +269,14 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 			piece(rangee, cuisse, bb * CFrame.new(0, 0, -1.4) * COUCHE, V(0.5, 0.4, 0.4), M.Metal, a.sombre, "cyl")
 			piece(rangee, cuisse, bb * CFrame.new(0, 0, -2.1) * COUCHE, V(1, 0.13, 0.13), M.Metal, a.clair, "cyl")
 			piece(rangee, cuisse, bb * CFrame.new(0, 0, 1.3) * COUCHE, V(0.36, 0.38, 0.38), M.Metal, a.sombre, "cyl")
+			rangee:SetAttribute("Groupe", "lances")
+			grouper("fourreau" .. cote)
 		end
 
 		-------------------------------------------------------------- Poignée à gâchettes et lame à segments
 		local main = perso:FindFirstChild(if s == 1 then "RightHand" else "LeftHand") :: BasePart?
 		if main then
-			local g = CFrame.new(0, -0.12, -0.1) * A(math.rad(-90), 0, 0)
+			local g = Harnais.Prise
 			local poignee = Instance.new("Model")
 			poignee.Name = "Poignee" .. cote
 			poignee.Parent = m
@@ -283,6 +296,7 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 			lame.Name = "Lame" .. cote
 			lame.Parent = m
 			Harnais.lame(lame, main, g, a)
+			grouper("lames")
 		end
 
 		-------------------------------------------------------------- Lance sur l'avant-bras
@@ -312,7 +326,7 @@ function Harnais.equiper(perso: Model, cape: Color3?, skin: { [string]: any }?):
 		valve.Name = "Valve"
 	end
 
-	-------------------------------------------------------------- Cape en quatre pans : le vent les agite côté client
+	-------------------------------------------------------------- Cape en quatre pans : client/Poses la fait bouger avec la vitesse
 	if cape then
 		local avant: BasePart = haut
 		local cfa = CFrame.new(0, h * 0.44, e / 2 + 0.12)

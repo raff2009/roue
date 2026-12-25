@@ -6,6 +6,7 @@ local Squelette = require(script.Parent.Squelette)
 local Gestes = require(script.Parent.Gestes)
 local Maths = require(script.Parent.Maths)
 local Allures = require(script.Parent.Allures)
+local Cris = require(script.Parent.Parent.Config.Cris)
 local Animateur = {}
 Animateur.__index = Animateur
 
@@ -116,6 +117,8 @@ function Animateur.nouveau(s: any, graine: number?, nomStyle: string?): any
 	self.dernierPied = V()
 	-- Visage et petits détails
 	self.bouche, self.ferme, self.sourcils = 0, 0, 0
+	self.voix = nil :: { t: number, duree: number }? -- cri en cours : la bouche suit le son
+	self.cri = 0 -- force du cri à cet instant (0 à 1)
 	self.clin, self.prochainClin = 0, 1 + ((graine or 0) * 1.13) % 4
 	self.oeilL, self.oeilT, self.flaneL, self.flaneT, self.prochainRegard = 0, 0, 0, 0, 0
 	self.meche, self.mecheZ = Maths.ressort(0, 1.7), Maths.ressort(0, 1.5)
@@ -137,6 +140,15 @@ function Animateur.styler(self: any, nom: string, doux: boolean?)
 	self.nomStyle = nom
 	self.style = Allures.Styles[nom] or Allures.Styles.normal
 	self.posture = Animateur.posture(self.s, nom)
+	self.muet = not Cris.Ennemis[nom] and not Cris.de(nom).crie -- ce titan n'ouvre jamais la bouche en grand
+end
+
+-- Le son du cri vient de partir : la bouche s'ouvre maintenant et se referme quand il finit. `t` : temps déjà passé.
+function Animateur.crier(self: any, duree: number, t: number?)
+	self.voix = { t = t or 0, duree = duree }
+end
+function Animateur.taire(self: any)
+	self.voix = nil
 end
 
 -- Lance un geste depuis la pose actuelle, sans repasser par le repos. `t` permet de rattraper le réseau.
@@ -192,6 +204,16 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local detail = e.detail or 0
 	local racine = e.racine
 	local U = if e.sol then V(0, 1, 0) else racine.UpVector
+	self.cri = 0
+	local voix = self.voix
+	if voix then
+		voix.t += dt
+		if voix.t >= voix.duree then
+			self.voix = nil
+		else
+			self.cri = Maths.doux(Maths.plage(voix.t, 0, Cris.Ouvre)) * (1 - Maths.doux(Maths.plage(voix.t, voix.duree - Cris.Ferme, voix.duree)))
+		end
+	end
 	if self.arret > 0 then
 		self.arret -= dt
 		dt = dt * 0.04
@@ -505,6 +527,11 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	pose.buste = pose.buste * CFrame.Angles(self.regardT * 0.12 * part, self.regardL * 0.2 * part, 0)
 	pose.cou = pose.cou * CFrame.Angles(self.regardT * 0.4 * part, self.regardL * 0.4 * part, 0)
 	pose.tete = pose.tete * CFrame.Angles(self.regardT * 0.4 * part, self.regardL * 0.35 * part, self.regardZ)
+	if self.cri > 0.01 then
+		-- La tête tremble pendant le cri.
+		local w, k = (voix :: any).t * 2 * math.pi, self.cri * Cris.TrembleTete * RAD
+		pose.tete = pose.tete * CFrame.Angles(math.sin(w * 11) * k, math.sin(w * 7.3 + 1) * k * 0.6, math.sin(w * 9.1 + 2) * k * 0.5)
+	end
 
 	-- 5. Le bassin : il se penche vers le pied qui porte et descend juste ce qu'il faut pour que les jambes touchent le sol.
 	local monde = self.monde
@@ -728,8 +755,15 @@ function Animateur.vivre(self: any, dt: number, e: Etat, geste: string?, voit: b
 		local b, f, q = Gestes.visage(geste, self.t)
 		bouche, ferme, sourcils = math.max(bouche * 0.5, b), f, math.max(sourcils, q)
 	end
+	if self.muet then
+		bouche = math.min(bouche, 0.12)
+	end
 	local k = Maths.lissage(14, dt)
-	self.bouche += (bouche - self.bouche) * k
+	if self.cri > 0 or self.voix then
+		self.bouche = math.max(0.02, self.cri) -- pile sur le son, sans retard
+	else
+		self.bouche += (bouche - self.bouche) * k
+	end
 	self.sourcils += (sourcils - self.sourcils) * k
 	self.prochainClin -= dt
 	if self.prochainClin <= 0 then
@@ -761,9 +795,8 @@ function Animateur.vivre(self: any, dt: number, e: Etat, geste: string?, voit: b
 	self.teteAvant = p
 	local loc = tete:VectorToObjectSpace(vt) / H
 	local bas = tete:VectorToObjectSpace(V(0, -1, 0))
-	local vent = math.sin(self.souffle * 1.9 + self.graine) * 0.05
-	Maths.avancerSouple(self.meche, math.clamp(loc.Z * 0.3 + math.atan2(-bas.Z, math.max(-bas.Y, 0.2)) * 0.55 + vent, -0.8, 0.8), dt, 0.35)
-	Maths.avancerSouple(self.mecheZ, math.clamp(-loc.X * 0.3 + math.atan2(bas.X, math.max(-bas.Y, 0.2)) * 0.55 + vent * 0.6, -0.6, 0.6), dt, 0.35)
+	Maths.avancerSouple(self.meche, math.clamp(loc.Z * 0.3 + math.atan2(-bas.Z, math.max(-bas.Y, 0.2)) * 0.55, -0.8, 0.8), dt, 0.35)
+	Maths.avancerSouple(self.mecheZ, math.clamp(-loc.X * 0.3 + math.atan2(bas.X, math.max(-bas.Y, 0.2)) * 0.55, -0.6, 0.6), dt, 0.35)
 end
 
 -- Rotation de chaque os fin (doigts, mâchoire, yeux, paupières, sourcils, cheveux, clavicules), à appliquer dans le modèle.
@@ -800,7 +833,8 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 			local signe = if c == "D" then 1 else -1
 			cf = CFrame.Angles(0, signe * -d.Z * 0.2, signe * math.max(0, (d.Y + 0.6) / 1.6) * 0.32)
 		elseif f.role == "machoire" then
-			cf = CFrame.Angles(-self.bouche * (rig.gueule or 0.46), 0, 0)
+			local vibre = if self.voix then math.sin(self.voix.t * 2 * math.pi * 13) * self.cri * Cris.TrembleMachoire * RAD * 0.5 else 0
+			cf = CFrame.Angles(-self.bouche * (rig.gueule or 0.46) + vibre, 0, 0)
 		elseif f.role == "oeil" then
 			cf = CFrame.Angles(self.oeilT, self.oeilL, 0)
 		elseif f.role == "paupieres" then

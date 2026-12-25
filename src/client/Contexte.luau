@@ -1,6 +1,7 @@
 --!strict
 -- L'état du joueur, partagé par tous les fichiers du client, et de petits signaux internes.
 local Players = game:GetService("Players")
+local Qualites = require(game:GetService("ReplicatedStorage"):WaitForChild("Vertige").Config.Monde).Qualites
 local Contexte = {}
 
 Contexte.joueur = Players.LocalPlayer :: Player
@@ -46,6 +47,11 @@ function Contexte.dire(nom: string, ...: any)
 	for _, f in liste do
 		task.spawn(f, ...)
 	end
+end
+
+-- Ce qui s'affiche selon la qualité d'image choisie (Config/Monde, Qualites).
+function Contexte.qualite(): { [string]: number }
+	return Qualites[Contexte.options.qualite] or Qualites.haute
 end
 
 function Contexte.enJeu(): boolean

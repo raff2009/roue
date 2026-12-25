@@ -363,8 +363,6 @@ if partie == "morceaux" then
 	Faux.avancer(14)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok(id .. " : découpé aux articulations", Modeles.source(id) == "morceaux", Modeles.source(id)) end
 	ok("aucun avis", a.PlayerGui.Avis.Enabled == false)
-	cote(function() Modeles.preparer("machoire") end)
-	ok("machoire : emprunte un titan fourni", Modeles.source("machoire") == "morceaux")
 	cote(function() ok("la partie peut se lancer", Contexte.titansPrets() == true) end)
 	demande("essai"); Faux.avancer(4)
 	Partie.active.prochain = 1e12; Titans.vider(); Etat.joueurs[a].protege = 1e12
@@ -520,7 +518,7 @@ if partie == "titan" then
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
 	Partie.active.prochain = 1e12; Titans.vider()
 	local e = Etat.joueurs[a]; e.protege = 1e12
-	for i, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau", "machoire" } do
+	for i, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		if process.args[3] and not string.find(process.args[3], id, 1, true) then continue end
 		demande("serum", id); Faux.avancer(0.3)
 		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)

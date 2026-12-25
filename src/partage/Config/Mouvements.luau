@@ -22,7 +22,8 @@ M.Avance = { bas = 0.034, haut = 0.024, tete = 0.012, cuisseD = 0.014, cuisseG =
 M.Scenes = {
 	arrivee = 6, -- entrée dans le jeu : les nuages, le mur, puis ton soldat
 	lancement = 5, -- début de mission : salut, lames sorties, saut du haut du mur
-	raid = 5, -- arrivée du titan de raid
+	raid = 6.2, -- arrivée du titan de raid (plus longue s'il crie : le temps de son cri s'ajoute)
+	raidDebout = 3.45, -- pendant cette scène, moment où il est debout : il crie, ou il fait son premier pas
 	dernier = 2, -- le dernier titan tombe au ralenti
 	victoire = 5, -- le toit au lever du jour
 	defaite = 4, -- à genoux devant la lame cassée
@@ -37,7 +38,7 @@ M.Importees = {
 	recharge = "", ravitaillement = "", lanceD = "", lanceG = "", rechargeLances = "", armeLames = "", armeLances = "", salut = "", degaine = "", rengaine = "", libere = "", genoux = "", aTerre = "", aide = "", releve = "", regarde = "", verifie = "", ajuste = "",
 } :: { [string]: string }
 
--- La même chose pour les 7 titans jouables et les titans de raid. Le geste garde sa durée et ses dégâts, seule l'image change.
+-- La même chose pour les 6 titans jouables et les titans de raid. Le geste garde sa durée et ses dégâts, seule l'image change.
 -- « tous » sert à tous les titans ; sinon, écris dans la ligne du titan. Exemple : assaillant = { direct = "1234567890" },
 -- Les noms des gestes sont dans le tableau des animations (LISEZ_ANIMATIONS, dans ServerStorage).
 M.ImporteesTitans = {
@@ -48,7 +49,6 @@ M.ImporteesTitans = {
 	colossal = {},
 	marteau = {},
 	bestial = {},
-	machoire = {},
 } :: { [string]: { [string]: string } }
 
 -------------------------------------------------------------- Poses tenues : vol, câbles, sol

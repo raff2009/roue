@@ -19,7 +19,6 @@ local C = {
 		colossal = { rythme = 0.8, matiere = Color3.fromRGB(150, 60, 52), nuque = 0.062, yeux = 0.045 }, -- lourd
 		bestial = { rythme = 0.95, matiere = Color3.fromRGB(120, 84, 58), nuque = 0.06, yeux = 0.045 }, -- longs bras
 		marteau = { rythme = 1.05, matiere = Color3.fromRGB(214, 212, 210), nuque = 0.056, yeux = 0.045 }, -- élancé
-		machoire = { rythme = 1.35, matiere = Color3.fromRGB(222, 196, 158), nuque = 0.06, yeux = 0.05, provisoire = "marteau", teinte = Color3.fromRGB(238, 208, 164) }, -- PROVISOIRE : il manque son modèle 3D, il emprunte celui du Marteau d'armes
 	} :: { [string]: Modele },
 
 	-- Types, tailles et nombre des titans ennemis des missions : Config/Ennemis.

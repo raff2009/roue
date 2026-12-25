@@ -4,6 +4,8 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Titans)
 local Raids = require(Vertige.Config.Raids)
 local Gestes = require(Vertige.Commun.Gestes)
+local GestesCris = require(Vertige.Commun.GestesCris)
+local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Serveur = script.Parent.Parent
@@ -29,6 +31,17 @@ function Commun.nouveau(): any
 	return b
 end
 
+-- Il crie, s'il en a le droit (Config/Cris) ; sinon il se redresse en silence.
+function Commun.crier(t: any)
+	local c = Cris.de(t.modele)
+	if c.crie then
+		-- Son geste avance à la vitesse du son, quelle que soit sa taille.
+		Titans.montrer(t, c.geste, Cris.Inspire + GestesCris.duree(t.modele) + 0.3, 1 / t.rythmeBase)
+	else
+		Titans.montrer(t, "defier", 2.1)
+	end
+end
+
 function Commun.signaler(t: any, quoi: string, ...: any)
 	Etat.diffuser(Reseau.Titan, "boss", t.id, quoi, ...)
 end
@@ -46,9 +59,9 @@ function Commun.phases(b: any, t: any): boolean
 		b.phase = phase
 		b.file = {}
 		Commun.signaler(t, "phase", phase)
-		Titans.montrer(t, "rugir", 2.1)
+		Titans.montrer(t, "defier", 2.1) -- sans cri : seule la rage de l'Assaillant fait hurler un boss en plein combat
 		t.attaque.quand = nil
-		-- Le cri repousse sans blesser.
+		-- Le souffle repousse sans blesser.
 		for _, e in Etat.joueurs do
 			if Etat.actif(e) and e.racine and (e.racine.Position - t.pos).Magnitude < t.taille * 2 then
 				Reseau.Combat:FireClient(e.joueur, "souffle", t.pos, 70)

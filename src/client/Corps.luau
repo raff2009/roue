@@ -25,7 +25,8 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	end
 	local self = setmetatable({}, Corps) :: any
 	self.modele, self.taille, self.s = modele, taille, s
-	self.anim = Animateur.nouveau(s, graine, style or modele)
+	self.style = style or modele -- sa façon de bouger ; un skin garde celle de son titan
+	self.anim = Animateur.nouveau(s, graine, self.style)
 	self.racine = racine
 	self.monde = nil
 	self.v = nil
@@ -60,7 +61,7 @@ function Corps.prendre(self: any, v: any)
 	if self.peau then
 		Modeles.peau(v, self.peau)
 	end
-	if self.teinte and (not self.propre or self.peau ~= self.propre) then
+	if self.teinte then
 		module.teinter(v, self.teinte)
 	end
 	v.modele.Parent = Effets.dossier
@@ -109,7 +110,7 @@ local function piste(self: any): any
 	if not nom then
 		return nil
 	end
-	local l = Mv.ImporteesTitans[self.modele]
+	local l = Mv.ImporteesTitans[self.style]
 	local id = l and l[nom] or Mv.ImporteesTitans.tous[nom]
 	if not id or id == "" then
 		return nil
@@ -200,21 +201,17 @@ function Corps.montrer(self: any, opacite: number)
 	end
 end
 -- Titan jouable : une autre peau (voir Pieces.peau), ou la sienne si rien n'est donné.
+-- Un skin a son propre modèle : les autres peaux de son titan ne lui vont pas, il garde la sienne.
 function Corps.habiller(self: any, poser: ((MeshPart) -> ())?)
-	self.peau = poser or self.propre
+	if self.modele ~= self.style then
+		return
+	end
+	self.peau = poser
 	if self.v then
-		Modeles.peau(self.v, self.peau)
-		if self.teinte and (poser or not self.propre) then
+		Modeles.peau(self.v, poser)
+		if self.teinte then
 			Modeles.teinter(self.v, self.teinte)
 		end
-	end
-end
--- Le skin du joueur devient la peau de ce titan : c'est elle qu'il retrouve après sa rage ou sa transformation.
-function Corps.repeindre(self: any, poser: (MeshPart) -> ())
-	local autre = self.peau
-	self.propre = poser
-	if not autre then
-		self:habiller(nil)
 	end
 end
 function Corps.teinter(self: any, c: Color3)

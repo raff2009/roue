@@ -11,9 +11,7 @@ local Contexte = require(script.Parent.Contexte)
 local Camera = require(script.Parent.Camera)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
-local Vent = require(script.Parent.Vent)
 local Details = require(script.Parent.Details)
-local Monde = require(Vertige.Config.Monde)
 local Ambiance = {}
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -62,9 +60,8 @@ function Ambiance.appliquer(a: any, nuit: boolean)
 	local nuages = objet("Clouds", "Nuages", workspace.Terrain)
 	nuages.Cover, nuages.Density = a.nuages or 0.62, 0.55
 	nuages.Color = if nuit then rgb(80, 88, 116) else (a.brume or rgb(236, 230, 224))
-	Vent.regler(Monde.Maps[Contexte.idMap])
-	-- Fenêtres et lanternes s'allument le soir, la nuit et par temps de pluie.
-	Ambiance.sombre = nuit or a.heure > 17 or a.heure < 6.5 or Vent.pluie
+	-- Fenêtres et lanternes s'allument le soir et la nuit.
+	Ambiance.sombre = nuit or a.heure > 17 or a.heure < 6.5
 	Details.eclairage(Ambiance.sombre)
 	Ambiance.qualite()
 	Ambiance.rallumer()
@@ -81,6 +78,7 @@ Contexte.sur("options", Ambiance.qualite)
 
 -------------------------------------------------------------- Objets vivants
 local rotors: { [Instance]: { cf: CFrame, axe: CFrame, vitesse: number } } = {}
+local barques: { [Instance]: CFrame } = {}
 local lampes: { [BasePart]: { l: PointLight, e: ParticleEmitter?, phase: number } } = {}
 
 local function suivre(tag: string, venu: (Instance) -> (), parti: ((Instance) -> ())?)
@@ -147,7 +145,7 @@ function Ambiance.demarrer()
 	suivre("Fumee", function(i)
 		local e = Effets.emetteur("fumeeNoire", 0.8, i)
 		e.Color = ColorSequence.new(rgb(196, 190, 186), rgb(226, 222, 218))
-		e.Rate, e.Enabled = 2.2 * Vent.qualite().particules, true
+		e.Rate, e.Enabled = 2.2 * Contexte.qualite().particules, true
 	end)
 	-- Un feu de cheminée ou de forge
 	suivre("Foyer", function(i)
@@ -158,6 +156,14 @@ function Ambiance.demarrer()
 			l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 150, 70), 22, 1.6, false
 			l.Parent = i
 		end
+	end)
+	-- Les barques se balancent sur l'eau.
+	suivre("Barque", function(i)
+		if i:IsA("Model") then
+			barques[i] = i:GetPivot()
+		end
+	end, function(i)
+		barques[i] = nil
 	end)
 	suivre("Cascade", function(i)
 		if i:IsA("BasePart") then
@@ -254,6 +260,12 @@ function Ambiance.avancer(dt: number)
 	cumul += dt
 	if cumul > 1 / 30 then
 		cumul = 0
+		for i, cf in barques do
+			if (cf.Position - oeil).Magnitude < 420 then
+				local ph = cf.X * 0.7
+				(i :: Model):PivotTo(cf * CFrame.new(0, math.sin(t * 1.1 + ph) * 0.2, 0) * CFrame.Angles(math.sin(t * 0.9 + ph) * 0.028, 0, math.sin(t * 1.3 + ph) * 0.042))
+			end
+		end
 		for p, x in lampes do
 			if x.e and x.l.Enabled and (p.Position - oeil).Magnitude < 420 then
 				x.l.Brightness = 2.2 + math.sin(t * 9 + x.phase) * 0.3 + math.sin(t * 17 + x.phase) * 0.2

@@ -109,7 +109,7 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 		local p = Donnees.de(j)
 		if p and type(id) == "string" and p.objets[id] and Butin.Objets[id] then
 			local place = Butin.place(id)
-			p.equipe[place] = if p.equipe[place] == id and place ~= "cape" and place ~= "lames" then nil :: any else id
+			p.equipe[place] = if p.equipe[place] == id and place ~= "lames" then nil :: any else id
 			p.nouveaux[id] = nil :: any
 			Donnees.envoyer(j)
 		end

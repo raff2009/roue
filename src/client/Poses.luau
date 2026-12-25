@@ -1,6 +1,6 @@
 --!strict
 -- Les mouvements du corps des soldats : vol, accroche, poussée, glissade, roulade, coups de lame,
--- cape qui claque au vent, tête qui regarde le point visé, marche et course dont les pieds ne glissent jamais.
+-- cape qui suit la vitesse, tête qui regarde le point visé, marche et course dont les pieds ne glissent jamais.
 -- Chaque articulation suit un ressort : le buste part d'abord, puis les bras, puis les mains.
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
@@ -521,14 +521,14 @@ local function melanger(a: Pose, b: Pose, u: number): Pose
 	return r
 end
 
--- Vent dans la cape : elle suit l'air, pan par pan, avec un claquement qui grandit avec la vitesse.
+-- La cape : elle pend à l'arrêt ; en vol, elle suit l'air pan par pan et claque avec la vitesse.
 local function cape(self: any, dt: number, v: Vector3)
 	local haut = self.monde.haut or (self.perso:FindFirstChild("UpperTorso") :: BasePart).CFrame
 	local vite = v.Magnitude
 	local d = haut:VectorToObjectSpace(BAS * 34 - v)
 	local angle = math.clamp(math.atan2(d.Z, -d.Y), 0.06, 2.5)
 	self.phase += dt * (3 + vite * 0.09)
-	local agite = 0.05 + 0.2 * Maths.plage(vite, 10, 150)
+	local agite = 0.25 * Maths.plage(vite, 14, 150)
 	for i, c in self.cape do
 		local part = if i == 1 then 0.62 else 0.16
 		local a = Maths.avancerSouple(c.r, angle * part, dt, 0.4) + math.sin(self.phase - i * 1.05) * agite * (0.35 + i * 0.22)

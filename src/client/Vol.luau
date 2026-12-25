@@ -51,7 +51,7 @@ local attendue: Vector3? = nil -- vitesse demandée à l'image d'avant
 local hauteur = 3
 local corpsHaut, corpsAvant = HAUT, V(0, 0, -1)
 local lacetAvant = 0
-local boucleGaz: any, boucleFaible: any, boucleVent: any, boucleCape: any, boucleMoteur: any = nil, nil, nil, nil, nil
+local boucleGaz: any, boucleFaible: any, boucleCape: any, boucleMoteur: any = nil, nil, nil, nil
 local poussait = false -- le gaz soufflait à l'image d'avant
 
 local filtre = RaycastParams.new()
@@ -115,13 +115,12 @@ function Vol.preparer(perso: Model, racine: BasePart, humanoide: Humanoid, gazMa
 	corpsAvant = CFrame.Angles(0, lacet, 0).LookVector
 	corpsHaut = HAUT
 	if boucleGaz then
-		for _, b in { boucleGaz, boucleFaible, boucleVent, boucleCape, boucleMoteur } do
+		for _, b in { boucleGaz, boucleFaible, boucleCape, boucleMoteur } do
 			b.fermer()
 		end
 	end
 	boucleGaz = Sons.boucle("gaz", racine)
 	boucleFaible = Sons.boucle("gaz_faible", racine)
-	boucleVent = Sons.boucle("vent", nil)
 	boucleCape = Sons.boucle("cape", racine)
 	boucleMoteur = Sons.boucle("cable_moteur", racine)
 	local eq = perso:WaitForChild("Equipement", 5)
@@ -197,7 +196,7 @@ function Vol.arreter()
 	Vol.pousse = false
 	jets(false)
 	if boucleGaz then
-		for _, b in { boucleGaz, boucleFaible, boucleVent, boucleCape, boucleMoteur } do
+		for _, b in { boucleGaz, boucleFaible, boucleCape, boucleMoteur } do
 			b.regler(0)
 		end
 	end
@@ -733,7 +732,6 @@ function Vol.avancer(dt: number)
 		Sons.jouer("gaz_arret", r, 1)
 	end
 	poussait = Vol.pousse
-	boucleVent.regler(Maths.plage(allure, 40, 210), 0.8 + allure / 500)
 	boucleCape.regler(Maths.plage(allure, 50, 190) * (0.75 + 0.25 * math.noise(t * 2.3, 8)), 0.85 + allure / 420)
 	-- Le moteur du câble force d'autant plus qu'il nous tire vite.
 	boucleMoteur.regler(if Vol.mode ~= "sol" and Vol.accroche() then 0.35 + 0.65 * Maths.plage(allure, 20, 160) else 0, 0.85 + math.min(0.6, allure / 300))

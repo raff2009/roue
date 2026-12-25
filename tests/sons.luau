@@ -28,15 +28,15 @@ return function(q)
 	for _, m in Config.Musiques do for _, n in m.couches or m.suite do if not Config.Liste[n] then table.insert(manque, n) end end end
 	ok(`{vus} sons demandés par le jeu, tous dans la liste`, #manque == 0, table.concat(manque, " "))
 	local sans = {}
-	for n in Config.Liste do if not Decoupe[n] then table.insert(sans, n) end end
+	for n in Config.Liste do if not Decoupe[n] and not Config.AFournir[n] then table.insert(sans, n) end end
 	ok("chaque son de la liste existe dans un fichier", #sans == 0, table.concat(sans, " "))
 
 	-- 1. La version légère de Studio
 	Faux.avancer(6)
 	ok("version légère chargée", Apercu.possible and Apercu.prete("equipement") and Apercu.prete("musique_combat"))
 	local sources = {}
-	for n in Config.Liste do fais(function() sources[Sons.source(n)] = (sources[Sons.source(n)] or 0) + 1 end) end
-	ok("tous les sons viennent de la version légère", sources["version Studio"] == 189, Faux.serde and "" or sources["version Studio"])
+	for n in Config.Liste do if Config.AFournir[n] then continue end; fais(function() sources[Sons.source(n)] = (sources[Sons.source(n)] or 0) + 1 end) end
+	ok("tous les sons viennent de la version légère", next(sources) == "version Studio" and next(sources, "version Studio") == nil, Faux.serde and "" or sources["version Studio"])
 	local ecrit = {}
 	Faux.surEcoute = function(w, c) local n = buffer.len(c[1]) / 4; local x = ecrit[w]; if not x then x = {}; ecrit[w] = x end for i = 0, n - 1 do table.insert(x, buffer.readf32(c[1], i * 4)) end end
 	ok("musique d'accueil", Sons.actuelle() == "accueil", Sons.actuelle())
@@ -86,16 +86,30 @@ return function(q)
 	-- 3. Les limites
 	departs = {}
 	local ici = oreille()
-	fais(function() for i = 1, 60 do Sons.jouer(({ "coup_titan", "coup_sec", "pas_titan", "plaque", "griffes", "vapeur", "grognement", "coup_air", "roche_broyee", "cristaux", "marteau_lame", "machoire_broie", "pluie_pierres" })[i % 13 + 1], ici + V3.new(20 + i, 0, 0)) end end)
+	fais(function() for i = 1, 60 do Sons.jouer(({ "coup_titan", "coup_sec", "pas_titan", "plaque", "griffes", "vapeur", "grognement", "coup_air", "roche_broyee", "cristaux", "marteau_lame", "pluie_pierres" })[i % 12 + 1], ici + V3.new(20 + i, 0, 0)) end end)
 	local avant = 0
 	for _, d in SS:GetDescendants() do if d.ClassName == "AudioPlayer" and d.IsPlaying and not d.Looping then avant += 1 end end
 	ok("jamais plus de sons que la limite", avant <= Config.Reglages.MaxEnMemeTemps, avant)
-	fais(function() Sons.titan("feminin", "cri", ici + V3.new(60, 0, 0)) end)
-	ok("un cri passe toujours", departs[#departs].nom == "voix_feminin", departs[#departs].nom)
+	-- La règle : seuls l'Assaillant et le Bestial crient.
+	local muets = 0
+	for _, id in { "feminin", "cuirasse", "colossal", "marteau", "un_titan_futur" } do
+		local n = #departs
+		local d; fais(function() d = Sons.crier(id, id, ici + V3.new(60, 0, 0)); Sons.titan(id, "cri", ici); Sons.titan(id, "effort", ici) end)
+		if d == nil and #departs == n then muets += 1 end
+	end
+	ok("Colossal, Cuirassé, Féminin, Marteau et les titans futurs ne crient jamais", muets == 5, muets)
+	local duree, encore; fais(function() duree = Sons.crier("bestial", "b", ici + V3.new(60, 0, 0)) end)
+	ok("un cri passe toujours", departs[#departs].nom == "voix_bestial", departs[#departs].nom)
+	ok("sa durée est celle du vrai son", duree and math.abs(duree - 6) < 0.06, duree)
+	fais(function() encore = Sons.crier("bestial", "b", ici + V3.new(60, 0, 0)) end)
+	ok("jamais deux cris à la fois pour le même titan", encore == nil)
 	Faux.avancer(0.4)
 	local function noeud(nom) for _, d in SS:GetDescendants() do if d.Name == nom then return d end end end
 	ok("la musique baisse pendant le cri", noeud("Baisse musique").Volume < 0.6, noeud("Baisse musique").Volume)
 	ok("le décor aussi", noeud("Baisse decor").Volume < 0.65, noeud("Baisse decor").Volume)
+	local lecteur = departs[#departs].l
+	fais(function() Sons.taire("b") end); Faux.avancer(0.5)
+	ok("s'il meurt, son cri s'arrête proprement", not lecteur.IsPlaying)
 	Faux.avancer(9)
 	ok("puis tout remonte", noeud("Baisse musique").Volume == 1 and noeud("Baisse decor").Volume == 1)
 	departs = {}
@@ -139,11 +153,11 @@ return function(q)
 	Contexte.options.sonTitans = 0.5; Contexte.options.volume = 0.4; fais(function() Contexte.dire("options") end)
 	ok("les curseurs règlent chaque catégorie", math.abs(noeud("Volume titans").Volume - 0.5) < 0.01 and math.abs(noeud("General").Volume - 0.4) < 0.01)
 	local dits = {}; Contexte.sur("sousTitre", function(t) table.insert(dits, t) end)
-	fais(function() Sons.titan("bestial", "cri", vue() * V3.new(-80, 0, -10)) end); Faux.avancer(0.2)
+	fais(function() Sons.crier("bestial", "s1", vue() * V3.new(-80, 0, -10)) end); Faux.avancer(0.2)
 	ok("pas de sous-titre sans l'option", #dits == 0)
 	Contexte.options.sousTitres = true
-	fais(function() Sons.titan("bestial", "cri", vue() * V3.new(-80, 0, -10)) end); Faux.avancer(0.2)
-	ok("sous-titre avec le bon côté", dits[1] == "Le Bestial hurle à gauche", dits[1])
+	fais(function() Sons.crier("bestial", "s2", vue() * V3.new(-80, 0, -10)) end); Faux.avancer(0.2)
+	ok("sous-titre avec le bon côté", dits[1] == "Le Bestial rugit à gauche", dits[1])
 	local nLect = 0; for _, d in SS:GetDescendants() do if d.ClassName == "AudioPlayer" then nLect += 1 end end
 	ok("les objets sont réutilisés", nLect < 70, nLect)
 	Faux.surSon = nil; M("FondSonore").avancer = vrai

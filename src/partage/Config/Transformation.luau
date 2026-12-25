@@ -9,7 +9,7 @@ return {
 
 	Leve = 0.75, -- il a levé la main : la caméra a reculé, les bruits s'éteignent
 	Morsure = 1.25, -- il se mord la main : étincelle jaune
-	Ciel = 1.3, -- le ciel jaunit, les nuages sombres se mettent à tourner, le vent se lève
+	Ciel = 1.3, -- le ciel jaunit, les nuages sombres se mettent à tourner
 	Eclair = 2.15, -- l'énorme éclair tombe
 	Silence = 0.28, -- tout se tait ce court instant avant l'éclair
 	EclairFin = 5.1, -- il s'éteint

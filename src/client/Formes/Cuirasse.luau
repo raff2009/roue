@@ -48,7 +48,6 @@ function M.pouvoirs.Tenir(f: any, retard: number, userId: number, titanId: numbe
 	Commun.jouer(f, "tenir_titan", 1, 0)
 	local p = prise(f)
 	Commun.impact(p, 1.2)
-	Sons.titan("cuirasse", "effort", f.corps:os("tete").Position, 1)
 	if f.moi then
 		Contexte.dire("avis", "APPUIE ENCORE SUR A POUR LE JETER")
 	end
@@ -104,7 +103,6 @@ function M.pouvoirs.Jeter(f: any, retard: number, lacet: number, _userId: number
 		f.tient = nil
 		Effets.onde(p, f.taille * 0.5, nil, 0.3)
 		Effets.souffle("poussiere", p, 12, 3, Commun.avant(f))
-		Sons.titan("cuirasse", "effort", f.corps:os("tete").Position, 1)
 		Sons.jouer("lancer_bras", p, 1, 0.9)
 		Contexte.dire("tremble", p, 0.9, 320)
 	end)

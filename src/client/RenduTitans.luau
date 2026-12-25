@@ -13,6 +13,7 @@ local Corps = require(script.Parent.Corps)
 local Ennemis = require(script.Parent.Ennemis)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Crier = require(script.Parent.Crier)
 local RenduTitans = {}
 local V = Vector3.new
 local RETARD = 0.13 -- on affiche les titans avec ce petit retard, pour lisser le réseau
@@ -30,11 +31,12 @@ local function trembler(p: Vector3, force: number, portee: number)
 	Contexte.dire("tremble", p, force, portee)
 end
 
--- Les voix. Les titans de raid ont la leur ; les autres en ont une parmi quatre, plus grave quand ils sont grands.
+-- Les voix des titans ennemis : une parmi quatre, plus grave quand ils sont grands.
+-- Les titans de raid ne crient que s'ils en ont le droit (Config/Cris et Crier) ; ici, seulement leur souffle d'effort, s'ils en ont un.
 function RenduTitans.voix(t: any, quoi: string, volume: number?)
 	local tete = t.corps:os("tete").Position
 	if t.boss then
-		Sons.titan(t.modele, if quoi == "cri" then "cri" else "effort", tete, volume, if quoi == "mort" then 0.8 else 1)
+		Sons.titan(t.modele, "effort", tete, volume, if quoi == "mort" then 0.8 else 1)
 		return
 	end
 	local ton = math.clamp(math.sqrt(35 / t.taille), 0.72, 1.35) * (0.96 + 0.08 * ((t.id * 7) % 10) / 10)
@@ -102,9 +104,29 @@ function RenduTitans.geste(id: number, numero: number, t0: number, rythme: numbe
 	local retard = math.clamp((workspace:GetServerTimeNow() - (t0 or 0)) * t.rythme, 0, 1.2)
 	t.corps.anim:jouer(nom, retard)
 	t.gesteNom = nom
-	if nom == "rugir" then
-		RenduTitans.voix(t, "cri", 1)
-		trembler(t.pos, 0.9, 260 + t.taille * 2)
+	if nom and Gestes.Liste[nom].cri then
+		-- Un cri : son geste avance à la vitesse du son.
+		t.rythme = 1
+		Crier.lancer({ id = t.modele, cle = t, corps = t.corps, retard = retard, actif = function(): boolean
+			return not t.mort and RenduTitans.liste[id] == t
+		end })
+	elseif nom == "defier" or nom == "dresser" then
+		-- Il ne crie pas : on n'entend que la vapeur et son poids.
+		local dans = Gestes.Liste[nom].impacts[1] / t.rythme - retard
+		task.delay(math.max(0, dans), function()
+			if t.gesteNom == nom and not t.mort then
+				local p = if nom == "dresser" then t.corps:os("orteilD").Position else t.pos
+				p = V(p.X, sol(p), p.Z)
+				Sons.titan(t.modele, "pas", p, 1, 0.85, math.max(1, t.taille / 45))
+				Sons.jouer("vapeur", t.corps:os("buste").Position, 0.9)
+				Effets.onde(p, t.taille * 0.7)
+				for i = 1, 6 do
+					local a = i / 6 * math.pi * 2
+					Effets.souffle("vapeur", t.corps:os("buste").Position, 2, math.clamp(t.taille / 22, 0.6, 5), V(math.cos(a), 0.2, math.sin(a)))
+				end
+				trembler(p, 0.7, 260 + t.taille * 2)
+			end
+		end)
 	elseif nom == "repere" then
 		RenduTitans.voix(t, if t.boss then "voix" else "cri", 0.85) -- il t'a vu
 	elseif nom and Gestes.Liste[nom].impacts[1] and Gestes.Liste[nom].main then
@@ -133,6 +155,8 @@ function RenduTitans.mourir(id: number, userId: number, numero: number?, rythme:
 	end
 	t.mort = true
 	t.tMort = os.clock()
+	Sons.taire(t)
+	t.corps.anim:taire()
 	-- La chute dépend du côté d'où vient le coup : le serveur dit laquelle.
 	local chute = Gestes.Noms[numero or 0]
 	if not chute or string.sub(chute, 1, 4) ~= "mort" then
@@ -171,6 +195,7 @@ end
 function RenduTitans.retirer(id: number)
 	local t = RenduTitans.liste[id]
 	if t then
+		Sons.taire(t)
 		t.corps:detruire()
 		RenduTitans.liste[id] = nil
 	end
@@ -398,7 +423,6 @@ local BOSS: { [string]: (any, ...any) -> () } = {
 	end,
 	rage = function(t)
 		t.rage = true
-		RenduTitans.voix(t, "cri", 1)
 		Sons.pendant("coeur_rage", function(): Vector3
 			return t.corps:os("buste").Position
 		end, 14, 1)

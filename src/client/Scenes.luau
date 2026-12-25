@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Mv = require(Vertige.Config.Mouvements)
 local Maths = require(Vertige.Commun.Maths)
+local Gestes = require(Vertige.Commun.Gestes)
+local GestesCris = require(Vertige.Commun.GestesCris)
 local Contexte = require(script.Parent.Contexte)
 local Ambiance = require(script.Parent.Ambiance)
 local Camera = require(script.Parent.Camera)
@@ -18,6 +20,7 @@ local Poses = require(script.Parent.Poses)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Soldat = require(script.Parent.Soldat)
 local Sons = require(script.Parent.Sons)
+local Crier = require(script.Parent.Crier)
 local Vol = require(script.Parent.Vol)
 local Scenes = {}
 local V, CF, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -430,7 +433,8 @@ function Scenes.raid(finie: (() -> ())?): Scene?
 	local cote = vers:Cross(HAUT)
 	local loin = depart + V(0, 3.2, 0) - vers * 11 + cote * 4.5
 	local vise = pied + V(0, math.min(H * 0.45, depart.Y - pied.Y), 0)
-	local rendu = false
+	local rendu, debout = false, false
+	local duree = GestesCris.arrivee(t.modele)
 	local assombri = Instance.new("ColorCorrectionEffect")
 	assombri.Name = "Ombre"
 	assombri.Parent = Lighting
@@ -445,18 +449,18 @@ function Scenes.raid(finie: (() -> ())?): Scene?
 		end
 	end
 	return {
-		nom = "raid", duree = T.raid, passable = true,
+		nom = "raid", duree = duree, passable = true,
 		vue = function(q: number, _dt: number, cf: CFrame, champ: number): (CFrame, number)
 			if q < 2.15 then
 				local u = q / 2.15
 				local o = loin + vers * u * 1.6
 				return CFrame.lookAt(o, vise:Lerp(vise + V(0, H * 0.1, 0), u)), 62 - 6 * Maths.doux(u)
 			end
-			local u = Maths.plage(q, 2.15, T.raid - 0.6)
+			local u = Maths.plage(q, 2.15, duree - 0.6)
 			local o = bas:Lerp(monte, Maths.doux(u))
 			local tete = t.corps:os("tete").Position
 			local vue = CFrame.lookAt(o, tete:Lerp(pied + V(0, H * 0.7, 0), 0.5)) * A(0, 0, math.rad(4 - 5 * u))
-			local k = doux(q, T.raid - 0.6, T.raid)
+			local k = doux(q, duree - 0.6, duree)
 			return vue:Lerp(cf, k), melange(66 + 5 * u, champ, k)
 		end,
 		moments = {
@@ -487,13 +491,28 @@ function Scenes.raid(finie: (() -> ())?): Scene?
 				ombre(0.1, 0.9)
 				Effets.gravats(bas + avant * -H * 0.2 + V(0, 12, 0), 9, 0.9, 16, rgb(128, 118, 106))
 			end },
-			{ 1.45 + (3.55 - 0.8) / 1.2, function()
-				-- Debout : le cri. L'air se tord autour de sa gueule.
-				RenduTitans.voix(t, "cri", 1)
-				Effets.cri(t.corps:os("tete") * V(0, 0, -H * 0.05), avant, H, nil, 4)
-				Camera.secouer(1.2)
+			{ T.raidDebout, function()
+				-- Debout. L'Assaillant et le Bestial hurlent ; les autres restent bouche fermée et font un premier pas très lourd.
+				debout = true
+				t.rythme = 1
+				local crie = Crier.lancer({ id = t.modele, cle = t, corps = t.corps, actif = function(): boolean
+					return not t.mort and RenduTitans.liste[t.id] == t
+				end })
+				if not crie then
+					t.corps.anim:jouer("dresser")
+					task.delay(Gestes.Liste.dresser.impacts[1], function()
+						if t.corps.anim.geste == "dresser" then
+							local p = t.corps:os("orteilD").Position
+							p = V(p.X, pied.Y, p.Z)
+							Sons.titan(t.modele, "pas", p, 1, 0.8, 4)
+							Sons.jouer("vapeur", t.corps:os("buste").Position, 1)
+							Effets.onde(p, H * 0.8)
+							Camera.secouer(1)
+						end
+					end)
+				end
 				if finie then
-					finie() -- sa musique démarre avec son cri
+					finie() -- sa musique démarre quand il est debout
 					finie = nil
 				end
 			end },
@@ -511,7 +530,9 @@ function Scenes.raid(finie: (() -> ())?): Scene?
 				assombri:Destroy()
 			end)
 			if passee then
-				t.corps.anim:jouer(nil)
+				if not debout then
+					t.corps.anim:jouer(nil)
+				end
 				rendreCamera(0.45)
 			end
 			if finie then

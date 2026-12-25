@@ -121,8 +121,6 @@ def decrochage_parfait(i):
     y = mele(*[(j * .05, np.sin(2 * np.pi * f * t(.6)) * env(.6, .002, .14) + .3 * np.sin(2 * np.pi * f * 2.01 * t(.6)) * env(.6, .001, .05), .5) for j, f in enumerate((587.3, 880, 1174.7))], (0, pris('o:Swish 2', v=1.3), .5), (.02, tinte(2, 1.2), .25)); return piece(y, .5, 6000, .25)
 
 # ================================================================ LE CORPS DU SOLDAT ET L'AIR
-@son(E, 1, True, .8)
-def vent(i): return norme(texture(pris('x:5-117773-A', 0, 5, 1., False), 7., 1.4, .97, 1.03, 2)) + .55 * norme(texture(pris('x:3-117504-A', 0, 5, 1.15, False), 7., 1.4, .97, 1.03, 3)) * (1 + .25 * np.sin(2 * np.pi * np.arange(7 * SR) / SR / 3.5))
 @son(E, 1, True, .7)
 def cape(i):
     g = np.random.default_rng(4); d = 2.4; y = np.zeros(int(d * SR)); q = 0.
@@ -242,12 +240,8 @@ def pierre_siffle(i): d = 1.1; f = (2100, 1700, 2500)[i]; return forme(norme(bal
 def pluie_pierres(i): return compresse(norme(mele((0, gravats(1.8, .55, 26, 101), .9), *[(k * .23 + .02 * (k % 3), pris(f'i:impactMining_00{k % 5}', v=.5), .8 - .06 * k) for k in range(8)], (0, sous(1.2, 80, 30, .01, .4), .5))), .3, 3)
 @son(T, 3)
 def griffes(i): return mele((0, filtre(pris(f'n:Serrated Knife - Scrape {(2, 3, 5)[i]}', .3, 1.2, .55), 250), .8), (0, pris(f'i:impactMining_00{i}', v=.75), .8), (.05, pris('o:Slash', v=.6), .5), (.1, cailloux(i, .8), .4))
-@son(T, 2)
-def machoire_claque(i): return piece(mele((0, pris(f'w:wood_hammer_0{1 + i}', v=.62)), (0, pris('k:chop', v=.6), .8), (0, sous(.25, 190, 60, .001, .06), .8), (.01, pris(f'i:impactGeneric_light_00{i}', v=.5), .5)), .4, 4000, .16)
-@son(T, 2)
-def machoire_broie(i): return mele((0, machoire_claque(i), .9), (.06, pris('b:bfh1_rock_breaking_01', v=.55), .8), (.1, pris(num(i, ('w:wood_breaking_01', 'w:wood_breaking_02')), v=.6), .5), (.1, pris('d:monster_08', v=.7), .35), (.35, gravats(.5, .7, 5, 110 + i), .4))
 @son(T)
-def onde_sonore(i): d = 1.7; return piece(mele((0, forme(balaye(bruit(d), 900, 90, 2.2, .7), (0, 0), (.04, 1), (d, 0)), .7), (0, sous(d, 75, 24, .01, .5), 1.1), (0, anneau(forme(voix_bestial(1)[:int(d * SR)], (0, 1), (d, 0)), 34, .7), .5)), 1.4, 1600, .35)
+def onde_sonore(i): d = 1.7; return piece(mele((0, forme(balaye(bruit(d), 900, 90, 2.2, .7), (0, 0), (.04, 1), (d, 0)), .7), (0, sous(d, 75, 24, .01, .5), 1.1), (0, anneau(forme(bete(1)[:int(d * SR)], (0, 1), (d, 0)), 34, .7), .5)), 1.4, 1600, .35)
 
 # ================================================================ LES VOIX : on reconnaît chaque titan les yeux fermés
 def ampli(x, k=2., clair=2600, lieu=1.8, part=.35): return piece(compresse(sature(norme(x), k), .3, 3), lieu, clair, part)
@@ -255,46 +249,17 @@ def ampli(x, k=2., clair=2600, lieu=1.8, part=.35): return piece(compresse(satur
 def voix_assaillant(i):   # rage : rauque, long, qui se casse
     a = etire(pris('x:2-158746-A', .02, 2., .62 + .05 * i), 1.05); d = len(a) / SR; b = pris('x:4-174860-B', .3, 1.68, .5 + .03 * i); c = texture(pris('m:3ee3e417', .1, .5, .8), d, .14, .85, 1.1, 5)
     y = mele((0, forme(gorge(a, 31, .45), (0, 0), (.12, 1), (d * .7, .95), (d, 0)), 1.), (.08, forme(b, (0, 0), (.3, 1), (2.2, .8), (len(b) / SR, 0)), .75), (0, forme(norme(c), (0, 0), (.2, .8), (d * .75, .7), (d, 0)), .55), (0, forme(grave(d, 52 + 18 * np.sin(np.pi * np.minimum(1, t(d) / d * 1.3)), 700, .4), (0, 0), (.2, 1), (d, 0)), .4)); return ampli(cloche_eq(y, 420, 1.4, 4), 2.6, 2800, 2., .32)
-@son(T, 2)
-def voix_cuirasse(i):   # grave et étouffé, enfermé dans l'armure
-    a = etire(pris('x:1-202111-A', .62, 1.95, .52 + .04 * i), 1.05); d = len(a) / SR; b = pris('x:2-158746-B', .9, 1.8, .42); y = mele((0, forme(a, (0, 0), (.25, 1), (d * .75, .9), (d, 0))), (.05, forme(gorge(b, 22, .4), (0, 0), (.3, 1), (len(b) / SR, 0)), .6), (0, forme(grave(d, 40, 400, .3), (0, 0), (.3, 1), (d, 0)), .55))
-    return ampli(filtre(armure(filtre(norme(y), 35, 1100), 118, .55), 40, 1500), 1.8, 900, 1.6, .3)
-@son(T, 2)
-def voix_feminin(i):   # perçant, aigu, qui résonne loin
-    a = pris('x:3-233151-A', 0, 1.45, .92 + .06 * i); a = etire(a, 1.5); b = pris(num(i, ('c:scream_01', 'c:scream_02')), v=.72); c = etire(pris('x:1-260640-A', .2, 1.7, .82), 1.2); d = len(a) / SR
-    y = mele((0, forme(a, (0, 0), (.07, 1), (d * .7, .9), (d, 0))), (0, etire(b, 1.7), .55), (.06, forme(c, (0, 0), (.15, 1), (1.7, 0)), .5)); y = cloche_eq(filtre(y, 260), 2300, 1.2, 4); return echo(ampli(y, 1.9, 6500, 2.8, .5), .42, .3, 3, 2800)
-@son(T, 2)
-def voix_colossal(i):   # un souffle immense, presque plus un cri
-    a = norme(pris('m:2d35f544', .9, 6.5, 1.05 - .08 * i)); d = 5.; b = forme(pris('x:4-174860-B', .3, 1.68, .3 + .02 * i), (0, 0), (.9, 1), (3.4, .8), (4.5, 0)); c = forme(filtre(pris('x:2-54961-A', .55, 3., .5), 60, 900), (0, 0), (.6, 1), (4.6, 0))
-    y = mele((0, forme(a, (0, 0), (.4, 1), (3.5, .8), (5.2, 0)), .8), (.1, b, .9), (0, c, .6), (0, forme(sature(grave(d, 27, 260, .5), 1.5), (0, 0), (.7, 1), (3.6, .8), (d, 0)), .8), (0, forme(np.sin(2 * np.pi * 31 * t(d)), (0, 0), (1, .6), (d, 0)), .5)); return ampli(filtre(y, 22), 2., 800, 3., .4)
-@son(T, 2)
-def voix_marteau(i):   # froid, métallique, léger écho
-    a = etire(pris('x:3-163727-A', .1, 1.95, .8 + .07 * i), 1.0); d = len(a) / SR; y = forme(a, (0, 0), (.15, 1), (d * .8, .85), (d, 0)); y = anneau(norme(y), 173, .5)
-    m = armure(y, 330, .4); g = forme(filtre(pris('s:gong_01', v=.5), 300), (0, .0), (.3, 1), (2.6, 0)); return echo(ampli(mele((0, norme(m)), (0, g, .3), (0, filtre(norme(y), 1800), .3)), 1.5, 7000, 1.6, .35), .31, .38, 4, 4500)
-@son(T, 2)
-def voix_bestial(i):   # hurlement de bête
+def bete(i):   # une voix de bête, pour les efforts et l'onde du Bestial
     a = pris('x:5-194899-D', 0, 2.2, .66 + .05 * i); b = etire(pris('x:2-158746-B', 1.95, 2.6, .55), 2.2); c = etire(pris('c:howl', v=.36), 1.6); d = len(a) / SR
     y = mele((0, forme(gorge(a, 24, .3), (0, 0), (.3, 1), (d * .75, 1), (d, 0))), (.1, forme(b, (0, 0), (.4, .8), (2.4, 0)), .65), (.15, forme(c, (0, 0), (.4, 1), (len(c) / SR, 0)), .45), (0, forme(grave(d, 45, 600, .5), (0, 0), (.4, 1), (d, 0)), .4)); return ampli(cloche_eq(y, 330, 1.3, 4), 2.3, 2200, 2.3, .4)
-@son(T, 2)
-def voix_machoire(i):   # feulement aigu et nerveux
-    a = pris(num(i, ('x:4-132383-B', 'x:1-260640-B')), *num(i, ((4.25, 4.98), (1.7, 2.6))), .85); b = etire(pris('c:monster_01', v=.85 + .08 * i), 1.3); c = pris('d:monster_19', v=.8); s = pris('x:3-146972-A', .15, .75, .9)
-    y = mele((0, forme(gorge(etire(a, 1.3), 44, .5), (0, 0), (.05, 1), (.7, .9), (1.2, 0))), (0, b, .9), (.05, c, .7), (.02, s, .5)); return ampli(cloche_eq(filtre(y, 220), 2900, 1.1, 5), 2.4, 6000, .9, .25)
+@son(T)
+def voix_bestial(i): return pris('m:529ec41b')   # le cri fourni pour le jeu, tel quel
 # ----- efforts : une voix courte à chaque attaque
 def effort(v, a, b, i, k=1.): x = v(i); return bords(vit(x[int(a * SR):int(b * SR)], k * (1 + .07 * i)), .01, .16)
 @son(T, 2)
 def effort_assaillant(i): return effort(voix_assaillant, .1 + .9 * i, .72 + .9 * i, i, 1.18)
 @son(T, 2)
-def effort_cuirasse(i): return effort(voix_cuirasse, .25 + .7 * i, .95 + .7 * i, i, 1.12)
-@son(T, 2)
-def effort_feminin(i): return effort(voix_feminin, .05 + .5 * i, .5 + .5 * i, i, .95)
-@son(T, 2)
-def effort_colossal(i): return effort(voix_colossal, .6 + 1.2 * i, 1.9 + 1.2 * i, i, 1.1)
-@son(T, 2)
-def effort_marteau(i): return effort(voix_marteau, .15 + .8 * i, .7 + .8 * i, i, 1.1)
-@son(T, 2)
-def effort_bestial(i): return effort(voix_bestial, .3 + 1.1 * i, 1. + 1.1 * i, i, 1.15)
-@son(T, 2)
-def effort_machoire(i): return effort(voix_machoire, .02 + .2 * i, .45 + .2 * i, i, 1.15)
+def effort_bestial(i): return effort(bete, .3 + 1.1 * i, 1. + 1.1 * i, i, 1.15)
 
 # ================================================================ LES TITANS ENNEMIS : quatre voix et une cinquième pour les imprévisibles
 def etrange(x, clair=1700): return piece(compresse(sature(norme(x), 1.7), .3, 3), 1.1, clair, .28)
@@ -333,9 +298,7 @@ def transfo_colossal(i): b = mele((0, pris('m:3c7eddc2', 0, 1.1, .8), 1.2), (0, 
 @son(T)
 def transfo_marteau(i): return piece(compresse(norme(mele((0, pris('m:4d7cfc3c', v=1.1), 1.), (0, tonnerre(2, 1.1), .6), (0, sous(1.4, 110, 32, .001, .35), .8), (.35, pousse(1.3, 26, .75, 140), .9), (1.6, pris('i:impactBell_heavy_001', v=.6), .6), (1.62, tinte(2, .55, 300), .5))), .3, 3), 1.6, 7000, .28)
 @son(T)
-def transfo_bestial(i): return compresse(norme(mele((0, tonnerre(1, .66), 1.1), (0, pris('m:fe042b36', v=.7), .9), (0, sous(2.6, 70, 20, .003, .8), 1.), (.5, forme(etire(pris('x:2-158746-B', .9, 1.8, .4), 1.2), (0, 0), (.6, 1), (2.6, 0)), .6), (.7, forme(grave(2.2, 38, 400, .6), (0, 0), (.7, 1), (2.2, 0)), .45))), .3, 3)
-@son(T)
-def transfo_machoire(i): return piece(compresse(norme(mele((0, pris('m:4d7cfc3c', 0, .8, 1.6), 1.), (0, tonnerre(2, 1.7)[:int(.9 * SR)], .7), (.02, pris('w:wood_breaking_01', v=.9), .6), (.1, machoire_claque(0), .6), (0, sous(.5, 160, 45, .001, .12), .8))), .3, 3), .8, 5000, .2)
+def transfo_bestial(i): return compresse(norme(mele((0, tonnerre(1, .66), 1.1), (0, pris('m:fe042b36', v=.7), .9), (0, sous(2.6, 70, 20, .003, .8), 1.), (.7, forme(grave(2.2, 38, 400, .6), (0, 0), (.7, 1), (2.2, 0)), .45))), .3, 3)
 @son(T)
 def serum_gronde(i): d = 3.2; return forme(mele((0, pris('m:fe042b36', v=.85), 1.), (0, forme(grave(d, 30, 260, .8), (0, 0), (2.4, 1), (d, 0)), .8), (.4, gravats(2., .5, 10, 150), .15)), (0, .5), (.4, 1), (2.6, 1), (3.4, 0))
 @son(U, crete=.7)
@@ -356,7 +319,6 @@ def pose_boucle(d, l):
     n = int(d * SR); y = np.zeros(n)
     for o, s, a in l: k = (int(o * SR) + np.arange(len(s))) % n; np.add.at(y, k, s * a)
     return y
-def vent_doux(d, haut=900, g=1, v=1.): return norme(filtre(texture(pris('x:3-117504-B', 0, 5, v, False), d, 1.2, .96, 1.04, g), 80, haut)) * (1 + .3 * np.sin(2 * np.pi * np.arange(int(d * SR)) / SR / d * 2))
 def loin(x, clair=1300, lieu=2.2, part=.9): return norme(piece(filtre(x, 150, clair), lieu, clair, part))
 def chants(d, g, n, prises, a=(.2, .6), v=(.9, 1.15)):
     r = np.random.default_rng(g); return [(r.uniform(0, d), piece(filtre(pris(q[0], q[1], q[2], r.uniform(*v)), 1800), 1., 7000, .3), r.uniform(*a)) for q in (prises[k % len(prises)] for k in range(n))]
@@ -366,30 +328,24 @@ def foule(d, n, g=1):
 def enclume(i=0, v=1.): return piece(mele((0, pris(f'w:hammer_0{1 + i % 4}', v=v)), (0, tinte(2, .9 * v, 500), .7), (0, pris(f'i:impactMetal_medium_00{i % 5}', v=v), .5)), 1., 4000, .3)
 @son(D, 1, True, .75)
 def ville(i):
-    d = 18; r = np.random.default_rng(3); l = [(0, vent_doux(d, 700, 4), .28), (0, foule(d, 130, 5), .3)] + chants(d, 6, 7, OISEAUX, (.08, .22)) + [(3.1, loin(pris('k:creak1', v=.7)), .16), (11.4, loin(pris('k:creak2', v=.8)), .14)] + [(q, loin(enclume(k), 2200, 1.6, .7), .1) for k, q in enumerate((6.2, 6.75, 7.3, 7.85))]
+    d = 18; r = np.random.default_rng(3); l = [(0, foule(d, 130, 5), .3)] + chants(d, 6, 7, OISEAUX, (.08, .22)) + [(3.1, loin(pris('k:creak1', v=.7)), .16), (11.4, loin(pris('k:creak2', v=.8)), .14)] + [(q, loin(enclume(k), 2200, 1.6, .7), .1) for k, q in enumerate((6.2, 6.75, 7.3, 7.85))]
     pas = [(1.5 + k * .27 + r.uniform(-.02, .02), loin(pris(f'i:impactWood_light_00{k % 5}', v=.8), 1500, .8, .5), .13 * np.sin(np.pi * k / 16)) for k in range(17)]; return pose_boucle(d, l + pas + [(1.3, forme(filtre(np.tile(pris('l:rolling', v=.7), 4)[:int(5 * SR)], 120, 900), (0, 0), (2.4, 1), (5, 0)), .13)])
 @son(D, 1, True, .75)
-def foret(i): d = 18; f = filtre(norme(texture(pris('x:3-157149-A', 0, 5, .9, False), d, .8, .95, 1.05, 7)), 1500, 7000); return pose_boucle(d, [(0, vent_doux(d, 1300, 8), .4), (0, norme(f) * (.6 + .4 * np.sin(2 * np.pi * np.arange(len(f)) / SR / d * 3) ** 2), .16)] + chants(d, 9, 13, OISEAUX, (.15, .42)) + [(2.7, loin(pris('w:wood_squeak_01', v=.45), 1800), .22), (9.3, loin(pris('x:5-191497-A', .5, 2., .6), 1500), .2), (14.8, loin(pris('w:wood_squeak_02', v=.4), 1600), .2)])
+def foret(i): d = 18; return pose_boucle(d, [(0, norme(filtre(texture(pris('x:4-202749-A', 0, 5, .9, False), d, 1.2, .99, 1.01, 7), 3200)), .07)] + chants(d, 9, 17, OISEAUX, (.15, .45)) + [(2.7, loin(pris('w:wood_squeak_01', v=.45), 1800), .22), (9.3, loin(pris('x:5-191497-A', .5, 2., .6), 1500), .2), (14.8, loin(pris('w:wood_squeak_02', v=.4), 1600), .2)])
 @son(D, 1, True, .8)
-def rempart(i): d = 15; r = np.random.default_rng(12); q = [(o, filtre(pris(f'k:cloth{1 + k % 4}', v=r.uniform(.6, .8)), 120), r.uniform(.15, .4)) for k, o in enumerate(np.sort(np.concatenate([r.uniform(1, 4, 9), r.uniform(8, 11.5, 11)])))]; return pose_boucle(d, [(0, norme(texture(pris('x:5-117773-A', 0, 5, 1., False), d, 1.4, .96, 1.04, 13)), .75), (0, norme(filtre(texture(pris('x:5-179496-A', 0, 5, 1., False), d, 1.2, .96, 1.04, 14), 200, 2600)), .28), (0, foule(d, 60, 15), .05)] + q)
+def rempart(i): d = 15; return pose_boucle(d, [(0, foule(d, 60, 15), .3)] + chants(d, 12, 4, OISEAUX, (.05, .14)) + [(4.2, loin(cloche(1), 1200, 3., 1.2), .14), (10.6, loin(enclume(1), 1500, 2., .9), .06), (11.2, loin(enclume(2), 1500, 2., .9), .06)])   # en haut du mur : la ville, très loin en bas
 @son(D, 1, True, .8)
 def riviere(i): d = 9; return norme(texture(brut('t:sfx100v2_loop_water_01'), d, .7, .97, 1.03, 16)) + .6 * norme(texture(brut('t:sfx100v2_loop_water_03'), d, .7, .97, 1.03, 17)) + .15 * norme(filtre(texture(brut('l:water_flowing'), d, .5, .9, 1, 18), 200, 2500))
 @son(D, 1, True, .7)
-def champs(i): d = 16; return pose_boucle(d, [(0, vent_doux(d, 1600, 21), .35), (0, norme(filtre(texture(pris('x:4-202749-A', 0, 5, 1., False), d, 1., .99, 1.01, 22), 2500)), .16), (0, norme(filtre(texture(pris('x:3-134802-A', 0, 5, .95, False), d, 1.6, .99, 1.01, 23), 3000)), .09)] + chants(d, 24, 7, OISEAUX, (.12, .3)))
+def champs(i): d = 16; return pose_boucle(d, [(0, norme(filtre(texture(pris('x:4-202749-A', 0, 5, 1., False), d, 1., .99, 1.01, 22), 2500)), .16), (0, norme(filtre(texture(pris('x:3-134802-A', 0, 5, .95, False), d, 1.6, .99, 1.01, 23), 3000)), .09)] + chants(d, 24, 7, OISEAUX, (.12, .3)))
 @son(D, 1, True, .85)
 def bataille(i):
-    d = 20; r = np.random.default_rng(31); l = [(0, vent_doux(d, 300, 32), .3)] + [(q, loin(pris('m:356ec8d3', 0, 1.6, .7), 420, 2.4, 1.2), a) for q, a in ((1.2, .8), (5.9, .5), (6.6, .7), (12.4, .9), (17.1, .55))] + [(8.6, loin(voix_assaillant(0), 600), .3), (15., loin(ennemi_cri_3(0), 600), .3)] + [(9.8 + k * .85, loin(pas_titan(k % 4), 300, 1.4, .7), .45) for k in range(5)]
+    d = 20; r = np.random.default_rng(31); l = [(q, loin(pris('m:356ec8d3', 0, 1.6, .7), 420, 2.4, 1.2), a) for q, a in ((1.2, .8), (5.9, .5), (6.6, .7), (12.4, .9), (17.1, .55))] + [(8.6, loin(voix_assaillant(0), 600), .3), (15., loin(ennemi_cri_3(0), 600), .3)] + [(9.8 + k * .85, loin(pas_titan(k % 4), 300, 1.4, .7), .45) for k in range(5)]
     return pose_boucle(d, l + [(2.4 + k * 1.1, loin(cloche(1)[:int(1.6 * SR)], 1500, 2.4, 1.), .1) for k in range(5)] + [(r.uniform(0, d), loin(pris(num(k, ('d:human_03', 'd:human_07', 'd:human_01'))), 1100), .1) for k in range(6)])
-@son(D, 1, True, .75)
-def pluie(i): d = 7; return norme(texture(pris('x:4-161127-A', 0, 5, 1., False), d, .9, .97, 1.03, 41)) + .6 * norme(texture(pris('x:1-26222-A', 0, 5, 1., False), d, .9, .97, 1.03, 42))
-@son(D, 1, True, .75)
-def vent_monde(i): d = 12; return norme(texture(pris('x:3-117504-A', 0, 5, .9, False), d, 1.3, .95, 1.05, 43)) * (1 + .4 * np.sin(2 * np.pi * np.arange(d * SR) / SR / 6)) + .5 * norme(filtre(texture(pris('x:5-179496-B', 0, 5, .9, False), d, 1.3, .96, 1.04, 44), 200, 1800))
 @son(D, 2)
 def cloche(i): return piece(num(i, (lambda: pris('x:5-219044-A', 1.55, 5., .72), lambda: pris('x:2-56926-A', 1.08, 3.1, .62)))(), 2.2, 3000, .25)
 @son(D)
 def cloche_alerte(i): return mele(*[(k * .42, pris('x:2-56926-A', 1.08, 2.6, .92), .9 - .04 * (k % 2)) for k in range(7)])
-@son(D, 2)
-def tonnerre_loin(i): return filtre(tonnerre(i, .72), 25, 650)
 @son(D, 2)
 def oiseaux_envol(i):
     r = np.random.default_rng(50 + i); return mele(*[(r.uniform(0, .25) + k * r.uniform(.045, .075), filtre(pris(f'k:cloth{1 + k % 4}', v=r.uniform(2., 3.)), 500), max(.05, .8 - k * .028)) for k in range(26)], (.05, filtre(pris('x:4-223127-A', 1.6, 2.4, 1.1), 1800), .5), (.5, filtre(pris('x:3-181132-A', .8, 1.4, 1.2), 1800), .3))
@@ -409,8 +365,6 @@ def charrette(i): d = 3.2; r = np.random.default_rng(61); return forme(mele((0, 
 def volet(i): return mele((0, pris(num(i, ('k:creak1', 'k:creak2', 'x:4-107120-A')), 0, 1.4, .85)), (.75, pris(f'w:wood_close_0{1 + i % 2}', v=.9), .5))
 @son(D, 2)
 def enseigne(i): return filtre(pris(num(i, ('x:1-51805-C', 'x:1-51805-F')), 0, 1.6, .95), 300)
-@son(D, 2)
-def drapeau(i): return mele(*[(k * (.13 + .02 * i), filtre(pris(f'k:cloth{1 + (k + i) % 4}', v=.75 + .06 * k), 100), .9 - .12 * k) for k in range(6)])
 @son(D, 3)
 def cri_habitant(i): return piece(num(i, (lambda: etire(pris('d:human_02', v=.92), 1.1), lambda: etire(pris('d:die_01', v=.85), 1.3), lambda: etire(pris('d:human_05', v=1.0), 1.2)))(), .8, 4000, .2)
 @son(D, 3)
