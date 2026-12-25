@@ -89,7 +89,7 @@ function M.pouvoirs.Forger(f: any, retard: number, arme: string)
 		if f.arme == arme then
 			Effets.souffle("eclat", pointe(f, 0.9), 14, 2, nil, ECLAIR)
 			Effets.onde(pointe(f, 0.5), f.taille * 0.25, ECLAIR, 0.3)
-			Sons.jouer("lame_change", pointe(f, 0.5), 1, 0.55)
+			Sons.jouer("marteau_creation", pointe(f, 0.5), 1)
 		end
 	end)
 end
@@ -115,7 +115,7 @@ function M.pouvoirs.Special(f: any, retard: number, arme: string)
 			Commun.trainee(f, function()
 				return pointe(f, 1), pointe(f, 0.35)
 			end, 0.5, ECLAIR, 0.75)
-			Sons.jouer("lame_lourde", f.corps:os("buste").Position, 1, 0.5)
+			Sons.jouer("marteau_lame", f.corps:os("buste").Position, 1, 0.8)
 		end)
 		Commun.apres(f, dans, function()
 			-- L'anneau de vent coupe tout autour, à hauteur de poitrine.
@@ -166,7 +166,7 @@ function M.surCoup(f: any, geste: string, _main: () -> Vector3, dans: number)
 			Commun.trainee(f, function()
 				return pointe(f, 1), pointe(f, if f.arme == "epee" then 0.4 else 0.62)
 			end, 0.32, BLANC, 0.6)
-			Sons.jouer("lame_lourde", pointe(f, 0.8), 0.9, if f.arme == "epee" then 0.8 else 0.45)
+			Sons.jouer(if f.arme == "epee" then "marteau_lame" else "coup_air", pointe(f, 0.8), 1)
 		end)
 		if string.find(geste, "masse") then
 			Commun.apres(f, dans, function()

@@ -142,6 +142,7 @@ function Accueil.ouvrir(nom: string?)
 	local avant = ouvert and contenus[ouvert]
 	ouvert = nom
 	Contexte.pageOuverte = nom
+	Contexte.dire("ouverte", nom)
 	if avant then
 		avant.zone.Visible = false
 		if avant.vue.fermer then
@@ -154,7 +155,7 @@ function Accueil.ouvrir(nom: string?)
 	fenetre.Visible = nom ~= nil
 	disposer(false)
 	if not nom then
-		Sons.jouer("ui_carte", nil, 0.35, 0.8)
+		Sons.jouer("ui_ferme")
 		Kit.viser(vues.jouer.o)
 		return
 	end
@@ -173,7 +174,7 @@ function Accueil.ouvrir(nom: string?)
 	if c.vue.ouvrir then
 		c.vue.ouvrir()
 	end
-	Sons.jouer("ui_carte", nil, 0.35)
+	Sons.jouer("ui_onglet")
 	Kit.entrer(fenetre, 0, 22)
 	Kit.viser(c.vue.premier and c.vue.premier() or vues.fermer.o)
 end
@@ -420,7 +421,7 @@ local function introduire()
 	Kit.anime(mot, { TextTransparency = 0.2 }, 0.6)
 	Kit.anime(noir, { BackgroundTransparency = 0.45 }, 1.4, Enum.EasingStyle.Sine)
 	vues.logo.Visible = true
-	Sons.jouer("ui_victoire", nil, 0.5, 0.6)
+	Sons.jouer("ui_annonce", nil, 0.9)
 	Kit.anime(vues.echelleLogo, { Scale = echelle * 1.32 }, 2.4, Enum.EasingStyle.Quint)
 	attendre(2.3)
 	mot.Visible = false

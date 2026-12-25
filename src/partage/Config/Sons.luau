@@ -60,7 +60,7 @@ Sons.Titans = {
 	cuirasse = { cri = "voix_cuirasse", effort = "effort_cuirasse", transfo = "transfo_cuirasse", pas = "pas_metal", coup = "coup_titan", vide = "coup_air" },
 	feminin = { cri = "voix_feminin", effort = "effort_feminin", transfo = "transfo_feminin", pas = "pas_titan", coup = "coup_sec", vide = "coup_pied" },
 	colossal = { cri = "voix_colossal", effort = "effort_colossal", transfo = "transfo_colossal", pas = "pas_colosse", coup = "coup_titan", vide = "coup_air" },
-	marteau = { cri = "voix_marteau", effort = "effort_marteau", transfo = "transfo_marteau", pas = "pas_titan", coup = "marteau_ecrase", vide = "marteau_lame" },
+	marteau = { cri = "voix_marteau", effort = "effort_marteau", transfo = "transfo_marteau", pas = "pas_titan", coup = "marteau_ecrase", vide = "coup_air" },
 	bestial = { cri = "voix_bestial", effort = "effort_bestial", transfo = "transfo_bestial", pas = "pas_titan", coup = "coup_titan", vide = "lancer_bras" },
 	machoire = { cri = "voix_machoire", effort = "effort_machoire", transfo = "transfo_machoire", pas = "pas_leger", coup = "griffes", vide = "coup_pied" },
 } :: { [string]: { [string]: string } }

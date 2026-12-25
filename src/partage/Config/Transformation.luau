@@ -11,6 +11,7 @@ return {
 	Morsure = 1.25, -- il se mord la main : étincelle jaune
 	Ciel = 1.3, -- le ciel jaunit, les nuages sombres se mettent à tourner, le vent se lève
 	Eclair = 2.15, -- l'énorme éclair tombe
+	Silence = 0.28, -- tout se tait ce court instant avant l'éclair
 	EclairFin = 5.1, -- il s'éteint
 	Squelette = 2.85, -- le squelette se forme, du sol vers la tête
 	Muscles = 3.55, -- les muscles recouvrent les os

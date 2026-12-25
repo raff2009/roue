@@ -1,0 +1,1 @@
+-- Remplace les bruits de pas de Roblox : le jeu a les siens (src/client/FondSonore).

@@ -22,6 +22,15 @@ local Magasin = require(Serveur.Magasin)
 local Imports = require(Serveur.Imports)
 local Commandes = require(Serveur.Commandes)
 
+-- La version légère des sons ne sert que dans Studio, tant que les vrais fichiers ne sont pas importés.
+local apercu = game:GetService("ServerStorage"):FindFirstChild("SonsApercu")
+if apercu then
+	if RunService:IsStudio() then
+		apercu.Parent = game:GetService("ReplicatedStorage")
+	else
+		apercu:Destroy()
+	end
+end
 Imports.ranger()
 Donnees.demarrer()
 Gardien.demarrer()
@@ -89,7 +98,8 @@ end)
 
 -- Demandes des menus
 local OPTIONS: { [string]: any } = {
-	volume = "part", musique = "part", sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inclinaison = "oui", ralentis = "oui", inverser = "oui", qualiteAuto = "oui", qualite = { haute = true, moyenne = true, basse = true },
+	volume = "part", musique = "part", sonDecor = "part", sonEquipement = "part", sonTitans = "part", sonInterface = "part", sousTitres = "oui",
+	sensibilite = { 0.2, 3 }, flashs = "oui", secousses = "oui", inclinaison = "oui", ralentis = "oui", inverser = "oui", qualiteAuto = "oui", qualite = { haute = true, moyenne = true, basse = true },
 }
 local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	profil = function(j)

@@ -94,7 +94,10 @@ function M.pouvoirs.Rage(f: any, retard: number, duree: number, fatigue: number)
 	end)
 	Commun.apres(f, 0.62 - retard, function()
 		local p = corps:os("tete").Position
-		Sons.jouer("cri_titan", p, 1, 1.15)
+		Sons.titan("assaillant", "cri", p, 1)
+		Sons.pendant("coeur_rage", function(): Vector3
+			return f.corps:os("buste").Position
+		end, 12, 1)
 		Commun.ondes(f.pos, f.taille * 1.1, 3, 0.1, ROUGE, 0.6)
 		Contexte.dire("tremble", p, 1.1, 420)
 	end)
@@ -182,7 +185,10 @@ function M.pouvoirs.Rage(f: any, retard: number, duree: number, fatigue: number)
 	Commun.apres(f, duree - retard, function()
 		f.charge = { nom = "Fatigue", mode = "fixe", debut = os.clock(), fin = os.clock() + fatigue }
 		Commun.jouer(f, "epuise", 1)
-		Sons.jouer("serum_souffle", corps:os("tete").Position, 1, 0.6)
+		Sons.titan("assaillant", "effort", corps:os("tete").Position, 0.9, 0.75)
+		Sons.pendant("respiration_titan", function(): Vector3
+			return corps:os("tete").Position
+		end, fatigue, 1, 1.2)
 		if f.moi then
 			Contexte.dire("avis", "À BOUT DE SOUFFLE")
 		end
@@ -202,7 +208,12 @@ function M.foncer(f: any, retard: number, duree: number, geste: string, vitesse:
 	local t0 = os.clock() - retard
 	f.charge = { nom = "Charge", mode = "foncer", debut = t0, fin = t0 + duree, vitesse = vitesse }
 	Commun.jouer(f, geste, 1, retard)
-	Sons.jouer("cri_titan", f.corps:os("tete").Position, 0.9, 1.2)
+	Sons.titan(f.id, "effort", f.corps:os("tete").Position, 1)
+	if f.id == "cuirasse" then
+		Sons.pendant("charge_train", function(): Vector3
+			return f.pos
+		end, duree, 1)
+	end
 	Commun.fracas(f.pos, f.taille * 0.3, 1)
 	local r = 0
 	Commun.effet(f, "charge", function(t: number, dt: number): boolean

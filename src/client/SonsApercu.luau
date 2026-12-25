@@ -17,6 +17,7 @@ local PAS = { 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 3
 local SAUTS = { -1, -1, -1, -1, 2, 4, 6, 8 }
 
 local planches: { [string]: buffer } = {}
+local absent = false -- le jeu n'a pas de version légère
 Apercu.possible = false -- vrai si ce Studio accepte de jouer des sons calculés
 
 export type Voix = {
@@ -31,10 +32,11 @@ function Apercu.charger(nom: string): boolean
 	if planches[nom] then
 		return true
 	end
-	if not RunService:IsStudio() then
+	if absent or not RunService:IsStudio() then
 		return false
 	end
-	local range = ReplicatedStorage:WaitForChild("SonsApercu", 12)
+	local range = ReplicatedStorage:WaitForChild("SonsApercu", 8)
+	absent = range == nil
 	local dossier = range and range:WaitForChild(nom, 6)
 	if not dossier then
 		return false

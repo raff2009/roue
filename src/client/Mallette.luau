@@ -169,7 +169,7 @@ function Mallette.creer(id: string): Scene
 	local reduit = Contexte.options.flashs == true
 	local function frapper(x: number, force: number)
 		coup = force * (if reduit then 0.35 else 1)
-		Sons.jouer("serum_eclair", nil, force, 0.9 + math.random() * 0.2)
+		Sons.jouer("serum_eclair", nil, force * 0.7)
 		Effets.eclair((ORIGINE * CF(x, -3, -160)).Position, (ORIGINE * CF(x * 0.5, 150, -170)).Position, couleur:Lerp(rgb(255, 255, 255), 0.3), 1.2, if reduit then 0.7 else 0.42)
 	end
 	local battement = 0.35
@@ -179,16 +179,15 @@ function Mallette.creer(id: string): Scene
 			-- Le cœur bat, de plus en plus vite jusqu'à l'ouverture.
 			if t >= battement and t < T.haut then
 				battement = t + math.max(0.52, 1 - t * 0.09)
-				Sons.jouer("serum_coeur", nil, 0.7 + t * 0.07, 0.7)
-				task.delay(0.17, Sons.jouer, "serum_coeur", nil, 0.45 + t * 0.06, 0.62)
+				Sons.jouer("serum_coeur", nil, 0.7 + t * 0.07, 0.9)
 			end
 			une("vapeur", t, T.vapeur, function()
 				jets.Enabled, jets.Rate = true, 26
 				brume.Enabled, brume.Rate = true, 5
-				Sons.jouer("serum_souffle", nil, 0.7, 1.3)
+				Sons.jouer("vapeur", nil, 0.35, 0.8)
 			end)
 			une("declic", t, T.ouvre - 0.12, function()
-				Sons.jouer("serum_declic", nil, 1, 0.6)
+				Sons.jouer("serum_declic", nil, 1, 0.8)
 			end)
 			une("ouvre", t, T.ouvre + 0.1, function()
 				nappe.Enabled, nappe.Rate = true, 20
@@ -206,7 +205,7 @@ function Mallette.creer(id: string): Scene
 			une("monte", t, T.monte, function()
 				halo.Enabled, halo.Rate = true, 16
 				contre.Enabled, contre.Rate = true, 9
-				Sons.jouer("serum_gronde", nil, 0.8, 0.8)
+				Sons.jouer("serum_montee", nil, 1)
 			end)
 			une("nom", t, T.nom, function()
 				frapper(-30, 0.8)

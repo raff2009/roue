@@ -40,7 +40,8 @@ function M.pouvoirs.Nuque(f: any, retard: number, userId: number, titanId: numbe
 		return CFrame.new(V(p.X, math.max(p.Y, Commun.sol(p).Y), p.Z)) * CFrame.Angles(0, x.lacet, 0)
 	end
 	Commun.jouer(f, "plongeon", 1.4)
-	Sons.jouer("double_saut", f.pos, 1, 0.8)
+	Sons.jouer("coup_air", f.pos, 1, 1.15)
+	Sons.titan("machoire", "effort", f.corps:os("tete").Position, 1)
 	Commun.fracas(f.pos, f.taille * 0.3, 0.8)
 	Commun.trainee(f, function()
 		local p = f.corps:os("buste").Position
@@ -64,7 +65,8 @@ function M.pouvoirs.Nuque(f: any, retard: number, userId: number, titanId: numbe
 		Effets.coupe(n, CFrame.Angles(0, x.lacet, 0).RightVector, x.taille * 0.5, rgb(255, 240, 220), true)
 		Effets.souffle("vapeur", n, 26, 3, HAUT)
 		Effets.gravats(n, 6, x.taille * 0.02, 26, rgb(232, 222, 206))
-		Sons.jouer("nuque_tranchee", n, 1, 0.6)
+		Sons.jouer("machoire_claque", n, 1)
+		Sons.jouer("machoire_broie", n, 1)
 		Contexte.dire("tremble", n, 1.1, 300)
 		if f.moi then
 			Camera.choquer(HAUT, 0.7)
@@ -90,7 +92,8 @@ function M.pouvoirs.Detente(f: any, retard: number, dir: Vector3, duree: number)
 	Commun.jouer(f, "saut_lourd", 2)
 	Effets.onde(f.pos, f.taille * 0.5)
 	Effets.souffle("poussiere", f.pos, 12, 3, -dir)
-	Sons.jouer("double_saut", f.pos, 1, 1)
+	Sons.jouer("coup_air", f.pos, 1, 1.25)
+	Sons.titan("machoire", "effort", f.corps:os("tete").Position, 0.9)
 	for _, c in { "G", "D" } do
 		Commun.trainee(f, function()
 			local p = f.corps:os("coude" .. c).Position
@@ -121,7 +124,7 @@ function M.pouvoirs.Rafale(f: any, _retard: number, coups: number, tempo: number
 			Commun.apres(f, tempo * 0.7, function()
 				local av = Commun.avant(f)
 				griffes(f.pos + av * f.taille * 0.55 + HAUT * f.taille * (0.4 + 0.12 * (i % 3)), av, if droite then 1 else -1, f.taille * 0.5)
-				Sons.jouer("lame", f.corps:os("tete").Position, 1, 0.8 + i * 0.05)
+				Sons.jouer("griffes", f.corps:os("tete").Position, 0.9, 0.95 + i * 0.04)
 			end)
 		end)
 	end
@@ -130,7 +133,7 @@ function M.surCoup(f: any, geste: string, main: () -> Vector3, dans: number)
 	if string.sub(geste, 1, 6) == "griffe" and not (f.charge and f.charge.nom == "Rafale") then
 		Commun.apres(f, dans, function()
 			griffes(main(), Commun.avant(f), if string.find(geste, "_g") then -1 else 1, f.taille * 0.4)
-			Sons.jouer("lame", main(), 0.7, 0.7)
+			Sons.jouer("griffes", main(), 0.7)
 		end)
 	end
 end

@@ -8,7 +8,7 @@
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": { "CharacterWalkSpeed": 26, "CharacterUseJumpPower": false, "CharacterJumpHeight": 0, "AutoJumpEnabled": false, "EnableMouseLockOption": false, "HealthDisplayDistance": 0, "NameDisplayDistance": 80, "CharacterMaxSlopeAngle": 60 },
-      "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Vertige": { "$path": "src/client" } }
+      "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Vertige": { "$path": "src/client" }, "RbxCharacterSounds": { "$path": "src/silence.client.luau" } }
     },
     "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
     "Workspace": {

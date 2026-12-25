@@ -110,7 +110,8 @@ function Parametres.construire(parent: Frame): any
 		Contexte.dire("options")
 		Reseau.Demande:FireServer("option", cle, v)
 	end
-	for i, x in { { "volume", "Volume général", 0, 1 }, { "musique", "Musique", 0, 1 }, { "sensibilite", "Sensibilité de la souris", 0.2, 3 } } :: { { any } } do
+	for i, x in { { "volume", "Volume général", 0, 1 }, { "musique", "Musique", 0, 1 }, { "sonDecor", "Décor", 0, 1 }, { "sonEquipement", "Équipement", 0, 1 }, { "sonTitans", "Titans", 0, 1 }, { "sonInterface", "Interface", 0, 1 },
+		{ "sensibilite", "Sensibilité de la souris", 0.2, 3 } } :: { { any } } do
 		local cle, min, max = x[1], x[3], x[4]
 		maj[cle] = Parametres.curseur(g, { nom = x[2], ordre = i, min = min, max = max, valeur = Contexte.options[cle], dire = function(v: number): string
 			return if max == 1 then `{math.floor(v * 100 + 0.5)} %` else string.gsub(string.format("%.2f", v), "%.", ",") :: any
@@ -123,12 +124,12 @@ function Parametres.construire(parent: Frame): any
 			end
 		end }) :: any
 	end
-	for i, x in { { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs", "Éclairs adoucis pendant les transformations" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" }, { "inclinaison", "Caméra qui penche", "Elle s'incline dans les virages" }, { "ralentis", "Ralentis", "Court ralenti sur une nuque tranchée" } } do
-		maj[x[1]] = interrupteur(g, x[2], x[3], 10 + i, function(v: boolean)
+	for i, x in { { "sousTitres", "Sous-titres des sons", "Écrit les cris et les explosions, et de quel côté ils viennent" }, { "inverser", "Inverser la caméra", "Monter la souris fait descendre la vue" }, { "flashs", "Réduire les flashs", "Éclairs adoucis pendant les transformations" }, { "secousses", "Secousses de caméra", "Coupe-les si elles te donnent mal au cœur" }, { "inclinaison", "Caméra qui penche", "Elle s'incline dans les virages" }, { "ralentis", "Ralentis", "Court ralenti sur une nuque tranchée" } } do
+		maj[x[1]] = interrupteur(g, x[2], x[3], 20 + i, function(v: boolean)
 			envoyer(x[1], v)
 		end)
 	end
-	local q = Kit.cadre(g, nil, D(1, -8, 0, 48), { LayoutOrder = 30 })
+	local q = Kit.cadre(g, nil, D(1, -8, 0, 48), { LayoutOrder = 40 })
 	Kit.texte(q, "Qualité d'image", 16, { dim = D(0.36, 0, 1, 0) })
 	local boutons: { [string]: Kit.Bouton } = {}
 	for i, x in { { "auto", "AUTO" }, { "basse", "BASSE" }, { "moyenne", "MOYENNE" }, { "haute", "HAUTE" } } do

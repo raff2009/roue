@@ -112,7 +112,7 @@ function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
 			Effets.gravats(p, 10, f.taille * 0.022, 34, ROCHE, Enum.Material.Slate)
 			Effets.souffle("poussiere", p, 12, 3.4)
 			Effets.fissurer(p, f.taille * 0.2, { duree = 9 })
-			Sons.jouer("maison_brisee", p, 0.7, 1.2)
+			Sons.jouer("roche_broyee", p, 0.8)
 			Contexte.dire("tremble", p, 0.6, 260)
 		end
 		if gros then
@@ -124,7 +124,7 @@ function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
 				gros, broye = nil, true
 				Effets.gravats(p, 16, f.taille * 0.03, 16, ROCHE, Enum.Material.Slate)
 				Effets.souffle("poussiere", p, 18, 3)
-				Sons.jouer("maison_brisee", p, 1, 1.6)
+				Sons.jouer("roche_broyee", p, 1)
 				Contexte.dire("tremble", p, 0.6, 260)
 			end
 		end
@@ -147,7 +147,9 @@ function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
 end
 -- La pluie : mêmes cailloux que ceux que compte le serveur.
 function M.pouvoirs.Pluie(f: any, retard: number, depart: Vector3, vers: Vector3, graine: number)
-	Sons.jouer("lance_part", depart, 1, 0.45)
+	Sons.jouer("lancer_bras", depart, 1)
+	Sons.titan("bestial", "effort", f.corps:os("tete").Position, 1)
+	Sons.jouer("pierre_siffle", depart, 1)
 	Effets.onde(depart, f.taille * 0.5, nil, 0.3)
 	Effets.souffle("poussiere", depart, 14, 3, vers - depart)
 	Contexte.dire("tremble", depart, 0.9, 420)
@@ -190,7 +192,7 @@ function M.pouvoirs.Pluie(f: any, retard: number, depart: Vector3, vers: Vector3
 						Effets.souffle("poussiere", fin, 6, 2.6)
 						if i % 2 == 0 then
 							Effets.onde(fin, 13, nil, 0.3)
-							Sons.jouer("coup_titan", fin, 0.6, 1.3)
+							Sons.jouer(if i % 6 == 0 then "pluie_pierres" else "coup_sec", fin, 0.7)
 							Contexte.dire("tremble", fin, 0.5, 220)
 						end
 					end
@@ -210,8 +212,8 @@ function M.pouvoirs.Cri(f: any, retard: number, rayon: number)
 	Commun.jouer(f, "rugir", 1.4, retard)
 	Commun.apres(f, 0.5 - retard, function()
 		local p = f.corps:os("tete").Position
-		Sons.jouer("cri_titan", p, 1, 0.8)
-		Sons.jouer("cri_titan", p, 0.7, 1.7)
+		Sons.titan("bestial", "cri", p, 1)
+		Sons.jouer("onde_sonore", p, 1)
 		Contexte.dire("tremble", p, 1.3, rayon * 2.4)
 		Effets.cri(p, Commun.avant(f), f.taille * 1.4, OR, 6)
 		Commun.ondes(f.pos, rayon, 4, 0.13, OR, 0.8)
@@ -259,7 +261,7 @@ function M.pouvoirs.Fauchage(f: any, retard: number)
 			local p = paume(f)
 			return p + HAUT * f.taille * 0.06, p - HAUT * f.taille * 0.04
 		end, 0.55, rgb(236, 226, 206), 0.6)
-		Sons.jouer("lame_lourde", f.corps:os("buste").Position, 1, 0.4)
+		Sons.jouer("lancer_bras", f.corps:os("buste").Position, 1, 1.1)
 	end)
 	Commun.apres(f, dans, function()
 		Commun.fracas(f.pos, K.R.rayon, 1.6)

@@ -51,7 +51,8 @@ local attendue: Vector3? = nil -- vitesse demandée à l'image d'avant
 local hauteur = 3
 local corpsHaut, corpsAvant = HAUT, V(0, 0, -1)
 local lacetAvant = 0
-local boucleGaz: any, boucleVent: any = nil, nil
+local boucleGaz: any, boucleFaible: any, boucleVent: any, boucleCape: any, boucleMoteur: any = nil, nil, nil, nil, nil
+local poussait = false -- le gaz soufflait à l'image d'avant
 
 local filtre = RaycastParams.new()
 filtre.FilterType = Enum.RaycastFilterType.Include
@@ -114,11 +115,15 @@ function Vol.preparer(perso: Model, racine: BasePart, humanoide: Humanoid, gazMa
 	corpsAvant = CFrame.Angles(0, lacet, 0).LookVector
 	corpsHaut = HAUT
 	if boucleGaz then
-		boucleGaz.fermer()
-		boucleVent.fermer()
+		for _, b in { boucleGaz, boucleFaible, boucleVent, boucleCape, boucleMoteur } do
+			b.fermer()
+		end
 	end
 	boucleGaz = Sons.boucle("gaz", racine)
+	boucleFaible = Sons.boucle("gaz_faible", racine)
 	boucleVent = Sons.boucle("vent", nil)
+	boucleCape = Sons.boucle("cape", racine)
+	boucleMoteur = Sons.boucle("cable_moteur", racine)
 	local eq = perso:WaitForChild("Equipement", 5)
 	for _, n in { "GazG", "GazD" } do
 		local g = eq and eq:FindFirstChild(n)
@@ -192,8 +197,9 @@ function Vol.arreter()
 	Vol.pousse = false
 	jets(false)
 	if boucleGaz then
-		boucleGaz.regler(0)
-		boucleVent.regler(0)
+		for _, b in { boucleGaz, boucleFaible, boucleVent, boucleCape, boucleMoteur } do
+			b.regler(0)
+		end
 	end
 end
 function Vol.reprendre(vitesse: Vector3)
@@ -718,10 +724,19 @@ function Vol.avancer(dt: number)
 	Camera.tension = m.tension
 	jets(Vol.pousse)
 	local reste = m.gaz / math.max(1, Contexte.gazMax) * 100
-	-- Réserve presque vide : le souffle crachote.
-	local souffle = if reste < C.UrgenceGaz and math.noise(t * 9, 3) < -0.08 then 0.15 else 1
-	boucleGaz.regler(if Vol.pousse then souffle else 0, 1 + math.min(0.3, vite.Magnitude / 700) - (if reste < C.UrgenceGaz then 0.2 else 0))
-	boucleVent.regler(Maths.plage(vite.Magnitude, 40, 210), 0.8 + vite.Magnitude / 500)
+	-- Plus on va vite, plus le gaz siffle haut. Réserve presque vide : il crachote.
+	local allure = vite.Magnitude
+	local faible = reste < C.UrgenceGaz
+	boucleGaz.regler(if Vol.pousse and not faible then 1 else 0, 0.94 + math.min(0.36, allure / 600))
+	boucleFaible.regler(if Vol.pousse and faible then 1 else 0, 0.95 + math.min(0.2, allure / 900))
+	if poussait and not Vol.pousse then
+		Sons.jouer("gaz_arret", r, 1)
+	end
+	poussait = Vol.pousse
+	boucleVent.regler(Maths.plage(allure, 40, 210), 0.8 + allure / 500)
+	boucleCape.regler(Maths.plage(allure, 50, 190) * (0.75 + 0.25 * math.noise(t * 2.3, 8)), 0.85 + allure / 420)
+	-- Le moteur du câble force d'autant plus qu'il nous tire vite.
+	boucleMoteur.regler(if Vol.mode ~= "sol" and Vol.accroche() then 0.35 + 0.65 * Maths.plage(allure, 20, 160) else 0, 0.85 + math.min(0.6, allure / 300))
 end
 
 -- Lance une figure si aucune n'est en cours. Elles restent rares : jamais deux en moins de quelques secondes.
@@ -772,6 +787,9 @@ end
 
 -------------------------------------------------------------- Touches
 function Vol.demarrer()
+	Contexte.sur("gazVide", function()
+		Sons.jouer("gaz_vide", nil, 1)
+	end)
 	Contexte.sur("appui", function(action: string)
 		if not Contexte.enJeu() or Contexte.enScene or Contexte.forme or Contexte.pris or Contexte.bloque or Contexte.immobile then
 			return

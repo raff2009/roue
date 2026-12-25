@@ -46,7 +46,7 @@ local function neuf(): Profil
 		version = 2, or_ = 0, cristaux = 0, xp = 0, niveau = 1,
 		objets = { lames_fer = true, cape_suie = true }, equipe = { lames = "lames_fer", cape = "cape_suie" },
 		serums = {}, serum = nil, pitie = 0, scenes = {},
-		options = { volume = 0.8, musique = 0.6, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
+		options = { volume = 0.8, musique = 0.7, sonDecor = 1, sonEquipement = 1, sonTitans = 1, sonInterface = 1, sousTitres = false, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
 		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
 		potions = {}, actives = { xp = 0, or_ = 0 }, pass = { saison = 0, xp = 0, gratuits = {}, premiums = {} }, premiums = {},
 		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, jour = 0, sansSerum = 0,

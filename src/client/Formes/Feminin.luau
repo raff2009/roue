@@ -26,7 +26,7 @@ function M.pouvoirs.Enchainement(f: any, _retard: number, _coups: number)
 	Commun.halo(f, "serie", CLAIR, os.clock() + 0.7, function(t: number): number
 		return 0.6 * math.clamp((f.serieFin - K.A.coups * 1.2 + 0.7 - t) / 0.7, 0, 1)
 	end)
-	Sons.jouer("double_saut", f.corps:os("buste").Position, 0.6, 1.5)
+	Sons.titan("feminin", "effort", f.corps:os("tete").Position, 1)
 end
 -- Chaque pied, chaque genou laisse une trace claire dans l'air.
 function M.surCoup(f: any, geste: string, main: () -> Vector3, dans: number)
@@ -50,7 +50,8 @@ function M.pouvoirs.Contre(f: any, retard: number)
 	local p = f.corps:os("buste").Position
 	Effets.onde(p, f.taille * 0.4, CLAIR, 0.3)
 	Effets.souffle("poussiere", f.pos, 8, 3)
-	Sons.jouer("lame_rebond", p, 1, 0.7)
+	Sons.jouer("coup_pied", p, 1, 1.15)
+	Sons.titan("feminin", "effort", f.corps:os("tete").Position, 0.8, 1.1)
 	if f.moi then
 		Contexte.dire("avis", "CONTRE PARFAIT")
 		f.elan = Commun.avant(f):Cross(HAUT) * f.taille * 0.9
@@ -88,7 +89,8 @@ function M.pouvoirs.Bond(f: any, retard: number, vers: Vector3, duree: number)
 	Commun.jouer(f, "plongeon", 1, retard)
 	Effets.onde(f.pos, f.taille * 0.4)
 	Effets.souffle("poussiere", f.pos, 14, 3.4)
-	Sons.jouer("double_saut", f.pos, 1, 0.5)
+	Sons.jouer("coup_air", f.pos, 1, 0.85)
+	Sons.titan("feminin", "effort", f.corps:os("tete").Position, 1)
 	-- Le talon arrive le premier.
 	Commun.apres(f, duree * 0.62 - retard, function()
 		Commun.jouer(f, "pied_retourne", 0.48 / math.max(0.12, duree * 0.38))

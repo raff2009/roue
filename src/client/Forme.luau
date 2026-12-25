@@ -127,7 +127,7 @@ local function debuter(userId: number, id: string, duree: number)
 	corps.surPas = function(p: Vector3)
 		local k = f.taille / 40
 		Effets.souffle("poussiere", p, 4, math.clamp(k * 1.1, 0.6, 5))
-		Sons.jouer("pas_titan", p, math.clamp(0.4 + k * 0.4, 0.3, 1), math.clamp(1.2 - k * 0.25, 0.5, 1.3))
+		Sons.titan(id, "pas", p, if moi then 0.8 else 1, 1, math.max(0.7, k * 0.8))
 		Contexte.dire("tremble", p, if moi then 0.22 + 0.12 * k else 0.14 + 0.24 * k, f.taille * 4 + 40)
 		Contexte.dire("pas", p, f.taille)
 		if f.surToit then
@@ -167,7 +167,8 @@ local function effondrer(f: any)
 		local l = f.taille * (0.03 + math.random() * 0.05)
 		table.insert(traits, Effets.piece(V(f.taille * 0.004, f.taille * 0.004, l), CFrame.lookAt(p, p + axe + cote:Cross(axe) * (math.random() - 0.5) * 2), couleur, Enum.Material.Neon, 0))
 	end
-	Sons.jouer("serum_sceau", corps:os("buste").Position, 1, 0.5)
+	Sons.jouer("cristal_fissure", corps:os("buste").Position, 1)
+	Sons.jouer("evaporation", corps:os("buste").Position, 1)
 	task.spawn(function()
 		local t0 = os.clock()
 		local rendu = 0
@@ -262,7 +263,12 @@ function Forme.jouer(f: any, nom: string?, rythme: number?, visee: number?, reta
 	local dans = impact / f.rythmeGeste - (retard or 0)
 	task.delay(math.max(0, dans - 0.12), function()
 		if f.geste == nom and f.tGeste == ici then
-			Sons.jouer("coup_titan", f.corps:os("buste").Position, 0.4, 0.8)
+			Sons.titan(f.id, "vide", f.corps:os("buste").Position, 0.9)
+			-- Un effort de la voix, pas à chaque coup.
+			if os.clock() > (f.prochainEffort or 0) then
+				f.prochainEffort = os.clock() + 0.9 + math.random()
+				Sons.titan(f.id, "effort", f.corps:os("tete").Position, 0.85)
+			end
 		end
 	end)
 	local base = string.gsub(nom, "_g$", "")
@@ -543,7 +549,7 @@ local function accrocher(f: any, x: RaycastResult)
 	for _, c in { "G", "D" } do
 		Effets.gravats(f.corps:main(c), 3, f.taille * 0.02, 14, rgb(150, 142, 132))
 	end
-	Sons.jouer("coup_titan", x.Position, 0.5, 1.3)
+	Sons.jouer(if f.id == "machoire" then "griffes" else "coup_sec", x.Position, 0.6)
 end
 local function decrocher(f: any, vit: Vector3, vy: number)
 	f.grimpe = nil
@@ -591,7 +597,7 @@ local function grimper(f: any, dt: number, dir: Vector3)
 		local m = f.corps:main(g.main)
 		Effets.gravats(m, 2, f.taille * 0.016, 10, rgb(150, 142, 132))
 		Effets.souffle("poussiere", m, 2, 1)
-		Sons.jouer("pas_titan", m, 0.5, 1.5)
+		Sons.jouer("pas_leger", m, 0.8)
 	end
 	local _ = dir
 end
@@ -617,7 +623,8 @@ local function sauter(f: any)
 	Forme.jouer(f, "saut_lourd", if f.forme.toits then 1.6 else 1)
 	Effets.onde(f.pos, f.taille * 0.35)
 	Effets.souffle("poussiere", f.pos, 6, 3)
-	Sons.jouer("coup_titan", f.pos, 0.6, 0.8)
+	Sons.jouer("coup_titan", f.pos, 0.6, 0.85)
+	Sons.titan(f.id, "pas", f.pos, 1, 0.9)
 end
 
 local function atterrir(f: any, y: number, objet: Instance?)
@@ -631,7 +638,8 @@ local function atterrir(f: any, y: number, objet: Instance?)
 		Effets.souffle("poussiere", f.pos, 5, 2.4)
 		if objet and maison(objet) then
 			Effets.gravats(f.pos, 7, 1.4, 26, rgb(150, 78, 58))
-			Sons.jouer("coup_titan", f.pos, 0.5, 1.6)
+			Sons.jouer("tuile", f.pos, 1, 0.8, 3)
+			Sons.jouer("bois_brise", f.pos, 0.8, 0.8)
 		end
 		Contexte.dire("tremble", f.pos, 0.35, 160)
 	else
@@ -940,12 +948,15 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			f.corps.anim:figer(0.05)
 			Effets.souffle("etincelle", p, 14, 2.4, -dir)
 			Effets.onde(p, f.taille * 0.18, nil, 0.25)
-			Sons.jouer("coup_titan", p, 0.6, 1.5)
+			Sons.jouer(if f.id == "cuirasse" then "plaque" else "coup_sec", p, 0.7)
 		else
 			f.corps.anim:figer(if genre == "nuque" then 0.14 else 0.07)
 			Effets.souffle("eclat", p, if genre == "coup" then 12 else 24, 3)
 			Effets.souffle("poussiere", p, 4, 2.4, dir)
-			Sons.jouer("coup_titan", p, 0.9, if genre == "brise" then 0.6 else 1)
+			Sons.titan(f.id, "coup", p, 0.9)
+			if math.random() < 0.5 then
+				Sons.jouer("grognement", f.corps:os("tete").Position, 0.8, math.clamp(math.sqrt(50 / f.taille), 0.6, 1.2))
+			end
 			-- Il plie sous le coup, sauf s'il est déjà lancé dans un geste.
 			if not f.charge and not occupe(f) and not f.grimpe and not f.enAir and not f.attache and not f.projete and genre ~= "garde" then
 				Forme.jouer(f, "touche", if genre == "coup" then 1.4 else 0.9)

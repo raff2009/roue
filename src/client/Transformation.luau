@@ -245,7 +245,7 @@ local function morsure(s: any)
 	local main_ = s.poseur.monde.mainD
 	local p: Vector3 = if main_ then main_.Position else s.base * V(0.3, 1.6, -0.8)
 	s.mord = p
-	Sons.jouer("serum_sceau", if s.moi then nil else p, 1, 1.3)
+	Sons.jouer("morsure", if s.moi then nil else p, 1)
 	Sons.jouer("serum_coeur", if s.moi then nil else p, 1)
 	Effets.souffle("etincelle", p, 26, 0.7, nil, rgb(255, 226, 96))
 	Effets.souffle("eclat", p, 14, 0.6, nil, rgb(255, 238, 150))
@@ -276,7 +276,6 @@ local function exploser(s: any)
 	end)
 	Effets.gravats(p, 60, 5, 150, rgb(120, 104, 92))
 	Ciel.pluieDeCendres(g.cendres)
-	Sons.jouer("explosion", p, 1, 0.75)
 	Contexte.dire("tremble", p, 2, 2400)
 	local boule = Effets.piece(V(4, 4, 4), CFrame.new(p + V(0, 20, 0)), rgb(255, 176, 96), Enum.Material.Neon, 0.15)
 	boule.Shape = Enum.PartType.Ball
@@ -305,10 +304,11 @@ local function eclairer(s: any)
 	-- L'énorme éclair : il dure, ses branches bougent, il laisse la lumière sur les maisons.
 	local p: Vector3 = s.place
 	s.eclair = Effets.foudre(p, p + V(40, 900, -60), { couleur = if s.rouge then rgb(255, 150, 70) else T.Couleur, epaisseur = T.Epaisseur * math.sqrt(s.taille / 54), branches = T.Branches, arcs = T.Arcs, rafale = T.Rafale })
-	Sons.jouer("serum_eclair", p, 1)
 	if s.moi then
+		Sons.silence(false)
 		Sons.etouffer(0, 0.12)
 	end
+	Sons.titan(s.id, "transfo", p, 1) -- à chaque titan son éclair
 	local reduit = Contexte.options.flashs == true
 	local d = (p - Camera.dernier.Position).Magnitude
 	if s.moi or d < 500 then
@@ -365,7 +365,7 @@ local function former(s: any, st: number, dt: number)
 	-- 1. Le squelette
 	if st >= T.Squelette and not s.os and not s.fait.muscles then
 		s.os = Pieces.squelette(corps)
-		Sons.jouer("serum_declic", s.place, 1, 0.5)
+		Sons.jouer("machoire_broie", s.place, 0.5, 0.8) -- les os se mettent en place
 	end
 	if s.os then
 		s.os.avancer(Maths.plage(st, T.Squelette, T.Muscles - 0.1), Maths.plage(st, T.Muscles - 0.35, T.Muscles + 0.1))
@@ -375,7 +375,7 @@ local function former(s: any, st: number, dt: number)
 		if s.muscles then
 			corps:habiller(s.muscles)
 		end
-		Sons.jouer("coup_titan", s.place, 0.7, 0.5)
+		Sons.jouer("coup_titan", s.place, 0.6, 0.75)
 		Effets.souffle("eclat", corps:os("buste").Position, 30, 4, nil, s.couleur)
 	end)
 	if st >= T.Muscles then
@@ -390,6 +390,7 @@ local function former(s: any, st: number, dt: number)
 		corps:habiller(nil)
 		Effets.souffle("eclat", corps:os("colonne").Position, 40, 5, nil, s.couleur)
 		Sons.jouer("vapeur", corps:os("buste").Position, 1)
+		Sons.pendant("vapeur_pression", corps:os("buste").Position, 2.2 / s.vite, 0.7)
 	end)
 	local h = s.halo :: Highlight?
 	if h then
@@ -424,12 +425,12 @@ local function former(s: any, st: number, dt: number)
 		local p = corps:os("poignetD").Position
 		Effets.souffle("poussiere", V(p.X, s.place.Y, p.Z), 8, taille / 26)
 		Effets.gravats(V(p.X, s.place.Y + 1, p.Z), 8, taille * 0.02, 16, rgb(140, 128, 112))
-		Sons.jouer("pas_titan", s.place, 1, 0.6)
+		Sons.titan(s.id, "pas", s.place, 1, 0.9)
 		Contexte.dire("tremble", s.place, 0.5, 300)
 	end)
 	des(s, st, T.Corps + 3.6, "cri", function()
 		local tete = corps:os("tete").Position
-		Sons.jouer("cri_titan", tete, 1, math.clamp(54 / taille, 0.5, 1.2))
+		Sons.titan(s.id, "cri", tete, 1)
 		Effets.onde(s.place, T.RayonSouffle * taille / 54, s.couleur, 0.7)
 		Contexte.dire("tremble", s.place, 1.1, 520)
 		Effets.cri(tete + s.pied.LookVector * taille * 0.05, s.pied.LookVector, taille, nil, 5)
@@ -502,6 +503,11 @@ local function avancerUne(s: any, dt: number)
 		des(s, st, T.Morsure, "morsure", function()
 			morsure(s)
 		end)
+		des(s, st, T.Eclair - T.Silence, "silence", function()
+			if s.moi then
+				Sons.silence(true) -- plus un bruit, juste avant l'éclair
+			end
+		end)
 		if s.fait.morsure then
 			-- Des étincelles courent sur lui jusqu'à l'éclair, de plus en plus vite.
 			local u = Maths.plage(st, T.Morsure, T.Eclair)
@@ -536,7 +542,7 @@ local function avancerUne(s: any, dt: number)
 				s.tonnerre = (s.tonnerre or 0.7) - dt * s.vite
 				if s.tonnerre <= 0 then
 					s.tonnerre = 0.6 + math.random() * 0.4
-					Sons.jouer("serum_eclair", s.place, 0.6 * f, 0.7 + math.random() * 0.25)
+					Sons.jouer("serum_eclair", s.place, 0.45 * f, 0.8 + math.random() * 0.25)
 				end
 				Contexte.dire("tremble", s.place, 0.2 + 0.28 * f, 700)
 			end

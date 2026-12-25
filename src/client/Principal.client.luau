@@ -13,6 +13,7 @@ local Cartes = require(Vertige.Commun.Cartes)
 local CV = require(Vertige.Config.Vol)
 local Contexte = require(script.Parent.Contexte)
 local Sons = require(script.Parent.Sons)
+local SonsConfig = require(Vertige.Config.Sons)
 local Camera = require(script.Parent.Camera)
 local Entrees = require(script.Parent.Entrees)
 local Modeles = require(script.Parent.Modeles)
@@ -33,6 +34,7 @@ local Habitants = require(script.Parent.Habitants)
 local Animaux = require(script.Parent.Animaux)
 local Passage = require(script.Parent.Passage)
 local Pluie = require(script.Parent.Pluie)
+local FondSonore = require(script.Parent.FondSonore)
 local Decor = require(script.Parent.Decor)
 local Interface = require(script.Parent.Interface)
 
@@ -127,6 +129,7 @@ Contexte.sur("combat_mort", function(vies: number, retour: number)
 	end
 end)
 
+local dejaJoue = false -- vrai après la première partie : l'accueil garde alors la musique du lobby
 local ECRANS: { [string]: (...any) -> () } = {
 	menu = function()
 		nettoyer()
@@ -136,7 +139,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Decor.montrer()
 		Camera.libre = Decor.camera
 		ecran("menu")
-		Sons.musique("musique_accueil")
+		Sons.musique(if dejaJoue then "lobby" else "accueil")
 	end,
 	chargement = function(reglages: any, idMap: string)
 		nettoyer()
@@ -150,6 +153,10 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Decor.cacher()
 		local nuit = carte.nuit ~= nil and reglages.rang ~= "C"
 		Ambiance.appliquer(if nuit then carte.nuit else carte.ambiance, nuit)
+		-- La musique du lobby s'éteint, une tension monte pendant le voyage.
+		dejaJoue = true
+		Sons.danger(0)
+		Sons.musique("lancement")
 	end,
 	debut = function(reglages: any, _idMap: string, t0: number, boss: any)
 		Contexte.reglages = reglages
@@ -159,19 +166,27 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = true
 		Ambiance.voiler(0.8)
 		ecran("jeu")
-		Sons.musique(if reglages.mode == "essai" then "musique_calme" else "musique_combat")
+		if boss and SonsConfig.Musiques["raid_" .. boss.id] then
+			Sons.musique("raid_" .. boss.id) -- chaque titan de raid a la sienne
+		elseif Sons.actuelle() == "lancement" and reglages.mode ~= "essai" then
+			Sons.musique("lancement", "mission") -- le départ se termine, puis la mission enchaîne
+		else
+			Sons.musique("mission")
+		end
 	end,
 	fin = function(victoire: boolean, raison: string)
 		Contexte.fini = true
 		Contexte.dire("fin", victoire, raison)
-		Sons.jouer("ui_victoire", nil, if victoire then 1 else 0.4, if victoire then 1 else 0.6)
+		Sons.musique(if victoire then "victoire" else "defaite", "lobby")
 	end,
 	resultats = function(d: any)
 		Camera.visee = false
 		Entrees.toutRelacher()
 		Contexte.resultats = d
 		ecran("resultats")
-		Sons.musique("musique_calme")
+		if Sons.actuelle() ~= "victoire" and Sons.actuelle() ~= "defaite" then
+			Sons.musique("lobby")
+		end
 	end,
 }
 Reseau.Partie.OnClientEvent:Connect(function(nom: string, ...)
@@ -247,7 +262,9 @@ RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 
 	etape("Animaux", Animaux.avancer, dt)
 	etape("Passage", Passage.avancer, dt)
 	etape("Pluie", Pluie.avancer, dt)
+	etape("Fond sonore", FondSonore.avancer, dt)
 	etape("Decor", Decor.avancer, dt)
+	etape("Sons", Sons.avancer, dt)
 end)
 
 task.spawn(Sons.precharger)
@@ -260,6 +277,12 @@ if Contexte.ecran == "menu" then
 	Decor.montrer()
 	Camera.libre = Decor.camera
 	Contexte.dire("ecran", "menu")
-	Sons.musique("musique_accueil")
+	Sons.musique("accueil")
 end
+-- Dès qu'on ouvre un onglet, la musique du lobby prend le relais.
+Contexte.sur("ouverte", function(nom: string?)
+	if nom and Contexte.ecran == "menu" and Sons.actuelle() == "accueil" then
+		Sons.musique("lobby")
+	end
+end)
 Reseau.Demande:FireServer("profil")

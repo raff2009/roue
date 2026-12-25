@@ -129,7 +129,7 @@ local function tirerLance()
 		else
 			avis("PLUS DE LANCES : va te ravitailler")
 		end
-		Sons.jouer("lame_rebond", nil, 0.3)
+		Sons.jouer("gaz_vide", nil, 1)
 		return
 	end
 	dernierTir = t
@@ -390,7 +390,7 @@ local function changer(perso: Model?, duree: number)
 	Poses.recharger(perso)
 	task.delay(duree * 0.19, function()
 		Equipement.jeterLames(perso)
-		Sons.jouer("lame", r, 0.5, 1.3)
+		Sons.jouer("lame_jeter", r, 1)
 	end)
 	task.delay(duree * 0.52, function()
 		Sons.jouer("fourreau", r, 1)
@@ -449,6 +449,9 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			if n == 5 then
 				Effets.coupe(point, (Contexte.racine :: BasePart).CFrame.RightVector * sens, 26, nil, false)
 			end
+			if t then
+				RenduTitans.voix(t, "mort", 1)
+			end
 			Contexte.dire("nuque", degats, force, nomCoup)
 		elseif effet == "rebond" then
 			Effets.souffle("etincelle", point, 22, 1.4)
@@ -458,6 +461,9 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			Effets.souffle("eclat", point, 26, 3)
 		else
 			Effets.souffle("vapeur", point, 6, math.clamp(taille / 34, 0.6, 2.5))
+			if t and math.random() < 0.6 then
+				Sons.jouer("grognement", t.corps:os("tete").Position, 1, math.clamp(math.sqrt(38 / taille), 0.55, 1.3), taille / 40)
+			end
 		end
 		local _ = zone
 	end,

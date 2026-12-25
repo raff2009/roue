@@ -393,8 +393,10 @@ function Sons.titan(id: string, sorte: string, ou: any?, volume: number?, vitess
 end
 -- Un son un peu à gauche (-1) ou à droite (1) de la caméra.
 function Sons.cote(nom: string, cote: number, volume: number?, vitesse: number?)
-	local c = camera
-	Sons.jouer(nom, if c then c.CFrame:PointToWorldSpace(Vector3.new(cote * 5, -1, -3)) else nil, volume, vitesse)
+	Sons.jouer(nom, function(): Vector3?
+		local c = camera
+		return if c then c.CFrame:PointToWorldSpace(Vector3.new(cote * 5, -1, -3)) else nil
+	end, volume, vitesse)
 end
 -- Animation importée : un marqueur nommé « son » joue le son écrit dans son paramètre, au moment exact du geste.
 function Sons.marqueurs(piste: AnimationTrack, ou: any?)
@@ -431,6 +433,26 @@ function Sons.boucle(nom: string, ou: any?): any
 			b.fermee = true
 		end,
 	}
+end
+-- Un son continu qui s'arrête tout seul au bout de `duree` secondes. Il arrive et repart en douceur.
+function Sons.pendant(nom: string, ou: any?, duree: number, volume: number?, vitesse: number?): any
+	local b = Sons.boucle(nom, ou)
+	local t0, v = os.clock(), volume or 1
+	local coupee = false
+	task.spawn(function()
+		while not coupee do
+			local t = os.clock() - t0
+			if t > duree then
+				break
+			end
+			b.regler(v * math.clamp(t / 0.2, 0, 1) * math.clamp((duree - t) / 0.45, 0, 1), vitesse or 1)
+			task.wait()
+		end
+		b.fermer()
+	end)
+	return { fermer = function()
+		coupee = true
+	end }
 end
 local function avancerBoucles(dt: number)
 	for i = #boucles, 1, -1 do
@@ -493,6 +515,7 @@ end
 -- Change de musique en fondu. nil : silence. `puis` : la musique qui suit un morceau court (victoire, lancement).
 function Sons.musique(nom: string?, puis: string?)
 	if courante and courante.nom == nom then
+		courante.puis = puis or courante.puis
 		return
 	end
 	if courante then
@@ -654,7 +677,7 @@ function Sons.avancer(dt: number)
 end
 
 -- Une nouvelle source est arrivée : les sons continus et la musique repartent avec elle.
-local function rafraichir()
+function Sons.recharger()
 	table.clear(memoire)
 	for _, b in boucles do
 		if b.voix then
@@ -707,7 +730,7 @@ function Sons.precharger()
 	end)
 	for _, nom in vides do
 		if Apercu.charger(nom) then
-			rafraichir()
+			Sons.recharger()
 		end
 	end
 	if RunService:IsStudio() then

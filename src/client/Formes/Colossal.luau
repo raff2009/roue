@@ -22,7 +22,10 @@ function M.pouvoirs.Vapeur(f: any, retard: number, duree: number, rayon: number)
 	local t0 = os.clock() - retard
 	f.charge = { nom = "Vapeur", mode = "libre", part = 0.5, debut = t0, fin = t0 + duree }
 	Commun.jouer(f, "vapeur", 1, retard)
-	Sons.jouer("serum_gronde", f.corps:os("buste").Position, 1, 0.8)
+	Sons.titan("colossal", "effort", f.corps:os("tete").Position, 0.8)
+	Sons.pendant("vapeur_pression", function(): Vector3
+		return f.corps:os("buste").Position
+	end, duree, 1)
 	if not f.moi then
 		Contexte.dire("annonce", "VAPEUR BRÛLANTE ! ÉLOIGNE-TOI")
 	end
@@ -100,14 +103,14 @@ function M.pouvoirs.CoupDePied(f: any, retard: number)
 		end
 		return t < f.charge.fin - 0.5
 	end, nil)
-	Sons.jouer("serum_gronde", f.pos, 0.9, 0.7)
+	Sons.titan("colossal", "effort", f.corps:os("tete").Position, 1)
 	Commun.apres(f, dans - 0.3, function()
 		local p = f.corps:os("chevilleD").Position
 		Commun.trainee(f, function()
 			local q = f.corps:os("chevilleD").Position
 			return q + HAUT * f.taille * 0.05, q - HAUT * f.taille * 0.03
 		end, 0.5, rgb(236, 226, 210), 0.5)
-		Sons.jouer("lame_lourde", p, 1, 0.35)
+		Sons.jouer("coup_air", p, 1, 0.65, 2.5)
 	end)
 	Commun.apres(f, dans, function()
 		local av = Commun.avant(f)

@@ -4,6 +4,7 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Formes = require(Vertige.Config.Formes)
 local Noms = require(Vertige.Config.Noms)
 local Butin = require(Vertige.Config.Boutique)
+local Config = require(Vertige.Config.Sons)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Camera = require(script.Parent.Parent.Camera)
@@ -36,6 +37,7 @@ function Serum.jouer(id: string, quantite: number)
 	Kit.anime(noir, { BackgroundTransparency = 0 }, 0.7, Enum.EasingStyle.Sine)
 	task.wait(0.75)
 	local scene = Mallette.creer(id)
+	Sons.musique("serum")
 	local T = Mallette.TEMPS
 	local t, vite = 0, 1
 	Camera.libre = function(): (CFrame, number)
@@ -92,7 +94,7 @@ function Serum.jouer(id: string, quantite: number)
 	end
 	vues.texte.Visible, vues.suite.Visible, vues.bandes.Visible = false, false, false
 	if moi == tour then
-		Sons.musique(musique)
+		Sons.musique(if musique == nil or Config.Musiques[musique].une then "lobby" else musique)
 		Kit.anime(noir, { BackgroundTransparency = 1 }, 0.4)
 		task.wait(0.3)
 		page.Enabled, Serum.enCours = false, false

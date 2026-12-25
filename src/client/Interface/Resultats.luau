@@ -62,7 +62,7 @@ local function carte(ordre: number, lot: any): () -> ()
 	-- Elle arrive en glissant.
 	c.Position = UDim2.fromScale(0.5, 0.9)
 	Kit.anime(c, { Position = UDim2.fromScale(0.5, 0.5) }, 0.26, Enum.EasingStyle.Quint)
-	Sons.jouer("ui_carte", nil, 0.5)
+	Sons.jouer("ui_carte")
 	return function()
 		local force = table.find(Butin.Raretes, lot.rarete) or 1
 		Kit.anime(c, { Size = UDim2.fromScale(0.02, 1) }, 0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -72,7 +72,8 @@ local function carte(ordre: number, lot: any): () -> ()
 			end
 			dos.Visible, face.Visible = false, true
 			Kit.anime(c, { Size = UDim2.fromScale(1, 1) }, 0.2, Enum.EasingStyle.Back)
-			Sons.jouer("ui_recompense", nil, 0.5 + 0.12 * force, 0.8 + 0.14 * force)
+			Sons.jouer("ui_retourne")
+			Sons.jouer("ui_recompense", nil, 0.4 + 0.14 * force, 0.85 + 0.08 * force)
 			-- Une onde de la couleur de la rareté, deux pour les plus belles.
 			for i = 1, if force >= 4 then 2 elseif force >= 2 then 1 else 0 do
 				local o = Kit.cadre(place, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), { AnchorPoint = V2(0.5, 0.5), ZIndex = 0 })
@@ -85,7 +86,7 @@ local function carte(ordre: number, lot: any): () -> ()
 				end)
 			end
 			if force >= 4 then
-				Sons.jouer("ui_victoire", nil, 0.7)
+				Sons.jouer("ui_annonce")
 			end
 		end)
 	end
@@ -347,7 +348,7 @@ function Resultats.demarrer()
 	vues.accueil = Kit.bouton(p, { nom = "Accueil", texte = "RETOUR AU MENU", icone = "porte", taille = 18, tailleIcone = 22, pos = D(0, 28, 1, -18), ancre = V2(0, 1), dim = D2(236, 50), action = function()
 		Reseau.Demande:FireServer("retour")
 	end })
-	vues.passer = Kit.texte(p, "Clique pour aller plus vite", 15, { x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -72), ancre = V2(0.5, 1), dim = D2(300, 22) })
+	vues.passer = Kit.texte(p, "Clique pour aller plus vite", 15, { x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -46), ancre = V2(0.5, 1), dim = D2(300, 22) })
 	vues.rejouer = Kit.bouton(p, { nom = "Rejouer", texte = "REJOUER", icone = "actualiser", taille = 19, tailleIcone = 22, pos = D(0.5, 0, 1, -18), ancre = V2(0.5, 1), dim = D2(220, 50), action = function()
 		Reseau.Demande:FireServer("rejouer")
 	end })

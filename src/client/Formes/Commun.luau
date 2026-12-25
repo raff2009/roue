@@ -107,7 +107,7 @@ function Commun.fracas(p: Vector3, rayon: number, force: number, o: any)
 	if force >= 1.4 then
 		Effets.fissurer(ici, rayon * 0.8, { duree = 8 + 3 * force, cratere = q.cratere, braise = q.braise })
 	end
-	Sons.jouer("coup_titan", ici, math.clamp(0.6 + 0.2 * force, 0.5, 1), math.clamp(0.75 - 0.08 * force, 0.45, 0.8))
+	Sons.jouer("coup_titan", ici, math.clamp(0.6 + 0.2 * force, 0.5, 1), math.clamp(1 - 0.08 * force, 0.7, 1), math.clamp(0.8 + 0.3 * force, 1, 2.5))
 	Contexte.dire("tremble", ici, 0.4 + 0.35 * force, 160 + 220 * force)
 end
 -- Impact sur un corps : court, sec, orienté.

@@ -30,6 +30,19 @@ local function trembler(p: Vector3, force: number, portee: number)
 	Contexte.dire("tremble", p, force, portee)
 end
 
+-- Les voix. Les titans de raid ont la leur ; les autres en ont une parmi quatre, plus grave quand ils sont grands.
+function RenduTitans.voix(t: any, quoi: string, volume: number?)
+	local tete = t.corps:os("tete").Position
+	if t.boss then
+		Sons.titan(t.modele, if quoi == "cri" then "cri" else "effort", tete, volume, if quoi == "mort" then 0.8 else 1)
+		return
+	end
+	local ton = math.clamp(math.sqrt(35 / t.taille), 0.72, 1.35) * (0.96 + 0.08 * ((t.id * 7) % 10) / 10)
+	local n = 1 + t.id % 4
+	local nom = if quoi == "mort" then "ennemi_mort" elseif quoi == "cri" then "ennemi_cri_" .. n elseif t.type == "deviant" then "ennemi_deviant" else "ennemi_" .. n
+	Sons.jouer(nom, tete, volume, ton, t.taille / 35)
+end
+
 function RenduTitans.naitre(f: any)
 	local ancien = RenduTitans.liste[f.id]
 	if ancien then
@@ -53,7 +66,11 @@ function RenduTitans.naitre(f: any)
 	t.corps.surPas = function(p: Vector3)
 		local k = t.taille / 40
 		Effets.souffle("poussiere", p, if t.taille > 60 then 5 else 2, math.clamp(k * 1.1, 0.5, 5))
-		Sons.jouer("pas_titan", p, math.clamp(0.25 + k * 0.45, 0.2, 1), math.clamp(1.25 - k * 0.25, 0.5, 1.4))
+		if t.boss then
+			Sons.titan(t.modele, "pas", p, 1, 1, math.max(0.7, k * 0.8))
+		else
+			Sons.jouer(if t.taille < 27 then "pas_leger" else "pas_titan", p, math.clamp(0.35 + k * 0.5, 0.3, 1), math.clamp(1.25 - k * 0.25, 0.7, 1.3), math.max(0.6, k))
+		end
 		trembler(p, 0.1 + 0.28 * k, t.taille * 4 + 40)
 		Contexte.dire("pas", p, t.taille)
 	end
@@ -86,13 +103,24 @@ function RenduTitans.geste(id: number, numero: number, t0: number, rythme: numbe
 	t.corps.anim:jouer(nom, retard)
 	t.gesteNom = nom
 	if nom == "rugir" then
-		Sons.jouer("cri_titan", t.corps:os("tete").Position, 1, math.clamp(54 / t.taille, 0.5, 1.4))
+		RenduTitans.voix(t, "cri", 1)
 		trembler(t.pos, 0.9, 260 + t.taille * 2)
+	elseif nom == "repere" then
+		RenduTitans.voix(t, if t.boss then "voix" else "cri", 0.85) -- il t'a vu
 	elseif nom and Gestes.Liste[nom].impacts[1] and Gestes.Liste[nom].main then
 		-- Souffle du bras juste avant l'impact : le coup s'entend venir.
 		task.delay(math.max(0, Gestes.Liste[nom].impacts[1] - 0.16 - retard) / t.rythme, function()
 			if t.gesteNom == nom and not t.mort then
-				Sons.jouer("coup_titan", t.corps:os("buste").Position, 0.35 + t.taille * 0.004, 0.7)
+				local p = t.corps:os("buste").Position
+				if t.boss then
+					Sons.titan(t.modele, "vide", p, 1, 1, t.taille / 50)
+				else
+					Sons.jouer("coup_air", p, 0.6 + t.taille * 0.006, math.clamp(1.3 - t.taille / 120, 0.8, 1.2))
+				end
+				-- Il souffle ou gronde dans l'effort, pas à chaque fois.
+				if math.random() < 0.55 then
+					RenduTitans.voix(t, "voix", 0.8)
+				end
 			end
 		end)
 	end
@@ -114,9 +142,12 @@ function RenduTitans.mourir(id: number, _userId: number, numero: number?, rythme
 	local choc = Gestes.Liste[chute].impacts[1] or 1.15
 	t.rythme = rythme or 1
 	Contexte.dire("titanMort", t, _userId)
+	task.delay(choc / t.rythme + 1.4, function()
+		Sons.jouer("evaporation", t.pos, math.clamp(t.taille / 45, 0.5, 1), 1, t.taille / 40)
+	end)
 	task.delay(choc / t.rythme, function()
 		Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
-		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 60, 0.4, 1))
+		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 50, 0.5, 1), math.clamp(1.2 - t.taille / 200, 0.7, 1.15), math.clamp(t.taille / 45, 0.4, 2))
 		trembler(t.pos, 0.3 + t.taille / 70, t.taille * 5)
 	end)
 end
@@ -345,13 +376,17 @@ local BOSS: { [string]: (any, ...any) -> () } = {
 	end,
 	rage = function(t)
 		t.rage = true
+		RenduTitans.voix(t, "cri", 1)
+		Sons.pendant("coeur_rage", function(): Vector3
+			return t.corps:os("buste").Position
+		end, 14, 1)
 		Contexte.dire("annonce", "IL ENRAGE")
 	end,
 	articulation = function(t, zone, cassees, total)
 		local p = t.corps:point(zone)
 		Effets.souffle("eclat", p, 24, 2)
 		Effets.gravats(p, 9, t.taille * 0.035, 26, CT.Modeles[t.modele].matiere)
-		Sons.jouer("nuque_tranchee", p, 0.8, 0.8)
+		Sons.jouer("plaque", p, 1)
 		Contexte.dire("annonce", `ARTICULATION BRISÉE  {cassees}/{total}`)
 	end,
 	ouvert = function(t, duree)
@@ -360,21 +395,33 @@ local BOSS: { [string]: (any, ...any) -> () } = {
 	end,
 	referme = function(t)
 		t.ouvert = 0
+		Sons.jouer("plaque", t.corps:os("cou").Position, 0.7, 1.2)
 		Contexte.dire("annonce", "L'ARMURE S'EST REFERMÉE")
 	end,
 	charge = function(t)
 		t.charge = os.clock() + 3
-		Sons.jouer("cri_titan", t.pos, 0.8, 1.2)
+		RenduTitans.voix(t, "voix", 1)
+		if t.train then
+			t.train.fermer()
+		end
+		t.train = Sons.pendant("charge_train", function(): Vector3
+			return t.pos
+		end, 3, 1)
 	end,
 	choc = function(t)
 		t.charge = 0
+		if t.train then
+			t.train.fermer()
+			t.train = nil
+		end
+		Sons.jouer("plaque", t.pos, 1)
 		Effets.onde(t.pos, t.taille * 0.7)
 		trembler(t.pos, 1, 300)
 	end,
 	durcir = function(t, duree)
 		t.durci = if duree > 0 then os.clock() + duree else 0
 		Effets.souffle("cristal", t.corps:os("buste").Position, 30, 3)
-		Sons.jouer("cristaux", t.pos, 1, 0.6)
+		Sons.jouer("cristaux", t.pos, 1, 0.85)
 	end,
 	garde = function(t, oui)
 		t.garde = oui
@@ -404,14 +451,14 @@ local MESSAGES: { [string]: (...any) -> () } = {
 		local t = RenduTitans.liste[id]
 		if t then
 			Effets.onde(point, t.taille * 0.3)
-			Sons.jouer("coup_titan", point, 0.7, 1.3)
+			Sons.jouer("coup_pied", point, 1, 0.8, t.taille / 40)
 			trembler(point, 0.25 + t.taille / 160, t.taille * 6)
 		end
 	end,
 	choc = function(_id, point: Vector3, rayon: number)
 		Effets.onde(point, rayon)
 		Effets.gravats(point, 7, rayon * 0.07, 34, Color3.fromRGB(150, 138, 122))
-		Sons.jouer("coup_titan", point, 1, math.clamp(28 / rayon, 0.5, 1.4))
+		Sons.jouer("coup_titan", point, 1, math.clamp(1.25 - rayon / 90, 0.75, 1.2), math.clamp(rayon / 22, 0.8, 2.5))
 		trembler(point, 0.5 + rayon / 50, rayon * 9)
 	end,
 	bras = function(id, cote: string, duree: number)

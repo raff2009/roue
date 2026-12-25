@@ -71,6 +71,7 @@ local function planifier(t, co, ...)
 	table.insert(file, { t = t, co = co, args = table.pack(...), n = #file })
 end
 local task_ = {}
+Faux.task = task_ -- pour lancer une tâche depuis un essai
 function task_.spawn(f, ...)
 	local co = fil(f)
 	reprendre(co, ...)
@@ -659,10 +660,11 @@ METHODES.AudioEmitter = { SetDistanceAttenuation = function(_, c)
 	for d, v in c do if type(d) ~= "number" or type(v) ~= "number" or d < 0 or v < 0 or v > 1 then vraiErreur("courbe de distance incorrecte", 3) end end
 end }
 METHODES.AudioStreamWriter = {
-	Space = function(s) return 4096 - (s.__p.__plein or 0) end,
+	Space = function(s) return math.floor(4096 - math.max(0, (s.__p.__jusqua or 0) - Faux.temps) * 48000) end, -- le tampon se vide en temps réel
 	Write = function(s, canaux)
 		local n = buffer.len(canaux[1]) / 4
 		if #canaux ~= (if s.Layout == Enum.AudioChannelLayout.Stereo then 2 else 1) then vraiErreur("AudioStreamWriter : mauvais nombre de canaux", 3) end
+		s.__p.__jusqua = math.max(s.__p.__jusqua or 0, Faux.temps) + n / 48000
 		if Faux.surEcoute then Faux.surEcoute(s, canaux) end
 		return n
 	end,

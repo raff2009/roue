@@ -7,7 +7,7 @@ for p in rempart foret quartiers villehaute chateau; do lancer ennemis $p; done
 lancer vol
 lancer fluidite
 for p in complet ancien sansos; do lancer installeur $p; done
-for p in vol equip mission raid menus titan hud coups decor refus morceaux ennemis; do [ -f tests/client.luau ] && lancer client $p; done
+for p in vol equip mission raid menus titan hud coups decor refus morceaux ennemis sons; do [ -f tests/client.luau ] && lancer client $p; done
 wait
 for f in "$D"/*.txt; do if grep -q "RATÉ\|ERREUR\|Stack\|code [^0]" "$f"; then echo "== $(basename "$f")"; grep -v "  ok " "$f" | cut -c1-400 | head -${2:-40}; n=1; else echo "== $(basename "$f") : $(grep -ciE '^ +ok ' "$f") réussis"; fi; done
 exit $n

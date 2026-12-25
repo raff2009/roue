@@ -29,7 +29,7 @@ function Annonce.demarrer()
 			Kit.texte(b, if qui == Contexte.joueur.UserId then "TU AS TROUVÉ UN SÉRUM !" else `{Kit.maj(nom)} A TROUVÉ UN SÉRUM !`, 23, { titre = true, couleur = C.RougeSombre, pos = D2(98, 12), dim = D(1, -110, 0, 30), coupe = true })
 			Kit.texte(b, `Celui du {Noms.Titans[id].nom}`, 18, { couleur = C.Encre, pos = D2(98, 43), dim = D(1, -110, 0, 26), coupe = true })
 			page.Enabled = true
-			Sons.jouer("ui_etoile", nil, 0.8, 0.7)
+			Sons.jouer("ui_annonce")
 			Kit.anime(b, { Position = D(0.5, 0, 0, 14) }, 0.45, Enum.EasingStyle.Back)
 			task.wait(5)
 			Kit.anime(b, { Position = D(0.5, 0, 0, -110) }, 0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)

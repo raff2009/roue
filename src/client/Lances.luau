@@ -14,7 +14,7 @@ local Lances = {}
 local V = Vector3.new
 local rgb = Color3.fromRGB
 
-type Vue = { m: Model, base: Part, p: Vector3, v: Vector3, tour: number, plante: any?, bip: number, feu: ParticleEmitter, fumee: ParticleEmitter, fin: number }
+type Vue = { m: Model, base: Part, p: Vector3, v: Vector3, tour: number, plante: any?, bip: number, meche: boolean, feu: ParticleEmitter, fumee: ParticleEmitter, fin: number }
 local vues: { [number]: Vue } = {}
 local reserve: { any } = {}
 
@@ -61,7 +61,7 @@ end
 function Lances.voler(id: number, origine: Vector3, v: Vector3)
 	ranger(id)
 	local x: any = modele()
-	x.p, x.v, x.tour, x.plante, x.bip, x.fin = origine, v, 0, nil, 0, os.clock() + 6
+	x.p, x.v, x.tour, x.plante, x.bip, x.meche, x.fin = origine, v, 0, nil, 0, false, os.clock() + 6
 	x.feu.Enabled, x.fumee.Enabled = true, true
 	x.base.CFrame = CFrame.lookAt(origine, origine + v)
 	vues[id] = x
@@ -127,11 +127,14 @@ function Lances.demarrer()
 				end
 				local u = (t - q.debut) / C.DelaiExplosion
 				x.base.CFrame = CFrame.lookAt(p - dir * 2.2, p) * CFrame.new(math.sin(t * 90) * 0.05 * u, 0, 0)
-				-- La mèche s'emballe : bips de plus en plus serrés.
+				-- La mèche siffle, ses étincelles sont de plus en plus serrées.
 				if t > x.bip then
 					x.bip = t + math.max(0.06, 0.26 * (1 - u))
 					Effets.souffle("etincelle", x.base.Position - dir * 1.6, 3, 0.5, -dir)
-					Sons.jouer("lance_bip", x.base.Position, 0.6, 1 + u * 0.6)
+					if not x.meche then
+						x.meche = true
+						Sons.jouer("lance_meche", x.base, 1)
+					end
 				end
 			else
 				x.v -= V(0, C.ChuteLance * dt, 0)

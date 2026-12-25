@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
+MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -29,6 +29,7 @@ if partie == "refus" then
 	local o = Faux.nouvelle("Model", Faux.workspace); o.__nom = "titan_colosal"
 	Faux.nouvelle("MeshPart", o).__nom = "Corps"
 end
+if partie == "sons" then Monde.apercu = true end
 Monde.monter({ MAPS[partie] })
 local tactile = process.args[3] == "tactile" -- essaie comme sur un téléphone
 if tactile then local p = Faux.jeu:GetService("UserInputService").__p; p.TouchEnabled, p.KeyboardEnabled, p.MouseEnabled, p.PreferredInput = true, false, false, "Touch" end
@@ -590,15 +591,6 @@ if partie == "coups" then
 	end end
 	ok("mouvements joués", #planche >= 1, #planche)
 	ok("aucune articulation ne saute", plus < 75, planche.pire); planche.pire = nil
-	-- Un son importé et glissé dans ReplicatedStorage > Sons remplace le son provisoire, à sa vraie vitesse.
-	ok("sons chargés d'avance", Faux.precharges and #Faux.precharges >= 30, Faux.precharges and #Faux.precharges)
-	local mien = Faux.nouvelle("Sound"); mien.Name = "nuque_tranchee"; mien.SoundId = "rbxassetid://123"; mien.Parent = Faux.jeu:GetService("ReplicatedStorage").Sons
-	local mus = Faux.nouvelle("Sound"); mus.Name = "musique_combat"; mus.SoundId = "rbxassetid://456"; mus.Parent = mien.Parent
-	M("Sons").jouer("nuque_tranchee"); M("Sons").musique("musique_combat")
-	local un, deux
-	for _, d in Faux.jeu:GetService("SoundService"):GetDescendants() do if d:IsA("Sound") then if d.SoundId == "rbxassetid://123" then un = d elseif d.SoundId == "rbxassetid://456" then deux = d end end end
-	ok("son importé utilisé", un and math.abs(un.PlaybackSpeed - 1) < 0.06, un and un.PlaybackSpeed)
-	ok("musique importée en boucle", deux and deux.Looped)
 	if dessins then fs.writeFile(dessins .. "/coups.json", serde.encode("json", planche)) end
 end
 if partie == "decor" then
@@ -635,6 +627,10 @@ if partie == "decor" then
 		local c = M("Decor").origine:Inverse() * Camera.dernier
 		fs.writeFile(dessins .. "/decor.json", serde.encode("json", { pieces = pieces, titans = titans, lampes = lampes, camera = { c:GetComponents() } }))
 	end
+end
+if partie == "sons" then
+	local bien, erreur = pcall(require("./sons"), { Faux = Faux, M = M, ok = ok, joueur = a, Monde = Monde, cote = cote, V3 = V3, CF = CF, demande = demande, dessins = dessins })
+	if not bien then ok("essai des sons", false, erreur) end
 end
 if partie == "menus" then
 	local bien, erreur = pcall(require("./menus"), { Faux = Faux, M = M, ok = ok, joueur = a, dessins = dessins, demande = demande, Monde = Monde, cote = cote, presser = presser, ecran = tonumber(process.args[3]) })

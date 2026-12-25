@@ -48,7 +48,7 @@ function M.pouvoirs.Tenir(f: any, retard: number, userId: number, titanId: numbe
 	Commun.jouer(f, "tenir_titan", 1, 0)
 	local p = prise(f)
 	Commun.impact(p, 1.2)
-	Sons.jouer("cri_titan", p, 0.7, 1.5)
+	Sons.titan("cuirasse", "effort", f.corps:os("tete").Position, 1)
 	if f.moi then
 		Contexte.dire("avis", "APPUIE ENCORE SUR A POUR LE JETER")
 	end
@@ -104,7 +104,8 @@ function M.pouvoirs.Jeter(f: any, retard: number, lacet: number, _userId: number
 		f.tient = nil
 		Effets.onde(p, f.taille * 0.5, nil, 0.3)
 		Effets.souffle("poussiere", p, 12, 3, Commun.avant(f))
-		Sons.jouer("lance_part", p, 0.8, 0.5)
+		Sons.titan("cuirasse", "effort", f.corps:os("tete").Position, 1)
+		Sons.jouer("lancer_bras", p, 1, 0.9)
 		Contexte.dire("tremble", p, 0.9, 320)
 	end)
 end
@@ -142,7 +143,7 @@ function M.pouvoirs.Blindage(f: any, retard: number, duree: number)
 	Commun.halo(f, "blindageHalo", rgb(255, 214, 150), os.clock() + 1.1, function(t: number): number
 		return 0.8 * math.clamp((f.tGeste + 1.1 - t) / 1.1, 0, 1)
 	end)
-	Sons.jouer("cristaux", f.corps:os("buste").Position, 1, 0.45)
+	Sons.jouer("plaque", f.corps:os("buste").Position, 0.8, 0.9)
 	Commun.apres(f, 0.55, function()
 		Commun.ondes(f.pos, f.taille * 0.6, 2, 0.1, rgb(255, 224, 170), 0.5)
 		Contexte.dire("tremble", f.pos, 0.6, 240)
@@ -178,9 +179,9 @@ function M.etat(f: any, cle: string, valeur: any)
 		Effets.souffle("poussiere", a:Lerp(b, 0.5), 2, 2)
 	end
 	local p = f.corps:os("buste").Position
-	Sons.jouer("cristaux", p, 1, if valeur == 0 then 0.35 else 0.6)
+	Sons.jouer(if valeur == 0 then "plaque" else "cristal_fissure", p, 1)
 	if valeur == 0 then
-		Sons.jouer("maison_brisee", p, 0.7, 1.3)
+		Sons.jouer("roche_broyee", p, 0.7)
 		Effets.onde(p, f.taille * 0.5, PLAQUE, 0.4)
 		Contexte.dire("tremble", p, 1, 300)
 	end

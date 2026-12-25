@@ -17,6 +17,7 @@ type Trait = { points: { Attachment }, traits: { Beam }, tete: Model, n: number 
 export type Cable = {
 	etat: string, -- "vole", "tendu", "revient" ou "rate"
 	hanche: () -> Vector3, but: () -> Vector3, bout: Vector3, t0: number, duree: number, tension: number, trait: Trait?, graine: number, chute: number,
+	moi: number?, siffle: any, -- nos câbles : -1 à gauche, 1 à droite, et le bruit du grappin qui file
 	rate: boolean?, -- parti dans le vide : le son du retour est différent
 	sens: number, -- les deux câbles tournent en sens opposés
 }
@@ -79,13 +80,33 @@ end
 function Cables.lancer(cle: string, hanche: () -> Vector3, but: () -> Vector3, rate: boolean)
 	local ancien = liste[cle]
 	if ancien then
+		if ancien.siffle then
+			ancien.siffle.fermer()
+		end
 		ranger(ancien)
 	end
 	local d = (but() - hanche()).Magnitude
 	liste[cle] = { etat = if rate then "rate" else "vole", hanche = hanche, but = but, bout = hanche(), t0 = os.clock(), duree = math.max(0.03, d / CV.VitesseGrappin), tension = 0, trait = neuf(), graine = math.random() * 6, chute = 0, sens = if string.sub(cle, -1) == "G" then 1 else -1 }
 	local h = hanche()
 	Effets.souffle("gaz", h, 5, 0.5, but() - h)
-	Sons.jouer("cable_part", h, 1)
+	local c = liste[cle]
+	c.moi = if string.sub(cle, 1, -2) == tostring(Players.LocalPlayer.UserId) then (if string.sub(cle, -1) == "G" then -1 else 1) else nil
+	if c.moi then
+		-- Les nôtres : la gauche s'entend à gauche, la droite à droite.
+		Sons.cote("cable_part", c.moi, 1)
+		c.siffle = Sons.boucle("cable_vol", function(): Vector3
+			return c.bout
+		end)
+		c.siffle.regler(1, 1)
+	else
+		Sons.jouer("cable_part", hanche, 0.6)
+	end
+end
+local function taire(c: Cable)
+	if c.siffle then
+		c.siffle.fermer()
+		c.siffle = nil
+	end
 end
 
 -- Éclats et son selon ce que le grappin touche.
@@ -130,7 +151,16 @@ function Cables.accrocher(cle: string, hanche: () -> Vector3, but: () -> Vector3
 	if matiere ~= "titan" then
 		Effets.gravats(c.bout, 3, 0.35, 16, e.couleur, if matiere == "bois" then Enum.Material.Wood else Enum.Material.Slate)
 	end
-	Sons.jouer(e.son, c.bout, 1)
+	taire(c)
+	Sons.jouer(e.son, c.bout, if c.moi then 1 else 0.7, 1, if c.moi then 4 else 1)
+	if c.moi then
+		local cote = c.moi
+		task.delay(C.TempsTension, function()
+			if c.etat == "tendu" then
+				Sons.cote("cable_tendu", cote, 1)
+			end
+		end)
+	end
 end
 
 function Cables.lacher(cle: string)
@@ -138,11 +168,18 @@ function Cables.lacher(cle: string)
 	if c and c.etat ~= "revient" then
 		c.etat = "revient"
 		c.t0 = os.clock()
-		Sons.jouer(if c.rate then "cable_rate" else "cable_retour", c.hanche(), 0.8)
+		taire(c)
+		local son = if c.rate then "cable_rate" else "cable_retour"
+		if c.moi then
+			Sons.cote(son, c.moi, 0.9)
+		else
+			Sons.jouer(son, c.hanche, 0.5)
+		end
 	end
 end
 function Cables.vider()
 	for cle, c in liste do
+		taire(c)
 		ranger(c)
 		liste[cle] = nil
 	end

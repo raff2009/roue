@@ -19,6 +19,7 @@ function Monde.monter(maps, client)
 		local m = map.construire(Kit)
 		m.Parent = M
 	end
+	if Monde.apercu then Monde.ranger("assets/apercu/", dossier("SonsApercu", SS), 180000) end
 	if not Faux.edition then Monde.demarrer() end
 end
 function Monde.demarrer()
@@ -31,12 +32,14 @@ local function ranger(dossier, vers, taille)
 	for _, n in fs.readDir(dossier) do
 		local x = Faux.nouvelle("Folder", vers); x.__nom = string.gsub(n, "%.txt$", "")
 		local t = fs.readFile(dossier .. n)
+		x:SetAttribute("Morceaux", math.ceil(#t / taille))
 		for i = 1, math.ceil(#t / taille) do
 			local m = Faux.nouvelle("ModuleScript", x); m.__nom = "P" .. i
 			rawset(m, "__source", 'return "' .. string.sub(t, (i - 1) * taille + 1, i * taille) .. '"')
 		end
 	end
 end
+Monde.ranger = ranger
 -- Comme dans le fichier ouvert dans Studio, essai arrêté.
 function Monde.edition()
 	local function dossier(n, p, c) local d = Faux.nouvelle(c or "Folder", p); d.__nom = n; return d end
