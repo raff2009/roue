@@ -178,7 +178,7 @@ Inst.__type = "Instance"
 Inst.__tostring = function(s) return rawget(s, "__nom") end
 local METHODES = {} -- [classe][méthode]
 local DEFAUTS = {
-	Part = { Size = V3.new(4, 1.2, 2), Shape = Enum.PartType.Block }, WedgePart = { Size = V3.new(4, 1.2, 2) },
+	Part = { Size = V3.new(4, 1.2, 2), Shape = Enum.PartType.Block }, WedgePart = { Size = V3.new(4, 1.2, 2) }, CornerWedgePart = { Size = V3.new(4, 1.2, 2) },
 	BasePart = { Size = V3.new(4, 1.2, 2), CanCollide = true, CanQuery = true, CanTouch = true, CastShadow = true, Color = roblox.Color3.fromRGB(163, 162, 165), Material = Enum.Material.Plastic },
 	Camera = { FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080), CFrame = CF.new(0, 20, 40), Focus = CF.new() },
 	Humanoid = { Health = 100, MaxHealth = 100, WalkSpeed = 26, HipHeight = 2, RigType = Enum.HumanoidRigType.R15 },
@@ -916,6 +916,11 @@ METHODES.WorldRoot = {
 	GetPartBoundsInRadius = function() return {} end, GetPartBoundsInBox = function() return {} end, BulkMoveTo = function(_, l, c) if #l ~= #c then vraiErreur("BulkMoveTo : listes inégales", 3) end for i, p in l do p.__p.CFrame = c[i] end end,
 }
 METHODES.Workspace = { GetServerTimeNow = function() return 1.7e9 + Faux.temps end }
+-- Seules matières que le vrai terrain de Roblox accepte.
+local MATIERES_TERRAIN = {}
+for _, n in { "Asphalt", "Basalt", "Brick", "Cobblestone", "Concrete", "CrackedLava", "Glacier", "Grass", "Ground", "Ice", "LeafyGrass", "Limestone", "Mud", "Pavement", "Rock", "Salt", "Sand", "Sandstone", "Slate", "Snow", "WoodPlanks", "Water", "Air" } do
+	MATIERES_TERRAIN[n] = true
+end
 METHODES.Terrain = {
 	Clear = function() Faux.sol = nil end,
 	FillBlock = function(_, cf, t, m) if typeDe(cf) ~= "CFrame" or typeDe(t) ~= "Vector3" or typeDe(m) ~= "EnumItem" then vraiErreur("FillBlock : mauvais arguments", 3) end end,
@@ -934,6 +939,7 @@ METHODES.Terrain = {
 				local o = occ[i][j][k]
 				if o > 0 then
 					if mats[i][j][k] == Enum.Material.Air then vraiErreur("WriteVoxels : air plein", 3) end
+					if o == 1 and k % 4 == 0 and not MATIERES_TERRAIN[mats[i][j][k].Name] then vraiErreur(`WriteVoxels : {mats[i][j][k].Name} n'existe pas pour le terrain`, 3) end
 					y = min.Y + (j - 1) * 4 + o * 4
 					break
 				end

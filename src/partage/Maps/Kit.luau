@@ -2,6 +2,9 @@
 -- Kit de pièces réutilisées pour construire les maps. Sert à la fabrication du fichier de jeu,
 -- pas pendant la partie : les maps sont déjà rangées dans ServerStorage > Maps.
 local Maths = require(script.Parent.Parent.Commun.Maths)
+local Palettes = require(script.Parent.Parent.Commun.Palettes)
+local PiecesDecor = require(script.Parent.Parent.Commun.PiecesDecor)
+local Masses = require(script.Parent.Masses)
 
 local Kit = {}
 Kit.__index = Kit
@@ -14,7 +17,7 @@ export type Options = { coll: boolean?, req: boolean?, ombre: boolean?, a: numbe
 function Kit.nouveau(nom: string, graine: number)
 	local modele = Instance.new("Model")
 	modele.Name = nom
-	return setmetatable({ racine = modele, h = Maths.hasard(graine), nombre = 0 }, Kit)
+	return setmetatable({ racine = modele, h = Maths.hasard(graine), nombre = 0, vie = {} :: { [string]: { any } }, mur = nil }, Kit)
 end
 
 function Kit.dossier(k: any, nom: string, parent: Instance?, persistant: boolean?): Model
@@ -67,6 +70,14 @@ function Kit.coin(k: any, parent: Instance?, cf: CFrame, t: Vector3, m: Enum.Mat
 	return finir(k, p, parent, m, c, o)
 end
 
+-- Coin de toit à quatre pans : le sommet est à droite devant.
+function Kit.cornier(k: any, parent: Instance?, cf: CFrame, t: Vector3, m: Enum.Material, c: Color3, o: Options?): BasePart
+	local p = Instance.new("CornerWedgePart")
+	p.Size = t
+	p.CFrame = cf
+	return finir(k, p, parent, m, c, o)
+end
+
 -- Cylindre debout : t.X = diamètre, t.Y = hauteur.
 function Kit.cyl(k: any, parent: Instance?, cf: CFrame, diametre: number, hauteur: number, m: Enum.Material, c: Color3, o: Options?): BasePart
 	local p = Instance.new("Part")
@@ -86,6 +97,119 @@ function Kit.boule(k: any, parent: Instance?, cf: CFrame, t: Vector3, m: Enum.Ma
 	return finir(k, p, parent, m, c, o)
 end
 
+-- MODÈLES DU DÉCOR ------------------------------------------------------------------------------------
+-- Pose un modèle (maison, arbre, tonneau…) : ici les volumes simples, qui servent de murs, d'accroches et de vue de loin.
+-- Les détails (tuiles, volets, poutres, feuilles) sont ajoutés chez chaque joueur par client/Details, seulement de près.
+-- o : { t = palette, k = taille, persistant = vrai si le modèle doit rester visible de partout, plein = vrai si les petits objets arrêtent le joueur }
+function Kit.modele(k: any, parent: Instance?, cf: CFrame, nom: string, o: any?): Model
+	local q = o or {}
+	local fiche = PiecesDecor[nom]
+	if not fiche then
+		error("modèle inconnu : " .. nom)
+	end
+	local t: number, e: number = q.t or 1, q.k or 1
+	local famille = fiche.famille
+	local m = Kit.dossier(k, q.nom or nom, parent, q.persistant)
+	m:SetAttribute("D", nom)
+	m:SetAttribute("C", cf)
+	if t ~= 1 then
+		m:SetAttribute("T", t)
+	end
+	if e ~= 1 then
+		m:SetAttribute("E", e)
+	end
+	m:AddTag("Detail")
+	local ouverte = false
+	for _, x in (Masses[nom] or {}) :: { { any } } do
+		local role = x[9]
+		local leger = role == "Loin" or role == "Eau"
+		local arret = x[10] == 1 or role == "Socle"
+		local solide = if famille == "objet" then arret or q.plein == true else not leger
+		local couleur, matiere = Palettes.ton(fiche, x[8], t, k.mur)
+		local options: Options = {
+			coll = solide, req = solide or (famille == "nature" and nom == "peuplier"), ombre = famille ~= "objet" or arret,
+			nom = role, tag = if arret and solide then "Obstacle" else nil,
+		}
+		if role == "Invisible" then
+			options.a, options.ombre = 1, false
+		elseif role == "Eau" then
+			options.a = 0.25
+		end
+		local ici = cf * CFrame.new(x[2] * e, x[3] * e, x[4] * e)
+		if x[11] then
+			ici *= CFrame.fromEulerAnglesYXZ(x[11], x[12], x[13])
+		end
+		local taille = Vector3.new(x[5], x[6], x[7]) * e
+		if x[1] == "coin" then
+			Kit.coin(k, m, ici, taille, matiere, couleur, options)
+		elseif x[1] == "cornier" then
+			Kit.cornier(k, m, ici, taille, matiere, couleur, options)
+		elseif x[1] == "cyl" then
+			Kit.cyl(k, m, ici, taille.X, taille.Y, matiere, couleur, options)
+		elseif x[1] == "boule" then
+			Kit.boule(k, m, ici, taille, matiere, couleur, options)
+		else
+			Kit.bloc(k, m, ici, taille, matiere, couleur, options)
+		end
+		ouverte = ouverte or role == "Mur"
+	end
+	-- Une maison ordinaire s'écroule quand un géant la touche ; les grands bâtiments ouverts restent debout.
+	if famille == "maison" and not ouverte then
+		m:AddTag("Maison")
+	end
+	return m
+end
+-- Un détail sans volume : panneau de mur, fissure, mousse, chaîne, torche. `s` : étirement ; `n` : nombre d'étages.
+function Kit.detail(k: any, parent: Instance?, cf: CFrame, nom: string, t: number?, s: Vector3?, n: number?): Model
+	local m = Kit.dossier(k, nom, parent)
+	m:SetAttribute("D", nom)
+	m:SetAttribute("C", cf)
+	if t and t ~= 1 then
+		m:SetAttribute("T", t)
+	end
+	if s then
+		m:SetAttribute("S", s)
+	end
+	if n then
+		m:SetAttribute("N", n)
+	end
+	m:AddTag("Detail")
+	return m
+end
+-- Largeur et profondeur d'une maison au sol.
+function Kit.emprise(nom: string): (number, number)
+	for _, x in Masses[nom] do
+		if x[9] == "Socle" then
+			return x[5], x[7]
+		end
+	end
+	local f = PiecesDecor[nom]
+	return f.haut[1] - f.bas[1], f.haut[3] - f.bas[3]
+end
+
+-- LA VIE ------------------------------------------------------------------------------------------------
+-- Où marchent les habitants, où se tiennent les marchands, les gardes et les animaux. Lu par client/Habitants.
+function Kit.noter(k: any, quoi: string, ...: number)
+	local l = k.vie[quoi] or {}
+	k.vie[quoi] = l
+	for _, x in { ... } do
+		table.insert(l, math.floor(x * 10 + 0.5) / 10)
+	end
+end
+-- À appeler à la fin d'une map : range toutes ces places dans un texte.
+function Kit.ranger(k: any): Model
+	local lignes = {}
+	for quoi, l in k.vie do
+		table.insert(lignes, quoi .. ":" .. table.concat(l, ","))
+	end
+	table.sort(lignes)
+	local v = Instance.new("StringValue")
+	v.Name = "Vie"
+	v.Value = table.concat(lignes, ";")
+	v.Parent = k.racine
+	return k.racine
+end
+
 -- Barre entre deux points.
 function Kit.barre(k: any, parent: Instance?, a: Vector3, b: Vector3, ep: number, m: Enum.Material, c: Color3, o: Options?): BasePart
 	return Kit.bloc(k, parent, CFrame.lookAt((a + b) / 2, b), Vector3.new(ep, ep, (b - a).Magnitude), m, c, o)
@@ -97,84 +221,7 @@ Kit.NU = NU
 local PIERRES = { rgb(196, 184, 162), rgb(208, 196, 172), rgb(184, 172, 152) }
 local TUILES = { rgb(176, 72, 48), rgb(186, 84, 54), rgb(162, 64, 46), rgb(196, 96, 62), rgb(170, 80, 58) }
 local BOIS = rgb(92, 64, 44)
-local VERRE = rgb(255, 214, 140)
 Kit.PIERRES, Kit.BOIS, Kit.TUILES = PIERRES, BOIS, TUILES
-
--- Trois familles de maisons : à colombages, serrées et variées, ou riches en pierre claire.
-export type Style = { enduits: { Color3 }, toits: { Color3 }, colombage: boolean, couverture: Enum.Material, bois: Color3, pente: { number }, fenetre: number, riche: boolean? }
-local STYLES: { [string]: Style } = {
-	colombage = { enduits = { rgb(236, 222, 196), rgb(228, 210, 180), rgb(242, 232, 212), rgb(220, 200, 172) }, toits = TUILES, colombage = true, couverture = M.ClayRoofTiles, bois = BOIS, pente = { 11, 16 }, fenetre = 0.72 },
-	serre = { enduits = { rgb(214, 196, 166), rgb(196, 178, 152), rgb(226, 214, 190), rgb(188, 160, 132), rgb(204, 190, 172) }, toits = { rgb(150, 66, 48), rgb(104, 82, 66), rgb(84, 88, 96), rgb(172, 84, 56), rgb(126, 98, 70) }, colombage = true, couverture = M.RoofShingles, bois = rgb(74, 54, 42), pente = { 13, 22 }, fenetre = 0.66 },
-	riche = { enduits = { rgb(232, 226, 212), rgb(224, 214, 196), rgb(238, 230, 220), rgb(214, 206, 194) }, toits = { rgb(74, 86, 104), rgb(84, 92, 108), rgb(66, 78, 94), rgb(150, 70, 52) }, colombage = false, couverture = M.Slate, bois = rgb(204, 194, 174), pente = { 12, 15 }, fenetre = 1, riche = true },
-}
-Kit.STYLES = STYLES
-
--- Maison. cf = centre au sol, façade vers -Z. Renvoie la hauteur du faîte.
-function Kit.maison(k: any, parent: Instance?, cf: CFrame, l: number, p: number, etages: number, nom: string?, simple: boolean?): number
-	local h = k.h
-	local s = STYLES[nom or "colombage"]
-	local m = Kit.dossier(k, "Maison", parent)
-	m:AddTag("Maison")
-	local rez, etage = 10, if s.riche then 11 else 9
-	local corps = rez + etage * etages
-	local enduit = Maths.choisir(h, s.enduits)
-	local tuile = Maths.choisir(h, s.toits)
-	local debord = if s.riche then 0 else 1.2
-	Kit.bloc(k, m, cf * CFrame.new(0, rez / 2 - 2, 0), Vector3.new(l, rez + 4, p), M.Limestone, Maths.choisir(h, PIERRES), { nom = "Socle", tag = "Obstacle" })
-	Kit.bloc(k, m, cf * CFrame.new(0, rez + etage * etages / 2, 0), Vector3.new(l + debord - 0.1, etage * etages, p + debord), if s.riche then M.Limestone else M.Plaster, enduit, { nom = "Murs" })
-	-- Toit à deux pentes, faîtage et cheminée
-	local pente = Maths.tirer(h, s.pente[1], s.pente[2])
-	-- Un cheveu d'écart d'une maison à l'autre : deux toits voisins ne clignotent jamais.
-	local cheveu = (math.abs(cf.X * 7.31 + cf.Z * 3.17) % 1) * 0.36
-	local lt, pt = l + (if s.riche then 1.6 else 2.6), p + 5 + cheveu
-	for _, q in { 0, 180 } do
-		Kit.coin(k, m, cf * CFrame.Angles(0, rad(q), 0) * CFrame.new(0, corps + pente / 2 - cheveu, -pt / 4), Vector3.new(lt, pente, pt / 2), s.couverture, tuile, { nom = "Toit" })
-	end
-	Kit.bloc(k, m, cf * CFrame.new(0, corps + pente, 0), Vector3.new(lt + 0.4, 0.9, 1.3), s.couverture, tuile:Lerp(rgb(40, 24, 20), 0.25), NU)
-	local cx = l * Maths.tirer(h, 0.22, 0.36) * (if Maths.tirer(h) < 0.5 then 1 else -1)
-	Kit.bloc(k, m, cf * CFrame.new(cx, corps + pente * 0.8, p * 0.12), Vector3.new(3.2, pente * 0.9, 3.2), M.Brick, rgb(150, 92, 70), { nom = "Cheminee" })
-	if Maths.tirer(h) < 0.12 then
-		Kit.bloc(k, m, cf * CFrame.new(cx, corps + pente * 1.27, p * 0.12), Vector3.new(2, 0.6, 2), M.Slate, rgb(70, 62, 60), { coll = false, tag = "Fumee", nom = "Conduit" })
-	end
-	-- Façade
-	local n = math.max(2, math.floor(l / (if s.riche then 9 else 10)))
-	local z = -(p + debord) / 2
-	Kit.bloc(k, m, cf * CFrame.new(0, rez + 0.3, z), Vector3.new(l + 1, 1.1, 0.8), if s.riche then M.Limestone else M.Wood, s.bois, NU)
-	if s.colombage and not simple then
-		Kit.bloc(k, m, cf * CFrame.new(0, corps - 0.6, z), Vector3.new(l + 0.8, 1, 0.6), M.Wood, s.bois, NU)
-		if etages > 1 then
-			Kit.bloc(k, m, cf * CFrame.new(0, rez + etage - 0.3, z), Vector3.new(l + 0.8, 0.8, 0.6), M.Wood, s.bois, NU)
-		end
-		for i = 0, n do
-			Kit.bloc(k, m, cf * CFrame.new(-l / 2 + l * i / n, rez + etage * etages / 2, z), Vector3.new(0.9, etage * etages, 0.6), M.Wood, s.bois, NU)
-		end
-	elseif s.riche then
-		Kit.bloc(k, m, cf * CFrame.new(0, corps - 0.4, z), Vector3.new(l + 2, 1.6, 2), M.Limestone, s.bois, NU)
-		for _, c in { -1, 1 } do
-			Kit.bloc(k, m, cf * CFrame.new(c * (l / 2 - 0.8), corps / 2, z), Vector3.new(1.8, corps, 1), M.Limestone, s.bois, NU)
-		end
-	end
-	for e = 0, etages - 1 do
-		if s.riche or simple then
-			-- Une bande vitrée par étage, coupée par les montants : beaucoup de fenêtres, peu de pièces.
-			Kit.bloc(k, m, cf * CFrame.new(0, rez + etage * e + 5.2, z - 0.05), Vector3.new(l * 0.86, if s.riche then 5.4 else 3.6, 0.3), if Maths.tirer(h) < 0.2 then M.Neon else M.Glass, if Maths.tirer(h) < 0.2 then VERRE else rgb(66, 80, 98), NU)
-			for i = 1, n - 1 do
-				Kit.bloc(k, m, cf * CFrame.new(-l / 2 + l * i / n, rez + etage * e + 5.2, z - 0.1), Vector3.new(l / n * 0.5, 6.4, 0.4), if s.riche then M.Limestone else M.Plaster, enduit, NU)
-			end
-		else
-			for i = 1, n do
-				if Maths.tirer(h) < s.fenetre then
-					local allumee = Maths.tirer(h) < 0.22
-					Kit.bloc(k, m, cf * CFrame.new(-l / 2 + l * (i - 0.5) / n, rez + etage * e + 4.6, z), Vector3.new(3.4, 4.2, 0.5), if allumee then M.Neon else M.Glass, if allumee then VERRE else rgb(74, 88, 104), NU)
-				else
-					Kit.bloc(k, m, cf * CFrame.new(-l / 2 + l * (i - 0.5) / n, rez + etage * e + 4.4, z) * CFrame.Angles(0, 0, rad(if (i + e) % 2 == 0 then 44 else -44)), Vector3.new(0.7, etage * 1.05, 0.55), M.Wood, s.bois, NU)
-				end
-			end
-		end
-	end
-	Kit.bloc(k, m, cf * CFrame.new(l * Maths.tirer(h, -0.3, 0.3), 3.6, -(p / 2)), Vector3.new(4.2, 7.2, 0.7), M.WoodPlanks, Maths.choisir(h, { rgb(88, 58, 40), rgb(58, 72, 84), rgb(112, 62, 46) }), NU)
-	return corps + pente
-end
 
 -- Tour ronde crénelée.
 function Kit.tour(k: any, parent: Instance?, cf: CFrame, d: number, haut: number, c: Color3, toit: Color3?, persistant: boolean?): Model
@@ -217,50 +264,33 @@ function Kit.pont(k: any, parent: Instance?, a: Vector3, b: Vector3, large: numb
 	end
 end
 
--- Grande arche : deux piles et un cintre de blocs.
-function Kit.arche(k: any, parent: Instance?, a: Vector3, b: Vector3, sol: number, prof: number, c: Color3, fin: boolean?)
-	local dir = (b - a)
-	local l = dir.Magnitude
-	local base = CFrame.lookAt(a, b)
-	local pile = 13
-	local haut = a.Y
-	Kit.bloc(k, parent, CFrame.new(a.X, (haut + sol) / 2 - 4, a.Z) * (base - base.Position), Vector3.new(prof, haut - sol + 8, pile), M.Limestone, c, { nom = "Pile", tag = "Obstacle" })
-	Kit.bloc(k, parent, CFrame.new(a.X, haut - 30, a.Z) * (base - base.Position), Vector3.new(prof + 3, 3, pile + 3), M.Limestone, PIERRES[3])
-	if fin then
-		Kit.bloc(k, parent, CFrame.new(b.X, (haut + sol) / 2 - 4, b.Z) * (base - base.Position), Vector3.new(prof, haut - sol + 8, pile), M.Limestone, c, { nom = "Pile", tag = "Obstacle" })
-	end
-	local r = (l - pile) / 2
-	local montee = math.min(r, 30)
-	for i = 0, 6 do
-		local an = math.pi * (i + 0.5) / 7
-		local z, y = -l / 2 + math.cos(an) * (r + 1.5), haut - 30 + math.sin(an) * montee
-		Kit.bloc(k, parent, base * CFrame.new(0, y - haut, z) * CFrame.Angles(math.atan2(math.cos(an) * montee, -math.sin(an) * r) + math.pi, 0, 0), Vector3.new(prof - 1, 5, math.pi * (r + montee) / 14 + 2), M.Limestone, PIERRES[2 + i % 2])
-	end
-end
-
--- Arbre de ville ou de colline.
-function Kit.arbre(k: any, parent: Instance?, pos: Vector3, haut: number, ton: Color3?)
-	local h = k.h
-	local m = Kit.dossier(k, "Arbre", parent)
-	local vert = ton or Maths.choisir(h, { rgb(92, 122, 52), rgb(78, 108, 50), rgb(112, 134, 58) })
-	Kit.cyl(k, m, CFrame.new(pos + Vector3.new(0, haut * 0.25, 0)) * CFrame.Angles(rad(Maths.tirer(h, -4, 4)), 0, rad(Maths.tirer(h, -4, 4))), haut * 0.09, haut * 0.6, M.Wood, rgb(98, 72, 50))
-	local r = haut * 0.55
-	for i = 1, 3 do
-		local an = i * 2.1 + Maths.tirer(h, 0, 1)
-		Kit.boule(k, m, CFrame.new(pos + Vector3.new(math.cos(an) * r * 0.32, haut * (0.55 + i * 0.1), math.sin(an) * r * 0.32)) * CFrame.Angles(0, an, 0.2), Vector3.new(r, r * 0.75, r * 0.9), M.LeafyGrass, vert:Lerp(rgb(150, 160, 70), Maths.tirer(h, 0, 0.25)), { coll = false, req = true })
-	end
-end
-
--- Caisse de ravitaillement : rend gaz et lames.
+-- Point de ravitaillement : râtelier de bonbonnes et de lames, lanterne et drapeau rouge qui se voit de loin.
 function Kit.caisse(k: any, parent: Instance?, pos: Vector3, angle: number?)
 	local m = Kit.dossier(k, "Caisse", parent)
 	local cf = CFrame.new(pos) * CFrame.Angles(0, angle or 0, 0)
-	Kit.bloc(k, m, cf * CFrame.new(0, 1.8, 0), Vector3.new(6, 3.6, 4), M.WoodPlanks, rgb(140, 98, 60), { tag = "Ravitaillement", nom = "Caisse" })
-	Kit.bloc(k, m, cf * CFrame.new(0, 3.4, 0), Vector3.new(6.4, 0.5, 4.4), M.CorrodedMetal, rgb(150, 96, 62))
-	Kit.cyl(k, m, cf * CFrame.new(-1.7, 5, 0), 1.6, 3, M.Metal, rgb(182, 118, 72))
-	Kit.cyl(k, m, cf * CFrame.new(0.2, 5, 0.3), 1.6, 3, M.Metal, rgb(182, 118, 72))
-	Kit.bloc(k, m, cf * CFrame.new(2, 4.6, 0) * CFrame.Angles(0, 0, rad(12)), Vector3.new(0.3, 4.4, 0.9), M.Metal, rgb(200, 204, 210))
-	Kit.bloc(k, m, cf * CFrame.new(0, 14, 0), Vector3.new(0.5, 16, 0.5), M.Neon, rgb(196, 22, 28), { coll = false, ombre = false, a = 0.45, nom = "Balise" })
+	Kit.modele(k, m, cf, "ravitaillement")
+	Kit.bloc(k, m, cf * CFrame.new(0, 1.8, 0), Vector3.new(9, 3.6, 4), M.WoodPlanks, rgb(140, 98, 60), { tag = "Ravitaillement", nom = "Caisse", a = 1, ombre = false })
+	Kit.drapeau(k, m, (cf * CFrame.new(4.9, 0, 2.6)).Position, 17, 6, 4, rgb(186, 32, 34), true)
+	Kit.bloc(k, m, cf * CFrame.new(0, 20, 0), Vector3.new(0.5, 26, 0.5), M.Neon, rgb(196, 22, 28), { coll = false, ombre = false, a = 0.6, nom = "Balise" })
+end
+
+-- Drapeau au bout d'un mât. Le tissu ondule chez chaque joueur, dans le sens du vent.
+function Kit.drapeau(k: any, parent: Instance?, pied: Vector3, haut: number, l: number, l2: number, c: Color3, sansMat: boolean?)
+	if not sansMat then
+		Kit.cyl(k, parent, CFrame.new(pied + Vector3.new(0, haut / 2, 0)), 0.7, haut, M.Wood, rgb(92, 70, 52), { nom = "MatDrapeau" })
+	end
+	Kit.bloc(k, parent, CFrame.new(pied + Vector3.new(l / 2, haut - l2 / 2 - 0.4, 0)), Vector3.new(l, l2, 0.2), M.Fabric, c, { coll = false, ombre = false, tag = "Drapeau", nom = "Drapeau" })
+end
+
+-- Torche : la flamme est à la place exacte du bol. Le mur est derrière, vers +Z.
+function Kit.torche(k: any, parent: Instance?, cf: CFrame)
+	Kit.detail(k, parent, cf, "torche")
+	Kit.bloc(k, parent, cf * CFrame.new(0, 4, -1.4), Vector3.new(0.9, 0.9, 0.9), M.Neon, rgb(255, 160, 72), { coll = false, ombre = false, tag = "Torche", nom = "Flamme" })
+end
+
+-- Barque amarrée : elle se balance doucement sur l'eau.
+function Kit.barque(k: any, cf: CFrame)
+	Kit.modele(k, nil, cf, "barque"):AddTag("Barque")
 end
 
 -- Grue du port : son bras sert de pivot.
@@ -348,6 +378,8 @@ end
 
 function Kit.banniere(k: any, parent: Instance?, cf: CFrame, l: number, haut: number)
 	local m = Kit.dossier(k, "Banniere", parent)
+	m:AddTag("Banniere")
+	m:SetAttribute("Haut", cf)
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut / 2, 0), Vector3.new(l, haut, 0.4), M.Fabric, rgb(26, 24, 26), { coll = false })
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut * 0.02, 0), Vector3.new(l + 2, 0.9, 0.9), M.Metal, rgb(120, 116, 112), NU)
 	Kit.bloc(k, m, cf * CFrame.new(0, -haut * 0.93, -0.25), Vector3.new(l, haut * 0.03, 0.1), M.Fabric, rgb(176, 26, 32), NU)

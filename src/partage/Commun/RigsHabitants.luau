@@ -3,7 +3,7 @@
 local V = Vector3.new
 local H: any = {}
 H.Os = { "bassin", "colonne", "buste", "cou", "tete", "epauleG", "coudeG", "poignetG", "epauleD", "coudeD", "poignetD", "hancheG", "genouG", "chevilleG", "orteilG", "hancheD", "genouD", "chevilleD", "orteilD" }
-H.Parents = { false, "bassin", "colonne", "buste", "cou", "buste", "epauleG", "coudeG", "buste", "epauleD", "coudeD", "bassin", "hancheG", "genouG", "chevilleG", "bassin", "hancheD", "genouD", "chevilleD" }
+H.Parents = ({ false, "bassin", "colonne", "buste", "cou", "buste", "epauleG", "coudeG", "buste", "epauleD", "coudeD", "bassin", "hancheG", "genouG", "chevilleG", "bassin", "hancheD", "genouD", "chevilleD" } :: { any })
 H.Palettes = 5
 H.Rigs = {
 	homme = { bassin = V(0, 0.537, -0.0039), colonne = V(-0, 0.6276, 0.0091), buste = V(0, 0.6627, 0.0138), cou = V(0, 0.8606, -0.0086), tete = V(0, 0.9158, -0.0269), epauleG = V(-0.1076, 0.8006, -0.0123), coudeG = V(-0.2032, 0.691, -0.011), poignetG = V(-0.2793, 0.6187, -0.1183), epauleD = V(0.1076, 0.8006, -0.0123), coudeD = V(0.2032, 0.691, -0.011), poignetD = V(0.2793, 0.6187, -0.1183), hancheG = V(-0.0628, 0.5339, 0.0022), genouG = V(-0.0873, 0.2901, -0.0176), chevilleG = V(-0.1123, 0.0414, -0.0108), orteilG = V(-0.1185, 0.0162, -0.0905), hancheD = V(0.0628, 0.5339, 0.0022), genouD = V(0.0873, 0.2901, -0.0176), chevilleD = V(0.1123, 0.0414, -0.0108), orteilD = V(0.1185, 0.0162, -0.0905) },

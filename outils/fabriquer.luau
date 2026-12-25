@@ -12,12 +12,33 @@ if not apercu then
 	if not r.ok then error(r.stderr) end
 end
 local Kit = Charge.module("Maps/Kit")
+local Palettes, PiecesDecor = Charge.module("Commun/Palettes"), Charge.module("Commun/PiecesDecor")
 local jeu = if apercu then nil else roblox.deserializePlace(fs.readFile("_base.rbxl"))
 for _, nom in { "Rempart", "Foret", "Quartiers", "VilleHaute", "Chateau", "Essai" } do
 	local Map = Charge.module("Maps/" .. nom)
 	local modele = Map.construire(Kit)
 	local n = 0
 	local pieces = {}
+	local details, tons, rang = {}, {}, {}
+	if apercu then
+		for _, d in modele:GetDescendants() do
+			local D = d:GetAttribute("D")
+			if D then
+				local t = d:GetAttribute("T") or 1
+				local s = d:GetAttribute("S")
+				local fiche = PiecesDecor[D]
+				local cle = D .. "|" .. t
+				if not tons[cle] then
+					local x = {}
+					for _, q in fiche.couches do local c = Palettes.ton(fiche, q, t, Map.mur); x[q] = { c.R, c.G, c.B } end
+					if fiche.touffes then local c = Palettes.ton(fiche, "feuilles", t, Map.mur); x.feuillage = { c.R, c.G, c.B } end
+					tons[cle] = x
+				end
+				table.insert(details, { d = D, t = t, c = { (d:GetAttribute("C") :: any):GetComponents() }, e = d:GetAttribute("E") or 1, s = if s then { s.X, s.Y, s.Z } else nil, n = d:GetAttribute("N") })
+				rang[d] = #details
+			end
+		end
+	end
 	for _, d in modele:GetDescendants() do
 		if d:IsA("BasePart") then
 			n += 1
@@ -25,11 +46,12 @@ for _, nom in { "Rempart", "Foret", "Quartiers", "VilleHaute", "Chateau", "Essai
 				local forme = "bloc"
 				local t, cf = d.Size, d.CFrame
 				if d.ClassName == "WedgePart" then forme = "coin"
+				elseif d.ClassName == "CornerWedgePart" then forme = "cornier"
 				elseif d:FindFirstChildOfClass("SpecialMesh") then forme = "boule"
 				elseif pcall(function() return d.Shape end) and d.Shape == E.Enum.PartType.Cylinder then
 					forme = "cyl"; cf = cf * E.CFrame.Angles(0, 0, math.rad(-90)); t = E.Vector3.new(t.Y, t.X, t.Z)
 				end
-				table.insert(pieces, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency })
+				table.insert(pieces, { f = forme, t = { t.X, t.Y, t.Z }, c = { cf:GetComponents() }, k = { d.Color.R, d.Color.G, d.Color.B }, m = d.Material.Name, a = d.Transparency, l = if d.Name == "Loin" then rang[d.Parent] else nil })
 			end
 		end
 	end
@@ -40,19 +62,22 @@ for _, nom in { "Rempart", "Foret", "Quartiers", "VilleHaute", "Chateau", "Essai
 		end
 		local sol
 		if Map.terrain then
-			local N, pas = 211, 8
+			local pas = 8
+			local N = math.floor(Map.taille / pas) + 1
 			local hs, ks = {}, {}
-			local T = { Grass = { 0.5, 0.52, 0.24 }, LeafyGrass = { 0.36, 0.44, 0.2 }, Rock = { 0.5, 0.46, 0.42 }, Ground = { 0.6, 0.48, 0.34 }, Pebble = { 0.5, 0.48, 0.44 }, Sand = { 0.76, 0.66, 0.48 }, Cobblestone = { 0.6, 0.55, 0.48 }, Pavement = { 0.68, 0.65, 0.6 } }
+			local T = { Grass = { 0.44, 0.5, 0.24 }, LeafyGrass = { 0.36, 0.44, 0.2 }, Rock = { 0.5, 0.46, 0.42 }, Ground = { 0.52, 0.42, 0.3 }, Mud = { 0.36, 0.28, 0.2 }, Sand = { 0.76, 0.66, 0.48 }, Cobblestone = { 0.6, 0.55, 0.48 }, Pavement = { 0.68, 0.65, 0.6 }, Limestone = { 0.7, 0.66, 0.56 } }
 			for j = 0, N - 1 do for i = 0, N - 1 do
 				local x, z = (i - (N - 1) / 2) * pas, (j - (N - 1) / 2) * pas
 				local y = Map.hauteur(x, z)
-				table.insert(hs, y)
+				table.insert(hs, math.floor(y * 100) / 100)
 				local pente = math.max(math.abs(Map.hauteur(x + 4, z) - y), math.abs(Map.hauteur(x, z + 4) - y)) / 4
-				for _, c in T[Map.matiere(x, z, pente).Name] do table.insert(ks, c) end
+				local m = Map.matiere(x, z, pente).Name
+				local q = Map.couleurs and Map.couleurs[m]
+				for _, c in if q then { q.R, q.G, q.B } else T[m] do table.insert(ks, math.floor(c * 1000) / 1000) end
 			end end
 			sol = { n = N, pas = pas, h = hs, k = ks }
 		end
-		fs.writeFile(apercu .. "/map_" .. nom .. ".json", serde.encode("json", { pieces = pieces, sol = sol }))
+		fs.writeFile(apercu .. "/map_" .. nom .. ".json", serde.encode("json", { pieces = pieces, sol = sol, details = details, tons = tons }))
 	else
 		modele.Parent = jeu:GetService("ServerStorage").Maps
 	end

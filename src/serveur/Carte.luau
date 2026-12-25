@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Pose une map : les constructions viennent de ServerStorage > Maps, le terrain est calculé.
 local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -31,18 +32,29 @@ local function terrain(map: any)
 	local debut = os.clock()
 	for x0 = -demi, demi - 1, cote do
 		for z0 = -demi, demi - 1, cote do
-			-- Hauteurs du morceau
+			-- Hauteurs du morceau, avec une case de plus pour connaître la pente au bord
+			local large = bloc + 1
+			local hauts = table.create(large * large, 0)
+			for i = 0, bloc do
+				for k = 0, bloc do
+					hauts[i * large + k + 1] = map.hauteur(x0 + (i + 0.5) * PAS, z0 + (k + 0.5) * PAS)
+				end
+			end
 			local hs = table.create(bloc * bloc, 0)
 			local ms = table.create(bloc * bloc, AIR)
 			local min, max = math.huge, -math.huge
 			for i = 0, bloc - 1 do
 				for k = 0, bloc - 1 do
-					local x, z = x0 + (i + 0.5) * PAS, z0 + (k + 0.5) * PAS
-					local y = map.hauteur(x, z)
-					local pente = math.max(math.abs(map.hauteur(x + PAS, z) - y), math.abs(map.hauteur(x, z + PAS) - y)) / PAS
+					local q = i * large + k + 1
+					local y = hauts[q]
+					local pente = math.max(math.abs(hauts[q + large] - y), math.abs(hauts[q + 1] - y)) / PAS
 					hs[i * bloc + k + 1] = y
-					ms[i * bloc + k + 1] = map.matiere(x, z, pente)
+					ms[i * bloc + k + 1] = map.matiere(x0 + (i + 0.5) * PAS, z0 + (k + 0.5) * PAS, pente)
 					min, max = math.min(min, y), math.max(max, y)
+				end
+				if os.clock() - debut > 0.02 then -- on rend la main souvent : le serveur ne se fige jamais
+					task.wait()
+					debut = os.clock()
 				end
 			end
 			local y0 = math.floor((min - 12) / PAS) * PAS
@@ -66,7 +78,7 @@ local function terrain(map: any)
 				mats[i], occ[i] = mi, oi
 			end
 			T:WriteVoxels(Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + cote, y0 + ny * PAS, z0 + cote)), PAS, mats, occ)
-			if os.clock() - debut > 0.03 then
+			if os.clock() - debut > 0.02 then
 				task.wait()
 				debut = os.clock()
 			end
@@ -74,6 +86,10 @@ local function terrain(map: any)
 	end
 	for _, e in map.eau do
 		T:FillBlock(e.cf, e.t, Enum.Material.Water)
+	end
+	-- Couleurs du sol propres à chaque map
+	for matiere, couleur in map.couleurs or {} do
+		T:SetMaterialColor((Enum.Material :: any)[matiere], couleur)
 	end
 end
 
@@ -102,7 +118,7 @@ function Carte.poser(id: string): any
 			table.insert(obstacles, p)
 		end
 	end
-	Navigation.preparer(700, map.hauteur, obstacles, map.objectif)
+	Navigation.preparer(map.rayonJeu + 60, map.hauteur, obstacles, map.objectif)
 	Carte.maisons = {}
 	for _, m in CollectionService:GetTagged("Maison") do
 		if m:IsA("Model") and m:IsDescendantOf(copie) then

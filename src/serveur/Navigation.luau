@@ -11,7 +11,7 @@ type Champ = { t: number, ne: number, i: number, j: number, d: buffer }
 local champs: { [string]: Champ } = {}
 local file: buffer = buffer.create(4) -- réutilisée à chaque calcul
 local calculs, momentCalcul = 0, 0
-local CALCULS = 2 -- champs calculés au plus par image : le serveur ne ralentit jamais d'un coup
+local CALCULS = 2 -- champs calculés au plus par image : le serveur ne ralentit jamais d'un coup (1 sur les grandes maps)
 local SUIVI = 0.7 -- secondes avant de recalculer le chemin vers une cible qui bouge
 local hauteur: (number, number) -> number = function()
 	return 0
@@ -125,6 +125,14 @@ function Navigation.preparer(rayon: number, h: (number, number) -> number, obsta
 	champs = {}
 	file = buffer.create(N * N * 4)
 	murs = { table.create(N * N, false), table.create(N * N, false) }
+	CALCULS = if N > 150 then 1 else 2
+	local debut = os.clock()
+	local function souffler()
+		if os.clock() - debut > 0.02 then
+			task.wait()
+			debut = os.clock()
+		end
+	end
 	for _, p in obstacles do
 		local t, cf = p.Size, p.CFrame
 		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
@@ -139,11 +147,21 @@ function Navigation.preparer(rayon: number, h: (number, number) -> number, obsta
 		end
 	end
 	-- Les pentes trop raides arrêtent les petits titans.
+	local avant: { number } = {}
+	for i = 0, N do
+		avant[i + 1] = h(origine + (i + 0.5) * CASE, origine + 0.5 * CASE)
+	end
 	for j = 0, N - 1 do
+		souffler()
+		local ligne = table.create(N + 1, 0)
+		for i = 0, N do
+			ligne[i + 1] = h(origine + (i + 0.5) * CASE, origine + (j + 1.5) * CASE)
+		end
+		local ici = avant
+		avant = ligne
 		for i = 0, N - 1 do
-			local x, z = origine + (i + 0.5) * CASE, origine + (j + 0.5) * CASE
-			local y = h(x, z)
-			local ecart = math.max(math.abs(h(x + CASE, z) - y), math.abs(h(x, z + CASE) - y))
+			local y = ici[i + 1]
+			local ecart = math.max(math.abs(ici[i + 2] - y), math.abs(ligne[i + 1] - y))
 			if ecart > 14 then
 				murs[1][index(i, j)] = true
 				if ecart > 26 then
@@ -153,6 +171,7 @@ function Navigation.preparer(rayon: number, h: (number, number) -> number, obsta
 		end
 	end
 	isoler(centre, 1)
+	souffler()
 	isoler(centre, 2)
 end
 
