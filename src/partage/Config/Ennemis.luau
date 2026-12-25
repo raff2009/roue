@@ -81,7 +81,7 @@ return {
 			tailles = { petit = 0.35, moyen = 0.65, grand = 0 }, -- il doit passer dans les ruelles
 			allures = { "quatre" },
 			attaques = { "morsure_basse", "griffe", "bond" },
-			toit = 46, -- il grimpe sur les maisons moins hautes que ça, en studs
+			toit = 62, -- il grimpe sur les maisons moins hautes que ça, en studs
 			grimpe = 5, -- secondes entre deux bonds sur un toit
 		},
 		deviant = {

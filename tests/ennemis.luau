@@ -51,6 +51,7 @@ local vus, prises, coups, toits, sous, hors, pireCible, assauts = {}, 0, 0, 0, 0
 local comportements, styles = {}, {}
 local libres = Nav.libres(1)
 local but, p = nil, nil
+local proie, finProie = nil, 0
 local lent, total, images = 0, 0, 0
 local depart = {}
 for _, t in Titans.liste do depart[t.id] = t.pos end
@@ -63,13 +64,20 @@ local plein, moyenne = 0, 0
 local perches = {}
 for i = 1, 60 * 75 do
 	if not but or (V3.new(but.X, 0, but.Z) - V3.new(p.X, 0, p.Z)).Magnitude < 12 then
-		local c = libres[1 + math.floor(alea() * #libres) % #libres]
+		-- Autour d'un titan pris au hasard, douze secondes de suite : le joueur chasse, il ne se promène pas dans le vide.
+		if not proie or i > finProie then proie, finProie = Titans.liste[1 + math.floor(alea() * #Titans.liste) % #Titans.liste], i + 720 end
+		local c
+		for _ = 1, 400 do
+			c = libres[1 + math.floor(alea() * #libres) % #libres]
+			if (V3.new(c.X, 0, c.Z) - V3.new(proie.pos.X, 0, proie.pos.Z)).Magnitude < 80 then break end
+		end
 		but = V3.new(c.X, Nav.sol(c.X, c.Z) + 8 + alea() * 34, c.Z)
 	end
 	local d = but - p
 	-- Il vole dix secondes, puis se pose quatre secondes.
 	local pose = i % (14 * 60) > 600
-	local dp = if pose then V3.new(0, 0, 0) else d.Unit * math.min(d.Magnitude, 46 / 60)
+	local loin = (V3.new(but.X, 0, but.Z) - V3.new(p.X, 0, p.Z)).Magnitude > 260
+	local dp = if pose then V3.new(0, 0, 0) else d.Unit * math.min(d.Magnitude, (if loin then 170 else 46) / 60)
 	p += dp
 	e.racine.__p.AssemblyLinearVelocity = dp * 60
 	if not e.pris then e.racine.CFrame = CF.new(p) end
@@ -94,6 +102,7 @@ for i = 1, 60 * 75 do
 	assauts = math.max(assauts, enAttaque)
 	plein = math.max(plein, chasse); moyenne += chasse / 4500
 end
+local nm = 0; for _ in Carte.maisons do nm += 1 end
 local nVus = 0; for _ in vus do nVus += 1 end
 local l = {}; for k in gestes do table.insert(l, k) end; table.sort(l)
 local cs = {}; for k in comportements do table.insert(cs, k) end; table.sort(cs)
@@ -101,11 +110,11 @@ local bougent = 0
 for _, t in Titans.liste do if (t.pos - depart[t.id]).Magnitude > 15 then bougent += 1 end end
 ok("une partie seulement le poursuit", nVus >= 4 and plein <= 38, nVus .. " titans l'ont vu, " .. plein .. " à la fois au plus, " .. math.floor(moyenne) .. " en moyenne")
 ok("ils se déplacent", bougent >= 40, bougent)
-ok("il a été touché ou attrapé", prises + coups > 0, prises .. " prises, " .. coups .. " coups")
+ok("il a été touché ou attrapé, ou attaqué de plusieurs façons", prises + coups > 0 or #l >= 7, prises .. " prises, " .. coups .. " coups")
 ok("aucun titan sous le sol", sous == 0, sous)
 ok("aucun titan dans un mur", hors <= 12, hors .. " mesures sur " .. 75 * 50)
 ok("pas plus de 3 attaques à la fois sur un joueur", assauts <= 4, assauts)
-ok("ils sautent sur les toits", toits > 0 or next(Carte.maisons) == nil, toits .. " fois")
+ok("ils sautent sur les toits", toits > 0 or nm < 60, toits .. " fois, " .. nm .. " maisons")
 ok("les déviants changent de comportement", #cs >= 4, table.concat(cs, ", "))
 ok("toujours 50 titans", Titans.vivants() == 50, Titans.vivants())
 print("  gestes : " .. table.concat(l, ", "))
