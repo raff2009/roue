@@ -1,0 +1,189 @@
+lame_sortir|sword unsheathe; blade draw metal|Two steel blades drawn quickly from metal scabbards, long bright scrape, short ringing tail, close and dry
+lame_ranger|sword sheathe; blade holster click|Blade sliding back into a metal scabbard, short scrape ending with a mechanical latch click
+fourreau|metal latch; holster click|Small steel latch locking into a scabbard, tight and dry click
+lame_garde|leather creak; metal grip|Leather straps tightening with a tiny steel creak as a fighter takes a stance
+lame|sword swing; blade whoosh|Fast sharp blade cutting through air, thin and crisp whoosh, no impact
+lame_lourde|heavy sword swing; big whoosh|Heavy charged blade swing, deep air rip with a metallic edge, powerful whoosh
+lame_tourbillon|spinning blades; whirl whoosh|Two blades spinning around twice, circular whooshes that speed up then slow down
+lame_prete|metal ping; charge ready|Very short bright metallic shimmer, a blade edge catching light, subtle ready cue
+lame_touche|sword hit; blade impact flesh|Blade hitting thick giant skin, heavy sharp impact with a puff of steam, no gore
+nuque_tranchee|heavy slash finisher; epic sword impact|Huge clean finishing slash, deep low impact, steel resonance and a burst of steam, cinematic
+lame_rebond|metal clang; sword parry|Blade bouncing off hard armor, bright metallic clang with sparks
+lame_casse|metal snap; blade break|Steel blade snapping in two, dry crack followed by small shards falling
+lame_jeter|metal release; spring eject|Spring mechanism ejecting a worn blade, quick metal slide
+lame_tombe|metal drop; blade on stone|Thin steel piece dropping and bouncing twice on stone
+lame_change|reload metal; blade swap|New blades locking into handles, slide, click, slide, click
+gaz_depart|gas burst; air blast|Powerful compressed gas release, sharp start, full airy blast, fading tail
+gaz|steam jet loop; gas thruster loop|Steady pressurized gas jet, smooth seamless loop, no clicks
+gaz_arret|air leak stop; pneumatic release|Short air leak closing, gas valve shutting off
+gaz_faible|sputtering gas; weak air jet loop|Weak gas jet sputtering and choking, irregular bursts, loop
+gaz_vide|empty click; dry trigger|Dry empty trigger click with a tiny air hiss
+gaz_alerte|warning beep soft; low pressure alert|Two soft mechanical warning ticks, low pressure gauge alert
+valve|valve turn; metal squeak|Small metal valve being turned, squeaky and tight
+gaz_plein|gas refill; tank filling|Gas tank filling under pressure, rising hiss that ends with a firm lock
+bonbonne_tombe|metal canister roll; empty can drop|Empty metal canister dropping and rolling on stone
+caisse|crate open; wooden chest latch|Wooden supply crate with metal latch opening
+cable_part|grappling hook fire; wire launch|Grappling hook launched, dry pop then a steel wire unspooling with a whistle
+cable_vol|wire whizz; steel cable fly|Steel cable flying through the air, thin spinning whistle
+cable_accroche|metal hook impact; grapple latch|Metal hook biting into metal, solid clank
+cable_pierre|hook stone impact; rock hit|Metal hook biting into stone, hard hit with small falling chips
+cable_bois|hook wood impact; wood thunk|Metal hook sinking into thick wood, dull thunk and small crack
+cable_tuile|roof tile break; ceramic crack|Metal hook smashing roof tiles, ceramic crack and small pieces
+cable_chair|thick impact; heavy skin hit|Hook planting into thick giant skin, muffled thud with a puff of steam, no gore
+cable_tendu|cable tension; rope strain|Steel cable suddenly pulled tight, vibrating twang
+cable_moteur|winch loop; small motor reel loop|Small mechanical winch reeling a steel cable, steady loop
+cable_retour|cable retract; zip reel|Steel cable reeling back quickly, ending with a click
+cable_rate|small whoosh; miss swing|Hook finding nothing, short air whoosh and a soft return
+decrochage_parfait|soft chime; perfect cue|Tiny clean metallic chime, perfect timing reward
+vent|wind rush loop; fast air loop|Fast wind rushing past the ears while flying, seamless loop
+cape|cloth flap loop; flag flutter|Heavy cloth cape flapping in strong wind, loop
+saut|jump effort cloth; light foot push|Light boots pushing off the ground with cloth movement
+double_saut|gas dash; air boost jump|Short gas burst pushing upward, airy and punchy
+reception|boots landing; land on stone|Boots landing on stone, gear rattling lightly
+glissade|slide on gravel; body roll|Boots sliding on gravel then a body roll with gear
+pas_pierre|footstep stone; boots cobblestone|Single leather boot step on cobblestone, dry
+pas_terre|footstep dirt; boots grass|Single leather boot step on dirt and grass, soft
+pas_bois|footstep wood; boots plank|Single leather boot step on a wooden roof, hollow
+degats|body hit; punch thud|Blunt body impact with leather and gear, short and heavy, no scream
+bois_brise|wood crate break; barrel smash|Wooden barrel smashed into planks
+tuile|roof tile shatter; clay break|Clay roof tile shattering on the ground
+lance_part|rocket launch; missile fire|Shoulder spear rocket launched, sharp ignition then roaring jet
+lance_vol|rocket fly by; missile whoosh loop|Small rocket flying past, hissing trail
+lance_plante|metal spear impact; harpoon hit|Heavy metal spear planting deep, solid thunk
+lance_meche|fuse burning; hiss sparks|Short fuse hiss rising in pitch, tension before a blast
+lance_explose|explosion; bomb blast|Big outdoor explosion, tight punch, deep rumble and falling debris
+lance_recharge|heavy reload; metal lock|Heavy metal launchers locked onto forearms, two clanks
+pas_titan|giant footstep; huge stomp|Giant barefoot step on earth, deep ground thump with dust
+pas_metal|armored giant step; metal stomp|Giant armored footstep, deep thump with clattering plates
+pas_colosse|colossal footstep; earthquake step|Enormous footstep like a small earthquake, very low rumble
+pas_leger|big beast step; claw footstep|Quick heavy beast step with claws on stone
+coup_titan|giant punch impact; heavy body hit|Giant fist hitting a giant body, massive low impact
+coup_sec|heavy kick impact; sharp thud|Fast hard kick landing on a giant leg, sharp and dense
+coup_air|big whoosh; giant arm swing|Huge arm swinging through air, slow deep whoosh
+coup_pied|heavy kick whoosh; leg swing|Fast giant kick cutting the air
+grognement|monster grunt; creature hurt|Giant creature hurt grunt, deep and short
+respiration_titan|monster breathing; giant breath loop|Giant creature breathing slowly, warm and low, loop
+effondrement|giant fall; building collapse thud|Giant body collapsing on the ground, huge thud, dust and debris
+evaporation|steam hiss long; evaporate|Large body dissolving in steam, long soft hiss
+vapeur|steam burst; steam vent|Strong burst of hot steam
+vapeur_pression|steam pressure loop; boiler steam loop|Massive high pressure steam, roaring loop
+morsure|bite snap; quick crunch|Short dry bite snap, stylized, no blood sound
+cristaux|crystal grow; ice forming|Crystals growing fast, glassy crackle rising
+cristal_fissure|crystal crack; ice crack|Large crystal cracking, sharp and glassy
+coeur_rage|fast heartbeat loop; low pulse|Huge fast heartbeat with low rumble, loop
+charge_train|heavy charge loop; stampede rumble|Unstoppable armored giant running like a train, rumbling loop
+plaque|armor plate break; metal crack|Thick armor plate cracking and falling
+maison_brisee|house collapse; building destruction|Timber house smashed, beams breaking, tiles and bricks falling
+explosion|huge explosion; nuclear blast|Gigantic explosion, blinding crack, shockwave and long rumble
+marteau_creation|crystal weapon form; magic forge|Giant weapon forming from white crystal, rising crackle then a solid lock
+marteau_lame|giant sword swing; heavy blade slash|Giant crystal sword slashing, wide cutting whoosh
+marteau_ecrase|giant hammer slam; ground smash|Giant war hammer slamming the ground, massive crack
+roche_broyee|rock crush; boulder crumble|Boulder crushed in a giant hand, grinding stones
+lancer_bras|giant throw whoosh; heavy throw|Very long arm whipping a throw, deep whoosh
+pierre_siffle|rock whistle; projectile fly by|Stone flying past at high speed, whistling
+pluie_pierres|rocks falling; debris rain|Dozens of stones hitting ground and walls
+griffes|claw scratch stone; claw swipe|Large claws scraping stone, quick and harsh
+machoire_claque|jaw snap; monster bite|Giant jaw snapping shut, hard clack
+machoire_broie|heavy crunch; jaw crush crystal|Giant jaw crushing hard crystal, strong crunch
+onde_sonore|sonic wave; bass shockwave|Shockwave from a roar, low expanding wave
+voix_assaillant|monster roar rage; furious beast roar|Furious young giant roar, raw and rising, original creature voice
+voix_cuirasse|deep monster growl; armored beast roar|Low heavy armored giant roar, closed mouth rumble, metallic tone
+voix_feminin|creature scream high; monster shriek|Powerful high creature shriek, long and piercing
+voix_colossal|giant steam roar; colossal groan|Colossal low groan mixed with steam, very slow
+voix_marteau|eerie monster scream; ethereal creature|Elegant eerie creature cry, hollow and cold
+voix_bestial|ape roar; gorilla howl giant|Giant ape-like roar, chesty and long
+voix_machoire|big cat snarl; feral screech|Small fierce beast screech, fast and raspy
+effort_assaillant|monster attack grunt; beast effort|Short furious effort grunt of a giant fighter
+effort_cuirasse|deep effort grunt; heavy monster|Short low effort grunt of a heavy giant
+effort_feminin|creature effort high; sharp exhale|Short sharp effort of an agile giant
+effort_colossal|giant slow groan; huge effort|Slow enormous effort groan
+effort_marteau|eerie effort; ghostly grunt|Short hollow effort, cold tone
+effort_bestial|ape grunt; gorilla effort|Short ape-like effort grunt
+effort_machoire|snarl short; feral bark|Short feral snarl
+ennemi_1|zombie moan deep; monster idle|Vacant giant moan, deep and slow, variation one
+ennemi_2|zombie groan; creature murmur|Vacant giant groan, breathy, variation two
+ennemi_3|monster low moan; giant hum|Vacant giant hum, very low, variation three
+ennemi_4|creature gurgle; odd moan|Vacant giant odd moan, variation four
+ennemi_deviant|creepy laugh creature; weird monster|Unsettling creature chuckle, unstable pitch
+ennemi_cri_1|monster scream alert; zombie roar|Giant spotting its prey, sudden roar, variation one
+ennemi_cri_2|creature yell; monster alert|Giant spotting its prey, hoarse yell, variation two
+ennemi_cri_3|deep roar alert; giant yell|Giant spotting its prey, very deep roar, variation three
+ennemi_cri_4|creature howl; raspy scream|Giant spotting its prey, raspy howl, variation four
+ennemi_mort|monster death; creature last breath|Giant creature last breath, long falling groan
+serum_eclair|lightning strike; thunder crack|Lightning bolt striking very close, violent crack and rolling thunder
+transfo_assaillant|lightning explosion roar; transformation|Lightning strike, body forming, raging burst, cinematic
+transfo_cuirasse|metal lightning explosion; armor forming|Lightning strike with heavy plates locking together, cinematic
+transfo_feminin|crystal lightning; sharp explosion|Bright lightning strike with crystal shimmer, cinematic
+transfo_colossal|nuclear explosion; giant blast rumble|Catastrophic blast, long earth-shaking rumble, steam
+transfo_marteau|crystal explosion; magic impact|Lightning strike followed by white crystal erupting from the ground
+transfo_bestial|thunder explosion beast; heavy blast|Lightning strike, deep chest growl rising inside the smoke
+transfo_machoire|quick lightning blast; feral burst|Fast sharp lightning burst with a feral snarl
+serum_gronde|deep rumble; earth tremor|Deep growing rumble as a giant body forms
+ville|medieval town ambience loop; village square|Quiet old town ambience, distant voices, footsteps, loop
+foret|forest ambience loop; birds wind trees|Giant forest ambience, wind in high leaves, birds, loop
+rempart|high wind loop; wall wind|Strong wind on top of a high stone wall, loop
+riviere|river stream loop; water flow|Calm river flowing along stone banks, loop
+champs|countryside ambience loop; crickets field|Open fields ambience, light wind, insects, loop
+bataille|distant battle loop; far cannons|Far away battle, muffled cannons and rumbles, loop
+pluie|rain loop; steady rain roof|Steady rain on roofs and cobblestones, loop
+vent_monde|wind ambience loop; breeze|Soft wind over rooftops, loop
+feu|fire crackle loop; campfire|Small fire crackling, loop
+cloche|church bell; bell tower single|Single church bell strike from a tower, long tail
+cloche_alerte|alarm bell; urgent bell ringing|Urgent alarm bell ringing fast
+tonnerre_loin|distant thunder; far storm|Thunder rolling far away
+oiseaux_envol|birds take off; pigeons flapping|Flock of birds suddenly taking off, wings
+corbeau|crow caw; raven|Single crow cawing
+poule|chicken panic; hen cluck|Startled hen clucking
+coq|rooster crow; morning rooster|Rooster crowing far away
+cheval|horse neigh; horse whinny|Horse neighing nervously
+charrette|wooden cart; wagon wheels|Wooden cart rolling on cobblestones
+volet|wood shutter creak; window bang|Wooden shutter creaking then banging in the wind
+enseigne|metal sign creak; hanging sign|Hanging metal sign squeaking in the wind
+drapeau|flag flap; cloth wind|Large flag snapping in the wind
+cri_habitant|man scream scared; crowd panic man|Frightened man shouting while running away, distant
+cri_habitante|woman scream scared; crowd panic woman|Frightened woman shouting while running away, distant
+forge|blacksmith hammer; anvil hit|Blacksmith hammer on an anvil
+canon|cannon shot; old cannon fire|Old cannon firing from a wall, heavy boom
+plouf|water splash; body splash|Person falling into water, medium splash
+ui_survol|soft tick; ui hover|Very soft leather tick, menu hover
+ui_clic|ui click leather; button press|Short solid leather and metal click
+ui_onglet|paper slide; page turn ui|Parchment page sliding
+ui_ouvre|ui open; book open|Old book opening softly
+ui_ferme|ui close; book close|Old book closing softly
+ui_refus|ui error soft; locked|Dull locked latch, refusal
+ui_compte|counter tick; coin tick|Tiny tick for numbers counting up
+ui_carte|card slide; card deal|Thick card sliding on a table
+ui_retourne|card flip; card turn|Thick card flipping over
+ui_achat|coins purchase; cash register old|Handful of coins dropped, purchase confirmed
+ui_equiper|equip gear; armor equip|Leather and metal gear being strapped on
+ui_recompense|reward chime; coin reward|Warm reward chime with coins
+ui_etoile|star ding; achievement tick|Bright bell ding with a light sparkle
+ui_niveau|level up; fanfare short|Short heroic brass level up
+ui_message|notification soft; letter arrive|Soft paper and bell notification
+ui_double|impact hit ui; drum accent|Deep drum accent with metallic shine
+ui_annonce|cinematic boom; big drum hit|Large cinematic drum hit for a title
+serum_souffle|breath in; tense breathing|Tense human breath before an important act
+serum_declic|syringe click; glass metal click|Glass and metal device clicking into place
+serum_coeur|heartbeat single; heart thump|Single deep heartbeat
+serum_sceau|glass break small; vial crack|Small glass seal cracking
+serum_montee|energy riser; charge up|Energy rising, electric shimmer building up
+serum_trouve|legendary reward; epic reveal|Very rare item reveal, choir swell and bright impact
+musique_accueil|epic piano strings; emotional orchestral|Original slow piano and strings theme, melancholic then hopeful, loop
+musique_lobby_1|calm orchestral loop; medieval lobby|Original calm strings and acoustic guitar, warm, loop
+musique_lobby_2|soft military drums; calm strategy|Original light military drums with low strings, loop
+musique_lobby_3|evening strings; peaceful tavern|Original peaceful evening melody, flute and strings, loop
+musique_lancement|short epic intro; brass rise|Original short brass and drums rise, departure for battle
+musique_calme|exploration orchestral loop; suspense calm|Original quiet exploration strings, layer one, loop
+musique_tension|tension strings loop; danger near|Original tense ostinato strings, layer two, same tempo, loop
+musique_combat|epic battle loop; orchestral drums choir|Original fast epic drums, brass and wordless choir, layer three, same tempo, loop
+musique_raid|boss battle loop; heavy orchestral|Original heavy boss battle base, drums and low brass, loop
+raid_assaillant|aggressive strings; rage theme|Original aggressive strings layer for a furious boss, loop
+raid_cuirasse|metal percussion; heavy brass|Original metallic percussion and heavy brass layer, loop
+raid_feminin|fast violin; agile battle|Original fast violins layer for an agile boss, loop
+raid_colossal|slow choir; giant theme|Original slow deep choir layer for a gigantic boss, loop
+raid_marteau|eerie bells battle; crystal choir|Original eerie bells and choir layer, loop
+raid_bestial|tribal drums; beast theme|Original tribal drums layer, loop
+raid_machoire|fast percussion; feral theme|Original fast nervous percussion layer, loop
+musique_victoire|victory fanfare; triumphant orchestral|Original short triumphant fanfare
+musique_defaite|defeat theme; sad strings|Original short sad strings, defeat
+musique_serum|magical reveal; choir and strings|Original solemn choir and strings for a legendary discovery

@@ -39,7 +39,7 @@ M.Importees = {
 
 -- La même chose pour les 7 titans jouables et les titans de raid. Le geste garde sa durée et ses dégâts, seule l'image change.
 -- « tous » sert à tous les titans ; sinon, écris dans la ligne du titan. Exemple : assaillant = { direct = "1234567890" },
--- Les noms des gestes sont dans le tableau des animations (docs/ANIMATIONS.md, ou LISEZ_MOI dans ServerStorage).
+-- Les noms des gestes sont dans le tableau des animations (LISEZ_ANIMATIONS, dans ServerStorage).
 M.ImporteesTitans = {
 	tous = {},
 	assaillant = {},

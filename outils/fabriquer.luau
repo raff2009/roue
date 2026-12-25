@@ -89,8 +89,10 @@ if not apercu then
 	local octets = 0
 	local textures = roblox.Instance.new("Folder"); textures.Name = "Textures"; textures.Parent = jeu:GetService("ServerStorage").INSTALLER
 	local apercuSons = roblox.Instance.new("Folder"); apercuSons.Name = "SonsApercu"; apercuSons.Parent = jeu:GetService("ServerStorage")
-	local guide = roblox.Instance.new("ModuleScript"); guide.Name = "LISEZ_MOI"
-	guide.Source = "--[==[\n" .. fs.readFile("docs/GUIDE.md") .. "\n]==]\nreturn nil\n"; guide.Parent = jeu:GetService("ServerStorage")
+	for nom, fichier in { LISEZ_MOI = "GUIDE", LISEZ_ANIMATIONS = "ANIMATIONS", LISEZ_SONS = "SONS", LISEZ_MODELES = "MODELES" } do
+		local guide = roblox.Instance.new("ModuleScript"); guide.Name = nom
+		guide.Source = "--[==[\n" .. fs.readFile("docs/" .. fichier .. ".md") .. "\n]==]\nreturn nil\n"; guide.Parent = jeu:GetService("ServerStorage")
+	end
 	for _, lieu in { { "assets/integres/", integres }, { "assets/reserve/", textures }, { "assets/apercu/", apercuSons } } do for _, f in fs.readDir(lieu[1]) do
 		local nom = string.match(f, "^(.+)%.txt$")
 		if not nom then continue end
