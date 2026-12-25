@@ -93,6 +93,10 @@ local function glisser(o: GuiObject, pos: UDim2, dim: UDim2?, sec: boolean)
 		Kit.anime(o, if dim then { Position = pos, Size = dim } else { Position = pos }, 0.28, Enum.EasingStyle.Quint)
 	end
 end
+-- La place du logo, entre le profil et les boutons de droite.
+local function placeLogo(): (UDim2, number)
+	return D(0.5, if Kit.compact then 13 else 34, 0, if Kit.compact then 10 else 8), if Kit.compact then 0.62 else math.min(0.88, (Kit.large - 645) / 700)
+end
 local function disposer(sec: boolean?)
 	local tout = sec ~= false
 	local compact, W, H, haut = Kit.compact, Kit.large, Kit.haut, bandeau()
@@ -106,8 +110,9 @@ local function disposer(sec: boolean?)
 	vues.escouade.o.Visible = vues.groupe ~= nil and not ouverte
 	vues.potions.Visible = not ouverte
 	glisser(vues.profil, D2(16, haut), D2(if compact then 270 else 318, 78), tout)
-	vues.logo.Position = D(0.5, if compact then 40 else 0, 0, if compact then 10 else 8)
-	vues.echelleLogo.Scale = if compact then 0.5 else math.min(0.92, (W - 760) / 560)
+	if not Accueil.intro then
+		vues.logo.Position, vues.echelleLogo.Scale = placeLogo()
+	end
 	Kit.placer(vues.droite, D(1, -16, 0, haut))
 	vues.potions.Position = D(1, -16, 0, haut + 66)
 	-- La colonne de gauche : boutons larges à l'accueil, icônes seules quand une page est ouverte.
@@ -424,7 +429,7 @@ local function introduire()
 		attendre(depart + s - os.clock())
 	end
 	-- Le logo naît au centre de l'écran, puis monte à sa place.
-	local place, echelle = vues.logo.Position, vues.echelleLogo.Scale
+	local _, echelle = placeLogo()
 	vues.logo.Position = D(0.5, 0, 0.5, -90)
 	vues.echelleLogo.Scale = echelle * 1.5
 	vues.logo.Visible = false
@@ -433,8 +438,11 @@ local function introduire()
 	jusque(T * 0.14)
 	vues.logo.Visible = true
 	Sons.jouer("ui_annonce", nil, 0.9)
-	Kit.anime(vues.echelleLogo, { Scale = echelle * 1.32 }, 2.4, Enum.EasingStyle.Quint)
+	local grandit = Kit.anime(vues.echelleLogo, { Scale = echelle * 1.32 }, 2.4, Enum.EasingStyle.Quint)
 	jusque(T * 0.66)
+	grandit:Cancel()
+	local place: UDim2
+	place, echelle = placeLogo() -- la fenêtre a pu changer de taille entre-temps
 	mot.Visible = false
 	if passer then
 		Decor.passer()

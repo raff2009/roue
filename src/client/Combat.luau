@@ -109,7 +109,7 @@ local function partir(charge: number)
 	Camera.charge = 0
 	Combat.cible, Combat.charge = nil, 0
 	task.delay(math.max(0, temps - 0.09), function()
-		Sons.jouer(if charge > 0.6 then "lame_lourde" else "lame", r, 1, 0.9 + math.random() * 0.2)
+		Sons.jouer(if nomCoup == "tourbillon" then "lame_tourbillon" elseif charge > 0.6 then "lame_lourde" else "lame", r, 1, 0.9 + math.random() * 0.2)
 		Camera.recul = if charge > 0.6 then 7 else 3 -- la caméra recule d'un coup à la frappe
 	end)
 end
@@ -298,6 +298,10 @@ local function preparer(r: BasePart)
 	Combat.cible = viserCible(r)
 	Poses.cible = if Combat.cible then Combat.cible.corps:point("nuque") else nil
 	Combat.charge = charge
+	if charge > 0 and not a.arme then
+		a.arme = true
+		Sons.jouer("lame_garde", Contexte.racine, 1) -- il se met en garde, le coup se prépare
+	end
 	Camera.charge = 0.35 + 0.65 * charge
 	if charge >= 1 and not a.prete then
 		-- Prête : un reflet court file le long des lames.
