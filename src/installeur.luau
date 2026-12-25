@@ -175,6 +175,9 @@ return function()
 		if fiche.loin then
 			table.insert(decor, nom .. "_loin")
 		end
+		if fiche.braise then
+			table.insert(decor, nom .. "_braise")
+		end
 	end
 	table.sort(decor)
 	local titans, formes, menus_ = table.clone(TITANS), table.clone(PIECES.Formes), table.clone(MENUS)

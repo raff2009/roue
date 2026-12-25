@@ -67,7 +67,7 @@ function Cite.creer(q: any): any
 		departRaid = CFrame.new(0, 113, R0 + 6),
 		apparitions = q.apparitions, arrivees = q.arrivees,
 		objectif = V(0, 0, R - 40), porte = V(0, 0, R),
-		boss = q.boss, reperes = q.reperes, ambiance = q.ambiance, nuit = nil, mur = q.mur or rgb(190, 176, 150),
+		boss = q.boss, reperes = q.reperes, mur = q.mur or rgb(190, 176, 150),
 		eau = {} :: { any }, terrain = true, rayonJeu = R + 60, couleurs = q.couleurs,
 	}
 

@@ -17,6 +17,7 @@ local Titans = require(script.Parent.Titans)
 local Joueurs = require(script.Parent.Joueurs)
 local Carte = require(script.Parent.Carte)
 local Commun = require(script.Parent.Formes.Commun)
+local Explosion = require(script.Parent.Explosion)
 local Serums = {}
 local HAUT = Vector3.new(0, 1, 0)
 
@@ -84,31 +85,46 @@ function Serums.demander(e: Etat.Joueur, regard: Vector3?)
 		avertir(e, "La jauge de sérum n'est pas pleine.")
 		return
 	end
-	local place = placeLibre(r.Position)
+	local dir = Maths.unite(if regard and Maths.fini(regard) then Maths.plat(regard) else Maths.plat(r.CFrame.LookVector), Vector3.new(0, 0, -1))
+	-- Le Colossal, une fois par mission : l'explosion rase tout, seuls le grand mur et les limites de la map peuvent l'en empêcher.
+	local explose = id == "colossal" and Carte.explosions < Colossal.ParMission
+	local place: Vector3?, centre: Vector3? = nil, nil
+	if explose then
+		place, centre = Explosion.place(r.Position, dir)
+	else
+		place = placeLibre(r.Position)
+	end
 	if not place then
-		avertir(e, T.Refus)
+		avertir(e, if explose then Colossal.Refus else T.Refus)
 		return
+	end
+	if centre and Maths.plat(centre - place).Magnitude > 1 then
+		dir = Maths.unite(Maths.plat(centre - place)) -- il regarde l'explosion
 	end
 	-- Réservé avant toute attente : impossible de lancer deux fois.
 	e.enScene = true
 	e.jauge = 0
 	e.coupes += 1
-	local duree = T.duree(id)
-	local dir = if regard and Maths.fini(regard) then Maths.plat(regard) else r.CFrame.LookVector
-	local lacet = Maths.lacet(Maths.unite(dir))
+	local duree = T.duree(id, explose)
+	local lacet = Maths.lacet(dir)
 	Gardien.libere(e.joueur, duree + 3)
 	Joueurs.envoyerArmes(e)
-	Etat.diffuser(Reseau.Forme, "scene", e.joueur.UserId, id, place, lacet, workspace:GetServerTimeNow())
+	Etat.diffuser(Reseau.Forme, "scene", e.joueur.UserId, id, place, lacet, workspace:GetServerTimeNow(), centre)
 	local perso = e.perso
+	if explose then
+		e.protege = os.clock() + duree + 1 -- rien ne l'atteint pendant la scène
+		Explosion.lancer(centre :: Vector3, os.clock() + T.Naissance + Colossal.Silence, e, place, function(): boolean
+			return e.perso == perso and e.vivant
+		end)
+	end
 	task.delay(T.Naissance, function()
-		if e.perso ~= perso or not e.vivant then
+		if e.perso ~= perso or not e.vivant or explose then
 			return
 		end
-		-- L'onde de choc repousse les titans. Celle du Colossal rase tout autour de lui.
-		local geant = id == "colossal"
-		local rayon = if geant then Colossal.Rayon else T.RayonSouffle * T.Titans[id].souffle
-		if geant then
-			Carte.ecrouler(place, Colossal.Ruines)
+		-- L'onde de choc repousse les titans.
+		local rayon = T.RayonSouffle * T.Titans[id].souffle
+		if id == "colossal" then
+			Carte.ecrouler(place, rayon * 0.6)
 		end
 		for _, t in table.clone(Titans.liste) do
 			local v = Maths.plat(t.pos - place)

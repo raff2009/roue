@@ -13,6 +13,7 @@ local Gestes = require(Vertige.Commun.Gestes)
 local GestesCris = require(Vertige.Commun.GestesCris)
 local Contexte = require(script.Parent.Contexte)
 local Ambiance = require(script.Parent.Ambiance)
+local Ciel = require(script.Parent.Ciel)
 local Camera = require(script.Parent.Camera)
 local Effets = require(script.Parent.Effets)
 local Equipement = require(script.Parent.Equipement)
@@ -646,12 +647,7 @@ function Scenes.dernier(): Scene?
 	}
 end
 
--------------------------------------------------------------- 4. La victoire : un toit, la vapeur des titans, et le jour qui se lève
-local AUBE = {
-	heure = 6.6, latitude = 6, brillance = 2.5, exposition = 0.12, densite = 0.32, decalage = 0.25, brume = rgb(250, 206, 160), ciel = rgb(150, 120, 130), voile = 1.8,
-	teinte = rgb(255, 240, 222), contraste = 0.1, saturation = 0.1, rayons = 0.22, nuages = 0.5, ambiant = rgb(172, 156, 156),
-}
--- Les places de la caméra autour du toit.
+-------------------------------------------------------------- Les places de la caméra autour du toit.
 local function tourToit(base: CFrame): { { any } }
 	return {
 		{ 0, base * V(3.6, 2.2, -7.4), base * V(-0.6, 4.6, 0), 46 },
@@ -721,7 +717,6 @@ function Scenes.victoire(): Scene?
 		return nil
 	end
 	local d = scenario()
-	Ambiance.appliquer(AUBE, false)
 	local s = Lighting:GetSunDirection()
 	local soleil = Maths.unite(Maths.plat(s), V(1, 0, 0))
 	local base, angle = Scenes.toit(soleil)
@@ -787,12 +782,7 @@ function Scenes.victoire(): Scene?
 	}
 end
 
--------------------------------------------------------------- 5. La défaite : à genoux, une lame cassée plantée devant
-local CENDRE = {
-	heure = 17.9, latitude = 6, brillance = 1.5, exposition = -0.1, densite = 0.42, decalage = 0.1, brume = rgb(150, 112, 96), ciel = rgb(84, 62, 66), voile = 2.6,
-	teinte = rgb(236, 220, 214), contraste = 0.12, saturation = -0.34, rayons = 0.08, nuages = 0.86, ambiant = rgb(118, 106, 112),
-}
--- La lame cassée : la vraie, aux couleurs de celle du joueur.
+-------------------------------------------------------------- La lame cassée : la vraie, aux couleurs de celle du joueur.
 local function planter(d: Instance, ou: CFrame, couleur: Color3, manche: Color3)
 	local function piece(taille: Vector3, cf: CFrame, c: Color3, matiere: Enum.Material)
 		local p = Instance.new("Part")
@@ -826,7 +816,9 @@ function Scenes.defaite(): Scene?
 	end
 	preparerRayons()
 	local d = scenario()
-	Ambiance.appliquer(CENDRE, false)
+	if Ciel.etat ~= "rouge" then
+		Ciel.passer("sombre", 1.2) -- le jour pâlit ; après le Colossal, il reste rouge
+	end
 	Ambiance.voiler(0.5)
 	Contexte.enScene = true
 	Vol.arreter()

@@ -485,6 +485,9 @@ function Habitants.avancer(dt: number)
 		end
 		if regarder and h.etat ~= "fuit" then
 			local titan, dist = Vie.danger(h.pos)
+			if dist <= 0 and titan and titan.taille == 0 then
+				h.rentre = true -- l'explosion passe : il a fui, on ne le voit plus
+			end
 			if titan and dist < H.peur * (0.75 + (h.graine % 1) * 0.5) * (if h.surMur then 0.5 else 1) then
 				fuir(h, titan)
 			end

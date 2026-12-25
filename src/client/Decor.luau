@@ -9,7 +9,7 @@ local KitMap = require(Vertige.Maps.Kit) :: any
 local Maths = require(Vertige.Commun.Maths)
 local Tenues = require(Vertige.Commun.Tenues)
 local Contexte = require(script.Parent.Contexte)
-local Ambiance = require(script.Parent.Ambiance)
+local Ciel = require(script.Parent.Ciel)
 local Animaux = require(script.Parent.Animaux)
 local Corps = require(script.Parent.Corps) :: any
 local Effets = require(script.Parent.Effets)
@@ -26,10 +26,6 @@ local rad, sin, cos = math.rad, math.sin, math.cos
 local ORIGINE = CF(9000, 260, 9000) * A(0, rad(79), 0)
 Decor.origine = ORIGINE
 
-local AMBIANCE = {
-	heure = 17.52, latitude = 6, brillance = 2.7, exposition = 0.1, densite = 0.34, decalage = 0.28, brume = rgb(238, 178, 126), ciel = rgb(128, 88, 96), voile = 1.9,
-	teinte = rgb(255, 238, 220), contraste = 0.12, saturation = 0.12, rayons = 0.2, nuages = 0.56, ambiant = rgb(168, 146, 142),
-}
 local SOL = -124 -- la rue, en bas du mur
 -- Le mur fait le tour de la ville ; au fond, une brèche s'ouvre sur la plaine.
 local GAUCHE = { V(-9, 0, 2), V(-60, 0, -6), V(-150, 0, -62), V(-236, 0, -160), V(-286, 0, -290), V(-280, 0, -430), V(-214, 0, -545), V(-128, 0, -612) }
@@ -454,7 +450,7 @@ function Decor.montrer()
 	kit, monde = k, k.racine
 	local moi = monde
 	toits = {}
-	Ambiance.appliquer(AMBIANCE, false)
+	Ciel.poser("bleu")
 	-- Selon le soleil réel de Roblox, la scène se tourne toujours face à lui.
 	local s = Lighting:GetSunDirection()
 	if typeof(s) == "Vector3" and Maths.plat(s).Magnitude > 0.2 then

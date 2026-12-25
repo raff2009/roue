@@ -8,12 +8,14 @@ local Animations = require(Vertige.Config.Animations)
 local Mv = require(Vertige.Config.Mouvements)
 local Cris = require(Vertige.Config.Cris)
 local Scene = require(Vertige.Config.TransformationConfig)
+local Colossal = require(Vertige.Config.ColossalConfig)
 local CV = require(Vertige.Config.Vol)
 local CE = require(Vertige.Config.Ennemis)
 local ConfigSons = require(Vertige.Config.Sons)
 local Formes = require(Vertige.Config.Formes)
 local Noms = require(Vertige.Config.Noms)
 local Gestes = require(Vertige.Commun.Gestes)
+local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Ambiance = require(script.Parent.Parent.Ambiance)
@@ -462,6 +464,10 @@ function Essais.demarrer()
 			if Contexte.enJeu() and not Contexte.bloque and (touche == Scene.ToucheRelancer or touche == Scene.ToucheRalenti) then
 				local p = Contexte.profil
 				Transformation.essayer(if p and p.serum then p.serum else "assaillant", if touche == Scene.ToucheRalenti then Scene.Ralenti else 1)
+			elseif Contexte.enJeu() and not Contexte.bloque and touche == Colossal.ToucheExplosion then
+				Reseau.Reglage:FireServer("Test", "explosion", Camera.lacet) -- la grande explosion du Colossal, devant soi
+			elseif Contexte.enJeu() and not Contexte.bloque and touche == Colossal.ToucheNeuf then
+				Reseau.Reglage:FireServer("Test", "neuf", 0) -- maisons, arbres, sol et ciel comme au début
 			end
 			return
 		end

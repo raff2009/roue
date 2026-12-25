@@ -5,6 +5,8 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Monde)
 local Palettes = require(Vertige.Commun.Palettes)
 local Maths = require(Vertige.Commun.Maths)
+local Colossal = require(Vertige.Config.ColossalConfig)
+local Brulure = require(script.Parent.Brulure)
 local Contexte = require(script.Parent.Contexte)
 local Reserve = require(script.Parent.Reserve)
 local Vegetation = {}
@@ -25,7 +27,7 @@ local PLANTES: { [string]: Plante } = {
 }
 
 -- Deux grilles : une serrée tout près, une plus large et plus clairsemée.
-type Case = { x: number, z: number, d: { any }, pres: boolean }
+type Case = { x: number, z: number, d: { any }, pres: boolean, brule: boolean }
 local GRILLES = { { pas = 14, part = 0.52, nombre = 8 }, { pas = 26, part = 1, nombre = 9 } }
 local cases: { { [number]: Case } } = { {}, {} }
 
@@ -72,7 +74,9 @@ filtre.IgnoreWater = false
 
 local function semer(carte: any, g: number, i: number, j: number, densite: number): Case
 	local G = GRILLES[g]
-	local c: Case = { x = (i + 0.5) * G.pas, z = (j + 0.5) * G.pas, d = {}, pres = false }
+	local c: Case = { x = (i + 0.5) * G.pas, z = (j + 0.5) * G.pas, d = {}, pres = false, brule = false }
+	local feu = Brulure.part(c.x, c.z)
+	c.brule = feu ~= nil
 	local sol: Color3 = (carte.couleurs and carte.couleurs.Grass) or rgb(106, 127, 63)
 	local n = G.nombre
 	local serre = g == 1
@@ -80,6 +84,14 @@ local function semer(carte: any, g: number, i: number, j: number, densite: numbe
 		local h, h2, h3 = hasard(i, j, q * 3 + g), hasard(i, j, q * 5 + 100 + g), hasard(i, j, q * 7 + 200 + g)
 		local x, z = (i + hasard(i, j, q + 300)) * G.pas, (j + hasard(i, j, q + 400)) * G.pas
 		local quoi = choisir(carte, x, z, h, h3, serre)
+		local noir = 0
+		if feu then
+			-- Après l'explosion : plus rien au centre, puis une herbe rare et noircie.
+			noir = 0.94 - 0.4 * math.max(0, (feu - 0.7) / 0.3)
+			if feu < Colossal.Marque * 1.15 or hasard(i, j, q + 500) > 0.18 + 0.5 * feu then
+				quoi = nil
+			end
+		end
 		if quoi and h2 < densite * (if quoi == "ble" then 1.6 else 1) then
 			local plante = PLANTES[quoi]
 			local y = carte.hauteur(x, z)
@@ -95,7 +107,7 @@ local function semer(carte: any, g: number, i: number, j: number, densite: numbe
 				local base = CF(x, y - 0.1, z) * A(0, h2 * 40, 0)
 				for _, f in plante.formes do
 					local couleur: Color3 = if f[2] == "petale" then Palettes.Petales[1 + math.floor(h3 * 4.99)] elseif f[2] then f[2] else ton
-					local p = Reserve.prendre(f[1], couleur, f[3], base, V(k, k, k))
+					local p = Reserve.prendre(f[1], couleur:Lerp(Colossal.Bois, noir), f[3], base, V(k, k * (1 - 0.35 * noir), k))
 					if p then
 						table.insert(c.d, p)
 					end
@@ -140,6 +152,7 @@ end
 local carteActuelle: any = nil
 local densiteActuelle = 0
 local tour = 0
+local numero = 0
 local complet: { number } = { 0, 0 } -- case où se trouvait la caméra quand tout était semé autour d'elle
 function Vegetation.avancer(_dt: number)
 	local cam = workspace.CurrentCamera
@@ -167,6 +180,23 @@ function Vegetation.avancer(_dt: number)
 	tour = tour % #GRILLES + 1
 	local G = GRILLES[tour]
 	local grille = cases[tour]
+	if numero ~= Brulure.numero and not Brulure.centre then
+		numero = Brulure.numero
+		Vegetation.vider()
+		complet[1], complet[2] = 0, 0
+	elseif Brulure.avance() or numero ~= Brulure.numero then
+		-- L'onde de choc avance : l'herbe qu'elle touche est refaite, noircie.
+		for c, x in grille do
+			if not x.brule and Brulure.part(x.x, x.z) then
+				faucher(x)
+				grille[c] = nil
+				complet[tour] = 0
+			end
+		end
+		if not Brulure.avance() then
+			numero = Brulure.numero
+		end
+	end
 	-- En hauteur, l'herbe au sol ne se voit plus : on en pose moins loin.
 	local portee: number = q.herbe * G.part
 	local vue = math.sqrt(math.max(0, (portee * 1.25) ^ 2 - math.max(0, haut - 8) ^ 2))

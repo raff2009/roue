@@ -2,8 +2,8 @@
 import sys, json, base64
 import numpy as np
 from bati import COUCHES
-import maisons, batiments, objets, nature, animaux
-TOUS = {**maisons.MODELES, **batiments.MODELES, **objets.MODELES, **nature.MODELES, **animaux.MODELES}
+import maisons, batiments, objets, nature, animaux, ruines
+TOUS = {**maisons.MODELES, **batiments.MODELES, **objets.MODELES, **nature.MODELES, **animaux.MODELES, **ruines.MAISONS, **ruines.OBJETS}
 MONTES = {n: (lambda g, n=n: animaux.monter(n)) for n in ('cheval', 'mouton', 'chat', 'poule', 'oiseau')}
 def graine(n): return sum(ord(c)*(i + 3) for i, c in enumerate(n)) % 9973
 def b64(a, t): return base64.b64encode(np.ascontiguousarray(np.asarray(a).astype(t)).tobytes()).decode()

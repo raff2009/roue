@@ -1,5 +1,5 @@
 --!strict
--- La lumière de chaque map et tout ce qui y vit : fumées, torches, moulins, linge, cascades, cloche,
+-- Tout ce qui vit sur les maps : fumées, torches, moulins, linge, cascades, cloche,
 -- traits de vitesse. Rien ici ne change le jeu : ce ne sont que des images et des sons.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -9,6 +9,7 @@ local Reseau = require(Vertige.Commun.Reseau)
 local Maths = require(Vertige.Commun.Maths)
 local Contexte = require(script.Parent.Contexte)
 local Camera = require(script.Parent.Camera)
+local Ciel = require(script.Parent.Ciel)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
 local Details = require(script.Parent.Details)
@@ -26,60 +27,16 @@ local function objet(classe: string, nom: string, parent: Instance): any
 	o.Parent = parent
 	return o
 end
-local air = objet("Atmosphere", "Air", Lighting)
-local ciel = objet("Sky", "Ciel", Lighting)
-local halo = objet("BloomEffect", "Halo", Lighting)
-local teinte = objet("ColorCorrectionEffect", "Teinte", Lighting)
-local soleil = objet("SunRaysEffect", "Rayons", Lighting)
 local flou = objet("DepthOfFieldEffect", "Flou", Lighting)
-ciel.CelestialBodiesShown = true
-ciel.StarCount = 4200
-ciel.MoonAngularSize = 14
-ciel.SunAngularSize = 13
+local teinte = objet("ColorCorrectionEffect", "Teinte", Lighting)
 flou.Enabled = false
 Ambiance.flou = flou
-Ambiance.nuit = false
-
-function Ambiance.appliquer(a: any, nuit: boolean)
-	Ambiance.actuelle = a
-	Ambiance.nuit = nuit
-	Lighting.ClockTime = a.heure
-	Lighting.GeographicLatitude = a.latitude or 30
-	Lighting.Brightness = a.brillance or 2.6
-	Lighting.ExposureCompensation = a.exposition or 0
-	Lighting.Ambient = if nuit then rgb(34, 38, 62) else rgb(70, 64, 80)
-	Lighting.OutdoorAmbient = a.ambiant or if nuit then rgb(62, 70, 104) else rgb(116, 108, 116)
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 1, 1
-	air.Density, air.Offset = a.densite or 0.3, a.decalage or 0
-	air.Color, air.Decay = a.brume or rgb(200, 196, 190), a.ciel or rgb(120, 116, 124)
-	air.Glare, air.Haze = if nuit then 0.1 else 0.4, a.voile or 1
-	teinte.TintColor = a.teinte or rgb(255, 255, 255)
-	teinte.Contrast, teinte.Saturation = a.contraste or 0.05, a.saturation or 0
-	halo.Intensity, halo.Size, halo.Threshold = if nuit then 0.9 else 0.45, 26, if nuit then 1.1 else 1.6
-	soleil.Intensity, soleil.Spread = a.rayons or 0.05, 0.7
-	local nuages = objet("Clouds", "Nuages", workspace.Terrain)
-	nuages.Cover, nuages.Density = a.nuages or 0.62, 0.55
-	nuages.Color = if nuit then rgb(80, 88, 116) else (a.brume or rgb(236, 230, 224))
-	-- Fenêtres et lanternes s'allument le soir et la nuit.
-	Ambiance.sombre = nuit or a.heure > 17 or a.heure < 6.5
-	Details.eclairage(Ambiance.sombre)
-	Ambiance.qualite()
-	Ambiance.rallumer()
-end
-Ambiance.sombre = false
-
-function Ambiance.qualite()
-	local q = Contexte.options.qualite
-	halo.Enabled = q ~= "basse"
-	soleil.Enabled = q ~= "basse"
-	Lighting.GlobalShadows = q ~= "basse"
-end
-Contexte.sur("options", Ambiance.qualite)
+Ambiance.sombre = false -- vrai sous le ciel rouge : fenêtres, lanternes et torches s'allument
 
 -------------------------------------------------------------- Objets vivants
 local rotors: { [Instance]: { cf: CFrame, axe: CFrame, vitesse: number } } = {}
 local barques: { [Instance]: CFrame } = {}
-local lampes: { [BasePart]: { l: PointLight, e: ParticleEmitter?, phase: number } } = {}
+local lampes: { [BasePart]: { l: PointLight, e: ParticleEmitter?, phase: number, flamme: boolean } } = {}
 
 local function suivre(tag: string, venu: (Instance) -> (), parti: ((Instance) -> ())?)
 	CollectionService:GetInstanceAddedSignal(tag):Connect(venu)
@@ -92,7 +49,7 @@ local function suivre(tag: string, venu: (Instance) -> (), parti: ((Instance) ->
 end
 
 local function allumer(x: any)
-	local actif = Ambiance.sombre
+	local actif = Ambiance.sombre or x.flamme -- les torches brûlent aussi en plein jour
 	x.l.Enabled = actif
 	if x.e then
 		x.e.Enabled = actif
@@ -118,9 +75,15 @@ local function lampe(i: Instance, flamme: boolean)
 		f.Rate = 16
 		e = f
 	end
-	local x = { l = l, e = e, phase = math.random() * 9 }
+	local x = { l = l, e = e, phase = math.random() * 9, flamme = flamme }
 	lampes[i] = x
 	allumer(x)
+end
+
+Ciel.surLumieres = function(oui: boolean)
+	Ambiance.sombre = oui
+	Details.eclairage(oui)
+	Ambiance.rallumer()
 end
 
 function Ambiance.demarrer()

@@ -14,6 +14,8 @@ local PAS = 4 -- taille d'une case de terrain
 Carte.actuelle = nil :: any
 Carte.modele = nil :: Model?
 Carte.maisons = {} :: { [Model]: { cf: CFrame, taille: Vector3, toit: any } }
+Carte.explosions = 0 -- explosions du Colossal dans cette mission
+local grands: { BasePart } = {} -- les hauts murs, qui ne tombent jamais
 
 local NOMS: { [string]: string } = { rempart = "Rempart", foret = "Foret", quartiers = "Quartiers", villehaute = "VilleHaute", chateau = "Chateau", essai = "Essai" }
 
@@ -113,9 +115,14 @@ function Carte.poser(id: string): any
 	Carte.actuelle = map
 	filtre.FilterDescendantsInstances = { copie, workspace.Terrain }
 	local obstacles: { BasePart } = {}
+	grands = {}
 	for _, p in CollectionService:GetTagged("Obstacle") do
 		if p:IsA("BasePart") and p:IsDescendantOf(copie) then
 			table.insert(obstacles, p)
+			local parent = p.Parent
+			if p.Size.Y > 50 and p.Size.Magnitude > 110 and not (parent and parent:GetAttribute("D")) then
+				table.insert(grands, p)
+			end
 		end
 	end
 	Navigation.preparer(map.rayonJeu + 60, map.hauteur, obstacles, map.objectif)
@@ -137,6 +144,11 @@ function Carte.retirer()
 		Carte.modele = nil
 	end
 	Carte.maisons = {}
+	grands = {}
+	Carte.explosions = 0
+	for _, a in { "Ciel", "BruleCentre", "BruleRayon" } do
+		workspace:SetAttribute(a, nil)
+	end
 	Carte.actuelle = nil
 	workspace.Terrain:Clear()
 end
@@ -181,6 +193,17 @@ function Carte.ecrouler(position: Vector3, rayon: number): number
 		end
 	end
 	return n
+end
+
+-- Distance jusqu'au grand mur le plus proche.
+function Carte.grandMur(p: Vector3): number
+	local mieux = math.huge
+	for _, m in grands do
+		local q = m.CFrame:PointToObjectSpace(Vector3.new(p.X, m.Position.Y, p.Z))
+		local dx, dz = math.max(0, math.abs(q.X) - m.Size.X / 2), math.max(0, math.abs(q.Z) - m.Size.Z / 2)
+		mieux = math.min(mieux, math.sqrt(dx * dx + dz * dz))
+	end
+	return mieux
 end
 
 function Carte.rayon(a: Vector3, b: Vector3): RaycastResult?

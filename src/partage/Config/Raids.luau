@@ -1,5 +1,6 @@
 --!strict
 -- Raids. Un nouveau raid = un modèle (Config/Titans), une ligne ici et un module dans Serveur/Boss.
+local Colossal = require(script.Parent.ColossalConfig)
 return {
 	Ordre = { "assaillant", "feminin", "cuirasse", "colossal" }, -- ordre d'affichage
 	Phases = { 0.70, 0.35 }, -- part de vie où commencent les phases 2 et 3
@@ -17,7 +18,7 @@ return {
 		assaillant = { vie = 1500, taille = 54, map = "quartiers", vitesse = 22, course = 46, rotation = 2.4, delai = 0.9, rarete = "epique", serum = { C = 8, B = 20, A = 45 } }, -- 15 m, chances de sérum en %
 		feminin = { vie = 1400, taille = 50, map = "foret", vitesse = 24, course = 52, rotation = 2.8, delai = 0.85, rarete = "epique", serum = { C = 8, B = 20, A = 45 } }, -- 14 m
 		cuirasse = { vie = 1700, taille = 54, map = "villehaute", vitesse = 17, course = 34, rotation = 1.6, delai = 1.2, rarete = "legendaire", serum = { C = 4, B = 12, A = 30 } }, -- 15 m
-		colossal = { vie = 2400, taille = 200, map = "rempart", vitesse = 9, course = 11, rotation = 0.5, delai = 2, rarete = "mythique", serum = { C = 2, B = 6, A = 18 } }, -- il dépasse le mur
+		colossal = { vie = 2400, taille = Colossal.Taille, map = "rempart", vitesse = 9, course = 11, rotation = 0.5, delai = 2, rarete = "mythique", serum = { C = 2, B = 6, A = 18 } }, -- il dépasse le mur
 	} :: { [string]: any },
 	-- Attaques et particularités de chaque boss
 	Assaillant = {

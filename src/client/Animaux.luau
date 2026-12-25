@@ -380,6 +380,10 @@ function Animaux.avancer(dt: number)
 		end
 		if regarder and a.etat == "calme" then
 			local titan, d = Vie.danger(a.pos)
+			if titan and titan.taille == 0 and a.sorte ~= "oiseau" then
+				retirer(i) -- l'explosion passe par ici
+				continue
+			end
 			local passant = moi and (moi.Position - a.pos).Magnitude or 1e6
 			if a.sorte == "oiseau" then
 				if titan and d < C.Animaux.envolTitan then

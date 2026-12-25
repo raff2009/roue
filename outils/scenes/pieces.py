@@ -137,6 +137,21 @@ def champignon():
     for i in range(26): a = i / 26 * 6.283 + r.uniform(-.1, .1); e = r.uniform(.78, .9); C.append((math.cos(a) * e, .02, math.sin(a) * e)); R.append(r.uniform(.05, .1))
     C, R = bourgeons(C, R, r, 60, (.4, .6), .01); f = boules(C, R, .004)
     P, T = mailler(lambda X: np.maximum(f(X), -X[:, 1]), (-1.3, -.03, -1.3), (1.3, .3, 1.3), .018, 4200); poser('collerette', P, T)
+def ciel():
+    """Le ciel rouge : une coupole vue de dedans, en quatre bandes, de l'horizon au sommet. Rayon 1."""
+    H = [-14, 5, 17, 40, 90]; n = 48
+    for b in range(4):
+        P, T = [], []; m = 2 if b < 3 else 5
+        for i in range(m + 1):
+            e = math.radians(H[b] + (H[b+1] - H[b]) * i / m)
+            for k in range(n): a = 2 * math.pi * k / n; P.append((math.cos(e) * math.cos(a), math.sin(e), math.cos(e) * math.sin(a)))
+        for i in range(m):
+            for k in range(n):
+                q = [i*n + k, i*n + (k+1) % n, (i+1)*n + (k+1) % n, (i+1)*n + k]; T += [(q[0], q[1], q[2])]
+                if not (b == 3 and i == m - 1): T += [(q[0], q[2], q[3])]
+        P, T = np.array(P), np.array(T); c = P[T].mean(1); nn = np.cross(P[T[:,1]] - P[T[:,0]], P[T[:,2]] - P[T[:,0]])
+        T[(nn * c).sum(1) > 0] = T[(nn * c).sum(1) > 0][:, [0, 2, 1]] # tournées vers le centre
+        poser(f'ciel_{b + 1}', P, T)
 if __name__ == '__main__':
-    F = dict(main=main, boule_vive=boule_vive, boule_filets=boule_filets, nuages=nuages, champignon=champignon)
+    F = dict(main=main, boule_vive=boule_vive, boule_filets=boule_filets, nuages=nuages, champignon=champignon, ciel=ciel)
     for n in sys.argv[1:] or F: F[n]()

@@ -16,6 +16,9 @@ local Joueurs = require(Serveur.Joueurs)
 local Combat = require(Serveur.Combat)
 local Serums = require(Serveur.Serums)
 local Partie = require(Serveur.Partie)
+local Carte = require(Serveur.Carte)
+local Navigation = require(Serveur.Navigation)
+local Explosion = require(Serveur.Explosion)
 local Lances = require(Serveur.Lances)
 local Groupes = require(Serveur.Groupes)
 local Magasin = require(Serveur.Magasin)
@@ -268,6 +271,18 @@ end)
 if RunService:IsStudio() then
 	Reseau.Reglage.OnServerEvent:Connect(function(j: Player, module: any, cle: any, valeur: any)
 		if not Gardien.permet(j, "Reglage") or type(module) ~= "string" or type(cle) ~= "string" or type(valeur) ~= "number" or valeur ~= valeur then
+			return
+		end
+		if module == "Test" then
+			-- Zone de test de l'explosion : la lancer devant soi (la valeur est la direction), ou remettre la map à neuf.
+			local e = Etat.joueurs[j]
+			local r = e and e.racine
+			if cle == "explosion" and r and Carte.actuelle then
+				local q = r.Position + CFrame.Angles(0, valeur, 0) * Vector3.new(0, 0, -240)
+				Explosion.seule(Vector3.new(q.X, Navigation.sol(q.X, q.Z), q.Z))
+			elseif cle == "neuf" then
+				Partie.neuve()
+			end
 			return
 		end
 		local m = Vertige.Config:FindFirstChild(module)

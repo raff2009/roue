@@ -1043,8 +1043,38 @@ for _, n in { "Asphalt", "Basalt", "Brick", "Cobblestone", "Concrete", "CrackedL
 	MATIERES_TERRAIN[n] = true
 end
 METHODES.Terrain = {
-	Clear = function() Faux.sol = nil end,
+	Clear = function() Faux.sol, Faux.solMat = nil, nil end,
 	FillBlock = function(_, cf, t, m) if typeDe(cf) ~= "CFrame" or typeDe(t) ~= "Vector3" or typeDe(m) ~= "EnumItem" then vraiErreur("FillBlock : mauvais arguments", 3) end end,
+	SetMaterialColor = function(_, m, c)
+		if typeDe(m) ~= "EnumItem" or typeDe(c) ~= "Color3" then vraiErreur("SetMaterialColor : mauvais arguments", 3) end
+		if not MATIERES_TERRAIN[m.Name] or m.Name == "Water" or m.Name == "Air" then vraiErreur(`SetMaterialColor : {m.Name}`, 3) end
+		Faux.couleursSol = Faux.couleursSol or {}
+		Faux.couleursSol[m.Name] = c
+	end,
+	-- Seule la surface est retenue par le faux terrain : le dessous est rempli de la même matière.
+	ReadVoxels = function(_, reg, res)
+		if res ~= 4 then vraiErreur("ReadVoxels : résolution 4", 3) end
+		local t = reg.Size
+		local nx, ny, nz = t.X / 4, t.Y / 4, t.Z / 4
+		local min = reg.CFrame.Position - t / 2
+		if min.X % 4 ~= 0 or min.Y % 4 ~= 0 or min.Z % 4 ~= 0 then vraiErreur("ReadVoxels : région non alignée sur 4", 3) end
+		if nx * ny * nz > 4194304 then vraiErreur("ReadVoxels : région trop grande", 3) end
+		local mats, occ = { Size = t / 4 }, { Size = t / 4 }
+		for i = 1, nx do
+			mats[i], occ[i] = {}, {}
+			for j = 1, ny do mats[i][j], occ[i][j] = {}, {} end
+			for k = 1, nz do
+				local c = math.floor((min.X + (i - 1) * 4) / 4) * 100000 + math.floor((min.Z + (k - 1) * 4) / 4)
+				local y, m = Faux.sol and Faux.sol[c], Faux.solMat and Faux.solMat[c]
+				for j = 1, ny do
+					local plein = if y then math.clamp((y - min.Y) / 4 - (j - 1), 0, 1) else 0
+					mats[i][j][k] = if plein > 0 then m or Enum.Material.Grass else Enum.Material.Air
+					occ[i][j][k] = plein
+				end
+			end
+		end
+		return mats, occ
+	end,
 	WriteVoxels = function(_, reg, res, mats, occ)
 		if res ~= 4 then vraiErreur("WriteVoxels : résolution 4", 3) end
 		local t = reg.Size
@@ -1062,6 +1092,8 @@ METHODES.Terrain = {
 					if mats[i][j][k] == Enum.Material.Air then vraiErreur("WriteVoxels : air plein", 3) end
 					if o == 1 and k % 4 == 0 and not MATIERES_TERRAIN[mats[i][j][k].Name] then vraiErreur(`WriteVoxels : {mats[i][j][k].Name} n'existe pas pour le terrain`, 3) end
 					y = min.Y + (j - 1) * 4 + o * 4
+					Faux.solMat = Faux.solMat or {}
+					Faux.solMat[math.floor((min.X + (i - 1) * 4) / 4) * 100000 + math.floor((min.Z + (k - 1) * 4) / 4)] = mats[i][j][k]
 					break
 				end
 			end

@@ -1,9 +1,8 @@
 --!strict
 -- MAP 5, le château en ruine : une grande tour brisée sur sa butte, une enceinte à moitié tombée,
 -- un hameau et son moulin près de la rivière ; plus loin, un bourg, une abbaye et ses vignes, un champ de bataille, une forêt noire
--- et le camp de l'armée. Au couchant en rang C, de nuit avec lune et torches en B et A.
+-- et le camp de l'armée.
 local Maths = require(script.Parent.Parent.Commun.Maths)
-local Monde = require(script.Parent.Parent.Config.Monde)
 local Cite = require(script.Parent.Cite)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -20,8 +19,6 @@ local Map = {
 	boss = V(0, 0, -300),
 	reperes = { "Grande tour", "Porte en ruine", "Moulin", "Bourg", "Abbaye", "Champ de bataille", "Camp", "Forêt noire" },
 	couleurs = { Grass = rgb(108, 116, 58), LeafyGrass = rgb(96, 104, 52), Ground = rgb(128, 100, 72), Mud = rgb(88, 70, 52), Sand = rgb(170, 146, 108), Rock = rgb(138, 128, 114), Cobblestone = rgb(150, 138, 120) },
-	ambiance = Monde.Maps.chateau.ambiance,
-	nuit = Monde.Maps.chateau.nuit,
 	eau = {} :: { any },
 	terrain = true,
 }
@@ -447,7 +444,7 @@ function Map.construire(Kit: any): Model
 			k:noter("rue", q[1] + dx * i / 5, q[2] + dz * i / 5, q[1] + dx * (i + 1) / 5, q[2] + dz * (i + 1) / 5)
 		end
 	end
-	-- Torches, allumées la nuit
+	-- Torches
 	local feux: { { number } } = {}
 	for i = 0, 17 do
 		local a = i / 18 * math.pi * 2

@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"
+MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -37,7 +37,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
+local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "explosion" or partie == "neuf" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -584,6 +584,148 @@ if partie == "transfo" then
 
 	b.Character:Destroy(); Faux.avancer(1)
 	ok("il quitte la partie : tout est rangé", Tr.scenes[b.UserId] == nil)
+end
+if partie == "explosion" then
+	-- L'explosion du Colossal : les instants, ce qui est détruit et ce qui reste debout, le ciel, puis la map neuve.
+	local C, T, Fiches = Monde.config("ColossalConfig"), Monde.config("TransformationConfig"), require("./charge").module("Commun/PiecesDecor")
+	local Tr, Ex, Ciel, Br, Details = M("Transformation"), M("Explosion"), M("Ciel"), M("Brulure"), M("Details")
+	local Carte, Joueurs = Monde.module("Carte"), Monde.module("Joueurs")
+	local W, CS = Faux.workspace, Faux.jeu:GetService("CollectionService")
+	demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.4); demande("lancer")
+	local t0 = Faux.temps
+	while Contexte.ecran ~= "jeu" and Faux.temps - t0 < 60 do Faux.avancer(0.5) end
+	ok("en mission", Contexte.ecran == "jeu", Contexte.ecran); Faux.avancer(6)
+	ok("la mission commence sous un ciel bleu", Ciel.etat == "bleu" and W:GetAttribute("Ciel") == nil)
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	-- Au milieu d'un quartier.
+	local mieux, n0 = nil, 0
+	for m in Carte.maisons do
+		local p, n = m:GetAttribute("C").Position, 0
+		for q in Carte.maisons do if (q:GetAttribute("C").Position - p).Magnitude < 200 then n += 1 end end
+		if n > n0 and Carte.grandMur(p) > 420 then mieux, n0 = p, n end
+	end
+	local ici = Carte.rayon(mieux + V3.new(0, 200, 0), V3.new(0, -260, 0)).Position + V3.new(0, 3.2, 0)
+	Contexte.racine.CFrame = CF.new(ici); Faux.avancer(0.5)
+	local avant = {}
+	for _, m in CS:GetTagged("Detail") do
+		if m:IsDescendantOf(Carte.modele) then avant[m] = { d = m:GetAttribute("D"), p = m:GetAttribute("C").Position } end
+	end
+	local murs = 0
+	for _, p in CS:GetTagged("Obstacle") do if p.Size.Y > 50 and p.Size.Magnitude > 110 and not p.Parent:GetAttribute("D") then murs += 1 end end
+	demande("serum", "colossal"); Faux.avancer(0.3); e.jauge = 1; Joueurs.envoyerArmes(e); Faux.avancer(0.3)
+	local vies = {}; for _, x in Titans.liste do vies[x] = x.vie end
+	local calculs = {}
+	presser("F", 0.05); Faux.avancer(0.1)
+	local s = Tr.scenes[a.UserId]
+	ok("la scène commence, avec l'explosion", s ~= nil and s.explose ~= nil)
+	local centre = s.explose
+	ok("l'explosion est devant lui", (centre - s.place).Magnitude > 60 and (CF.Angles(0, s.lacet, 0).LookVector:Dot((centre - s.place).Unit)) > 0.9, (centre - s.place).Magnitude)
+	local vu, muet, plus, rouge, chocs, pire = {}, nil, 0, nil, 0, 0
+	local function note(k, st) vu[k] = vu[k] or st end
+	while Tr.scenes[a.UserId] and Faux.temps - s.debut < 16 do
+		local c0 = os.clock()
+		Faux.image(1 / 60)
+		pire = math.max(pire, os.clock() - c0)
+		local st = Faux.temps - s.debut - s.detonation
+		if s.muet then note("muet", st) end
+		if Ex.actives[1] and Ex.actives[1].coeur and Ex.actives[1].coeur.p.Transparency < 0.5 then note("boule", st) end
+		if Ex.actives[1] and Ex.actives[1].anneau and Ex.actives[1].anneau.p.Transparency < 0.5 then note("onde", st) end
+		if Ex.actives[1] and Ex.actives[1].tete and Ex.actives[1].tete.p.Transparency < 0.5 then note("champignon", st) end
+		if s.yeux then note("yeux", st) end
+		if (s.corps.opacite or 0) > 0.5 then note("corps", st) end
+		if Ciel.etat == "rouge" then note("rouge", st) end
+	end
+	ok("un silence juste avant", vu.muet and math.abs(vu.muet + C.Silence) < 0.06, vu.muet)
+	ok("la boule de feu", vu.boule and vu.boule < 0.3, vu.boule)
+	ok("l'onde de choc à 1 seconde", vu.onde and math.abs(vu.onde - C.Onde.debut) < 0.4, vu.onde)
+	ok("puis le champignon", vu.champignon and vu.champignon > 1.6 and vu.champignon < 2.8, vu.champignon)
+	ok("ses yeux avant la fin", vu.yeux and vu.yeux < C.Silhouette + 0.2, vu.yeux)
+	ok("le ciel rouge à la fin de l'explosion", vu.rouge and math.abs(vu.rouge - C.Duree) < 0.3, vu.rouge)
+	ok("devenu le Colossal, sans changer de corps", Contexte.forme ~= nil and Contexte.forme.corps == s.corps)
+	ok("60 mètres : 34 fois un joueur", math.abs(Contexte.forme.taille - 34 * C.Joueur) < 0.5, Contexte.forme.taille)
+	Faux.avancer(2)
+	-- Ce qui est détruit.
+	local dedans, restees, dehors, touchees = 0, 0, 0, 0
+	for m, x in avant do
+		local f = Fiches[x.d]
+		local d = ((x.p - centre) * V3.new(1, 0, 1)).Magnitude
+		if f.famille == "maison" then
+			if d < C.Rayon * C.Milieu - 5 then dedans += 1; if m.Parent then restees += 1 end end
+			if d > C.Rayon + 1 then dehors += 1; if not m.Parent or m:GetAttribute("B") then touchees += 1 end end
+		end
+		if (x.d == "ravitaillement" or x.d == "torche") and not m.Parent then ok("une caisse ou une torche a disparu", false, x.d) end
+	end
+	ok("les maisons proches sont en ruine", dedans > 20 and restees == 0, `{dedans} maisons, {restees} encore debout`)
+	ok("les maisons hors de la zone sont intactes", touchees == 0, dehors)
+	local sortes, arbres, feuilles = { 0, 0, 0 }, 0, 0
+	for _, m in CS:GetTagged("Detail") do
+		local b = m:GetAttribute("B")
+		if b and Fiches[m:GetAttribute("D")].famille == "maison" then sortes[b] += 1 end
+		if b == 1 and Fiches[m:GetAttribute("D")].braise then
+			arbres += 1
+			for _, p in m:GetChildren() do if p.Name == "Loin" then feuilles += 1 end end
+		end
+	end
+	ok("trois niveaux de destruction", sortes[1] > 0 and sortes[2] > 0 and sortes[3] > 0, table.concat(sortes, " / "))
+	ok("les arbres brûlés sont debout, sans feuilles", arbres > 0 and feuilles == 0, arbres)
+	local murs2 = 0
+	for _, p in CS:GetTagged("Obstacle") do if p.Size.Y > 50 and p.Size.Magnitude > 110 and not p.Parent:GetAttribute("D") then murs2 += 1 end end
+	ok("le grand mur est toujours là", murs2 == murs, murs2)
+	local n1, n2 = 0, 0
+	for i = -6, 6 do for j = -6, 6 do
+		local m = Faux.solMat[math.floor((centre.X + i * 14) / 4) * 100000 + math.floor((centre.Z + j * 14) / 4)]
+		n1 += 1; if m and (m.Name == "Basalt" or m.Name == "CrackedLava") then n2 += 1 end
+	end end
+	ok("la marque brûlée au sol", n2 > n1 * 0.6, `{n2} sur {n1}`)
+	local touches, morts = 0, 0
+	for x, v in vies do if x.vie < v then touches += 1 end if x.mort then morts += 1 end end
+	ok("les titans ennemis ont pris de gros dégâts", touches > 0, `{touches} touchés, {morts} tués`)
+	local encore = 0
+	for m, x in Carte.maisons do if not m:GetAttribute("B") and ((x.cf.Position - centre) * V3.new(1, 0, 1)).Magnitude < C.Rayon * C.Milieu - 30 then encore += 1 end end
+	ok("les titans ne contournent plus les maisons détruites", encore == 0, encore)
+	print("  pire image : " .. string.format("%.0f ms", pire * 1000))
+	Faux.avancer(14)
+	ok("il ne reste rien de l'explosion à l'écran", #Ex.actives == 0)
+	ok("le ciel est toujours rouge", Ciel.etat == "rouge" and M("Ambiance").sombre)
+	ok("l'herbe est brûlée ici", Br.part(centre.X + 100, centre.Z) ~= nil and Br.part(centre.X + C.Rayon + 50, centre.Z) == nil)
+	-- La deuxième fois : une transformation normale.
+	Monde.module("Serums").finir(e, "voulu"); Faux.avancer(3)
+	e.jauge = 1; Joueurs.envoyerArmes(e); Faux.avancer(0.3); presser("F", 0.05); Faux.avancer(0.2)
+	s = Tr.scenes[a.UserId]
+	ok("une seule explosion par mission", s ~= nil and s.explose == nil)
+	ok("et le ciel rouge reste", Ciel.etat == "rouge")
+	while Tr.scenes[a.UserId] do Faux.image(1 / 60) end
+	Monde.module("Serums").finir(e, "voulu"); Faux.avancer(2)
+end
+if partie == "neuf" then
+	-- La zone de test de l'explosion : la lancer d'une touche, puis remettre la map à neuf d'une autre.
+	local Ex, Ciel, Br = M("Explosion"), M("Ciel"), M("Brulure")
+	local Carte, W, CS = Monde.module("Carte"), Faux.workspace, Faux.jeu:GetService("CollectionService")
+	demande("essai"); Faux.avancer(6)
+	Partie.active.prochain = 1e12; Titans.vider(); Etat.joueurs[a].protege = 1e12
+	local maisons, arbres = 0, 0
+	for _, m in CS:GetTagged("Detail") do
+		if m:IsDescendantOf(Carte.modele) then
+			local d = m:GetAttribute("D")
+			if Carte.maisons[m] then maisons += 1 elseif require("./charge").module("Commun/PiecesDecor")[d].braise then arbres += 1 end
+		end
+	end
+	ok("la zone de test a au moins 5 maisons et 10 arbres", maisons >= 5 and arbres >= 10, `{maisons} maisons, {arbres} arbres`)
+	presser("J", 0.05); Faux.avancer(1)
+	ok("la touche de test lance l'explosion devant soi", #Ex.actives == 1)
+	Faux.avancer(7)
+	local centre = W:GetAttribute("BruleCentre")
+	ok("elle brûle la zone et rougit le ciel", centre ~= nil and Ciel.etat == "rouge")
+	ok("les maisons sont en ruine", (function() local n = 0; for m in Carte.maisons do if not m:GetAttribute("B") and ((m:GetAttribute("C").Position - centre) * V3.new(1, 0, 1)).Magnitude < 380 then n += 1 end end return n == 0 end)())
+	presser("N", 0.05); Faux.avancer(6)
+	ok("map neuve : ciel et sol comme au début", Ciel.etat == "bleu" and W:GetAttribute("BruleCentre") == nil and Br.part(centre.X, centre.Z) == nil and Carte.explosions == 0)
+	local neuves, brulees = 0, 0
+	for _, m in CS:GetTagged("Detail") do if m:IsDescendantOf(W) then neuves += 1; if m:GetAttribute("B") then brulees += 1 end end end
+	ok("tout le décor est revenu", brulees == 0 and neuves > 50, neuves)
+	presser("J", 0.05); Faux.avancer(7.5)
+	ok("on peut recommencer", Ciel.etat == "rouge")
+	demande("retour"); Faux.avancer(3)
+	ok("de retour à l'accueil : ciel bleu, plus rien", Contexte.ecran == "menu" and Ciel.etat == "bleu" and #Ex.actives == 0, Contexte.ecran)
 end
 if partie == "titan" then
 	demande("essai"); Faux.avancer(6)

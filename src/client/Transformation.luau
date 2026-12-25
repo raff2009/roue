@@ -3,10 +3,12 @@
 -- La caméra recule, il mord sa main à la base du pouce, un silence, puis l'éclair le frappe 3 secondes : une boule d'énergie
 -- vivante grossit autour de lui, se contracte, explose. Dans la lumière, le titan est là, accroupi ; il se redresse et crie,
 -- ou se redresse en silence si ce titan ne crie pas (Config/Cris). Aucun sang, aucune blessure.
+-- Le Titan Colossal, une fois par mission : la boule se contracte, un silence, et une énorme explosion éclate devant lui (Config/ColossalConfig).
 -- Seul celui qui se transforme voit sa caméra bouger. Le changement de personnage est toujours caché : par la boule, puis par le flash.
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local T = require(Vertige.Config.TransformationConfig)
+local Colossal = require(Vertige.Config.ColossalConfig)
 local Cris = require(Vertige.Config.Cris)
 local CF_ = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
@@ -23,6 +25,7 @@ local Pieces = require(script.Parent.Pieces)
 local Boule = require(script.Parent.Boule)
 local Ciel = require(script.Parent.Ciel)
 local Effets = require(script.Parent.Effets)
+local Explosion = require(script.Parent.Explosion)
 local Sons = require(script.Parent.Sons)
 local Skins = require(script.Parent.Skins)
 local Crier = require(script.Parent.Crier)
@@ -131,8 +134,8 @@ end
 local filtre = RaycastParams.new()
 filtre.FilterType = Enum.RaycastFilterType.Include
 
--- essai : pour la zone de test. La scène se joue toute seule, au rythme voulu, sans le serveur.
-local function commencer(userId: number, idForme: string, place: Vector3, lacet: number, t0: number, essai: number?)
+-- centre : celui de la grande explosion du Colossal, s'il y en a une. essai : pour la zone de test, la scène se joue au rythme voulu, sans le serveur.
+local function commencer(userId: number, idForme: string, place: Vector3, lacet: number, t0: number, centre: Vector3?, essai: number?)
 	local j = Players:GetPlayerByUserId(userId)
 	local perso = j and j.Character
 	local racine = perso and perso.PrimaryPart
@@ -146,15 +149,19 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	local forme = CF_.Formes[idForme]
 	local moi = j == Contexte.joueur
 	local r = T.Titans[idForme] or T.Titans.assaillant
-	local duree = T.duree(idForme)
+	local duree = T.duree(idForme, centre ~= nil)
 	local s: any = {
 		userId = userId, perso = perso, racine = racine, poseur = poseur, moi = moi, id = idForme, forme = forme, taille = forme.taille, reglage = r,
 		debut = os.clock() - math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5), duree = duree, vite = essai or 1, essai = essai ~= nil,
 		base = CFrame.new(racine.Position) * A(0, lacet, 0), pied = CFrame.new(place) * A(0, lacet, 0), place = place, lacet = lacet,
+		explose = centre, detonation = T.Naissance + Colossal.Silence,
 		fait = {} :: { [string]: boolean }, objets = {} :: { Instance }, cles = trajet(duree),
 		rayon = T.Boule.arrivee * forme.taille * r.boule, tCache = T.Eclair + T.Boule.cache * (T.Contracte - T.Eclair), decharge = 0,
 	}
 	Transformation.scenes[userId] = s
+	if centre then
+		s.explosion = Explosion.lancer(centre, s.debut + s.detonation / s.vite, s.vite)
+	end
 	local map = workspace:FindFirstChild("Map")
 	filtre.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
 	local sol = workspace:Raycast(racine.Position, HAUT * -5.5, filtre)
@@ -166,7 +173,7 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	s.corps = Corps.nouveau(modele, forme.taille, userId % 97, s.pied, style)
 	s.corps:montrer(0)
 	s.corps.anim:jouer("accroupi")
-	task.spawn(Transformation.preparer)
+	task.spawn(Transformation.preparer, centre ~= nil)
 	lames(perso, false)
 	Cables.lacher(userId .. "G")
 	Cables.lacher(userId .. "D")
@@ -444,6 +451,30 @@ local function eclater(s: any)
 		Effets.souffle("poussiere", s.place + V(d.X, 0.05, d.Z) * taille * 0.3, 3, math.clamp(taille / 14, 1, 7), d * 2)
 	end
 end
+-- Deux petites lumières dans ses yeux. f : de 0 (éteints) à 1.
+local function allumerYeux(s: any)
+	if (s.corps:yeux()) then
+		s.yeux = {}
+		for i = 1, 2 do
+			local p = garder(s, Effets.piece(V(1, 1, 1) * s.taille * 0.012, CFrame.new(0, -500, 0), s.reglage.coeur, Enum.Material.Neon, 0))
+			p.Shape = Enum.PartType.Ball
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness, l.Shadows = s.reglage.eclair, math.min(60, s.taille * 0.16), 0, false
+			l.Parent = p
+			s.yeux[i] = { p = p, l = l }
+		end
+	end
+end
+local function regarder(s: any, f: number)
+	if s.yeux then
+		local g, d = s.corps:yeux()
+		for i, x in s.yeux do
+			x.p.CFrame = CFrame.new(if i == 1 then g else d)
+			x.p.Transparency = 1 - f
+			x.l.Brightness = 3 * f
+		end
+	end
+end
 -- La vapeur sort de son corps, et encore quelques secondes après la scène.
 local function vapeur(s: any)
 	local corps, taille = s.corps, s.taille :: number
@@ -454,7 +485,7 @@ local function vapeur(s: any)
 			if st > fin then
 				break
 			end
-			local force = s.reglage.vapeur * (1 - 0.8 * Maths.plage(st, T.Naissance + 0.6, fin))
+			local force = s.reglage.vapeur * (1 - 0.8 * Maths.plage(st, (if s.explose then s.detonation + Colossal.Duree else T.Naissance) + 0.6, fin))
 			local nom = ({ "buste", "epauleG", "epauleD", "cou", "colonne", "coudeD", "coudeG" })[math.random(1, 7)]
 			Effets.souffle("vapeur", corps:os(nom).Position, math.max(1, math.round(4 * force)), math.clamp(taille / 16, 1, 6), HAUT)
 			task.wait(0.07)
@@ -497,6 +528,74 @@ local function naitre(s: any)
 		table.insert(s.lampes, l)
 	end
 end
+
+-------------------------------------------------------------- La naissance du Colossal, dans sa grande explosion
+-- De gros nuages de fumée le cachent, s'écartent peu à peu : ses yeux, sa silhouette, puis lui, debout dans la vapeur.
+local SOMBRE, GRISE = rgb(74, 60, 56), rgb(150, 138, 132)
+local function fumer(s: any)
+	s.fumees = {}
+	for i = 1, 12 do
+		local nom = "nuage_" .. (1 + i % 4)
+		if Pieces.pret(nom) then
+			local x = Pieces.creer(nom, SOMBRE, Enum.Material.SmoothPlastic)
+			if x then
+				garder(s, x.p)
+				x.p.Transparency = 1
+				local a = i * 2.39996
+				table.insert(s.fumees, { x = x, a = a, h = ((i - 1) % 6) / 5, r = 0.1 + 0.16 * ((i * 5 % 7) / 6), k = 0.3 + 0.12 * ((i * 3 % 5) / 4) })
+			end
+		end
+	end
+end
+local function colosse(s: any, st: number, dt: number)
+	local corps, taille = s.corps, s.taille :: number
+	local t = st - s.detonation -- secondes depuis la détonation
+	des(s, st, T.Naissance, "eclair", function()
+		-- La boule s'est contractée d'un coup : plus de lumière, plus un bruit.
+		fermerVisuels(s)
+		s.lampes = {}
+		if s.moi or (s.place - Camera.dernier.Position).Magnitude < Colossal.Rayon * 1.6 then
+			s.muet = true
+			Sons.silence(true)
+		end
+	end)
+	des(s, st, s.detonation, "detone", function()
+		if s.muet then
+			s.muet = false
+			Sons.silence(false)
+		end
+		fumer(s)
+	end)
+	des(s, st, s.detonation + 1.2, "leve", function()
+		corps:montrer(1)
+		silhouette(s)
+	end)
+	des(s, st, s.detonation + Colossal.Silhouette - 2.3, "eveil", function()
+		corps.anim:jouer(s.reglage.pose, T.Reprise) -- il se redresse lentement, bouche fermée, sans un cri
+	end)
+	corps:avancer(dt, s.pied, Vector3.zero, { sol = nil, rythme = s.vite, cible = if t > Colossal.Silhouette then s.pied * V(0, taille * 0.72, -140) else nil })
+	local ouvre = Maths.doux(Maths.plage(t, Colossal.Silhouette - 0.5, Colossal.Duree + 0.9))
+	for _, f in s.fumees or {} do
+		local vient = Maths.freine(Maths.plage(t, 0.2, 1.1))
+		local k = taille * f.k * (0.4 + 0.6 * vient + 0.35 * ouvre)
+		local r = taille * (f.r + 0.42 * ouvre)
+		local p = s.place + V(math.cos(f.a + t * 0.12) * r, taille * (0.04 + 0.92 * f.h) + ouvre * taille * 0.1, math.sin(f.a + t * 0.12) * r)
+		Pieces.poser(f.x, CFrame.new(p) * A(0, f.a + t * 0.2, 0), V(k, k * 1.15, k))
+		f.x.p.Color = SOMBRE:Lerp(GRISE, Maths.plage(t, 2.6, Colossal.Duree))
+		f.x.p.Transparency = if vient <= 0 then 1 else math.max(1 - vient * 3, ouvre)
+	end
+	local h = s.halo :: Highlight?
+	if h then
+		local u = Maths.doux(Maths.plage(t, Colossal.Silhouette + 0.35, Colossal.Duree + 0.3))
+		h.FillTransparency, h.OutlineTransparency = 0.04 + 0.96 * u, 0.35 + 0.65 * u
+	end
+	des(s, st, s.detonation + Colossal.Silhouette - 0.4, "yeux", function()
+		allumerYeux(s)
+		vapeur(s)
+	end)
+	regarder(s, Maths.plage(t, Colossal.Silhouette - 0.4, Colossal.Silhouette - 0.2) * (1 - Maths.plage(t, Colossal.Duree + 0.4, Colossal.Duree + 1.2)))
+end
+
 local function titan(s: any, st: number, dt: number)
 	local corps, taille = s.corps, s.taille :: number
 	des(s, st, T.Naissance, "eclair", function()
@@ -515,28 +614,9 @@ local function titan(s: any, st: number, dt: number)
 	end
 	-- Ses yeux s'allument avant qu'on voie son corps.
 	des(s, st, T.Naissance + T.Yeux, "yeux", function()
-		if (corps:yeux()) then
-			s.yeux = {}
-			for i = 1, 2 do
-				local p = garder(s, Effets.piece(V(1, 1, 1) * taille * 0.012, CFrame.new(0, -500, 0), s.reglage.coeur, Enum.Material.Neon, 0))
-				p.Shape = Enum.PartType.Ball
-				local l = Instance.new("PointLight")
-				l.Color, l.Range, l.Brightness, l.Shadows = s.reglage.eclair, math.min(60, taille * 0.16), 0, false
-				l.Parent = p
-				s.yeux[i] = { p = p, l = l }
-			end
-		end
+		allumerYeux(s)
 	end)
-	if s.yeux then
-		local g, d = corps:yeux()
-		local f = Maths.plage(st, T.Naissance + T.Yeux, T.Naissance + T.Yeux + 0.12) * (1 - Maths.plage(st, T.Debout + 0.5, T.Debout + 1.3))
-		for i, x in s.yeux do
-			local o = if i == 1 then g else d
-			x.p.CFrame = CFrame.new(o)
-			x.p.Transparency = 1 - f
-			x.l.Brightness = 3 * f
-		end
-	end
+	regarder(s, Maths.plage(st, T.Naissance + T.Yeux, T.Naissance + T.Yeux + 0.12) * (1 - Maths.plage(st, T.Debout + 0.5, T.Debout + 1.3)))
 	for i, l in s.lampes do
 		l.Brightness = (if i == 1 then 2.6 else 1.5) * Maths.plage(st, T.Naissance + 0.2, T.Debout) * (1 - Maths.plage(st, s.duree - 0.6, s.duree))
 	end
@@ -575,7 +655,7 @@ local function avancerUne(s: any, dt: number)
 	end
 	-- Le ciel s'assombrit un peu, pour tous ceux qui sont assez près.
 	local loin = (s.place - Camera.dernier.Position).Magnitude
-	if loin < T.Portee then
+	if loin < T.Portee and not (s.explose and st > s.detonation) then
 		local f = Maths.doux(Maths.plage(st, T.Silence, T.Eclair + 0.5)) * (1 - Maths.doux(Maths.plage(st, T.Naissance, T.Debout + 0.6)))
 		Ciel.demander(s.userId, s.place, s.reglage.eclair, f * (if s.moi then 1 else math.clamp(1.25 - loin / T.Portee, 0, 1)), T.CielSombre)
 	end
@@ -591,7 +671,11 @@ local function avancerUne(s: any, dt: number)
 		end
 		s.corps:avancer(dt, s.pied, Vector3.zero, { sol = nil })
 	elseif not s.donne then
-		titan(s, st, dt)
+		if s.explose then
+			colosse(s, st, dt)
+		else
+			titan(s, st, dt)
+		end
 	end
 end
 
@@ -603,6 +687,41 @@ local function filmer(_dt: number, cf: CFrame, champ: number): (CFrame?, number?
 	end
 	local st = math.min((os.clock() - s.debut) * s.vite, s.duree)
 	local H, K = s.taille, s.cles
+	if s.explose and st >= s.detonation then
+		-- L'explosion : la caméra saute loin et haut pendant le flash, du côté le plus dégagé.
+		local E, t = Colossal.Camera, st - s.detonation
+		local function vers(signe: number, ou: number): (Vector3, Vector3)
+			local vise = s.place:Lerp(s.explose, lire(E, ou, 6)) + V(0, lire(E, ou, 5), 0)
+			return vise + A(0, s.lacet + signe * lire(E, ou, 2), 0) * V(0, 0, lire(E, ou, 3)) + V(0, lire(E, ou, 4) - lire(E, ou, 5), 0), vise
+		end
+		if not s.cote then
+			local note = { 0, 0 }
+			for k = 1, 2 do
+				for _, ou in { 0.6, 2.4, 5 } do
+					local oeil, vise = vers(if k == 1 then 1 else -1, ou)
+					note[k] += (Camera.degager(oeil, vise) - vise).Magnitude
+				end
+			end
+			s.cote = if note[2] > note[1] * 1.08 then -1 else 1
+		end
+		local oeil, vise = vers(s.cote, math.min(t, E[#E][1]))
+		oeil = Camera.degager(oeil, vise)
+		local vue, f = CFrame.lookAt(oeil, vise), lire(E, math.min(t, E[#E][1]), 7)
+		local fin = Maths.doux(Maths.plage(st, s.duree - Colossal.Fin, s.duree))
+		if fin > 0 then
+			-- Elle contourne le titan et vient se placer derrière son épaule.
+			local but = Camera.vueTitan(s.place, H)
+			local pivot = s.place + V(0, H * 0.6, 0)
+			local v0, v1 = vue.Position - pivot, but.Position - pivot
+			local a0, a1 = math.atan2(v0.X, v0.Z), math.atan2(v1.X, v1.Z)
+			local ecart = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+			local ang, r = a0 + ecart * fin, Maths.plat(v0).Magnitude + (Maths.plat(v1).Magnitude - Maths.plat(v0).Magnitude) * fin
+			local ici = pivot + V(math.sin(ang) * r, v0.Y + (v1.Y - v0.Y) * fin, math.cos(ang) * r)
+			vue = CFrame.new(ici) * CFrame.lookAt(ici, pivot):Lerp(but, fin).Rotation
+			f += (80 - f) * fin
+		end
+		return vue, f
+	end
 	local a = lire(K, st, 2)
 	local d, h, y = lire(K, st, 3) + lire(K, st, 4) * H, lire(K, st, 5) + lire(K, st, 6) * H, lire(K, st, 7) + lire(K, st, 8) * H
 	-- Du soldat vers le titan : le centre glisse avec la boule.
@@ -630,6 +749,13 @@ function Transformation.fermer(userId: number, garderCorps: boolean?)
 	Transformation.scenes[userId] = nil
 	fermerVisuels(s)
 	Vie.menaces[s] = nil
+	if s.muet then
+		s.muet = false
+		Sons.silence(false)
+	end
+	if s.explosion and (s.essai or (os.clock() - s.debut) * s.vite < s.detonation) then
+		Explosion.annuler(s.explosion) -- interrompue avant la détonation : elle n'a jamais lieu
+	end
 	s.poseur.scene = nil
 	if garderCorps then
 		s.corps:montrer(1)
@@ -663,7 +789,6 @@ function Transformation.fermer(userId: number, garderCorps: boolean?)
 end
 
 function Transformation.avancer(dt: number)
-	Ciel.avancer(dt)
 	for _, s in table.clone(Transformation.scenes) do
 		avancerUne(s, dt)
 	end
@@ -687,10 +812,13 @@ function Transformation.reste(): number
 end
 
 -- Charge d'avance la main, la boule et l'anneau de poussière : aucun blocage pendant la scène. Peut attendre.
-function Transformation.preparer()
+function Transformation.preparer(avecExplosion: boolean?)
 	Pieces.preparer("main_mordue")
 	Boule.preparer()
 	Pieces.preparer("collerette")
+	if avecExplosion then
+		Explosion.preparer()
+	end
 end
 
 -- Zone de test : rejoue la scène sur place, sans le serveur. vite : 1 = normal, 0,25 = au ralenti.
@@ -712,7 +840,7 @@ function Transformation.essayer(id: string, vite: number)
 	local map = workspace:FindFirstChild("Map")
 	filtre.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
 	local sol = workspace:Raycast(p, HAUT * -600, filtre)
-	commencer(Contexte.joueur.UserId, id, if sol then sol.Position else p - HAUT * 3, lacet, workspace:GetServerTimeNow(), vite)
+	commencer(Contexte.joueur.UserId, id, if sol then sol.Position else p - HAUT * 3, lacet, workspace:GetServerTimeNow(), nil, vite)
 	if Contexte.enScene then
 		Camera.libre = filmer
 	end
@@ -737,6 +865,10 @@ function Transformation.demarrer()
 			if Contexte.enScene then
 				Camera.libre = filmer
 			end
+		elseif nom == "explosion" then
+			-- Une explosion sans transformation : le boss Colossal en raid, ou la zone de test.
+			local centre: Vector3, quand: number = ...
+			Explosion.lancer(centre, os.clock() + quand - workspace:GetServerTimeNow())
 		end
 	end)
 end

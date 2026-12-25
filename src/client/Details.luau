@@ -4,6 +4,7 @@
 -- Trois niveaux : rien, une version légère pour les maisons au loin, puis toutes les couches.
 local CollectionService = game:GetService("CollectionService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Colossal = require(Vertige.Config.ColossalConfig)
 local Fiches = require(Vertige.Commun.PiecesDecor)
 local Palettes = require(Vertige.Commun.Palettes)
 local Maths = require(Vertige.Commun.Maths)
@@ -18,7 +19,7 @@ local TOUFFE_B = "d_touffe_b_feuilles"
 local MURS = { pan_mur = true, pan_mur_b = true, fissure = true, mousse_mur = true, chaine = true }
 local LUEUR = Color3.fromRGB(255, 196, 112)
 
-type Fiche = { m: Instance, d: string, f: any, cf: CFrame, t: number, e: number, s: Vector3?, n: number, haut: number, sorte: string, k: number, niveau: number, pieces: { MeshPart }, extras: { Instance }, vitres: { { p: MeshPart, c: Color3 } }, casse: boolean, sans: boolean, graine: number }
+type Fiche = { m: Instance, d: string, f: any, cf: CFrame, t: number, e: number, s: Vector3?, n: number, haut: number, sorte: string, k: number, niveau: number, pieces: { MeshPart }, extras: { Instance }, vitres: { { p: MeshPart, c: Color3 } }, casse: boolean, sans: boolean, graine: number, b: number? }
 local liste: { Fiche } = {}
 local par: { [Instance]: Fiche } = {}
 Details.liste = liste
@@ -66,13 +67,19 @@ local function venu(m: Instance)
 		m = m, d = d :: string, f = f, cf = cf, t = (m:GetAttribute("T") or 1) :: number, e = e, s = s, n = nombre, haut = haut, sorte = sorte,
 		-- Les grands modèles se voient de plus loin.
 		k = if sorte == "objet" then math.clamp(haut / 5, 0.7, 2) elseif sorte == "arbre" then math.clamp(haut / 22, 0.45, 3) elseif sorte == "maison" then math.clamp(haut / 45, 0.85, 2.4) else 1,
-		niveau = 0, pieces = {}, extras = {}, vitres = {}, casse = false, sans = false, graine = (cf.X * 12.9 + cf.Z * 78.2) % 6.28,
+		niveau = 0, pieces = {}, extras = {}, vitres = {}, casse = false, sans = false, b = m:GetAttribute("B") :: number?, graine = (cf.X * 12.9 + cf.Z * 78.2) % 6.28,
 	}
 	par[m] = x
 	table.insert(liste, x)
 	local c = cle(cf.X, cf.Z)
 	grille[c] = grille[c] or {}
 	table.insert(grille[c], x)
+	m:GetAttributeChangedSignal("B"):Connect(function()
+		x.b = m:GetAttribute("B") :: number?
+		if par[m] == x and x.niveau > 0 then
+			Details.reposer(x)
+		end
+	end)
 	m.ChildAdded:Connect(function(p)
 		if x.niveau > 0 and p.Name == "Loin" and p:IsA("BasePart") then
 			p.LocalTransparencyModifier = 1
@@ -116,7 +123,8 @@ end
 -- Les formes d'un modèle à chaque niveau.
 local besoins: { [string]: { { nom: string, couche: string } } } = {}
 local function formes(x: Fiche, niveau: number): { { nom: string, couche: string } }
-	local c = x.d .. niveau
+	local brule = x.b == 1 and x.f.braise == true
+	local c = x.d .. niveau .. (if brule then "b" else "")
 	local deja = besoins[c]
 	local b: { { nom: string, couche: string } } = deja or {}
 	if not deja then
@@ -127,7 +135,12 @@ local function formes(x: Fiche, niveau: number): { { nom: string, couche: string
 			end
 		else
 			for _, couche in x.f.couches do
-				table.insert(b, { nom = "d_" .. x.d .. "_" .. couche, couche = couche })
+				if not (brule and couche == "feuilles") then
+					table.insert(b, { nom = "d_" .. x.d .. "_" .. couche, couche = couche })
+				end
+			end
+			if brule then
+				table.insert(b, { nom = "d_" .. x.d .. "_braise", couche = "braise" }) -- les fissures rougeoyantes de l'écorce
 			end
 		end
 		besoins[c] = b
@@ -135,7 +148,7 @@ local function formes(x: Fiche, niveau: number): { { nom: string, couche: string
 	return b
 end
 local function touffes(x: Fiche): (string?, string?)
-	local t = if x.f.touffes then TOUFFES[x.f.genre] else nil
+	local t = if x.f.touffes and not x.b then TOUFFES[x.f.genre] else nil -- un arbre brûlé n'a plus de feuilles
 	return t, if t == TOUFFES.rond and x.f.genre == "rond" then TOUFFE_B else t
 end
 local function pretes(x: Fiche, niveau: number): boolean
@@ -165,8 +178,55 @@ local function pretes(x: Fiche, niveau: number): boolean
 	return ok
 end
 
+-- Noirci par l'explosion du Colossal.
+local function bruler(x: Fiche, couche: string, c: Color3, m: Enum.Material): (Color3, Enum.Material)
+	if not x.b then
+		return c, m
+	elseif couche == "braise" then
+		return Colossal.Braise, Enum.Material.Neon
+	elseif x.sorte == "maison" then
+		if x.b ~= 3 then
+			return c, m -- les ruines ont déjà leurs couleurs
+		end
+		return c:Lerp(Colossal.Bois, if couche == "enduit" or couche == "pierre" then 0.34 else 0.5), m
+	elseif x.f.braise then
+		return Colossal.Bois:Lerp(c, 0.12), Enum.Material.Slate
+	end
+	return c:Lerp(Colossal.Bois, 0.78), m
+end
+-- Le toit est troué par endroits.
+local tuiles = RaycastParams.new()
+tuiles.FilterType = Enum.RaycastFilterType.Include
+local function trouer(x: Fiche)
+	local b, h = x.f.bas, x.f.haut
+	tuiles.FilterDescendantsInstances = { x.m }
+	for i = 1, 3 do
+		local a, e = (x.graine * (3 + i) * 1.7) % 1, (x.graine * (5 + i) * 2.3) % 1
+		local p = x.cf * V((b[1] + (h[1] - b[1]) * (0.18 + 0.64 * a)) * x.e, 0, (b[3] + (h[3] - b[3]) * (0.18 + 0.64 * e)) * x.e)
+		local r = workspace:Raycast(V(p.X, x.cf.Y + h[2] * x.e + 6, p.Z), V(0, -h[2] * x.e, 0), tuiles)
+		if r and r.Normal.Y > 0.25 and r.Position.Y > x.cf.Y + h[2] * x.e * 0.4 then
+			local n = r.Normal
+			local pente = Maths.unite(V(0, 1, 0) - n * n.Y, V(0, 0, 1))
+			local nom = if i % 2 == 0 then "toit_creve" else "toit_creve_b"
+			local g = Fiches[nom]
+			local k = 3.6 + 2.6 * a
+			for _, couche in g.couches do
+				local c, m = Palettes.ton(g, couche, x.t, nil)
+				local q = Reserve.prendre("d_" .. nom .. "_" .. couche, c:Lerp(Colossal.Bois, 0.4), m, CFrame.fromMatrix(r.Position + n * 0.15, n:Cross(pente), n, pente), V(k, k, k))
+				if q then
+					table.insert(x.pieces, q)
+				end
+			end
+		end
+	end
+end
+
 local function eclairer(x: Fiche)
 	for _, q in x.vitres do
+		if x.b then
+			q.p.Color, q.p.Material, q.p.Transparency = Color3.fromRGB(20, 18, 18), Enum.Material.Slate, 0 -- vitres cassées : on ne voit que le noir
+			continue
+		end
 		-- Le soir, deux maisons sur trois ont de la lumière.
 		local oui = Details.soir and (x.graine * 7.3) % 1 < 0.66
 		q.p.Color = if oui then LUEUR else q.c
@@ -201,7 +261,7 @@ local function poser(x: Fiche, niveau: number)
 	for etage = 1, x.n do
 		local cf = if etage > 1 then x.cf * CF(0, 60 * (etage - 1) * k.Y, 0) else x.cf
 		for _, b in formes(x, niveau) do
-			local c, m = Palettes.ton(f, b.couche, x.t, mur)
+			local c, m = bruler(x, b.couche, Palettes.ton(f, b.couche, x.t, mur))
 			local p = Reserve.prendre(b.nom, c, m, cf, k, ombre and (b.couche == "toit" or b.couche == "bois" or b.couche == "pierre"))
 			if p then
 				table.insert(x.pieces, p)
@@ -216,6 +276,9 @@ local function poser(x: Fiche, niveau: number)
 	end
 	if niveau < 2 then
 		return
+	end
+	if x.b == 3 and x.sorte == "maison" then
+		trouer(x)
 	end
 	-- Feuillages
 	local ta, tb = touffes(x)
@@ -233,15 +296,15 @@ local function poser(x: Fiche, niveau: number)
 		end
 	end
 	-- Lanternes, fumée des cheminées, feux et enseignes
-	for i, l in f.lampes or {} do
+	for i, l in if x.b then {} else f.lampes or {} do
 		petite(x, V(0.7, 0.9, 0.7) * x.e, x.cf * CF(l[1] * x.e, l[2] * x.e, l[3] * x.e), Color3.fromRGB(255, 214, 150), Enum.Material.Neon, "Lanterne", if i <= 2 then "Lampe" else nil)
 	end
-	for _, l in f.fumees or {} do
+	for _, l in if x.b then {} else f.fumees or {} do
 		if l[4] > 0 then
 			petite(x, V(0.4, 0.4, 0.4), x.cf * CF(l[1] * x.e, l[2] * x.e, l[3] * x.e), Color3.new(), Enum.Material.Slate, "Fumee", "Fumee", 1)
 		end
 	end
-	for _, l in f.feux or {} do
+	for _, l in if x.b then {} else f.feux or {} do
 		petite(x, V(1.6, 0.4, 0.8), x.cf * CF(l[1] * x.e, l[2] * x.e, l[3] * x.e), Color3.fromRGB(255, 140, 60), Enum.Material.Neon, "Foyer", "Foyer")
 	end
 	for _, o in f.objets or {} do
@@ -250,12 +313,24 @@ local function poser(x: Fiche, niveau: number)
 			local pivot = x.cf * CF(o.p[1] * x.e, o.p[2] * x.e, o.p[3] * x.e) * A(0, o.a, 0)
 			for _, couche in g.couches do
 				local c, m = Palettes.ton(g, couche, x.t, mur)
+				if x.b == 3 then
+					c = c:Lerp(Colossal.Bois, 0.6)
+				end
 				local p = Reserve.prendre("d_" .. o.o .. "_" .. couche, c, m, pivot, V(1, 1, 1) * x.e)
 				if p then
 					table.insert(x.pieces, p)
 				end
 			end
 		end
+	end
+end
+
+-- Le modèle vient de brûler : il est reposé avec son nouvel aspect.
+function Details.reposer(x: any)
+	if pretes(x, x.niveau) then
+		poser(x, x.niveau)
+	else
+		poser(x, 0) -- sa version simple, déjà noircie par le serveur, en attendant
 	end
 end
 

@@ -41,9 +41,13 @@ P.Maisons = {
 	-- 19 et 20 : grands bâtiments (église, caserne)
 	maison(rgb(212, 204, 186), rgb(96, 72, 52), rgb(84, 58, 42), rgb(74, 78, 90), rgb(200, 190, 170), M.Slate),
 	maison(rgb(216, 204, 180), rgb(88, 62, 44), rgb(96, 40, 38), rgb(164, 70, 50), rgb(188, 176, 154)),
+	-- 21 à 23 : brûlées par l'explosion du Titan Colossal
+	maison(rgb(104, 94, 86), rgb(36, 31, 29), rgb(42, 35, 32), rgb(84, 56, 46), rgb(98, 91, 85)),
+	maison(rgb(88, 80, 74), rgb(32, 28, 27), rgb(36, 31, 30), rgb(70, 50, 43), rgb(84, 79, 75)),
+	maison(rgb(118, 106, 94), rgb(42, 35, 31), rgb(48, 38, 34), rgb(96, 60, 48), rgb(110, 102, 94)),
 }
 -- Les palettes possibles de chaque quartier.
-P.Groupes = { ville = { 1, 2, 3, 4, 5, 6 }, pauvre = { 7, 8, 9, 10 }, riche = { 11, 12, 13, 14, 15 }, campagne = { 16, 17, 18 } } :: { [string]: { number } }
+P.Groupes = { ville = { 1, 2, 3, 4, 5, 6 }, pauvre = { 7, 8, 9, 10 }, riche = { 11, 12, 13, 14, 15 }, campagne = { 16, 17, 18 }, brule = { 21, 22, 23 } } :: { [string]: { number } }
 
 -- Feuillages : une teinte par palette d'arbre.
 P.Feuillages = {
@@ -67,7 +71,7 @@ P.Teintes = {
 	bois_mort = { rgb(118, 104, 90), M.Wood }, aubier = { rgb(196, 160, 112), M.Wood }, coeur = { rgb(232, 194, 84), M.SmoothPlastic }, ble = { rgb(214, 178, 92), M.Fabric },
 	quenouille = { rgb(106, 72, 44), M.Fabric }, laine = { rgb(228, 220, 204), M.Fabric }, museau = { rgb(66, 56, 50), M.SmoothPlastic }, yeux = { rgb(206, 180, 70), M.SmoothPlastic },
 	bec = { rgb(220, 160, 62), M.SmoothPlastic }, crete = { rgb(190, 44, 40), M.SmoothPlastic }, criniere = { rgb(48, 38, 34), M.Fabric }, robe = { rgb(110, 72, 46), M.SmoothPlastic },
-	chaume = { rgb(168, 140, 92), M.Fabric }, ardoise = { rgb(76, 82, 94), M.Slate }, brule = { rgb(46, 40, 38), M.Wood },
+	chaume = { rgb(168, 140, 92), M.Fabric }, ardoise = { rgb(76, 82, 94), M.Slate }, brule = { rgb(46, 40, 38), M.Wood }, suie = { rgb(14, 12, 12), M.SmoothPlastic },
 } :: { [string]: { any } }
 P.Petales = { rgb(214, 86, 92), rgb(236, 226, 206), rgb(228, 178, 70), rgb(146, 106, 176), rgb(108, 142, 198) }
 

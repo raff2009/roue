@@ -2,7 +2,6 @@
 -- MAP 2, la forêt géante, un matin de brume. Des arbres immenses entre lesquels on slalome, un torrent, un lac,
 -- un hameau de bûcherons dans sa clairière, un marais noyé, un vieux fort en ruine et un ravin.
 local Maths = require(script.Parent.Parent.Commun.Maths)
-local Monde = require(script.Parent.Parent.Config.Monde)
 local Cite = require(script.Parent.Cite)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -16,9 +15,8 @@ local Map = {
 	objectif = V(-40, 0, 330), porte = V(-40, 0, 372),
 	boss = V(-40, 0, 120),
 	reperes = { "Promontoire", "Grand tronc", "Torrent", "Lac", "Hameau", "Marais", "Vieux fort", "Ravin" },
-	ambiance = Monde.Maps.foret.ambiance,
 	couleurs = { Grass = rgb(88, 124, 54), LeafyGrass = rgb(74, 108, 48), Ground = rgb(112, 86, 60), Mud = rgb(74, 62, 46), Sand = rgb(150, 138, 110), Rock = rgb(126, 124, 114) },
-	nuit = nil, eau = {} :: { any }, terrain = true,
+	eau = {} :: { any }, terrain = true,
 }
 
 local LAC = { x = 250, z = -830, r = 190 }

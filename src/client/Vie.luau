@@ -4,6 +4,7 @@
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Monde)
 local Contexte = require(script.Parent.Contexte)
+local Brulure = require(script.Parent.Brulure)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Vie = {}
 local V = Vector3.new
@@ -109,6 +110,9 @@ end
 Vie.menaces = {} :: { [any]: { pos: Vector3, taille: number } }
 -- Le titan le plus dangereux pour quelqu'un à cet endroit, et sa distance (comptée depuis son corps).
 function Vie.danger(p: Vector3): (any, number)
+	if Brulure.part(p.X, p.Z) then
+		return { pos = Brulure.centre, taille = 0 }, 0 -- plus personne là où l'explosion a tout brûlé
+	end
 	local lui: any, d = nil, math.huge
 	for _, t in RenduTitans.liste do
 		if not t.mort then

@@ -24,7 +24,10 @@ local Poses = require(script.Parent.Poses)
 local Combat = require(script.Parent.Combat)
 local Lances = require(script.Parent.Lances)
 local Transformation = require(script.Parent.Transformation)
+local Explosion = require(script.Parent.Explosion)
+local Brulure = require(script.Parent.Brulure)
 local Forme = require(script.Parent.Forme)
+local Ciel = require(script.Parent.Ciel)
 local Ambiance = require(script.Parent.Ambiance)
 local Qualite = require(script.Parent.Qualite)
 local Details = require(script.Parent.Details)
@@ -67,6 +70,7 @@ local function nettoyer()
 	Scenes.vider()
 	Entrees.toutRelacher()
 	Forme.vider()
+	Explosion.vider()
 	RenduTitans.vider()
 	Cables.vider()
 	Contexte.pris, Contexte.enScene, Contexte.vivant = nil, false, false
@@ -160,10 +164,8 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Contexte.idMap = idMap
 		Camera.visee = false
 		ecran("chargement")
-		-- Le château passe de nuit en rang B et A.
 		Decor.cacher()
-		local nuit = carte.nuit ~= nil and reglages.rang ~= "C"
-		Ambiance.appliquer(if nuit then carte.nuit else carte.ambiance, nuit)
+		Ciel.poser("bleu") -- chaque mission commence en plein jour, sous un ciel bleu
 		-- La musique du lobby s'éteint, une tension monte pendant le voyage.
 		dejaJoue = true
 		Sons.danger(0)
@@ -242,6 +244,8 @@ end)
 
 Details.demarrer()
 Ambiance.demarrer()
+Ciel.demarrer()
+Brulure.demarrer()
 Entrees.demarrer(Camera.tourner)
 RenduTitans.demarrer()
 Cables.demarrer()
@@ -270,6 +274,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 	etape("Combat", Combat.avancer, dt)
 	etape("Vol", Vol.avancer, dt)
 	etape("Transformation", Transformation.avancer, dt)
+	etape("Explosion", Explosion.avancer, dt)
+	etape("Ciel", Ciel.avancer, dt)
+	etape("Brulure", Brulure.avancer, dt)
 	etape("Forme simulation", Forme.simuler, dt)
 	etape("Poses", Poses.avancer, dt)
 end)

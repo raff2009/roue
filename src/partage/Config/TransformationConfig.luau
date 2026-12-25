@@ -3,6 +3,7 @@
 -- 0 : la caméra recule. 1 : il mord sa main. 2 : l'éclair tombe et la boule vivante grossit. 5 : elle explose, le titan est là.
 -- Aucun sang ni blessure : une petite étincelle, c'est tout.
 local Cris = require(script.Parent.Cris)
+local Colossal = require(script.Parent.ColossalConfig)
 local rgb = Color3.fromRGB
 local T = {}
 
@@ -98,9 +99,9 @@ T.ToucheRelancer = "K" -- rejoue la scène sur place, avec le titan du sérum é
 T.ToucheRalenti = "L" -- la même, au ralenti
 T.Ralenti = 0.25 -- vitesse du ralenti (1 = normal)
 
--- Durée de la scène de ce titan.
-function T.duree(id: string): number
-	return if Cris.de(id).crie then T.FinCri else T.FinMuet
+-- Durée de la scène de ce titan. explose : avec la grande explosion du Colossal.
+function T.duree(id: string, explose: boolean?): number
+	return if explose then T.Naissance + Colossal.dureeScene() elseif Cris.de(id).crie then T.FinCri else T.FinMuet
 end
 
 return T

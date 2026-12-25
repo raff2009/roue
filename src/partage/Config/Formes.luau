@@ -1,6 +1,7 @@
 --!strict
 -- Tous les réglages des titans jouables : un par sérum. C'est le seul endroit à toucher pour les équilibrer.
 -- « modele » est le nom du titan dans Config/Titans. Les noms affichés sont dans Config/Noms.
+local Colossal = require(script.Parent.ColossalConfig)
 return {
 	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" }, -- ordre d'affichage
 	Duree = 60, -- secondes passées en titan
@@ -61,9 +62,9 @@ return {
 			coups = { "direct", "crochet_g", "marteau" }, avant = { "direct", "direct_g", "uppercut" }, cote = { "crochet", "crochet_g", "coude" }, arriere = { "balayage", "marteau" },
 			armure = { points = 520, reduction = 0.75, fissure = 0.55 }, -- points d'armure, part arrêtée tant qu'elle tient, part où les plaques se fissurent
 		},
-		-- Deux fois plus grand, énormément de vie, coups dévastateurs. Faible : très lent.
+		-- 60 mètres (Config/ColossalConfig), énormément de vie, coups dévastateurs. Faible : très lent.
 		colossal = {
-			modele = "colossal", taille = 108, vie = 1900, vitesse = 20, course = 34, rythme = 0.6, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
+			modele = "colossal", taille = Colossal.Taille, vie = 1900, vitesse = 22, course = 38, rythme = 0.5, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
 			coups = { "balayage", "ecraser", "balayage_g" }, avant = { "ecraser", "ecraser_g" }, cote = { "balayage", "balayage_g" }, arriere = { "balayage", "ecraser" },
 		},
 		-- grimpe : vitesse sur les murs. Frappe de loin et commande les titans. Faible : lent à courir, gêné au corps à corps.
@@ -100,9 +101,9 @@ return {
 			R = { nom = "Bond", icone = "bond", cout = 20, attente = 8, portee = 260, vitesse = 190, degats = 380, rayon = 26 }, -- bond, coup de pied
 		},
 		colossal = {
-			A = { nom = "Vapeur", icone = "vapeur", cout = 35, attente = 16, duree = 5, rayon = 150, degats = 95, pousse = 70 }, -- brûle et repousse tout autour
-			E = { nom = "CoupDePied", icone = "pied", cout = 30, attente = 12, degats = 900, rayon = 62, vitesse = 170, montee = 80 }, -- lent, puis dévastateur
-			R = { nom = "Explosion", icone = "explosion", cout = 60, attente = 40, charge = 3, rayon = 250, degatsMin = 220, degatsMax = 1600 }, -- libère toute sa chaleur et met fin à la forme
+			A = { nom = "Vapeur", icone = "vapeur", cout = 35, attente = 16, duree = 5, rayon = 210, degats = 95, pousse = 70 }, -- brûle et repousse tout autour
+			E = { nom = "CoupDePied", icone = "pied", cout = 30, attente = 12, degats = 900, rayon = 95, vitesse = 190, montee = 90 }, -- lent, puis dévastateur
+			R = { nom = "Explosion", icone = "explosion", cout = 60, attente = 40, charge = 3, rayon = 330, degatsMin = 220, degatsMax = 1600 }, -- libère toute sa chaleur et met fin à la forme
 		},
 		marteau = {
 			A = { nom = "Epee", icone = "epee", cout = 15, attente = 2.5 }, -- rapide, coups larges

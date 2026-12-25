@@ -4,9 +4,10 @@ import sys, os, glob, json, concurrent.futures as cf
 import numpy as np
 from base import *
 from bati import COUCHES
-import maisons, batiments, objets, nature, animaux
-FAMILLES = dict(maison={**maisons.MODELES, **{k: v for k, v in batiments.MODELES.items()}}, objet=objets.MODELES, nature=nature.MODELES, animal=animaux.MODELES)
+import maisons, batiments, objets, nature, animaux, ruines
+FAMILLES = dict(maison={**maisons.MODELES, **{k: v for k, v in batiments.MODELES.items()}, **ruines.MAISONS}, objet={**objets.MODELES, **ruines.OBJETS}, nature=nature.MODELES, animal=animaux.MODELES)
 TEINTES = { # couche -> teinte particulière (sinon la palette)
+    'toit_creve': dict(accent='suie', bois='brule'), 'toit_creve_b': dict(accent='suie', bois='brule'),
     'tonneau': dict(bois='chene'), 'caisse': dict(bois='caisse'), 'charrette': dict(bois='chene'), 'charrette_foin': dict(bois='chene', feuilles='foin'), 'bois_empile': dict(bois='buche'), 'foin': dict(feuilles='foin', bois='chene'), 'banc': dict(bois='caisse'), 'cloture': dict(bois='gris_bois'), 'abreuvoir': dict(bois='chene', vitres='eau'),
     'lampadaire': dict(bois='fer'), 'sacs': dict(enduit='toile', bois='corde'), 'pot': dict(accent='terre_cuite', enduit='petale'), 'canon': dict(accent='bronze', bois='chene'), 'torche': dict(bois='fer'), 'wagonnet': dict(bois='chene'), 'chaine': dict(bois='fer'), 'ravitaillement': dict(bois='caisse', accent='fer', enduit='acier'), 'barque': dict(bois='coque'),
     'pan_mur': dict(pierre='mur'), 'pan_mur_b': dict(pierre='mur'), 'fissure': dict(accent='ombre', pierre='mur'), 'mousse_mur': dict(feuilles='mousse'), 'rocher': dict(pierre='roche', feuilles='mousse'), 'rocher_b': dict(pierre='roche', feuilles='mousse'),
@@ -30,8 +31,11 @@ def fabriquer(x):
     if fam == 'maison':
         g = alleger_loin(b.c['bois'])
         if g: q = ecrire(f'd_{n}_loin', g); loin = True; t += q[2]
+    braise = False
+    if fam == 'nature' and any(m['r'] == 'Tronc' for m in b.masses): # l'écorce qui rougeoie, après l'explosion du Colossal
+        g = ruines.braises(b.c['bois'], b.c['bois'].tout()[0][:, 1].max(), b.r); q = ecrire(f'd_{n}_braise', g); braise = True; t += q[2]
     P = np.concatenate([b.c[k].tout()[0] for k in COUCHES if b.c[k].n]); lo, hi = P.min(0), P.max(0)
-    return n, dict(famille=fam, couches=C, loin=loin, bas=lo, haut=hi, lampes=b.lampes, fumees=b.fumees, feux=getattr(b, 'feux', []), objets=b.objets, touffes=getattr(b, 'touffes', None), genre=getattr(b, 'genre', None), teintes={**TEINTES.get(n, {}), **{k: v for k, v in b.teintes.items()}}), b.masses, t, tri
+    return n, dict(famille=fam, couches=C, loin=loin, braise=braise, bas=lo, haut=hi, lampes=b.lampes, fumees=b.fumees, feux=getattr(b, 'feux', []), objets=b.objets, touffes=getattr(b, 'touffes', None), genre=getattr(b, 'genre', None), teintes={**TEINTES.get(n, {}), **{k: v for k, v in b.teintes.items()}}), b.masses, t, tri
 def v(x, d=2): return '{ ' + ', '.join(f'{round(float(q), d):g}' for q in x) + ' }'
 if __name__ == '__main__':
     tous = [(f, n) for f, m in FAMILLES.items() for n in m if not sys.argv[1:] or n in sys.argv[1:]]
@@ -42,6 +46,7 @@ if __name__ == '__main__':
         for n, d, _, _, _ in R:
             q = [f"famille = \"{d['famille']}\"", 'couches = { ' + ', '.join(f'"{k}"' for k in d['couches']) + ' }', f"bas = {v(d['bas'],1)}, haut = {v(d['haut'],1)}"]
             if d['loin']: q.append('loin = true')
+            if d['braise']: q.append('braise = true')
             for k in ('lampes', 'fumees', 'feux'):
                 if d[k]: q.append(f'{k} = {{ ' + ', '.join(v(x) for x in d[k]) + ' }')
             if d['objets']: q.append('objets = { ' + ', '.join(f"{{ o = \"{o['o']}\", p = {v(o['p'])}, a = {o['a']:g} }}" for o in d['objets']) + ' }')

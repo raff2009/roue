@@ -7,6 +7,7 @@ local CM = require(Vertige.Config.Missions)
 local CR = require(Vertige.Config.Raids)
 local CE = require(Vertige.Config.Ennemis)
 local CC = require(Vertige.Config.Combat)
+local Colossal = require(Vertige.Config.ColossalConfig)
 local CG = require(Vertige.Config.Recompenses)
 local Noms = require(Vertige.Config.Noms)
 local Maths = require(Vertige.Commun.Maths)
@@ -14,6 +15,7 @@ local Reseau = require(Vertige.Commun.Reseau)
 local Etat = require(script.Parent.Etat)
 local Carte = require(script.Parent.Carte)
 local Titans = require(script.Parent.Titans)
+local Explosion = require(script.Parent.Explosion)
 local Combat = require(script.Parent.Combat)
 local Joueurs = require(script.Parent.Joueurs)
 local Serums = require(script.Parent.Serums)
@@ -321,6 +323,10 @@ function Partie.lancer(r: any, joueurs: { Player })
 		})
 		comportement.t = p.boss
 		p.boss.finEtat = p.debut + GestesCris.arrivee(r.id) + 0.3
+		if r.id == "colossal" and Colossal.EnRaid then
+			local devant = map.boss + Maths.unite(Maths.plat(vers)) * Colossal.Devant
+			Explosion.seule(V(devant.X, map.hauteur(devant.X, devant.Z), devant.Z))
+		end
 	elseif r.mode == "mission" then
 		if r.objectif == "defense" then
 			-- Les plus proches de la porte partent en premier.
@@ -417,6 +423,24 @@ function Partie.nettoyer()
 		Etat.joueurs[j] = nil
 	end
 	Carte.retirer()
+end
+
+-- Zone de test (Studio seulement) : la map redevient comme neuve et les soldats repartent du début.
+local refaite = false
+function Partie.neuve()
+	local p = Partie.active
+	if not p or not p.map or p.finie or refaite then
+		return
+	end
+	refaite = true
+	local ok, map = pcall(Carte.poser, Partie.mapDe(p.reglages))
+	refaite = false
+	if ok and Partie.active == p then
+		p.map = map
+		for _, e in Etat.joueurs do
+			task.spawn(Joueurs.apparaitre, e)
+		end
+	end
 end
 
 -- La map (ou le boss) qui vient après, au même rang.
