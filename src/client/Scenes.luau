@@ -571,6 +571,25 @@ function Scenes.dernier(): Scene?
 		end
 	end
 	local depart = a0 + meilleur / TOUR * math.pi * 2
+	-- Si c'est nous qui l'avons tranché, la caméra tourne autour du soldat, le titan qui s'écroule derrière lui.
+	local racine = Contexte.racine
+	local heros = racine ~= nil and Contexte.vivant and not Contexte.forme and t.tueur == Contexte.joueur.UserId and (moi - t.corps:point("nuque")).Magnitude < H * 1.1 + 20
+	local axe = Maths.unite(Maths.plat(moi - coeur), V(0, 0, 1))
+	local tourne = 1
+	if heros then
+		local mieux = -1e9
+		for _, dir in { 1, -1 } do
+			local n = 0
+			for i = 0, 4 do
+				local x = workspace:Spherecast(moi, 1.5, (A(0, math.rad(-20 + 20 * i) * dir, 0) * axe) * 15 + V(0, 2, 0), decor)
+				n += if x then x.Distance / 15 else 1
+			end
+			if n > mieux then
+				mieux, tourne = n, dir
+			end
+		end
+	end
+	local suivi = moi
 	local avant = Vol.lent
 	Vol.lent = if lent then T.dernier else avant
 	Contexte.cinema = true
@@ -580,10 +599,17 @@ function Scenes.dernier(): Scene?
 	end
 	return {
 		nom = "dernier", duree = T.dernier, passable = true,
-		vue = function(q: number): (CFrame, number)
+		vue = function(q: number, dt: number): (CFrame, number)
 			local u = q / T.dernier
 			-- Presque arrêté au début, puis le temps reprend : il s'écrase à la fin de la scène.
 			t.rythme = if lent then melange(0.34, 1.05, Maths.doux(Maths.plage(u, 0.45, 0.8))) else 1
+			if heros and racine and racine.Parent and (racine.Position - suivi).Magnitude < 40 then
+				suivi = suivi:Lerp(racine.Position, Maths.lissage(40, dt))
+				local tour = A(0, math.rad(-20 + 80 * (0.4 * u + 0.6 * Maths.doux(u))) * tourne, 0) * axe
+				local vers = suivi + V(0, 0.8, 0)
+				local ici = Camera.degager(suivi + tour * melange(11, 16, u) + V(0, melange(-1.5, 3, u), 0), vers)
+				return CFrame.lookAt(ici, vers:Lerp(t.corps:os("buste").Position, 0.12)), melange(66, 58, u)
+			end
 			local a = depart + sens * (ARC / TOUR * math.pi * 2) * (0.35 * u + 0.65 * Maths.doux(u))
 			local centre = t.corps:os("buste").Position:Lerp(pied + V(0, H * 0.3, 0), 0.45)
 			local o = Camera.degager(place(a, u), centre)

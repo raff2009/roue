@@ -8,6 +8,10 @@ local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Entrees = require(script.Parent.Parent.Entrees)
 local Camera = require(script.Parent.Parent.Camera)
+local Sons = require(script.Parent.Parent.Sons)
+local Vol = require(script.Parent.Parent.Vol)
+local CC = require(Vertige.Config.Combat)
+local CV = require(Vertige.Config.Vol)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Alertes = {}
@@ -18,6 +22,60 @@ local traitAnnonce: any
 local bonus: any
 local finAvis, finAnnonce, finBonus = 0, 0, 0
 local attenteAnnonces: { string } = {}
+
+-------------------------------------------------------------- Messages d'enchaînement, à droite du viseur
+local series: { { o: any, zoom: UIScale, trait: any, fin: number } } = {}
+local nuques, derniereNuque = 0, 0
+local pleine, derniereVitesse = 0, 0
+local SERIES = { [2] = "DOUBLE ÉLIMINATION", [3] = "TRIPLE ÉLIMINATION", [4] = "QUADRUPLE ÉLIMINATION" }
+local function construireSeries(racine: Frame)
+	for i = 1, 3 do
+		local o = Kit.texte(racine, "", 27, { titre = true, pos = D(0.5, 150, 0.5, -92 + i * 36), ancre = V2(0, 0.5), dim = D2(360, 34), contour = 0.45, nom = "Serie" })
+		local trait = Kit.fond(o, D(0, 0, 1, 0), D2(0, 2), C.Rouge, 1)
+		series[i] = { o = o, zoom = Kit.neuf("UIScale", o, {}), trait = trait, fin = 0 }
+	end
+end
+local function crier(texte: string, couleur: Color3, fort: boolean)
+	-- La ligne la plus ancienne laisse sa place.
+	local s = series[1]
+	for _, x in series do
+		if x.fin < s.fin then
+			s = x
+		end
+	end
+	s.fin = os.clock() + 1.7
+	s.o.Text, s.o.TextColor3 = texte, couleur
+	s.trait.BackgroundColor3 = couleur
+	s.trait.BackgroundTransparency, s.trait.Size = 0, D2(0, 2)
+	if game:GetService("GuiService").ReducedMotionEnabled then
+		s.zoom.Scale, s.o.Rotation = 1, 0
+	else
+		s.zoom.Scale, s.o.Rotation = if fort then 2 else 1.5, if fort then -5 else 0
+		Kit.anime(s.zoom, { Scale = 1 }, 0.2, Enum.EasingStyle.Quint)
+		Kit.anime(s.o, { Rotation = 0 }, 0.24, Enum.EasingStyle.Back)
+	end
+	Kit.anime(s.trait, { Size = D2(if Kit.compact then 150 else 220, 2) }, 0.3, Enum.EasingStyle.Quint)
+	Sons.jouer("ui_double", nil, if fort then 1 else 0.7, 1 + math.min(nuques, 6) * 0.06)
+end
+local function tranchee(force: number?)
+	local t = os.clock()
+	nuques = if t - derniereNuque < CC.DelaiSerie then nuques + 1 else 1
+	derniereNuque = t
+	if nuques >= 2 then
+		crier(SERIES[nuques] or `{nuques} ÉLIMINATIONS D'AFFILÉE`, Color3.fromRGB(255, 206, 110), true)
+	end
+	if (force or 0) >= CC.CoupParfait then
+		crier("COUP PARFAIT", C.Texte, nuques < 2)
+	end
+end
+local function suivreVitesse(dt: number, t: number)
+	local v = if Vol.mode == "air" and not Contexte.forme then Vol.moteur.vitesse.Magnitude else 0
+	pleine = if v > CV.VitesseMax * 0.985 then pleine + dt else 0
+	if pleine > 0.45 and t - derniereVitesse > CC.DelaiVitesse then
+		derniereVitesse = t
+		crier("VITESSE MAXIMALE", Color3.fromRGB(190, 226, 255), false)
+	end
+end
 
 -------------------------------------------------------------- Bords rouges quand on est touché
 local bords: { any } = {}
@@ -171,6 +229,12 @@ local function avancer(dt: number)
 		x[1].TextTransparency = 1 - k
 		x[1].TextStrokeTransparency = 1 - 0.5 * k
 	end
+	suivreVitesse(dt, t)
+	for _, s in series do
+		local q = math.clamp((s.fin - t) / 0.3, 0, 1)
+		s.o.TextTransparency, s.o.TextStrokeTransparency = 1 - q, 1 - 0.55 * q
+		s.trait.BackgroundTransparency = 1 - q
+	end
 	local k = math.clamp((finAnnonce - t) / 0.45, 0, 1)
 	annonce.TextTransparency, annonce.TextStrokeTransparency = 1 - k, 1 - 0.55 * k
 	traitAnnonce.BackgroundTransparency = 1 - k
@@ -194,6 +258,7 @@ function Alertes.demarrer()
 	bonus = Kit.texte(racine, "DÉCROCHAGE PARFAIT", 17, { titre = true, x = "c", couleur = Color3.fromRGB(255, 214, 130), pos = UDim2.fromScale(0.5, 0.565), ancre = V2(0.5, 0.5), dim = D2(400, 24), contour = 0.5 })
 	annonce = Kit.texte(racine, "", 38, { titre = true, x = "c", pos = D(0.5, 0, 0, 118), ancre = V2(0.5, 0), dim = D2(900, 48), contour = 0.45 })
 	traitAnnonce = Kit.fond(racine, D(0.5, 0, 0, 170), D2(340, 2), C.Rouge, 1, { AnchorPoint = V2(0.5, 0) })
+	construireSeries(racine)
 	construirePrise(racine)
 	construireGuide(racine)
 	local pm, rm = Kit.page("Tombe", 8, false)
@@ -275,6 +340,9 @@ function Alertes.demarrer()
 			reussi(n)
 		end)
 	end
+	Contexte.sur("nuque", function(_degats: number, force: number?)
+		tranchee(force)
+	end)
 	Contexte.sur("partie_vague", function(n: number, total: number)
 		Contexte.dire("annonce", `ASSAUT {n} / {total}`)
 	end)
@@ -291,6 +359,15 @@ function Alertes.demarrer()
 		table.clear(attenteAnnonces)
 		finAnnonce = 0
 		mort.Visible = false
+		-- Le mot arrive avec sa scène, après le ralenti du dernier titan.
+		local debut = os.clock()
+		task.wait()
+		while Contexte.cinema and os.clock() - debut < 4 do
+			task.wait()
+		end
+		if Contexte.ecran ~= "jeu" then
+			return
+		end
 		table.insert(attenteAnnonces, if victoire then "VICTOIRE" else "DÉFAITE")
 		suivante()
 		annonce.TextColor3 = if victoire then Color3.fromRGB(255, 220, 140) else C.RougeClair
@@ -308,6 +385,10 @@ function Alertes.demarrer()
 			return
 		end
 		finAvis, finAnnonce, finBonus = 0, 0, 0
+		nuques, pleine = 0, 0
+		for _, s in series do
+			s.fin = 0
+		end
 		table.clear(attenteAnnonces)
 		douleur = { 0, 0, 0, 0 }
 		mort.Visible = false

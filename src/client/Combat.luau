@@ -561,8 +561,19 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			local loin = V(0, 0, 0)
 			if not broye then
 				-- Il se libère d'un coup de lame, et la main du titan s'ouvre.
-				Poses.frapper(Contexte.perso, "croix", 1, 1)
+				Poses.geste(Contexte.perso, "libere")
 				Sons.jouer("lame_lourde", nil, 1)
+				task.delay(0.15, function()
+					local ici = point or (Contexte.racine and Contexte.racine.Position)
+					if ici then
+						Vol.ralenti = math.max(Vol.ralenti, C.ArretCharge)
+						Effets.coupe(ici, Camera.dernier.RightVector, 16, nil, true)
+						Effets.souffle("eclat", ici, 18, 1.6)
+						Effets.souffle("vapeur", ici, 10, 2)
+						Sons.jouer("lame_touche", ici, 1)
+						Camera.secouer(0.8)
+					end
+				end)
 			end
 			local r = Contexte.racine
 			if r and not broye then
@@ -572,7 +583,6 @@ local MESSAGES: { [string]: (...any) -> () } = {
 				Vol.reprendre(loin)
 			end
 			Contexte.dire("relachePrise", broye)
-			local _ = point
 		end
 	end,
 	sauve = function(nom: string)

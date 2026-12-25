@@ -222,7 +222,7 @@ function Combat.brancher()
 	end
 	Titans.surRelache = function(e: any, t: any, broye: boolean)
 		Gardien.libere(e.joueur, 1.5)
-		Etat.diffuser(Reseau.Titan, "prise", t.id, 0, t.prisCote)
+		Etat.diffuser(Reseau.Titan, "prise", t.id, 0, t.prisCote, broye)
 		Reseau.Combat:FireClient(e.joueur, "relache", broye, Titans.main(t))
 		if broye then
 			e.protege = 0

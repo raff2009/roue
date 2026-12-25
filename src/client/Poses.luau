@@ -927,10 +927,17 @@ end
 
 -- Joueurs tenus par un titan, d'après les messages du serveur.
 local pris: { [number]: number } = {}
-Contexte.sur("prise", function(id: number, userId: number)
+Contexte.sur("prise", function(id: number, userId: number, _cote: string, broye: boolean?)
 	for u, t in pris do
 		if t == id then
 			pris[u] = nil
+			-- Un coéquipier se libère : on voit son coup de lame.
+			local j = if userId == 0 and u ~= Contexte.joueur.UserId then Players:GetPlayerByUserId(u) else nil
+			local c = j and j.Character
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			if c and h and h.Health > 0 and not broye then
+				Poses.geste(c, "libere")
+			end
 		end
 	end
 	if userId ~= 0 then

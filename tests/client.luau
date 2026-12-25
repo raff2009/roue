@@ -452,6 +452,24 @@ if partie == "ennemis" then
 		ok(c .. " : une seule version visible", vus == 1, vus)
 		cote(function() k:detruire() end)
 	end
+	-- Les chutes : dans le sens du coup, et sur le toit s'il y a une maison devant.
+	do
+		local Carte = Monde.module("Carte")
+		local function tomber(haut, dir)
+			local t = Titans.creer({ modele = "assaillant", type = "normal", taille = 40, vie = 10, marche = 1, course = 1, rotation = 1, position = V3.new(60, 0, 60), attaques = {}, fixe = true })
+			t.lacet = 0
+			local m
+			if haut then m = Faux.nouvelle("Part", Carte.modele); m.Anchored = true; m.Size = V3.new(24, haut, 24); m.CFrame = CF.new(t.pos + V3.new(0, haut / 2, -18)) end
+			Titans.tuer(t, a, dir); local g = t.geste
+			Titans.retirer(t); if m then m:Destroy() end
+			return g
+		end
+		local avant = V3.new(0, 0, -1)
+		ok("chute en avant, à genoux", tomber(nil, avant) == "mort")
+		ok("chute sur un toit", tomber(16, avant) == "mort_toit", tomber(16, avant))
+		ok("pas à travers une tour", tomber(38, avant) == "mort", tomber(38, avant))
+		ok("chute en arrière", tomber(16, avant * -1) == "mort_arriere")
+	end
 	ok("8 corps assemblés", manque == 0, manque)
 	ok("la tête tient au cou", pire < 0.01, pire)
 	if dessins then fs.writeFile(dessins .. "/ennemis.json", serde.encode("json", sortie)) end

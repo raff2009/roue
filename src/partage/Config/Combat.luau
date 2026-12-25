@@ -70,6 +70,11 @@ return {
 	ArretNuque = 0.12, -- arrêt sur image sur une nuque tranchée
 	RalentiExecution = 0.3, -- ralenti d'une exécution, en secondes (une fois sur trois au plus)
 
+	-- Messages pendant les enchaînements
+	DelaiSerie = 7, -- secondes entre deux nuques pour une « Double élimination »
+	CoupParfait = 0.92, -- charge du coup (de 0 à 1) à partir de laquelle une nuque tranchée est un « Coup parfait »
+	DelaiVitesse = 15, -- secondes au moins entre deux « Vitesse maximale »
+
 	-- Ravitaillement
 	RayonCaisse = 14, -- distance pour se ravitailler
 	TempsRavitaillement = 3, -- secondes à maintenir F

@@ -16,6 +16,7 @@ local Maths = require(Commun.Maths)
 local Paquet = require(Commun.Paquet)
 local Reseau = require(Commun.Reseau)
 local Navigation = require(script.Parent.Navigation)
+local Carte = require(script.Parent.Carte)
 local Etat = require(script.Parent.Etat)
 
 local Titans = {}
@@ -437,6 +438,20 @@ local function chute(t: any, dir: Vector3?): string
 		return "mort"
 	end
 	local x = CFrame.Angles(0, t.lacet, 0):VectorToObjectSpace(d.Unit)
+	if x.Z < 0.3 then
+		-- Une maison à la bonne hauteur devant lui : il s'affale sur le toit.
+		local avant = CFrame.Angles(0, t.lacet, 0).LookVector
+		local bon = true
+		for _, k in { 0.3, 0.46 } do
+			local p = t.pos + avant * t.taille * k
+			local r = Carte.rayon(p + Vector3.new(0, t.taille * 0.9, 0), p - Vector3.new(0, 6, 0))
+			local h = if r then (r.Position.Y - t.pos.Y) / t.taille else 0
+			bon = bon and h > 0.24 and h < 0.54
+		end
+		if bon then
+			return "mort_toit"
+		end
+	end
 	if x.Z < -0.55 then
 		return "mort"
 	elseif x.Z > 0.62 then

@@ -23,6 +23,7 @@ return function(X)
 		X.avancer(5)
 		local r1 = X.Contexte.racine
 		local d = CFrame.Angles(0, t.lacet, 0).LookVector
+		X.Monde.module("Gardien").libere(X.a, 4)
 		r1.CFrame = X.CF.new(t.corps:point("nuque") - d * 22 + V3.new(0, 4, 0)); X.Vol.reprendre(V3.new(0, 12, 0))
 		X.avancer(0.1)
 		X.Titans.tuer(X.Titans.liste[t.id], X.a)

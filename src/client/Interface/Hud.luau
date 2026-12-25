@@ -12,6 +12,7 @@ local CR = require(Vertige.Config.Raids)
 local CE = require(Vertige.Config.Ennemis)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
+local Sons = require(script.Parent.Parent.Sons)
 local Entrees = require(script.Parent.Parent.Entrees)
 local Vol = require(script.Parent.Parent.Vol)
 local Combat = require(script.Parent.Parent.Combat)
@@ -93,6 +94,12 @@ end
 local objectif: any
 local texteObjectif: any
 local sousObjectif: any
+local compteur: any
+local zoomCompteur: UIScale
+local iconeObjectif: any
+local zoomIcone: UIScale
+local eclair: any
+local tues = -1
 local temps: any
 local porte: Kit.Barre
 local blocBoss: any
@@ -104,8 +111,13 @@ local pauseFin = 0
 local dernierEtat: any = nil
 local function construireHaut()
 	objectif = plaque(D(0.5, 0, 0, 12), D2(372, 52), V2(0.5, 0), "Objectif")
-	Kit.icone(objectif, "crane", 30, C.Rouge, 1.9, D(0, 14, 0, 26), V2(0, 0.5))
+	eclair = Kit.fond(objectif, D2(0, 0), UDim2.fromScale(1, 1), C.OrClair, 1)
+	Kit.coins(eclair, 8)
+	iconeObjectif = Kit.icone(objectif, "crane", 30, C.Rouge, 1.9, D(0, 29, 0, 26), V2(0.5, 0.5))
+	zoomIcone = Kit.neuf("UIScale", iconeObjectif, {})
 	texteObjectif = Kit.texte(objectif, "", 21, { titre = true, pos = D2(56, 5), dim = D(1, -140, 0, 25), coupe = true })
+	compteur = Kit.texte(objectif, "", 24, { titre = true, x = "c", couleur = C.OrClair, pos = D2(218, 17), ancre = V2(0.5, 0.5), dim = D2(80, 30), contour = 0.6 })
+	zoomCompteur = Kit.neuf("UIScale", compteur, {})
 	sousObjectif = Kit.texte(objectif, "", 14, { couleur = Color3.fromRGB(190, 192, 198), pos = D2(56, 28), dim = D(1, -140, 0, 18), coupe = true })
 	temps = Kit.texte(objectif, "0:00", 22, { titre = true, x = "d", pos = D(1, -16, 0, 0), ancre = V2(1, 0), dim = D2(80, 52) })
 	porte = Kit.barre(objectif, D2(8, 56), D(1, -16, 0, 9), C.Or, { rayon = 3 })
@@ -120,6 +132,19 @@ local function construireHaut()
 	end
 end
 
+-- Un titan de moins : le compteur claque.
+local function claquer()
+	local calme = game:GetService("GuiService").ReducedMotionEnabled
+	zoomCompteur.Scale, zoomIcone.Scale = if calme then 1.15 else 2.1, if calme then 1.1 else 1.5
+	compteur.Rotation = if calme then 0 else -9
+	compteur.TextColor3 = BLANC
+	Kit.anime(zoomCompteur, { Scale = 1 }, 0.26, Enum.EasingStyle.Back)
+	Kit.anime(zoomIcone, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
+	Kit.anime(compteur, { Rotation = 0, TextColor3 = C.OrClair }, 0.26)
+	eclair.BackgroundTransparency = if Contexte.options.flashs then 0.8 else 0.45
+	Kit.anime(eclair, { BackgroundTransparency = 1 }, 0.35)
+	Sons.jouer("ui_etoile", nil, 0.5, 0.8)
+end
 local function ecrireObjectif()
 	local r = Contexte.reglages
 	if not r then
@@ -137,14 +162,22 @@ local function ecrireObjectif()
 	if r.mode == "essai" then
 		ecrire(texteObjectif, "ENTRAÎNEMENT")
 		ecrire(sousObjectif, "Vole, tombe, recommence")
+		ecrire(compteur, "")
 	elseif e then
-		ecrire(texteObjectif, if defense and (e.vague or 0) > 0 then `ASSAUT {e.vague} / {e.vagues or 3}` elseif defense then "DÉFENDS LA PORTE" else `TITANS ÉLIMINÉS : {e.total - e.restants} / {e.total}`)
+		local n = e.total - e.restants
+		ecrire(compteur, `{n}/{e.total}`)
+		if n > tues and tues >= 0 then
+			claquer()
+		end
+		tues = n
+		ecrire(texteObjectif, if defense and (e.vague or 0) > 0 then `ASSAUT {e.vague} / {e.vagues or 3}` elseif defense then "DÉFENDS LA PORTE" else "TITANS ÉLIMINÉS")
 		if pauseFin <= os.clock() then
-			ecrire(sousObjectif, if defense then `Titans éliminés : {e.total - e.restants} / {e.total}` else if e.restants <= CE.Icone and e.restants > 0 then "Finis-les : suis les repères" else Noms.Objectifs.elimination.texte)
+			ecrire(sousObjectif, if defense then "La porte ne doit pas tomber" elseif e.restants <= CE.Icone and e.restants > 0 then "Finis-les : suis les repères" else Noms.Objectifs.elimination.texte)
 		end
 	else
 		ecrire(texteObjectif, Kit.maj(Noms.Objectifs[r.objectif].nom))
 		ecrire(sousObjectif, Noms.Objectifs[r.objectif].texte)
+		ecrire(compteur, "")
 	end
 end
 
@@ -607,7 +640,7 @@ function Hud.demarrer()
 		if nom ~= "jeu" then
 			return
 		end
-		dernierEtat, pauseFin = nil, 0
+		dernierEtat, pauseFin, tues = nil, 0, -1
 		if Contexte.boss then
 			ecrire(texteBoss, Kit.maj(Noms.Titans[Contexte.reglages.id].nom))
 			ecrire(textePhase, "PHASE 1")

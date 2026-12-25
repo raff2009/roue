@@ -126,7 +126,7 @@ function RenduTitans.geste(id: number, numero: number, t0: number, rythme: numbe
 	end
 end
 
-function RenduTitans.mourir(id: number, _userId: number, numero: number?, rythme: number?)
+function RenduTitans.mourir(id: number, userId: number, numero: number?, rythme: number?)
 	local t = RenduTitans.liste[id]
 	if not t or t.mort then
 		return
@@ -141,13 +141,25 @@ function RenduTitans.mourir(id: number, _userId: number, numero: number?, rythme
 	t.corps.anim:jouer(chute, 0)
 	local choc = Gestes.Liste[chute].impacts[1] or 1.15
 	t.rythme = rythme or 1
-	Contexte.dire("titanMort", t, _userId)
+	t.tueur = userId
+	Contexte.dire("titanMort", t, userId)
 	-- Le choc suit le geste, même quand la chute est au ralenti.
 	t.chute = 0
 	local suites: { { a: number, f: () -> () } } = {}
 	t.suites = suites
 	table.insert(suites, { a = choc, f = function()
-		Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
+		if chute == "mort_toit" then
+			-- Le toit plie sous lui : tuiles, poutres et poussière.
+			local ici = t.corps:os("buste").Position
+			Sons.jouer("maison_brisee", ici, 0.8, 1.15)
+			for k = 1, 5 do
+				local q = ici + V((math.random() - 0.5) * t.taille * 0.3, -t.taille * 0.06, (math.random() - 0.5) * t.taille * 0.3)
+				Effets.souffle("poussiere", q, 4, t.taille / 16)
+				Effets.gravats(q, 2, t.taille / 26, 30, if k % 2 == 0 then Color3.fromRGB(150, 74, 54) else Color3.fromRGB(104, 74, 52), if k % 2 == 0 then Enum.Material.Slate else Enum.Material.Wood)
+			end
+		else
+			Effets.onde(V(t.pos.X, sol(t.pos), t.pos.Z), t.taille * 0.8)
+		end
 		Sons.jouer("effondrement", t.pos, math.clamp(t.taille / 50, 0.5, 1), math.clamp(1.2 - t.taille / 200, 0.7, 1.15), math.clamp(t.taille / 45, 0.4, 2))
 		trembler(t.pos, 0.3 + t.taille / 70, t.taille * 5)
 	end })
@@ -478,8 +490,8 @@ local MESSAGES: { [string]: (...any) -> () } = {
 			Effets.souffle("vapeur", t.corps:os("coude" .. cote).Position, 14, t.taille / 26)
 		end
 	end,
-	prise = function(id, userId: number, cote: string)
-		Contexte.dire("prise", id, userId, cote)
+	prise = function(id, userId: number, cote: string, broye: boolean?)
+		Contexte.dire("prise", id, userId, cote, broye)
 	end,
 	boss = function(id, quoi: string, ...)
 		local t = RenduTitans.liste[id]

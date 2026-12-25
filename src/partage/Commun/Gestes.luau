@@ -223,6 +223,20 @@ L.mort = {
 		{ t = 0.72, f = "accelere", bas = -0.5, os = { bassin = { -4, 0, 0 }, colonne = { -2, 0, 0 }, epauleG = { -10, 0, -20 }, epauleD = { -10, 0, 20 }, coudeG = { 20, 0, 0 }, coudeD = { 20, 0, 0 }, hancheG = { 50, 0, -4 }, hancheD = { 50, 0, 4 }, genouG = { -92, 0, 0 }, genouD = { -92, 0, 0 }, chevilleG = { 40, 0, 0 }, chevilleD = { 40, 0, 0 } } },
 		{ t = 1.05, f = "doux", bas = -1, os = { bassin = { -10, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -10, 0, 0 }, cou = { -14, 0, 0 }, tete = { -14, 0, 0 }, epauleG = { 0, 0, -12 }, epauleD = { 0, 0, 12 }, coudeG = { 12, 0, 0 }, coudeD = { 12, 0, 0 }, hancheG = { 12, 0, 0 }, hancheD = { 12, 0, 0 }, genouG = { -102, 0, 0 }, genouD = { -102, 0, 0 }, chevilleG = { -50, 0, 0 }, chevilleD = { -50, 0, 0 } } },
 		{ t = 1.8, f = "accelere", bas = -2, os = { bassin = { -84, 0, 0 }, colonne = { -4, 0, 0 }, buste = { 2, 0, 0 }, cou = { 4, 20, 0 }, tete = { 4, 30, 0 }, epauleG = { 128, 0, -36 }, epauleD = { 60, 0, 40 }, coudeG = { 40, 0, 0 }, coudeD = { 50, 0, 0 }, hancheG = { 4, 0, -4 }, hancheD = { 8, 0, 4 }, genouG = { -12, 0, 0 }, genouD = { -22, 0, 0 }, chevilleG = { -40, 0, 0 }, chevilleD = { -40, 0, 0 } } },
+		-- Tout son poids : le corps rebondit à peine, puis s'étale.
+		{ t = 1.94, f = "freine", bas = -1.95, os = { bassin = { -82, 0, 0 }, colonne = { 3, 0, 0 }, buste = { 9, 0, 0 }, cou = { 10, 20, 0 }, tete = { 6, 32, 0 }, epauleG = { 122, 0, -40 }, epauleD = { 54, 0, 44 }, coudeG = { 44, 0, 0 }, coudeD = { 54, 0, 0 }, hancheG = { 8, 0, -6 }, hancheD = { 12, 0, 6 }, genouG = { -22, 0, 0 }, genouD = { -32, 0, 0 }, chevilleG = { -40, 0, 0 }, chevilleD = { -40, 0, 0 } } },
+		{ t = 2.16, f = "accelere", bas = -2, os = { bassin = { -84, 0, 0 }, colonne = { -4, 0, 0 }, buste = { 2, 0, 0 }, cou = { 4, 22, 0 }, tete = { 4, 34, 0 }, epauleG = { 126, 0, -42 }, epauleD = { 56, 0, 46 }, coudeG = { 40, 0, 0 }, coudeD = { 50, 0, 0 }, hancheG = { 4, 0, -5 }, hancheD = { 8, 0, 5 }, genouG = { -10, 0, 0 }, genouD = { -18, 0, 0 }, chevilleG = { -40, 0, 0 }, chevilleD = { -40, 0, 0 } } },
+	},
+}
+-- Une maison devant lui : il s'affale dessus, le buste en travers du toit, les bras qui pendent.
+L.mort_toit = {
+	duree = 2.2, libre = true, tenu = true, impacts = { 1.2 }, main = "buste",
+	cles = {
+		{ t = 0.32, f = "freine", bas = 0.02, os = { bassin = { 6, 0, 0 }, colonne = { 10, 0, 0 }, buste = { 14, 0, 0 }, cou = { 12, 0, 0 }, tete = { 8, 0, 0 }, epauleG = { -20, 0, -30 }, epauleD = { -20, 0, 30 }, coudeG = { 30, 0, 0 }, coudeD = { 30, 0, 0 } } },
+		{ t = 0.75, f = "doux", bas = -0.12, os = { bassin = { -16, 0, 0 }, colonne = { -10, 0, 0 }, buste = { -8, 0, 0 }, cou = { -14, 0, 0 }, tete = { -12, 0, 0 }, epauleG = { 40, 0, -24 }, epauleD = { 28, 0, 28 }, coudeG = { 26, 0, 0 }, coudeD = { 30, 0, 0 }, hancheG = { 32, 0, -4 }, hancheD = { 14, 0, 4 }, genouG = { -34, 0, 0 }, genouD = { -26, 0, 0 }, chevilleG = { 14, 0, 0 }, chevilleD = { 10, 0, 0 } } },
+		{ t = 1.22, f = "accelere", bas = -0.34, os = { bassin = { -66, 0, 0 }, colonne = { -14, 0, 0 }, buste = { -8, 4, 0 }, cou = { 14, 10, 0 }, tete = { 10, 20, 0 }, epauleG = { 150, 0, -26 }, epauleD = { 128, 0, 34 }, coudeG = { 14, 0, 0 }, coudeD = { 30, 0, 0 }, hancheG = { 86, 0, -6 }, hancheD = { 72, 0, 6 }, genouG = { -58, 0, 0 }, genouD = { -48, 0, 0 }, chevilleG = { 24, 0, 0 }, chevilleD = { 18, 0, 0 } } },
+		{ t = 1.4, f = "freine", bas = -0.31, os = { bassin = { -62, 0, 0 }, colonne = { -9, 0, 0 }, buste = { -2, 4, 0 }, cou = { 20, 12, 0 }, tete = { 12, 24, 0 }, epauleG = { 144, 0, -28 }, epauleD = { 122, 0, 36 }, coudeG = { 20, 0, 0 }, coudeD = { 36, 0, 0 }, hancheG = { 80, 0, -6 }, hancheD = { 68, 0, 6 }, genouG = { -56, 0, 0 }, genouD = { -46, 0, 0 }, chevilleG = { 24, 0, 0 }, chevilleD = { 18, 0, 0 } } },
+		{ t = 2, f = "doux", bas = -0.42, os = { bassin = { -70, 0, 0 }, colonne = { -16, 0, 0 }, buste = { -12, 4, 0 }, cou = { -14, 14, 0 }, tete = { -12, 26, 0 }, epauleG = { 138, 0, -18 }, epauleD = { 118, 0, 24 }, coudeG = { 8, 0, 0 }, coudeD = { 18, 0, 0 }, hancheG = { 92, 0, -7 }, hancheD = { 78, 0, 7 }, genouG = { -70, 0, 0 }, genouD = { -58, 0, 0 }, chevilleG = { 26, 0, 0 }, chevilleD = { 20, 0, 0 } } },
 	},
 }
 -- Le titan s'assemble pendant la transformation : une main au sol, puis il se redresse.
@@ -441,6 +455,7 @@ local VISAGES: { [string]: { { number } } } = {
 	jet = { { 0, 0, 0, 1 }, { 0.4, 1, 0.3, 1 } },
 	tenir = { { 0, 0.1, 0, 0.3 }, { 0.8, 0.4, 0, 0 } },
 	mort_arriere = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
+	mort_toit = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
 	mort_cote = { { 0, 0.6, 0, 1 }, { 0.5, 0.8, 0.3, 0.6 }, { 1.4, 0.4, 0.8, 0 }, { 2, 0.25, 1, 0 } },
 	fixer = { { 0, 0, 0, 0 }, { 0.2, 0.3, 0, 0.3 }, { 0.8, 0.12, 0, 0.3 } },
 	pencher = { { 0, 0.04, 0, 0 } },

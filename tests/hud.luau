@@ -36,6 +36,24 @@ return function(o)
 	ok("affichage en jeu", pg.Hud.Enabled and not pg.Accueil.Enabled and not pg.Chargement.Enabled)
 	local e = Etat.joueurs[o.joueur]; e.protege = 1e12
 	partout("hud")
+	-- Le compteur claque et les messages d'enchaînement s'affichent.
+	do
+		local alertes = pg.Alertes
+		local function crie(t) for _, x in alertes:GetDescendants() do if x:IsA("TextLabel") and x.Text == t and x.TextTransparency < 0.4 then return true end end return false end
+		local vivant; for _, x in Titans.liste do vivant = x end
+		Titans.tuer(vivant, o.joueur); Faux.avancer(0.05)
+		local n; for _, x in pg.Hud:GetDescendants() do if x:IsA("TextLabel") and string.find(x.Text, "^1/") then n = x end end
+		ok("le compteur claque", n ~= nil and n:FindFirstChildOfClass("UIScale").Scale > 1.05, n and n.Text)
+		o.cote(function() Contexte.dire("nuque", 900, 1, "croix") end); Faux.avancer(0.1)
+		ok("coup parfait", crie("COUP PARFAIT") and not crie("DOUBLE ÉLIMINATION"))
+		Faux.avancer(0.5)
+		o.cote(function() Contexte.dire("nuque", 900, 0.3, "fauche") end); Faux.avancer(0.3)
+		ok("double élimination", crie("DOUBLE ÉLIMINATION")); dessiner("serie")
+		Faux.avancer(9)
+		o.cote(function() Contexte.dire("nuque", 900, 0.3, "fauche") end); Faux.avancer(0.2)
+		ok("trop tard pour une série", not crie("DOUBLE ÉLIMINATION") and not crie("TRIPLE ÉLIMINATION"))
+		Faux.avancer(2)
+	end
 	o.cote(function() Contexte.profil.actives = { or_ = 1500 }; Contexte.dire("profil") end); Faux.avancer(0.7)
 	ok("potion active affichée en jeu", voit("Potions", "Hud") and voit("or_", "Hud")); dessiner("potion")
 	-- Situation tendue : peu de gaz, lame usée, sérum prêt, touché, câble tendu.
