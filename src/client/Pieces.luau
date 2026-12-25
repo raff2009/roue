@@ -1,12 +1,14 @@
 --!strict
 -- Les pièces rigides des titans jouables (squelette de la transformation, armes du Titan Marteau d'armes)
--- et leurs autres peaux (muscles à nu, armure fissurée, armure brisée).
+-- et leurs autres peaux (muscles à nu, armure fissurée, armure brisée, skins de la boutique).
 -- Comme pour les titans : d'abord ce que l'INSTALLER a enregistré, sinon les copies rangées dans le jeu.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modeles = require(script.Parent.Modeles)
 local Images = require(script.Parent.Images)
 local Effets = require(script.Parent.Effets)
 local Maths = require(ReplicatedStorage:WaitForChild("Vertige").Commun.Maths)
+local Butin = require(ReplicatedStorage.Vertige.Config.Boutique) :: any
+local CT = require(ReplicatedStorage.Vertige.Config.Titans)
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
 local Pieces = {}
 local V = Vector3.new
@@ -114,6 +116,15 @@ function Pieces.peau(nom: string): ((MeshPart) -> ())?
 			end
 		else
 			local ok, f = pcall(function(): any
+				local skin = Butin.Objets[nom]
+				if skin then
+					-- Un skin de la boutique : la peau du titan, repeinte.
+					local b = Images.lire("titan_" .. skin.titan .. "_image") or Images.lire("titan_" .. (CT.Modeles[skin.titan].provisoire or "") .. "_image")
+					if not b then
+						error("données absentes", 0)
+					end
+					return Modeles.texture(Images.repeindre(b, Images.peinture(skin.look)), if skin.look.braises then Images.repeindre(b, Images.braises(skin.look)) else nil)
+				end
 				local b = Images.lire("peau_" .. nom .. "_image")
 				local l = if LUEURS[nom] then Images.lire("peau_" .. LUEURS[nom] .. "_image") else nil
 				return if b then Modeles.texture(b, l) else error("données absentes", 0)

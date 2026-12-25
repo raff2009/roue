@@ -22,6 +22,18 @@ local Rigs = require(ReplicatedStorage.Vertige.Commun.RigsHabitants) :: any
 local TAILLE_HABITANT = (require(Config.Monde) :: any).Habitants.taille
 local MENUS = { "logo", "rempart", "foret", "quartiers", "villehaute", "chateau", "essai", "boss_assaillant", "boss_feminin", "boss_cuirasse", "boss_colossal", "metal", "cuir", "parchemin", "portrait_assaillant", "portrait_feminin", "portrait_cuirasse", "portrait_colossal", "portrait_bestial", "portrait_marteau", "portrait_machoire" }
 
+-- Les skins de titan de la boutique : leur peau et leur portrait.
+local BUTIN = require(Config.Boutique) :: any
+local CT = require(Config.Titans) :: any
+local SKINS: { string } = {}
+for id, o in BUTIN.Objets do
+	if o.type == "skin_titan" then
+		table.insert(SKINS, id)
+		table.insert(MENUS, "portrait_" .. id)
+	end
+end
+table.sort(SKINS)
+
 local function dire(texte: string)
 	print("VERTIGE : " .. texte)
 end
@@ -158,7 +170,7 @@ return function()
 		end
 	end
 	table.sort(decor)
-	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux + 4 + Rigs.Palettes + #decor
+	local fait, total = 0, #TITANS + #SERUMS + #MENUS + #ENNEMIS + #PIECES.Formes + #PIECES.Peaux + #SKINS + 4 + Rigs.Palettes + #decor
 	local function etape(nom: string, f: () -> ())
 		local ok, e = pcall(function(): any
 			f()
@@ -173,30 +185,33 @@ return function()
 		end
 	end
 
-	-- Un modèle complet : la forme, la couleur, le relief et la matière.
-	local function piece(donnees: string, taille: number, os_: any, peau: string?): (MeshPart, Vector3)
-		local b = Images.lire(donnees .. "_forme")
-		if not b then
-			error("données absentes", 0)
-		end
-		local centre = Vector3.new(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * taille
-		local forme = envoyer(function(): any
-			return (Modeles.forme(b, taille, os_))
-		end, donnees .. "_forme", Enum.AssetType.Mesh)
+	-- Les images d'un modèle : couleur, relief, matière. « skin » : les mêmes, avec les couleurs d'un skin de la boutique.
+	local function cartes(nom: string, skin: string?): { [string]: Content }
 		local carte: { [string]: Content } = {}
-		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any)
-			local range = textures:FindFirstChild((peau or donnees) .. "_" .. suffixe)
+		local function ajouter(cle: string, suffixe: string, faire: (number, { buffer }) -> any, sous: string?)
+			local range = textures:FindFirstChild(nom .. "_" .. suffixe)
 			if range then
 				carte[cle] = Content.fromUri(envoyer(function(): any
 					return faire(couches(Images.recoller(range), Images.souffler))
-				end, (peau or donnees) .. "_" .. string.lower(cle), Enum.AssetType.Image))
+				end, (sous or nom) .. "_" .. string.lower(cle), Enum.AssetType.Image))
 			end
 		end
-		ajouter("ColorMap", "couleur", function(cote, c)
-			return image(cote, function(i)
-				return plein(buffer.readu8(c[1], i)) + plein(buffer.readu8(c[2], i)) * 256 + plein(buffer.readu8(c[3], i)) * 65536
-			end, Images.souffler)
-		end)
+		local function peindre(changer: ((number, number, number) -> (number, number, number))?): (number, { buffer }) -> any
+			return function(cote, c)
+				return image(cote, function(i)
+					local r, v, b = plein(buffer.readu8(c[1], i)), plein(buffer.readu8(c[2], i)), plein(buffer.readu8(c[3], i))
+					if changer then
+						r, v, b = changer(r, v, b)
+					end
+					return r + v * 256 + b * 65536
+				end, Images.souffler)
+			end
+		end
+		local look = if skin then BUTIN.Objets[skin].look else nil
+		ajouter("ColorMap", "couleur", peindre(if look then Images.peinture(look) else nil), skin and "peau_" .. skin)
+		if look and look.braises then
+			ajouter("EmissiveMask", "couleur", peindre(Images.braises(look)), "peau_" .. skin :: string)
+		end
 		ajouter("NormalMap", "relief", function(cote, c)
 			return image(cote, function(i)
 				local r, g = plein(buffer.readu8(c[1], i)), plein(buffer.readu8(c[2], i))
@@ -211,6 +226,20 @@ return function()
 		ajouter("MetalnessMap", "matiere", function(cote, c)
 			return image(cote, gris(c[2]), Images.souffler)
 		end)
+		return carte
+	end
+
+	-- Un modèle complet : la forme, la couleur, le relief et la matière.
+	local function piece(donnees: string, taille: number, os_: any, peau: string?): (MeshPart, Vector3)
+		local b = Images.lire(donnees .. "_forme")
+		if not b then
+			error("données absentes", 0)
+		end
+		local centre = Vector3.new(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28)) * taille
+		local forme = envoyer(function(): any
+			return (Modeles.forme(b, taille, os_))
+		end, donnees .. "_forme", Enum.AssetType.Mesh)
+		local carte = cartes(peau or donnees)
 		-- Roblox met parfois quelques secondes à rendre un nouveau modèle disponible.
 		local p: MeshPart? = nil
 		local raison: any = nil
@@ -319,6 +348,19 @@ return function()
 			end
 		end)
 	end
+	for _, nom in SKINS do
+		etape("skin " .. string.gsub(nom, "_", " "), function()
+			local cle = "peau_" .. nom
+			if not pieces:FindFirstChild(cle) then
+				local titan = BUTIN.Objets[nom].titan
+				local source = if textures:FindFirstChild("titan_" .. titan .. "_couleur") then titan else CT.Modeles[titan].provisoire
+				local boite = Instance.new("Folder")
+				boite.Name = cle
+				AssetService:CreateSurfaceAppearanceAsync(cartes("titan_" .. source, nom)).Parent = boite
+				boite.Parent = pieces
+			end
+		end)
+	end
 	local menus = dossier:FindFirstChild("Menus") or Instance.new("Folder")
 	menus.Name = "Menus"
 	menus.Parent = dossier
@@ -328,7 +370,7 @@ return function()
 				local v = Instance.new("StringValue")
 				v.Name = nom
 				v.Value = envoyer(function(): any
-					return Images.construire(Images.lire("image_" .. nom))
+					return Images.construire(Images.menu(nom))
 				end, "image_" .. nom, Enum.AssetType.Image)
 				v.Parent = menus
 			end

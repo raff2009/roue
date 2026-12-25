@@ -3,6 +3,7 @@
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
 local Effets = require(script.Parent.Effets)
+local Pieces = require(script.Parent.Pieces)
 local Skins = {}
 
 -- Met le skin d'un objet du catalogue sur un corps de titan.
@@ -12,6 +13,14 @@ function Skins.habiller(corps: any, objet: string?)
 		return
 	end
 	corps:teinter(o.look.teinte)
+	corps.enPeinture = true
+	task.spawn(function()
+		local peau = Pieces.peau(objet :: string)
+		if peau and not corps.detruit then
+			corps:repeindre(peau)
+		end
+		corps.enPeinture = nil
+	end)
 	local lueur: Color3? = o.look.lueur
 	if not lueur then
 		return

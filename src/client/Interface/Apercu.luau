@@ -117,7 +117,7 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				local c = Corps.nouveau(f.modele, 10, 3, CFrame.identity)
 				Skins.habiller(c, id)
 				local fin = os.clock() + 10
-				while not c.v and os.clock() < fin do
+				while (not c.v or c.enPeinture) and os.clock() < fin do
 					task.wait()
 				end
 				if moi ~= numero or not c.v then

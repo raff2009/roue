@@ -60,7 +60,7 @@ function Corps.prendre(self: any, v: any)
 	if self.peau then
 		Modeles.peau(v, self.peau)
 	end
-	if self.teinte then
+	if self.teinte and (not self.propre or self.peau ~= self.propre) then
 		module.teinter(v, self.teinte)
 	end
 	v.modele.Parent = Effets.dossier
@@ -201,12 +201,20 @@ function Corps.montrer(self: any, opacite: number)
 end
 -- Titan jouable : une autre peau (voir Pieces.peau), ou la sienne si rien n'est donné.
 function Corps.habiller(self: any, poser: ((MeshPart) -> ())?)
-	self.peau = poser
+	self.peau = poser or self.propre
 	if self.v then
-		Modeles.peau(self.v, poser)
-		if self.teinte then
+		Modeles.peau(self.v, self.peau)
+		if self.teinte and (poser or not self.propre) then
 			Modeles.teinter(self.v, self.teinte)
 		end
+	end
+end
+-- Le skin du joueur devient la peau de ce titan : c'est elle qu'il retrouve après sa rage ou sa transformation.
+function Corps.repeindre(self: any, poser: (MeshPart) -> ())
+	local autre = self.peau
+	self.propre = poser
+	if not autre then
+		self:habiller(nil)
 	end
 end
 function Corps.teinter(self: any, c: Color3)

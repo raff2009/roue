@@ -1,6 +1,6 @@
 --!strict
 -- Les petites images des objets : chaque objet est fabriqué en 3D, vu de près. Aucune image à importer.
--- Un skin de titan montre le portrait du titan, teint à la couleur du skin.
+-- Un skin de titan montre le portrait du titan, repeint avec les couleurs du skin.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
 local Noms = require(Vertige.Config.Noms)
@@ -216,8 +216,8 @@ function Vignettes.objet(parent: Instance, id: string, pos: UDim2, dim: UDim2): 
 		local halo = Kit.fond(f, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.86, 0.86), o.look.lueur, 0.55, { AnchorPoint = V2(0.5, 0.5), ZIndex = 0 })
 		Kit.coins(halo, 200)
 		Kit.degrade(halo, 90, nil, NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }))
-		local im = Kit.neuf("ImageLabel", f, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ImageColor3 = (o.look.teinte :: Color3):Lerp(Color3.new(1, 1, 1), 0.15) })
-		Images.mettre(im, "portrait_" .. o.titan)
+		local im = Kit.neuf("ImageLabel", f, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit })
+		Images.mettre(im, "portrait_" .. id)
 		return f
 	end
 	local v, monde, cam = vue(parent, pos, dim, "objet_" .. id)

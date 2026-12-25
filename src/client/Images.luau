@@ -3,6 +3,7 @@
 local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Butin = require(ReplicatedStorage:WaitForChild("Vertige").Config.Boutique) :: any
 local Images = {}
 local dossier = ReplicatedStorage:WaitForChild("Modeles")
 
@@ -28,6 +29,62 @@ function Images.lire(nom: string): buffer?
 	local integres = dossier:FindFirstChild("Integres")
 	local range = integres and integres:FindFirstChild(nom)
 	return if range then Images.recoller(range) else nil
+end
+
+-- Skins de titan : la peinture d'un skin, prête à appliquer. Reçoit et rend une couleur (0 à 255).
+-- Les endroits sombres, moyens et clairs de la peau prennent chacun la couleur donnée par le skin : les détails restent.
+function Images.peinture(look: any): (number, number, number) -> (number, number, number)
+	local r, v, b = table.create(256, 0), table.create(256, 0), table.create(256, 0)
+	local k = 1
+	local etapes: { { t: number, c: Color3 } } = look.peinture
+	for i = 0, 255 do
+		local t = i / 255
+		while k < #etapes - 1 and t > etapes[k + 1].t do
+			k += 1
+		end
+		local a, z = etapes[k], etapes[k + 1]
+		local c = a.c:Lerp(z.c, math.clamp((t - a.t) / (z.t - a.t), 0, 1))
+		r[i + 1], v[i + 1], b[i + 1] = math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)
+	end
+	return function(x: number, y: number, z: number): (number, number, number)
+		local i = Images.clarte(x, y, z) + 1
+		return r[i], v[i], b[i]
+	end
+end
+-- Clarté d'une couleur, de 0 à 255. Un rouge vif compte comme une couleur moyenne, pas comme une ombre.
+function Images.clarte(r: number, v: number, b: number): number
+	return math.round((0.2126 * r + 0.7152 * v + 0.0722 * b) * 0.6 + math.max(r, v, b) * 0.4)
+end
+-- Ce qui brille tout seul sur un skin : 0 = éteint, 255 = plein éclat.
+function Images.braises(look: any): (number, number, number) -> (number, number, number)
+	local debut, fin = look.braises[1] * 255, look.braises[2] * 255
+	return function(r: number, v: number, b: number): (number, number, number)
+		local n = math.round(math.clamp((Images.clarte(r, v, b) - debut) / (fin - debut), 0, 1) * 255)
+		return n, n, n
+	end
+end
+-- La même image avec d'autres couleurs : il suffit de changer ses 256 couleurs.
+function Images.repeindre(b: buffer, changer: (number, number, number) -> (number, number, number)): buffer
+	local copie = buffer.create(buffer.len(b))
+	buffer.copy(copie, 0, b)
+	local pas = if buffer.readu16(b, 0) >= 32768 then 4 else 3
+	for i = 0, 255 do
+		local o = 4 + i * pas
+		local x, y, z = changer(buffer.readu8(b, o), buffer.readu8(b, o + 1), buffer.readu8(b, o + 2))
+		buffer.writeu8(copie, o, x)
+		buffer.writeu8(copie, o + 1, y)
+		buffer.writeu8(copie, o + 2, z)
+	end
+	return copie
+end
+-- Une image des menus. « portrait_ » suivi d'un skin de titan donne le portrait du titan, repeint.
+function Images.menu(nom: string): buffer?
+	local o = Butin.Objets[string.match(nom, "^portrait_(titan_.+)$") or ""]
+	if o then
+		local b = Images.lire("image_portrait_" .. o.titan)
+		return if b then Images.repeindre(b, Images.peinture(o.look)) else nil
+	end
+	return Images.lire("image_" .. nom)
 end
 
 -- Fichier : largeur, hauteur, 256 couleurs, puis une couleur par point.
@@ -124,7 +181,7 @@ function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 		if fini == nil then
 			pretes[nom] = false
 			local ok, img = pcall(function(): any
-				local b = Images.lire("image_" .. nom)
+				local b = Images.menu(nom)
 				return b and Images.construire(b)
 			end)
 			pretes[nom] = if ok and img then Content.fromObject(img) else nil
