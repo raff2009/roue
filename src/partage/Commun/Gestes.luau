@@ -76,6 +76,13 @@ L.balayage = coup(
 	main({ bassin = { -4, 26, 0 }, colonne = { -8, 18, 0 }, buste = { -12, 36, 0 }, cou = { 4, -34, 0 }, tete = { 2, -30, 0 }, epauleD = { 78, 64, -24 }, coudeD = { 30, 0, 0 }, epauleG = { -24, 0, -34 }, coudeG = { 24, 0, 0 } }, "D"),
 	{ elan = 0.65, frappe = 0.3, retour = 0.75, suite = 0.18, fenetre = 0.3 }
 )
+-- Le géant se penche et sa main rase le sol en grand arc : lui seul en a besoin, tout le monde est à ses pieds.
+L.raser = coup(
+	main({ bassin = { -16, -22, 0 }, colonne = { -18, -14, 0 }, buste = { -16, -30, 0 }, cou = { 16, 20, 0 }, tete = { 10, 18, 0 }, hancheD = { 34, 0, 10 }, genouD = { -34, 0, 0 }, chevilleD = { 14, 0, 0 }, hancheG = { 34, 0, -10 }, genouG = { -34, 0, 0 }, chevilleG = { 14, 0, 0 }, epauleD = { 34, 0, 78 }, coudeD = { 16, 0, 0 }, epauleG = { 30, 0, -22 }, coudeG = { 34, 0, 0 } }, "D"),
+	main({ bassin = { -34, 10, 0 }, colonne = { -30, 8, 0 }, buste = { -26, 14, 0 }, cou = { 34, -14, 0 }, tete = { 22, -12, 0 }, hancheD = { 84, 0, 16 }, genouD = { -72, 0, 0 }, chevilleD = { 20, 0, 0 }, hancheG = { 84, 0, -16 }, genouG = { -72, 0, 0 }, chevilleG = { 20, 0, 0 }, epauleD = { 116, 0, 34 }, coudeD = { 4, 0, 0 }, epauleG = { -10, 0, -40 }, coudeG = { 26, 0, 0 } }, "D"),
+	main({ bassin = { -32, 26, 0 }, colonne = { -28, 18, 0 }, buste = { -24, 32, 0 }, cou = { 32, -28, 0 }, tete = { 20, -24, 0 }, hancheD = { 70, 0, 12 }, genouD = { -56, 0, 0 }, chevilleD = { 18, 0, 0 }, hancheG = { 70, 0, -12 }, genouG = { -56, 0, 0 }, chevilleG = { 18, 0, 0 }, epauleD = { 112, 0, -8 }, coudeD = { 12, 0, 0 }, epauleG = { -20, 0, -44 }, coudeG = { 22, 0, 0 } }, "D"),
+	{ elan = 0.7, frappe = 0.3, retour = 0.8, suite = 0.18, fenetre = 0.3, basElan = 0.06, basFrappe = 0.17 }
+)
 L.attraper = coup(
 	main({ bassin = { 0, -16, 0 }, colonne = { 0, -10, 0 }, buste = { 4, -18, 0 }, epauleD = { 36, 0, 42 }, coudeD = { 96, 0, 0 }, epauleG = { 10, 0, -16 }, coudeG = { 34, 0, 0 } }, "D"),
 	main({ bassin = { -8, 16, 0 }, colonne = { -12, 10, 0 }, buste = { -14, 18, 0 }, cou = { 12, -14, 0 }, tete = { 8, -16, 0 }, epauleD = { 104, 0, 44 }, coudeD = { 6, 0, 0 }, epauleG = { -20, 0, -20 }, coudeG = { 40, 0, 0 } }, "D"),
@@ -338,7 +345,7 @@ local function autre(nom: string?): string?
 	local fin = string.sub(nom, -1)
 	return if fin == "D" then string.sub(nom, 1, -2) .. "G" else nom
 end
-local GAUCHES = { "direct", "crochet", "uppercut", "balayage", "attraper", "coup_pied", "ecraser", "coude", "genou", "pied_retourne", "balayage_jambe", "tenir", "broyer", "garde_nuque", "pencher", "touche", "mort_cote" }
+local GAUCHES = { "direct", "crochet", "uppercut", "balayage", "raser", "attraper", "coup_pied", "ecraser", "coude", "genou", "pied_retourne", "balayage_jambe", "tenir", "broyer", "garde_nuque", "pencher", "touche", "mort_cote" }
 for _, nom in Formes(L, { coup = coup, poing = poing, main = main }) do
 	table.insert(GAUCHES, nom)
 end

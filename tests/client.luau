@@ -523,7 +523,7 @@ if partie == "transfo" then
 	local function quand(nom, t0) for _, x in joues do if x[1] == nom then return x[2] - t0 end end return -1 end
 	local function jauge() e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3) end
 	demande("serum", "assaillant"); Faux.avancer(0.3); jauge()
-	Tr.preparer()
+	Faux.env.task.spawn(Tr.preparer); Faux.avancer(1)
 	presser("F", 0.05); Faux.avancer(0.1)
 	local s = Tr.scenes[a.UserId]
 	ok("la scène commence", s ~= nil and Contexte.enScene)
@@ -575,7 +575,7 @@ if partie == "transfo" then
 	ok("et le titan est au sol", Contexte.forme and math.abs(Contexte.forme.pos.Y - Monde.module("Navigation").sol(Contexte.forme.pos.X, Contexte.forme.pos.Z)) < 3, Contexte.forme and Contexte.forme.pos)
 	Monde.module("Serums").finir(e, "voulu"); Faux.avancer(4)
 	-- Un autre joueur se transforme : ma caméra ne bouge pas.
-	local b = Faux.arriver("Bob", 2); Faux.avancer(1); do local c = Faux.cote; Faux.cote = "serveur"; b:LoadCharacterAsync(); Faux.cote = c end; Faux.avancer(1)
+	local b = Faux.arriver("Bob", 2); Faux.avancer(1); do local c = Faux.cote; Faux.cote = "serveur"; Faux.env.task.spawn(b.LoadCharacterAsync, b); Faux.cote = c end; Faux.avancer(1)
 	local vue = Camera.dernier
 	Faux.jeu:GetService("ReplicatedStorage").Messages.Forme:FireAllClients("scene", b.UserId, "bestial", Contexte.racine.Position + V3.new(60, -3, 60), 0, Faux.workspace:GetServerTimeNow())
 	Faux.avancer(4)
@@ -743,7 +743,7 @@ if partie == "titan" then
 		presser("F", 0.1)
 		Faux.avancer(0.5)
 		ok("scène " .. id, Contexte.enScene)
-		while not Contexte.forme and Faux.temps - t0 < 9 do Faux.image(1 / 60) end
+		while not Contexte.forme and Faux.temps - t0 < 14 do Faux.image(1 / 60) end
 		ok("devenu " .. id, Contexte.forme ~= nil, string.format("%.1f s", Faux.temps - t0))
 		if not Contexte.forme then continue end
 		ok("corps caché", Contexte.perso.Head.LocalTransparencyModifier == 1)
@@ -752,7 +752,7 @@ if partie == "titan" then
 		Faux.touche("W", true); Faux.touche("LeftShift", true); Faux.avancer(2); Faux.touche("LeftShift", false); Faux.touche("W", false)
 		ok("il court", (Contexte.forme.pos - p).Magnitude > 20, (Contexte.forme.pos - p).Magnitude)
 		local f = Contexte.forme
-		local x = Titans.creer({ modele = "assaillant", type = "normal", taille = 36, vie = 900, marche = 1, course = 1, rotation = 1, position = f.pos + CF.Angles(0, Camera.lacet, 0).LookVector * f.taille * 0.55, attaques = {}, fixe = true })
+		local x = Titans.creer({ modele = "assaillant", type = "normal", taille = 36, vie = if f.taille > 100 then 90000 else 900, marche = 1, course = 1, rotation = 1, position = f.pos + CF.Angles(0, Camera.lacet, 0).LookVector * f.taille * (if f.taille > 100 then 0.36 else 0.55), attaques = {}, fixe = true })
 		Faux.avancer(0.4)
 		local v = x.vie
 		for _ = 1, 6 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.7) end

@@ -148,7 +148,7 @@ function ecrire(nom, vue)
 	local teintes = {}
 	for _, d in L:GetChildren() do if d.ClassName == "ColorCorrectionEffect" and d.Enabled then table.insert(teintes, { t = if d.TintColor == roblox.Color3.new() then { 1, 1, 1 } else rvb(d.TintColor), b = d.Brightness, c = d.Contrast, s = d.Saturation }) end end
 	local at = L:FindFirstChildOfClass("Atmosphere")
-	o.lumiere = { ambiant = rvb(L.OutdoorAmbient), force = L.Brightness, heure = L.ClockTime, soleil = vec(L:GetSunDirection() or V3.new(-0.5, 0.6, 0.55)), teintes = teintes, brume = at and { c = rvb(at.Color), d = at.Density } or nil }
+	o.lumiere = { ambiant = rvb(L.OutdoorAmbient), force = L.Brightness, heure = L.ClockTime, soleil = vec(L:GetSunDirection() or V3.new(-0.5, 0.6, 0.55)), teintes = teintes, expo = L.ExposureCompensation, brume = at and { c = rvb(at.Color), d = at.Density, f = rvb(at.Decay) } or nil }
 	o.lampes = {}
 	for _, d in W:GetDescendants() do if d.ClassName == "PointLight" and d.Enabled and d.Brightness > 0.05 and d.Parent:IsA("BasePart") and (d.Parent.Position - cam.Position).Magnitude < 400 and #o.lampes < 14 then table.insert(o.lampes, { p = vec(d.Parent.Position), c = rvb(d.Color), i = d.Brightness, r = d.Range }) end end
 	-- Corps skinnés : titans, titans jouables, ennemis (corps de base seulement).
@@ -202,7 +202,9 @@ function ecrire(nom, vue)
 			if carte and carte.matiere then
 				local pente = math.max(math.abs(carte.hauteur(q.X + 4, q.Z) - y), math.abs(carte.hauteur(q.X, q.Z + 4) - y)) / 4
 				local nom = carte.matiere(q.X, q.Z, pente).Name
-				local t = carte.couleurs and carte.couleurs[nom]
+				local brule = X.solParImage and Faux.solMat and Faux.solMat[math.floor(q.X / 4) * 100000 + math.floor(q.Z / 4)]
+				if brule then nom = brule.Name end
+				local t = (X.solParImage and Faux.couleursSol and Faux.couleursSol[nom]) or (carte.couleurs and carte.couleurs[nom]) or (nom == "CrackedLava" and Faux.env.Color3.fromRGB(150, 62, 30)) or nil
 				c1 = if t then rvb(t) else ({ Grass = { 0.44, 0.5, 0.24 }, LeafyGrass = { 0.36, 0.44, 0.2 }, Rock = { 0.5, 0.46, 0.42 }, Ground = { 0.52, 0.42, 0.3 }, Mud = { 0.36, 0.28, 0.2 }, Sand = { 0.76, 0.66, 0.48 }, Cobblestone = { 0.6, 0.55, 0.48 }, Pavement = { 0.68, 0.65, 0.6 }, Limestone = { 0.7, 0.66, 0.56 } })[nom] or c1
 			end
 			table.insert(h, y); for _, v in c1 do table.insert(k, v) end

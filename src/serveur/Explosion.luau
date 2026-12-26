@@ -23,6 +23,7 @@ local M = Enum.Material
 local DECOMBRES = { "decombre_a", "decombre_b", "decombre_c" }
 local RUINES = { "ruine_a", "ruine_b", "ruine_c" }
 local GARDES = { ravitaillement = true, torche = true, pan_mur = true, pan_mur_b = true, fissure = true, mousse_mur = true, chaine = true } -- jamais touchés
+local TISSUS = { Linge = true, Tente = true, Banniere = true, Moulin = true, Rotor = true } -- linge, tentes et bannières : soufflés près du centre, noircis plus loin
 local HERBES = { [M.Grass] = true, [M.LeafyGrass] = true, [M.Ground] = true, [M.Mud] = true, [M.Sand] = true } :: { [Enum.Material]: boolean }
 
 -- Un nombre toujours identique pour un même endroit : deux ruines voisines ne se ressemblent pas.
@@ -217,6 +218,14 @@ function Explosion.lancer(centre: Vector3, quand: number, auteur: Etat.Joueur?, 
 			end
 		end
 	end
+	for _, m in modele:GetDescendants() do
+		if TISSUS[m.Name] and m:IsA("Model") and not m:GetAttribute("D") then
+			local d = Maths.plat(m:GetPivot().Position - centre).Magnitude
+			if d < C.Rayon * 0.95 then
+				table.insert(objets, { m = m, d = d })
+			end
+		end
+	end
 	table.sort(objets, function(a, b)
 		return a.d < b.d
 	end)
@@ -250,7 +259,7 @@ function Explosion.lancer(centre: Vector3, quand: number, auteur: Etat.Joueur?, 
 		T:SetMaterialColor(M.Asphalt, C.HerbeBrulee)
 		if lieu then -- la place du titan : plus un arbre
 			for _, o in objets do
-				if o.m.Parent and Maths.plat((o.m:GetAttribute("C") :: CFrame).Position - lieu).Magnitude < 40 then
+				if o.m.Parent and o.m:GetAttribute("D") and Maths.plat((o.m:GetAttribute("C") :: CFrame).Position - lieu).Magnitude < 40 then
 					Navigation.liberer(o.m:GetAttribute("C") :: CFrame, V(30, 20, 30))
 					Carte.maisons[o.m] = nil
 					o.m:Destroy()
@@ -267,7 +276,13 @@ function Explosion.lancer(centre: Vector3, quand: number, auteur: Etat.Joueur?, 
 				local o = objets[iObjet]
 				iObjet += 1
 				if o.m.Parent then
-					toucher(o.m, o.d / C.Rayon)
+					if o.m:GetAttribute("D") then
+						toucher(o.m, o.d / C.Rayon)
+					elseif o.d < C.Rayon * C.Milieu and o.m.Name ~= "Moulin" and o.m.Name ~= "Rotor" then
+						o.m:Destroy()
+					else
+						noircir(o.m, 0.7, C.Bois)
+					end
 					fait += 1
 				end
 			end

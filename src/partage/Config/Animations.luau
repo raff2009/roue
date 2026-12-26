@@ -106,6 +106,7 @@ A.Titans = liste({
 	{ "coup_pied", 1, "Coup de pied de face, comme dans un ballon.", "front kick", "marteau ennemi" },
 	{ "coup_pied_lourd", 1, "Colossal : la jambe recule longtemps, puis traverse tout. Lent et dévastateur.", "giant heavy kick", "colossal" },
 	{ "balayage", 1, "Le bras rase le sol en grand arc.", "arm sweep attack", "colossal cuirasse ennemi" },
+	{ "raser", 1, "Le géant se penche, plie les genoux, et sa main rase le sol en grand arc.", "giant ground sweep", "colossal" },
 	{ "ecraser", 1, "Le genou monte très haut, puis le pied s'écrase.", "stomp", "colossal ennemi" },
 	{ "grand_bras", 1, "Bras très long lancé en fouet, le poing arrive en dernier.", "long arm swipe", "bestial" },
 	{ "morsure", 1, "La tête part en avant, la mâchoire claque.", "bite attack", "ennemi" },

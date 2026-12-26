@@ -22,7 +22,7 @@ C.Silence = 0.3 -- silence total entre la boule qui se contracte et la détonati
 C.Duree = 5 -- durée de l'explosion
 C.Flash = 0.16 -- durée de l'écran presque blanc (jamais plus de 0,2 seconde)
 C.Orange = 0.5 -- la lumière est passée du blanc à l'orange à cet instant
-C.Boule = { debut = 0.12, fin = 2, rayon = 118 } -- la boule de feu : quand elle gonfle, et son rayon à la fin
+C.Boule = { debut = 0.12, fin = 2, rayon = 165 } -- la boule de feu : quand elle gonfle, et son rayon à la fin
 C.Onde = { debut = 1, fin = 3.5, hauteur = 46 } -- l'onde de choc : quand elle part, quand elle atteint le bord de la zone, sa hauteur
 C.Champignon = { debut = 1.7, fin = 5, hauteur = 430, largeur = 175 } -- le champignon : il monte jusqu'à cette hauteur, plus haut que le titan
 C.Silhouette = 4 -- la silhouette du Colossal se dessine dans la fumée
@@ -63,8 +63,8 @@ C.Baisse = 6 -- les autres sons baissent, puis reviennent en ce temps-là
 C.Camera = {
 	{ 0, 1.72, 330, 70, 60, 0.5, 74 }, -- le silence, puis le flash
 	{ 0.6, 1.7, 460, 150, 90, 0.52, 74 }, -- elle est loin et haute : on voit le titan et l'explosion
-	{ 2.4, 1.62, 540, 190, 130, 0.5, 74 }, -- l'onde de choc rase la ville
-	{ 4, 1.75, 440, 120, 130, 0.22, 72 }, -- le champignon s'ouvre
+	{ 2.4, 1.62, 600, 210, 170, 0.55, 74 }, -- l'onde de choc rase la ville
+	{ 3.7, 1.72, 560, 150, 200, 0.4, 74 }, -- le champignon s'ouvre
 	{ 5, 2, 300, 40, 100, 0, 68 }, -- la fumée s'écarte : on le voit en entier
 } :: { { number } }
 

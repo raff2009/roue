@@ -183,7 +183,7 @@ local function permis(f: Etat.Forme, geste: string): boolean
 	end
 	return false
 end
-local SOL = { ecraser = true, marteau = true, masse_haut = true, coup_pied_lourd = true } :: { [string]: boolean }
+local SOL = { ecraser = true, raser = true, marteau = true, masse_haut = true, coup_pied_lourd = true } :: { [string]: boolean }
 
 -- Le client donne le geste et la hauteur visée.
 function Serums.coup(e: Etat.Joueur, demande: any, visee: any, final: any)

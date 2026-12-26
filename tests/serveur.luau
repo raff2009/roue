@@ -258,7 +258,7 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 	Faux.avancer(2)
 	local vies = ea.vies
 	ok(id .. " : invulnérable pendant la scène", ea.forme == nil and ea.vivant and ea.vies == vies)
-	Faux.avancer(Monde.config("TransformationConfig").duree(id) - 1.5)
+	Faux.avancer(Monde.config("TransformationConfig").duree(id, id == "colossal") - 1.5)
 	ok("transformation " .. id, ea.forme ~= nil and ea.forme.id == id)
 	local f = ea.forme
 	if f then
@@ -267,7 +267,7 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 		ea.racine.CFrame = roblox.CFrame.new(ea.racine.Position); ea.racine.Anchored = true
 		local x = cible(0.35)
 		local v = x.vie
-		for _, coup in forme.coups do de(a, "Action", "coupForme", coup, -0.2, false); Faux.avancer(1.6) end
+		for _, coup in forme.coups do de(a, "Action", "coupForme", coup, -0.2, false); Faux.avancer(math.max(1.6, 1.4 / forme.rythme)) end
 		ok("coups " .. id, x.vie < v or x.mort, v .. " -> " .. x.vie)
 		-- La garde arrête une partie des dégâts.
 		de(a, "Action", "garde", true); Faux.avancer(0.4)

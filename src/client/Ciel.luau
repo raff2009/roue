@@ -325,6 +325,7 @@ function Ciel.demarrer()
 	Ciel.poser("bleu")
 	Ciel.qualite()
 	lire()
+	task.spawn(Ciel.preparer)
 end
 
 return Ciel

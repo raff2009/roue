@@ -39,7 +39,7 @@ return {
 
 	-- Force de chaque coup, 1 = un coup de base.
 	Force = {
-		direct = 1, crochet = 1.1, uppercut = 1.35, marteau = 1.45, coude = 0.95, genou = 1.1, pied_retourne = 1.35, balayage = 1.2, ecraser = 1.6, balayage_jambe = 1, morsure = 1.5,
+		direct = 1, crochet = 1.1, uppercut = 1.35, marteau = 1.45, coude = 0.95, genou = 1.1, pied_retourne = 1.35, balayage = 1.2, raser = 1.4, ecraser = 1.6, balayage_jambe = 1, morsure = 1.5,
 		low_kick = 0.95, circulaire = 1.4, sauvage = 1.25, grand_bras = 1.3, epee_droite = 1.15, epee_revers = 1.15, epee_haut = 1.45, masse_large = 1.9, masse_haut = 2.6, coup_pied = 1.4,
 	} :: { [string]: number },
 
@@ -65,7 +65,7 @@ return {
 		-- 60 mètres (Config/ColossalConfig), énormément de vie, coups dévastateurs. Faible : très lent.
 		colossal = {
 			modele = "colossal", taille = Colossal.Taille, vie = 1900, vitesse = 22, course = 38, rythme = 0.5, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
-			coups = { "balayage", "ecraser", "balayage_g" }, avant = { "ecraser", "ecraser_g" }, cote = { "balayage", "balayage_g" }, arriere = { "balayage", "ecraser" },
+			coups = { "raser", "ecraser", "raser_g" }, avant = { "ecraser", "ecraser_g" }, cote = { "raser", "raser_g" }, arriere = { "raser", "ecraser" },
 		},
 		-- grimpe : vitesse sur les murs. Frappe de loin et commande les titans. Faible : lent à courir, gêné au corps à corps.
 		bestial = {

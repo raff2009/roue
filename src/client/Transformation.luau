@@ -531,10 +531,10 @@ end
 
 -------------------------------------------------------------- La naissance du Colossal, dans sa grande explosion
 -- De gros nuages de fumée le cachent, s'écartent peu à peu : ses yeux, sa silhouette, puis lui, debout dans la vapeur.
-local SOMBRE, GRISE = rgb(74, 60, 56), rgb(150, 138, 132)
+local SOMBRE, GRISE = rgb(150, 116, 98), rgb(196, 186, 180)
 local function fumer(s: any)
 	s.fumees = {}
-	for i = 1, 12 do
+	for i = 1, 15 do
 		local nom = "nuage_" .. (1 + i % 4)
 		if Pieces.pret(nom) then
 			local x = Pieces.creer(nom, SOMBRE, Enum.Material.SmoothPlastic)
@@ -542,7 +542,7 @@ local function fumer(s: any)
 				garder(s, x.p)
 				x.p.Transparency = 1
 				local a = i * 2.39996
-				table.insert(s.fumees, { x = x, a = a, h = ((i - 1) % 6) / 5, r = 0.1 + 0.16 * ((i * 5 % 7) / 6), k = 0.3 + 0.12 * ((i * 3 % 5) / 4) })
+				table.insert(s.fumees, { x = x, a = a, h = ((i - 1) % 5) / 4, r = 0.08 + 0.15 * ((i * 5 % 7) / 6), k = 0.34 + 0.12 * ((i * 3 % 5) / 4), penche = A(math.sin(i * 2.1) * 0.9, 0, math.cos(i * 3.3) * 0.9) })
 			end
 		end
 	end
@@ -580,7 +580,7 @@ local function colosse(s: any, st: number, dt: number)
 		local k = taille * f.k * (0.4 + 0.6 * vient + 0.35 * ouvre)
 		local r = taille * (f.r + 0.42 * ouvre)
 		local p = s.place + V(math.cos(f.a + t * 0.12) * r, taille * (0.04 + 0.92 * f.h) + ouvre * taille * 0.1, math.sin(f.a + t * 0.12) * r)
-		Pieces.poser(f.x, CFrame.new(p) * A(0, f.a + t * 0.2, 0), V(k, k * 1.15, k))
+		Pieces.poser(f.x, CFrame.new(p) * A(0, f.a + t * 0.2, 0) * f.penche, V(k, k * 1.3, k * 1.2))
 		f.x.p.Color = SOMBRE:Lerp(GRISE, Maths.plage(t, 2.6, Colossal.Duree))
 		f.x.p.Transparency = if vient <= 0 then 1 else math.max(1 - vient * 3, ouvre)
 	end

@@ -21,7 +21,7 @@ local plage, doux, freine = Maths.plage, Maths.doux, Maths.freine
 local LISSE, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
 
 local COEUR, JAUNE, ORANGE, ROUGE = rgb(255, 250, 226), rgb(255, 214, 112), rgb(255, 136, 44), rgb(214, 52, 24)
-local SUIE, FUMEE = rgb(58, 46, 44), rgb(112, 96, 90)
+local SUIE, FUMEE = rgb(96, 74, 66), rgb(142, 124, 116)
 local FORMES = { "boule_vive1", "boule_vive2", "collerette", "champignon_tete", "champignon_pied", "nuage_1", "nuage_2", "nuage_3", "nuage_4" }
 
 local actives: { any } = {}
@@ -183,7 +183,7 @@ local function boule(e: any, t: number)
 		-- Chaque bourrelet sort, roule et rentre : la surface bouillonne.
 		local vit = 0.5 + 0.5 * math.sin(t * 2.6 + f.ph)
 		local k = r * f.k * (0.8 + 0.3 * vit)
-		poser(f.x, CF(o + f.dir * r * (0.74 + 0.12 * vit)) * A(0, f.tour + t * 0.5, 0) * A(f.dir.X * 0.6, 0, t * 0.6 + f.ph), V(k, k * 1.2, k), couleurs(plage(t, 0.05 + 0.2 * vit, 2.7), { COEUR, JAUNE, ORANGE, ROUGE, SUIE }), plage(t, 2, 3.2))
+		poser(f.x, CF(o + f.dir * r * (0.74 + 0.12 * vit)) * A(0, f.tour + t * 0.5, 0) * A(f.dir.X * 0.6, 0, t * 0.6 + f.ph), V(k, k * 1.2, k), couleurs(plage(t, 0.05 + 0.2 * vit, 2.7) + 0.2 * plage(t, 0.2, 0.6) * math.sin(f.ph * 3.7), { COEUR, JAUNE, ORANGE, ROUGE, SUIE }), plage(t, 2, 3.2))
 	end
 	-- Sa lumière éclaire toute la map, du blanc à l'orange.
 	local lumiere = (if t < C.Orange then 1 - 0.35 * plage(t, 0, C.Orange) else 0.65) * (1 - doux(plage(t, 1.6, C.Duree)))
@@ -201,7 +201,7 @@ local function onde(e: any, t: number, dt: number)
 	local g = math.max(4, front)
 	local hauteur = C.Onde.hauteur * (0.5 + 0.7 * math.sqrt(u))
 	poser(e.anneau, CF(c) * A(0, 0.3, 0), V(g, hauteur * 5.2, g), couleurs(u, { rgb(216, 176, 132), rgb(168, 148, 130) }), 0.08 + 0.92 * plage(t, C.Onde.fin - 0.5, C.Onde.fin + 0.9))
-	poser(e.anneauFeu, CF(c) * A(0, 0.9, 0), V(g * 0.95, hauteur * 4.4, g * 0.95), couleurs(u, { JAUNE, ORANGE, ROUGE }), 0.15 + 0.85 * plage(u, 0.35, 0.8))
+	poser(e.anneauFeu, CF(c) * A(0, 0.9, 0), V(g * 0.95, hauteur * 4.4, g * 0.95), couleurs(u, { JAUNE, ORANGE, ROUGE }), 0.25 + 0.75 * plage(u, 0.1, 0.45))
 	-- La poussière de chaque maison, à l'instant où l'onde la touche.
 	local fait = 0
 	local l = e.maisons
@@ -248,15 +248,15 @@ local function champignon(e: any, t: number, dt: number)
 	local a = math.max(1 - vient, efface)
 	-- Le feu qu'on voit entre les bourrelets s'éteint peu à peu.
 	local feu = couleurs(plage(t, K.debut, C.Fumee * 0.62), { JAUNE, ORANGE, ROUGE, rgb(96, 24, 18) })
-	local fumee = couleurs(plage(t, K.debut, C.Fumee * 0.7), { rgb(150, 74, 46), rgb(92, 60, 52), FUMEE })
+	local fumee = couleurs(plage(t, K.debut, C.Fumee * 0.7), { rgb(236, 150, 88), rgb(168, 108, 82), rgb(136, 108, 98), FUMEE })
 	local tete = CF(c + V(0, h * 0.8, 0))
 	local aFeu = math.max(1 - vient, plage(t, C.Fumee * 0.35, C.Fumee * 0.6))
 	poser(e.tete, tete * A(0, t * 0.12, 0), V(large, large * 0.86, large), fumee, a)
-	poser(e.teteFeu, tete * CF(0, -large * 0.05, 0) * A(0, 0.5 + t * 0.2, 0), V(large, large * 0.84, large) * 0.985, feu, aFeu)
+	poser(e.teteFeu, tete * CF(0, -large * 0.05, 0) * A(0, 0.5 + t * 0.2, 0), V(large, large * 0.84, large) * 0.94, feu, aFeu)
 	local tige = V(large * 0.92, h * 0.78, large * 0.92)
 	poser(e.pied, CF(c) * A(0, -t * 0.1, 0), tige, fumee, a)
-	poser(e.piedFeu, CF(c) * A(0, 0.7 - t * 0.16, 0), V(tige.X * 0.985, tige.Y, tige.Z * 0.985), feu, aFeu)
-	poser(e.jupe, CF(c) * A(0, t * 0.05, 0), V(large * 0.95, large * 0.9, large * 0.95) * (0.8 + 0.5 * u + 0.2 * lent), fumee, a)
+	poser(e.piedFeu, CF(c) * A(0, 0.7 - t * 0.16, 0), V(tige.X * 0.93, tige.Y, tige.Z * 0.93), feu, aFeu)
+	poser(e.jupe, CF(c) * A(0, t * 0.05, 0), V(large * 0.8, large * 0.7, large * 0.8) * (0.75 + 0.4 * u + 0.2 * lent), fumee, math.max(a, 0.12 + 0.88 * plage(t, 3.4, 5.4)))
 	-- Des volutes qui roulent autour du pied.
 	e.poussieres -= dt
 	if e.poussieres <= 0 and t < C.Fumee * 0.5 then
