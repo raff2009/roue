@@ -46,7 +46,7 @@ def rigs(d,noms):
         for b in ('repos','fins','axes','bouts'): L.append(f'\t\t{b} = {{ '+', '.join(f'{k} = {f(v)}' for k,v in r[b].items())+' },')
         for b in ('rayons','plie'): L.append(f'\t\t{b} = {{ '+', '.join(f'{k} = {v:g}' for k,v in r[b].items() if abs(v)>1e-3 or b=='rayons')+' },')
         L.append(f"\t\toeil = {f(r['oeil'])}, nuque = {f(r['nuque'])},"); L.append('\t},')
-    L[4]='local R: { [string]: any } = {'; L+=['}','-- Les corps des titans ennemis des missions.','for nom, corps in (require(script.Parent.RigsEnnemis) :: any).Corps do','\tR["ennemi_" .. nom] = corps','end','return R']; return '\n'.join(L)+'\n'
+    L[4]='local R: { [string]: any } = {'; L+=['}','-- Le pouce du poing fermé.','for nom, pouces in require(script.Parent.Poings) do','\tR[nom].poing = pouces','end','-- Les corps des titans ennemis des missions.','for nom, corps in (require(script.Parent.RigsEnnemis) :: any).Corps do','\tR["ennemi_" .. nom] = corps','end','return R']; return '\n'.join(L)+'\n'
 if __name__=='__main__':
     d=sys.argv[1]; s=list(zip(sys.argv[2::2],sys.argv[3::2])); open(R+'src/partage/Commun/Rigs.luau','w').write(rigs(d,TITANS+SKINS))
     with cf.ProcessPoolExecutor(4) as e:

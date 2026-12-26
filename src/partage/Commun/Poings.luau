@@ -1,0 +1,95 @@
+--!strict
+-- Le pouce de chaque titan quand la main est un poing (fichier écrit par outils/squelette/poings.py, ne pas modifier à la main).
+-- Pour chaque morceau du pouce : axe multiplié par angle (radians), depuis la main au repos.
+local V = Vector3.new
+local P: { [string]: { [string]: Vector3 } } = {
+	assaillant = {
+		pouce1G = V(0.362, -0.740, -0.489),
+		pouce2G = V(-0.091, -0.199, 0.125),
+		pouce3G = V(-0.471, -0.641, 0.655),
+		pouce1D = V(0.783, 0.526, 0.199),
+		pouce2D = V(-0.099, 0.248, 0.001),
+		pouce3D = V(-0.605, 0.861, -0.062),
+	},
+	feminin = {
+		pouce1G = V(-0.169, -0.681, -0.605),
+		pouce2G = V(-0.104, -0.084, 0.055),
+		pouce3G = V(-0.621, -0.339, 0.459),
+		pouce1D = V(-0.167, 0.684, 0.606),
+		pouce2D = V(-0.104, 0.084, -0.055),
+		pouce3D = V(-0.622, 0.340, -0.460),
+	},
+	cuirasse = {
+		pouce1G = V(-0.140, -0.693, -0.665),
+		pouce2G = V(-0.117, -0.076, 0.037),
+		pouce3G = V(-0.660, -0.275, 0.325),
+		pouce1D = V(-0.127, 0.713, 0.670),
+		pouce2D = V(-0.117, 0.076, -0.037),
+		pouce3D = V(-0.669, 0.279, -0.330),
+	},
+	colossal = {
+		pouce1G = V(-0.037, -0.604, -0.594),
+		pouce2G = V(-0.329, -0.133, 0.109),
+		pouce3G = V(-1.096, -0.222, 0.567),
+		pouce1D = V(0.044, 0.536, 0.604),
+		pouce2D = V(-0.477, 0.197, -0.169),
+		pouce3D = V(-1.076, 0.237, -0.597),
+	},
+	bestial = {
+		pouce1G = V(-0.338, 0.048, -0.642),
+		pouce2G = V(-0.086, -0.108, -0.014),
+		pouce3G = V(-0.012, -0.009, -0.002),
+		pouce1D = V(-0.037, 0.463, 0.304),
+		pouce2D = V(-0.070, 0.111, -0.063),
+		pouce3D = V(-0.288, 0.269, -0.234),
+	},
+	marteau = {
+		pouce1G = V(-0.183, -0.653, -0.595),
+		pouce2G = V(-0.101, -0.083, 0.055),
+		pouce3G = V(-0.528, -0.271, 0.366),
+		pouce1D = V(-0.180, 0.646, 0.588),
+		pouce2D = V(-0.102, 0.082, -0.053),
+		pouce3D = V(-0.505, 0.249, -0.330),
+	},
+	samourai = {
+		pouce1G = V(0.099, -0.677, -0.567),
+		pouce2G = V(-0.093, -0.107, 0.041),
+		pouce3G = V(-0.627, -0.505, 0.393),
+		pouce1D = V(0.032, 0.698, 0.522),
+		pouce2D = V(-0.095, 0.096, -0.047),
+		pouce3D = V(-0.655, 0.451, -0.434),
+	},
+	metal = {
+		pouce1G = V(0.358, -0.740, -0.472),
+		pouce2G = V(-0.126, -0.150, 0.042),
+		pouce3G = V(-0.784, -0.604, 0.340),
+		pouce1D = V(0.304, 0.802, 0.457),
+		pouce2D = V(-0.095, 0.099, -0.024),
+		pouce3D = V(-0.746, 0.495, -0.253),
+	},
+	oni = {
+		pouce1G = V(0.635, -0.216, -0.462),
+		pouce2G = V(-0.582, -0.842, 0.410),
+		pouce3G = V(-0.792, -0.736, 0.623),
+		pouce1D = V(0.561, 0.170, 0.564),
+		pouce2D = V(-0.440, 0.881, -0.493),
+		pouce3D = V(-0.623, 0.796, -0.742),
+	},
+	seraphim = {
+		pouce1G = V(0.347, -0.408, -0.535),
+		pouce2G = V(-0.357, -0.394, 0.126),
+		pouce3G = V(-0.963, -0.700, 0.465),
+		pouce1D = V(0.380, 0.421, 0.502),
+		pouce2D = V(-0.332, 0.407, -0.139),
+		pouce3D = V(-0.943, 0.750, -0.492),
+	},
+	violet = {
+		pouce1G = V(0.301, -0.533, -0.557),
+		pouce2G = V(-0.227, -0.236, 0.056),
+		pouce3G = V(-1.018, -0.695, 0.387),
+		pouce1D = V(0.316, 0.517, 0.553),
+		pouce2D = V(-0.250, 0.303, -0.118),
+		pouce3D = V(-0.922, 0.736, -0.547),
+	},
+}
+return P

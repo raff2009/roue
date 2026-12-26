@@ -1044,6 +1044,9 @@ local function dosDoigt(rig: any, doigt: string, c: string): Vector3
 	end
 	return d
 end
+-- Le vrai poing : les doigts serrés au fond de la paume, le pouce couché en travers (Commun/Poings, calculé sur chaque titan).
+local SERRE = { math.rad(84), math.rad(100), math.rad(70) } -- les mêmes angles que dans outils/squelette/poings.py
+local SERRES = { index = { 0.96, 0 }, majeur = { 1, 0.02 }, annulaire = { 1.03, 0.04 }, auriculaire = { 1.06, 0.07 } }
 local ECART = { index = 1, majeur = 0.32, annulaire = -0.38, auriculaire = -1.1 }
 -- Pli d'un doigt fermé (v = 1), articulation par articulation. Sert à savoir où la main tient une arme.
 function Animateur.pliFerme(rig: any, doigt: string, part: number, c: string, v: number): CFrame
@@ -1060,7 +1063,7 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 			local axe = rig.axes and rig.axes[nom]
 			if axe then
 				local signe = if c == "D" then -1 else 1
-				local x = (if part == 1 then pose["doigts" .. c] else pose["phalange" .. c]).RightVector
+				local x = (if part == 1 or f.doigt == "pouce" then pose["doigts" .. c] else pose["phalange" .. c]).RightVector
 				local pli = signe * math.atan2(x.Y, x.X)
 				-- Une main peut commander ses doigts un par un : 0 = tendu, 1 = fermé.
 				local main = self.commande and self.commande[c]
@@ -1068,6 +1071,8 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 				if seul then
 					pli = seul * (if part == 1 then PLI1 else PLI2)
 				end
+				-- 0 = main ouverte ou qui tient quelque chose, 1 = poing serré.
+				local serre = if seul then (if f.doigt == "pouce" then seul * 0.7 else 0) else Maths.doux(math.clamp((pli / (if part == 1 or f.doigt == "pouce" then PLI1 else PLI2) - 0.52) / 0.3, 0, 1))
 				local a
 				if f.doigt == "pouce" then
 					local d = pose["doigts" .. c].RightVector
@@ -1076,12 +1081,20 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 					local d = DOIGTS[f.doigt]
 					-- Les doigts ne se plient pas tous en même temps.
 					a = pli * d[1] * (if part == 3 then 0.75 else 1) + d[2] + math.sin(self.souffle * 0.8 + i) * 0.02
+					a += (SERRE[part] * SERRES[f.doigt][1] + SERRES[f.doigt][2] - a) * serre
 				end
 				-- Chaque doigt rejoint sa pose avec un léger retard.
 				local avant = self.plis[i] or a
 				a = avant + (a - avant) * Maths.lissage(R.Bras.doigts[f.doigt], self.dtFins or 0.016)
 				self.plis[i] = a
 				cf = CFrame.fromAxisAngle(axe, a - (if f.doigt == "pouce" then 0 else (rig.plie[nom] or 0)))
+				local couche = if f.doigt == "pouce" and rig.poing then rig.poing[nom] else nil
+				if couche then
+					local s = (self.plis[-i] or serre) :: number
+					s += (serre - s) * Maths.lissage(R.Bras.doigts.pouce, self.dtFins or 0.016)
+					self.plis[-i] = s
+					if s > 0.001 then cf = cf:Lerp(CFrame.fromAxisAngle(couche.Unit, couche.Magnitude), s) end
+				end
 				if main and main.ecart and part == 1 and f.doigt ~= "pouce" then
 					cf = CFrame.fromAxisAngle(dosDoigt(rig, f.doigt, c), signe * main.ecart * ECART[f.doigt] * 0.24) * cf
 				end

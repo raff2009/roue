@@ -66,7 +66,7 @@ C.Hanches = 1.35
 -- 6. LES BRAS ET LES MAINS
 C.Bras = {
 	coudeMin = 8, -- un coude n'est jamais plus tendu que ça, en degrés
-	doigts = { index = 24, majeur = 19, annulaire = 15, auriculaire = 11.5, pouce = 9 }, -- rapidité de chaque doigt : l'index part le premier, le pouce ferme la main
+	doigts = { index = 30, majeur = 26, annulaire = 23, auriculaire = 20, pouce = 17 }, -- rapidité de chaque doigt : l'index part le premier, le pouce ferme la main
 }
 
 -- LES ÉPAULES ET LE POIDS DU CORPS DANS LES COUPS : l'épaule part avec le poing, le talon arrière pousse

@@ -16,7 +16,7 @@ local Formes = require(script.Parent.GestesFormes)
 local GestesCris = require(script.Parent.GestesCris)
 local Gestes = {}
 
-local RETARD = { bassin = 0, colonne = 0.02, buste = 0.04, cou = 0.03, tete = 0.05, epaule = 0.045, coude = 0.065, poignet = 0.09, doigts = 0.1, phalange = 0.12, pouce = 0.1, hanche = 0, genou = 0.025, cheville = 0.05, orteil = 0.06 }
+local RETARD = { bassin = 0, colonne = 0.02, buste = 0.04, cou = 0.03, tete = 0.05, epaule = 0.045, coude = 0.065, poignet = 0.09, doigts = 0.03, phalange = 0.045, pouce = 0.04, hanche = 0, genou = 0.025, cheville = 0.05, orteil = 0.06 }
 
 local OUVERTE = { doigts = { -14, 0, 0 }, phalange = { -8, 0, 0 } }
 local function poing(o: any, c: string): any
