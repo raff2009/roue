@@ -29,7 +29,7 @@ local Hud = {}
 local page: ScreenGui
 local racine: Frame
 local BLANC = Color3.new(1, 1, 1)
-local LIBRE, PRET, TENDU = Color3.fromRGB(150, 153, 160), BLANC, C.RougeClair
+local PRET, TENDU = BLANC, C.RougeClair
 Hud.tactile = false
 
 -- Un texte n'est réécrit que s'il a changé.
@@ -181,26 +181,21 @@ local function ecrireObjectif()
 	end
 end
 
--------------------------------------------------------------- Viseur : un point, et un crochet par câble
+-------------------------------------------------------------- Viseur : un seul petit carré, pour les deux câbles
 local viseur: any
-local crochets: { [string]: { traits: { Frame }, lettre: any, etat: number } } = {}
+local carre: any
+local etatCarre = -1
 local function construireViseur()
-	viseur = Kit.cadre(soldat, UDim2.fromScale(0.5, 0.5), D2(150, 60), { AnchorPoint = V2(0.5, 0.5), Name = "Viseur" })
-	local point = Kit.fond(viseur, UDim2.fromScale(0.5, 0.5), D2(5, 5), BLANC, 0.05, { AnchorPoint = V2(0.5, 0.5) })
-	Kit.coins(point, 3)
-	Kit.bord(point, Kit.NOIR, 1, 0.5)
-	for _, cote in { "G", "D" } do
-		local s = if cote == "G" then -1 else 1
-		local traits = {}
-		-- Un crochet en trois traits : la forme change aussi, pas seulement la couleur.
-		for i, t in { { 38, 0, 3, 24 }, { 34, -11, 10, 3 }, { 34, 11, 10, 3 } } do
-			traits[i] = Kit.fond(viseur, D(0.5, s * t[1], 0.5, t[2]), D2(t[3], t[4]), LIBRE, 0.35, { AnchorPoint = V2(0.5, 0.5) })
-			Kit.bord(traits[i], Kit.NOIR, 1, 0.65)
-		end
-		local lettre = Kit.texte(viseur, "", 15, { titre = true, x = "c", pos = D(0.5, s * 60, 0.5, 0), ancre = V2(0.5, 0.5), dim = D2(26, 20), contour = 0.5 })
-		lettre.TextTransparency = 0.25
-		crochets[cote] = { traits = traits, lettre = lettre, etat = -1 }
-	end
+	viseur = Kit.cadre(soldat, UDim2.fromScale(0.5, 0.5), D2(60, 60), { AnchorPoint = V2(0.5, 0.5), Name = "Viseur" })
+	carre = Kit.fond(viseur, UDim2.fromScale(0.5, 0.5), D2(12, 12), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Carre" })
+	Kit.coins(carre, 3)
+	-- Un trait blanc cerné de noir : il se voit sur le ciel comme sur l'herbe.
+	local ombre = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 4, 1, 4), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Ombre" })
+	Kit.coins(ombre, 4)
+	Kit.bord(ombre, Kit.NOIR, 1.5, 0.55)
+	Kit.bord(carre, BLANC, 2, 0.45)
+	local point = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), D2(3, 3), BLANC, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Point" })
+	Kit.coins(point, 2)
 end
 -- Coup qui se prépare : un anneau se referme autour du point ; la nuque visée est encadrée.
 local anneau: any
@@ -239,25 +234,23 @@ local function peindreCharge()
 	end
 	marque.Visible = vu
 end
-local function peindreCrochet(cote: string)
-	local c = crochets[cote]
-	local cable = Vol.cables[cote]
-	local danger = (cable.danger or 0) > os.clock()
-	local etat = if danger then 3 elseif cable.etat ~= "range" then 2 elseif Vol.repere[cote] then 1 else 0
-	if etat == c.etat then
+-- Rien à accrocher : petit et discret. Accrochable : un peu plus grand, net, avec un point au milieu. Câble tendu : il se resserre, en couleur.
+local function peindreCarre()
+	local t = os.clock()
+	local g, d = Vol.cables.G, Vol.cables.D
+	local danger = (g.danger or 0) > t or (d.danger or 0) > t
+	local etat = if danger then 3 elseif g.etat == "accroche" or d.etat == "accroche" then 2 elseif Vol.repere then 1 else 0
+	if etat == etatCarre then
 		return
 	end
-	c.etat = etat
-	local couleur = if etat >= 2 then TENDU elseif etat == 1 then PRET else LIBRE
-	local s = if cote == "G" then -1 else 1
-	for i, t in c.traits do
-		t.BackgroundColor3 = couleur
-		t.BackgroundTransparency = if etat == 0 then 0.55 else 0
-		-- Accroché : le crochet se referme sur le point.
-		local x = (if i == 1 then 38 else 34) - (if etat == 2 then 10 elseif etat == 0 then -4 else 0)
-		Kit.anime(t, { Position = D(0.5, s * x, 0.5, if i == 1 then 0 elseif i == 2 then -11 else 11) }, 0.09)
-	end
-	c.lettre.TextColor3 = couleur
+	etatCarre = etat
+	local couleur = if etat >= 2 then TENDU else PRET
+	local cote = if etat == 0 then 12 elseif etat == 1 then 17 else 13
+	Kit.anime(carre, { Size = D2(cote, cote) }, 0.08)
+	carre.UIStroke.Color = couleur
+	carre.UIStroke.Transparency = if etat == 0 then 0.45 else 0
+	carre.Point.BackgroundColor3 = couleur
+	carre.Point.BackgroundTransparency = if etat == 0 then 1 else 0
 end
 
 -------------------------------------------------------------- Alliés
@@ -500,8 +493,7 @@ local function avancer(dt: number)
 	titan.Visible = enTitan and not cache
 	viseur.Visible = Contexte.pris == nil
 	if en and not enTitan then
-		peindreCrochet("G")
-		peindreCrochet("D")
+		peindreCarre()
 		peindreCharge()
 		Materiel.avancer(dt, Hud.tactile)
 		-- Le sérum prêt pulse.
@@ -590,9 +582,6 @@ local function disposer()
 end
 
 local function lettres()
-	for cote, a in { G = "cableG", D = "cableD" } :: { [string]: string } do
-		crochets[cote].lettre.Text = Entrees.lettre(a)
-	end
 	for l, p in cases do
 		p.touche.Lettre.Text = Entrees.lettre(ACTIONS[l])
 	end

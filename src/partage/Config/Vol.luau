@@ -7,14 +7,18 @@ return {
 	Portee = 380, -- longueur maximale d'un câble, en studs
 	VitesseGrappin = 1300, -- vitesse du grappin (380 studs en 0,3 seconde), en studs par seconde
 	DistanceMini = 16, -- plus près que ça, le câble ne s'accroche pas
-	RayonAide = 9, -- largeur de l'aide à la visée, en studs
+	RayonAide = 9, -- largeur de l'aide à la visée sur les titans, en studs
+	Aide = { 2.5, 6 }, -- le viseur pile dans le vide ? Le grappin cherche tout autour, à ces écarts en degrés
 	Traction = 260, -- force avec laquelle un câble tire, dès qu'il est accroché
 	Montee = 0.22, -- secondes pour que la traction arrive à pleine force
 	VitesseTraction = 135, -- vitesse que donne un câble tout seul
 	VitesseDouble = 172, -- vitesse que donnent deux câbles ensemble
 	ForceDouble = 1.45, -- force en plus avec deux câbles
-	Guidage = 1.6, -- vitesse à laquelle le câble tourne l'élan vers l'accroche (plus grand = plus direct)
-	DecalageArc = 20, -- écart de côté : on passe à côté du point, en arc, au lieu de foncer dessus
+	Guidage = 1.6, -- vitesse à laquelle le câble tourne l'élan vers un titan (plus grand = plus direct)
+	GuidageDirect = 3.4, -- pareil vers un mur, un arbre ou un toit : on file droit sur le point visé
+	DecalageArc = 20, -- écart de côté autour d'un titan : on passe à côté de lui, en arc, au lieu de foncer dessus
+	DecalageDirect = 3, -- écart de côté autour d'un point du décor : presque rien, on va droit dessus
+	FreinMur = 5, -- en arrivant sur un mur visé, l'élan tourne le long du mur au lieu de s'y écraser (plus petit = plus tôt)
 	Allegement = 0.62, -- part de la gravité annulée quand un câble tire
 	VitesseArc = 78, -- vitesse gardée au minimum en tournant autour d'un point
 	DistanceArrivee = 15, -- plus près que ça d'un mur, le câble se décroche tout seul
@@ -27,8 +31,15 @@ return {
 	VitesseMaxBonus = 260, -- vitesse maximale avec le gaz ou après un bon décrochage
 	DureeBonus = 3, -- secondes pendant lesquelles le bonus de vitesse tient
 	Gravite = 112, -- gravité en vol, en studs par seconde au carré
-	ControleAir = 58, -- force de Z, Q, S, D en l'air
-	Virage = 1.15, -- vitesse à laquelle Z, Q, S, D tournent l'élan, en radians par seconde
+	ControleAir = 82, -- en l'air : force de Q (gauche) et D (droite)
+	MonteeAir = 178, -- en l'air : force de Z (monter). La gravité vaut 112
+	VitesseMonteeAir = 70, -- vitesse de montée maximale donnée par Z tout seul
+	MonteeLibre = 1.5, -- secondes pendant lesquelles Z fait encore monter sans câble ni gaz. Ensuite il freine seulement la chute
+	Planer = 0.38, -- part de la force de Z qui reste après ce temps
+	DescenteAir = 170, -- en l'air : force de S maintenu (descendre)
+	VitesseDescenteAir = 150, -- vitesse de descente maximale donnée par S tout seul
+	DelaiDescente = 0.15, -- S fait descendre après ce temps d'appui : le double S du saut arrière n'est jamais gêné
+	Virage = 1.15, -- vitesse à laquelle les touches tournent l'élan, en radians par seconde (Q et D en l'air)
 	Trainee = 0.03, -- frottement de l'air (0 = aucun)
 
 	-- Gaz

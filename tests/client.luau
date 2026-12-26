@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.bord = "Essai"; MAPS.capacites = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
+MAPS.ennemis = "Essai"; MAPS.bord = "Essai"; MAPS.viseur = "Essai"; MAPS.capacites = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -217,6 +217,105 @@ if partie == "bord" then
 	ok("les titans ennemis savent marcher dans les alentours", dir ~= nil and dir.X < -0.5 and not Nav.bouchee(-1900, 1100, 2) and Nav.bouchee(-L, 0, 2))
 	demande("retour"); Faux.avancer(3)
 	ok("rangé au retour à l'accueil", Arbres.nombre == 0 and Contexte.ecran == "menu", `{Arbres.nombre} {Contexte.ecran}`)
+end
+if partie == "viseur" then
+	-- Un seul viseur pour A et E, propulsion droit vers le point, puis Z, Q, S, D en l'air.
+	-- (Dans Roblox, la touche A d'un clavier français s'appelle Q, Z s'appelle W, et Q s'appelle A.)
+	demande("essai"); Faux.avancer(6)
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	Titans.vider(); Partie.active.prochain = 1e12
+	local r = Contexte.racine
+	local carte = Contexte.carte
+	local function placer(p, v)
+		Monde.module("Gardien").libere(a, 8)
+		cote(function() Vol.lacherTout() end)
+		r.CFrame = CF.new(p); r.AssemblyLinearVelocity = v or V3.zero
+		cote(function() Vol.reprendre(v or V3.zero) end)
+	end
+	local function regarde(l, t) Camera.lacet, Camera.tangage = l, t end
+	-- Une prise franche : le mur d'une tour ou du grand mur, droit devant et en hauteur.
+	local depart = V3.new(0, carte.hauteur(0, -300) + 60, -300)
+	placer(depart); regarde(0, 0); Faux.image(1 / 60)
+	local prise, lacet, tangage
+	for k = 0, 143 do
+		for _, t in { 0.12, 0.3 } do
+			placer(depart); regarde(k / 144 * math.pi * 2, t); Faux.image(1 / 60)
+			local x; cote(function() x = Vol.viser() end)
+			if x and x.distance > 170 and x.distance < 340 and x.normale and math.abs(x.normale.Y) < 0.3 and (not prise or x.point.Y > prise.point.Y) then prise, lacet, tangage = x, k / 144 * math.pi * 2, t end
+		end
+	end
+	ok("un mur à viser", prise ~= nil, prise and `{math.round(prise.distance)} studs`)
+	local function essai(touche)
+		placer(depart); regarde(lacet, tangage); Faux.image(1 / 60); Faux.image(1 / 60); Faux.image(1 / 60)
+		return touche
+	end
+	local points = {}
+	for _, x in { { "Q", "G" }, { "E", "D" } } do
+		essai()
+		Faux.touche(x[1], true); Faux.image(1 / 60)
+		points[x[2]] = Vol.cables[x[2]].prise and Vol.cables[x[2]].prise.point
+		-- Il file droit sur le point.
+		local p = points[x[2]]
+		local pire, vite, temps, bloque = 0, 0, nil, 0
+		local mini = 1e9
+		for i = 1, 240 do
+			Faux.image(1 / 60)
+			local d = (p - r.Position)
+			local v = Vol.moteur.vitesse
+			mini = math.min(mini, d.Magnitude)
+			if i > 40 and d.Magnitude > 60 and Vol.cables[x[2]].etat == "accroche" then pire = math.max(pire, math.deg(math.acos(math.clamp(v.Unit:Dot(d.Unit), -1, 1)))) end
+			if d.Magnitude > 60 then vite = v.Magnitude end
+			if mini < 45 then temps = temps or i / 60; if v.Magnitude < 25 then bloque += 1 end end
+			if temps and i / 60 > temps + 0.7 then break end
+		end
+		local fin = Vol.moteur.vitesse.Magnitude
+		Faux.touche(x[1], false)
+		ok(`{if x[1] == "Q" then "A" else "E"} : propulsé droit vers le point visé`, temps ~= nil and pire < 16 and mini < 30, string.format("%.0f° au pire, %.0f studs/s, passé à %.0f studs, en %.1f s", pire, vite, mini, temps or -1))
+		ok("arrivé au mur : l'élan continue le long, sans blocage", bloque < 6 and fin > vite * 0.45, string.format("%.0f puis %.0f studs/s", vite, fin))
+	end
+	essai(); Faux.avancer(0.1)
+	Faux.touche("Q", true); Faux.touche("E", true); Faux.image(1 / 60)
+	points.G, points.D = Vol.cables.G.prise, Vol.cables.D.prise
+	Faux.touche("Q", false); Faux.touche("E", false)
+	ok("A et E ensemble : le même point, sous le viseur", points.G ~= nil and points.D ~= nil and (points.G.point - points.D.point).Magnitude < 1)
+	-- Changer de câble en vol ne casse pas la vitesse.
+	essai(); Faux.touche("Q", true); Faux.avancer(1)
+	local v0 = Vol.moteur.vitesse.Magnitude
+	Faux.touche("Q", false); Faux.touche("E", true)
+	local bas = 1e9
+	for _ = 1, 25 do Faux.image(1 / 60); bas = math.min(bas, Vol.moteur.vitesse.Magnitude) end
+	Faux.touche("E", false)
+	ok("changer de câble : pas de perte de vitesse", bas > v0 * 0.88, string.format("%.0f, au plus bas %.0f", v0, bas))
+	-- Les touches en l'air.
+	local haut = V3.new(0, 600, 0)
+	local function tenir(touche, duree, v) placer(haut, v or V3.new(0, 0, -90)); regarde(0, 0); Faux.image(1 / 60); if touche then Faux.touche(touche, true) end; Faux.avancer(duree); local x = Vol.moteur.vitesse; if touche then Faux.touche(touche, false) end; return x end
+	local rien = tenir(nil, 0.8)
+	local z = tenir("W", 0.8)
+	ok("Z : monte", z.Y > 15 and math.abs(z.Z - rien.Z) < 6, string.format("%.0f au lieu de %.0f", z.Y, rien.Y))
+	local s = tenir("S", 0.8)
+	ok("S maintenu : descend plus vite", s.Y < rien.Y - 40, string.format("%.0f au lieu de %.0f", s.Y, rien.Y))
+	local q, d = tenir("A", 0.8), tenir("D", 0.8)
+	ok("Q : à gauche, D : à droite", q.X < -45 and d.X > 45 and math.abs(q.Y - rien.Y) < 8, string.format("%.0f et %.0f", q.X, d.X))
+	local long = tenir("W", 4)
+	ok("Z seul ne fait pas voler sans fin", long.Y < -30, long.Y)
+	-- Double S : saut arrière, sans que S fasse plonger.
+	placer(haut, V3.new(0, 0, -60)); regarde(0, 0); Faux.image(1 / 60)
+	local y0 = Vol.moteur.vitesse.Y
+	Faux.touche("S", true); Faux.avancer(0.07); Faux.touche("S", false); Faux.avancer(0.06)
+	local y1 = Vol.moteur.vitesse.Y
+	ok("un petit appui sur S ne fait pas plonger", y1 > y0 - 0.16 * 112 - 6, string.format("%.0f puis %.0f", y0, y1))
+	Faux.touche("S", true); Faux.avancer(0.05)
+	ok("double S : saut arrière", Vol.etat == "Bond arrière" and Vol.moteur.vitesse.Z > 10, `{Vol.etat} {math.round(Vol.moteur.vitesse.Z)}`)
+	local y2 = Vol.moteur.vitesse.Y
+	Faux.avancer(0.35)
+	ok("S resté appuyé ne casse pas le saut arrière", Vol.moteur.vitesse.Y > y2 - 0.35 * 112 - 8, string.format("%.0f puis %.0f", y2, Vol.moteur.vitesse.Y))
+	Faux.touche("S", false); Faux.avancer(0.2)
+	-- Le viseur change quand le point est accrochable.
+	local V = Faux.jeu:GetService("Players"):GetPlayers()[1].PlayerGui.Hud
+	local carre = V:FindFirstChild("Carre", true)
+	essai(); Faux.avancer(0.2); local a1 = carre.Size.X.Offset
+	regarde(lacet, 1.45); Faux.avancer(0.2); local a2 = carre.Size.X.Offset
+	ok("un seul carré, plus grand quand c'est accrochable", a1 > a2 and #V:FindFirstChild("Viseur", true):GetChildren() <= 3, `{a1} et {a2}`)
 end
 if partie == "equip" then
 	-- Lames, lances, gaz et ravitaillement avec les vraies touches.

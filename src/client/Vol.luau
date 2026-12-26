@@ -21,6 +21,7 @@ local Vol = {}
 local V = Vector3.new
 local HAUT = V(0, 1, 0)
 local RAYON = 1.3 -- largeur du corps pour les murs
+local tientS, bondS = 0, false -- depuis combien de temps S est tenu ; et s'il vient de servir au saut arrière
 local finMessage = -math.huge -- jusqu'à quand le message du mur invisible se tait
 
 Vol.etat = "Sol" -- nom de l'état en cours
@@ -34,7 +35,7 @@ Vol.lent = 0 -- ralenti d'une exécution, en secondes
 Vol.ralenti = 0 -- arrêt visuel après un coup, en secondes
 Vol.pose = nil :: string? -- figure en cours : un des noms de Mouvements.Figures
 Vol.finPose = 0
-Vol.repere = { G = false, D = false } -- le câble peut-il s'accrocher ?
+Vol.repere = false -- le point sous le viseur est-il accrochable ?
 Vol.virage = 0
 Vol.sol = true
 Vol.depart = -9 -- heure du dernier câble lancé, pour la flexion du départ
@@ -171,6 +172,7 @@ local function passer(mode: string)
 		if avant == "sol" then
 			Vol.moteur.position = r.Position
 			Vol.moteur.vitesse = r.AssemblyLinearVelocity
+			Vol.moteur.libre = 0
 			corpsHaut, corpsAvant = r.CFrame.UpVector, r.CFrame.LookVector
 			attendue = nil
 		end
@@ -226,10 +228,8 @@ function Vol.pousser(v: Vector3)
 end
 
 -------------------------------------------------------------- Câbles
--- Où chaque câble cherche, en degrés : le gauche à gauche du viseur, le droit à droite,
--- du plus près du viseur au plus écarté, et un peu vers le haut.
-local ECARTS: { { number } } = { { 5, 2 }, { 11, 4 }, { 18, 7 }, { 26, 10 }, { 14, 16 }, { 36, 12 }, { 26, 24 }, { 8, -6 }, { 48, 16 } }
-function Vol.viser(cote: string): Prise?
+-- Un seul viseur pour les deux câbles : ils partent vers le même point, pile au centre de l'écran.
+function Vol.viser(): Prise?
 	local r = Contexte.racine
 	if not r then
 		return nil
@@ -273,34 +273,28 @@ function Vol.viser(cote: string): Prise?
 			end
 		end
 	end
-	-- 2. Le décor, du bon côté.
-	local cf = CFrame.lookAt(Vector3.zero, dir)
-	local s = if cote == "G" then 1 else -1
-	local mieux: Prise?, note = nil, math.huge
-	for i, e in ECARTS do
-		local d = (cf * CFrame.Angles(0, math.rad(e[1]) * s, 0) * CFrame.Angles(math.rad(e[2]), 0, 0)).LookVector
+	-- 2. Le décor, exactement sous le viseur.
+	local function essayer(d: Vector3): Prise?
 		local x = workspace:Raycast(origine, d * portee, filtre)
-		if x then
-			local distance = (x.Position - ici).Magnitude
-			-- Pas le sol sous les pieds : le corps doit pouvoir filer. Et pas trop près.
-			local n = i + (if distance < 45 then 6 else 0) + (if x.Normal.Y > 0.8 and x.Position.Y < ici.Y + 4 then 12 else 0)
-			if n < note then
-				local prise = depuis({ point = x.Position, titan = nil, os = nil, ancre = nil, distance = distance, normale = x.Normal, matiere = x.Material })
-				if prise then
-					mieux, note = prise, n
-					if n <= i then
-						break
-					end
-				end
+		return if x then depuis({ point = x.Position, titan = nil, os = nil, ancre = nil, distance = (x.Position - ici).Magnitude, normale = x.Normal, matiere = x.Material }) else nil
+	end
+	local pile = essayer(dir)
+	if pile then
+		return pile
+	end
+	-- 3. Le viseur est dans le vide, juste à côté de quelque chose : une petite aide, du plus près au plus loin, d'abord vers le haut.
+	local cf = CFrame.lookAt(Vector3.zero, dir)
+	for _, ecart in C.Aide do
+		for k = 0, 7 do
+			local a = math.pi / 2 + (if k % 2 == 0 then 1 else -1) * ((k + 1) // 2) * math.pi / 4
+			local d = (cf * CFrame.Angles(0, -math.rad(ecart) * math.cos(a), 0) * CFrame.Angles(math.rad(ecart) * math.sin(a), 0, 0)).LookVector
+			local prise = essayer(d)
+			if prise and not (prise.normale and prise.normale.Y > 0.8 and prise.point.Y < ici.Y + 4) then
+				return prise
 			end
 		end
 	end
-	if mieux then
-		return mieux
-	end
-	-- 3. Rien de franc : un balayage plus large, droit devant.
-	local x = workspace:Spherecast(origine, C.RayonAide, dir * portee, filtre)
-	return if x then depuis({ point = x.Position, titan = nil, os = nil, ancre = nil, distance = (x.Position - ici).Magnitude, normale = x.Normal, matiere = x.Material }) else nil
+	return nil
 end
 
 function Vol.tirer(cote: string)
@@ -309,14 +303,13 @@ function Vol.tirer(cote: string)
 	if c.etat ~= "range" or not perso or Vol.mode == "arret" then
 		return
 	end
-	local prise = Vol.viser(cote)
+	local prise = Vol.viser()
 	local hanche = Cables.hanche(perso, cote)
 	MoteurVol.depenser(Vol.moteur, C.GazCable)
 	Vol.depart = os.clock()
 	if not prise then
-		local _, dir = Camera.rayon()
-		local cotes = CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(0, if cote == "G" then 0.12 else -0.12, 0)
-		local but = hanche() + cotes.LookVector * math.min(200, C.Portee * 0.6)
+		local origine, dir = Camera.rayon()
+		local but = origine + dir * math.min(200, C.Portee * 0.6)
 		c.etat = "rate"
 		c.arrivee = os.clock() + 0.75
 		Cables.lancer(moi(cote), hanche, function()
@@ -385,7 +378,7 @@ local function suivreCables(dt: number)
 		elseif c.etat == "vole" and os.clock() >= c.arrivee and prise then
 			c.etat = "accroche"
 			local p = Vol.pointPrise(c)
-			MoteurVol.accrocher(Vol.moteur, m, p, C)
+			MoteurVol.accrocher(Vol.moteur, m, p, C, if prise.titan then nil else prise.normale or HAUT)
 			double = true
 			-- Au sol, les câbles arrachent le corps tout de suite.
 			if Vol.mode == "sol" or Vol.mode == "glisse" then
@@ -538,6 +531,11 @@ local function retenir(p: Vector3, delta: Vector3, m: any): Vector3
 	return q - p
 end
 
+-- Les touches en l'air : Q et D de côté, Z vers le haut, S vers le bas. `part` : force de la descente (0 à 1).
+local function enLair(touches: Vector3, part: number): Vector3
+	return CFrame.Angles(0, Camera.lacet, 0) * V(touches.X, 0, 0) - HAUT * (if touches.Z > 0 then touches.Z * part else touches.Z)
+end
+
 local function orienter(dt: number, m: any)
 	local v = m.vitesse
 	local vite = v.Magnitude
@@ -615,7 +613,17 @@ function Vol.avancer(dt: number)
 	end
 	local m = Vol.moteur
 	local t = os.clock()
-	local dir = CFrame.Angles(0, Camera.lacet, 0) * Entrees.direction()
+	local touches = Entrees.direction()
+	local dir = CFrame.Angles(0, Camera.lacet, 0) * touches
+	-- En l'air : Z monte, S descend, Q et D vont de côté. S n'agit qu'après un court instant, pour laisser le double S au saut arrière.
+	local part = 1
+	if touches.Z > 0.05 then
+		tientS += dt
+		part = if bondS then 0 else math.clamp((tientS - C.DelaiDescente) / 0.12, 0, 1)
+	else
+		tientS, bondS = 0, false
+	end
+	local dirVol = enLair(touches, part)
 	-- Arrêt visuel d'un coup : le temps du joueur ralentit un instant, sans rien perdre de l'élan.
 	local pas = dt
 	if Vol.ralenti > 0 then
@@ -724,7 +732,7 @@ function Vol.avancer(dt: number)
 		m.position = r.Position
 		local etaitPousse = Vol.pousse
 		m.limite = limite()
-		MoteurVol.avancer(m, { direction = dir, regard = Camera.regard(), gaz = gazVeut }, pas, C)
+		MoteurVol.avancer(m, { direction = dirVol, regard = Camera.regard(), gaz = gazVeut }, pas, C)
 		Vol.pousse = gazVeut and m.gaz > 0
 		local _ = etaitPousse
 		-- On glisse le long du corps des titans.
@@ -864,13 +872,14 @@ function Vol.demarrer()
 			else
 				espaceSol = false
 				appuiEspace = t -- gardé : s'il touche le sol tout de suite, il saute
-				Vol.lancerBoost(dir)
+				Vol.lancerBoost(enLair(Entrees.direction(), 1))
 			end
 		elseif action == "bond" then
 			if m.gaz > 0 then
 				MoteurVol.depenser(m, C.GazBond)
 				Reseau.Action:FireServer("gaz", "bond")
 				passer("air")
+				bondS = true -- tant que S reste appuyé après le saut arrière, on ne descend pas
 				MoteurVol.bond(m, Camera.regard(), C)
 				finBond = os.clock() + 0.4
 				Vol.figurer("bond", true)
@@ -898,13 +907,14 @@ function Vol.demarrer()
 			m.gaz = vrai
 		end
 	end)
-	-- Repères du viseur : un côté par image, pour rester léger.
+	-- Le viseur : le point visé est-il accrochable ? Une image sur deux, pour rester léger.
 	local tour = false
 	Contexte.sur("image", function()
 		if Contexte.enJeu() and not Contexte.forme and not Contexte.enScene then
 			tour = not tour
-			local cote = if tour then "G" else "D"
-			Vol.repere[cote] = Vol.viser(cote) ~= nil
+			if tour then
+				Vol.repere = Vol.viser() ~= nil
+			end
 		end
 	end)
 end

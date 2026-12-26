@@ -5,7 +5,9 @@
 local Mur = require(script.Parent.Mur)
 local MoteurVol = {}
 
-export type Cable = { accroche: boolean, point: Vector3, longueur: number, vitessePoint: Vector3?, age: number, cote: number, fini: boolean }
+export type Cable = { accroche: boolean, point: Vector3, longueur: number, vitessePoint: Vector3?, age: number, cote: number, fini: boolean,
+	normale: Vector3?, -- le mur où le grappin est planté ; rien pour un titan
+}
 export type Etat = {
 	position: Vector3, vitesse: Vector3, gaz: number,
 	gauche: Cable, droite: Cable,
@@ -13,6 +15,7 @@ export type Etat = {
 	mur: number, -- secondes restantes de course sur un mur
 	normaleMur: Vector3?,
 	economie: number, -- multiplicateur du gaz dépensé (moins de 1 quand la mission a beaucoup de titans)
+	libre: number, -- secondes passées en l'air sans câble ni gaz
 	limite: number?, -- distance du centre où se trouve le mur invisible
 	tension: number, -- 0 à 1 : à quel point les câbles tirent, pour les poses et la caméra
 }
@@ -26,7 +29,7 @@ function MoteurVol.nouvelEtat(position: Vector3, gaz: number): Etat
 		position = position, vitesse = ZERO, gaz = gaz,
 		gauche = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = -1, fini = false },
 		droite = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = 1, fini = false },
-		bonus = 0, mur = 0, normaleMur = nil, economie = 1, tension = 0,
+		bonus = 0, mur = 0, normaleMur = nil, economie = 1, tension = 0, libre = 0,
 	}
 end
 
@@ -40,8 +43,9 @@ function MoteurVol.depenser(etat: Etat, cout: number)
 	etat.gaz = math.max(0, etat.gaz - cout * etat.economie)
 end
 
-function MoteurVol.accrocher(etat: Etat, cable: Cable, point: Vector3, C: any)
+function MoteurVol.accrocher(etat: Etat, cable: Cable, point: Vector3, C: any, normale: Vector3?)
 	cable.accroche = true
+	cable.normale = normale
 	cable.fini = false
 	cable.point = point
 	cable.vitessePoint = nil
@@ -161,15 +165,17 @@ local function tirerUn(etat: Etat, cable: Cable, e: Entrees, C: any, force: numb
 	local dir = vers / dist
 	local plat = Vector3.new(dir.X, 0, dir.Z)
 	-- Le câble gauche laisse le point à gauche, le câble droit à droite.
+	-- Autour d'un titan, on passe large ; vers le décor, on va droit au point visé.
 	local cote = if plat.Magnitude > 0.05 then plat.Unit:Cross(HAUT) else ZERO
-	local ecart = math.min(C.DecalageArc / dist, 0.7) * -cable.cote
+	local arc = if cable.normale then C.DecalageDirect else C.DecalageArc
+	local ecart = math.min(arc / dist, 0.7) * -cable.cote
 	local vise = dir + cote * ecart + HAUT * math.min(6 / dist, 0.25)
 	vise = vise.Unit
 	local v = etat.vitesse - (cable.vitessePoint or ZERO)
 	local vitesse = v.Magnitude
 	-- Près du point : la traction devient un virage, on garde l'élan et on tourne autour.
-	local loin = math.clamp((dist - C.DecalageArc) / 30, 0, 1)
-	local acc = tirerVers(v, vise, force, C.VitesseTraction, C.Guidage * force / C.Traction) * loin
+	local loin = math.clamp((dist - arc) / 30, 0, 1)
+	local acc = tirerVers(v, vise, force, C.VitesseTraction, (if cable.normale then C.GuidageDirect else C.Guidage) * force / C.Traction) * loin
 	if loin < 1 and vitesse > 1 then
 		local tangente = v - dir * v:Dot(dir)
 		if tangente.Magnitude > 1 then
@@ -179,6 +185,31 @@ local function tirerUn(etat: Etat, cable: Cable, e: Entrees, C: any, force: numb
 		end
 	end
 	return acc
+end
+
+-- En arrivant sur le mur visé, l'élan tourne le long du mur, vers le haut et vers le regard : ni choc, ni blocage.
+local function longer(etat: Etat, cable: Cable, v: Vector3, e: Entrees, h: number, C: any): Vector3
+	local n = cable.normale
+	if not n or math.abs(n.Y) > 0.6 then
+		return v
+	end
+	local rel = etat.position - cable.point
+	local d = rel:Dot(n)
+	local vn = v:Dot(n)
+	if d < 0 or vn >= 0 or (rel - n * d).Magnitude > 70 then
+		return v
+	end
+	local permis = math.max(6, d * C.FreinMur)
+	if -vn <= permis then
+		return v
+	end
+	local m = v.Magnitude
+	local long = v - n * vn
+	local vise = e.regard + e.direction + HAUT * 0.7
+	vise -= n * vise:Dot(n)
+	vise = if vise.Magnitude > 0.05 then vise.Unit else HAUT
+	long = long + vise * m * math.min(1, h * 7)
+	return long.Unit * math.sqrt(math.max(0, m * m - permis * permis)) - n * permis
 end
 
 local function pas(etat: Etat, e: Entrees, h: number, C: any)
@@ -206,7 +237,9 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 			end
 			if dir.Magnitude > 0.25 then
 				-- Entre les deux points : presque tout droit, un peu vers le haut et vers le regard.
-				dir = (dir.Unit + e.regard * 0.35 + HAUT * 0.06).Unit
+				-- Les deux grappins au même endroit : droit dessus.
+				local serre = math.clamp((G.point - D.point).Magnitude / 60, 0, 1)
+				dir = (dir.Unit + e.regard * (0.05 + 0.3 * serre) + HAUT * 0.06).Unit
 				acc += tirerVers(etat.vitesse, dir, force * C.ForceDouble, C.VitesseDouble, C.Guidage * 1.6 * rampe * faible)
 			end
 		else
@@ -231,8 +264,18 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 	end
 	acc -= HAUT * gravite
 
-	if e.direction.Magnitude > 0.05 then
-		acc += e.direction * C.ControleAir
+	-- Z et S en l'air : monter et descendre. Sans câble ni gaz, on ne monte que le temps de l'élan.
+	etat.libre = if accroche or pousse then 0 else etat.libre + h
+	local y = e.direction.Y
+	if y > 0.05 then
+		local reste = math.clamp(1 - (etat.libre - C.MonteeLibre) / 0.5, C.Planer, 1)
+		local place = if etat.vitesse.Y < 0 then 1 else math.clamp((C.VitesseMonteeAir - etat.vitesse.Y) / 30, 0, 1)
+		acc += HAUT * (y * C.MonteeAir * reste * place)
+	elseif y < -0.05 then
+		acc += HAUT * (y * C.DescenteAir * math.clamp((etat.vitesse.Y + C.VitesseDescenteAir) / 40, 0, 1))
+	end
+	if math.abs(e.direction.X) + math.abs(e.direction.Z) > 0.05 then
+		acc += Vector3.new(e.direction.X, 0, e.direction.Z) * C.ControleAir
 		-- Les touches tournent aussi l'élan : on vire sans perdre de vitesse.
 		local v = etat.vitesse
 		local plat = Vector3.new(v.X, 0, v.Z)
@@ -261,6 +304,11 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 		v = v * ((plafond + (m - plafond) * math.exp(-16 * h)) / m)
 	end
 	etat.bonus = math.max(0, etat.bonus - h)
+	for _, c in { G, D } do
+		if c.accroche then
+			v = longer(etat, c, v, e, h, C)
+		end
+	end
 	etat.vitesse = v
 	etat.position += v * h
 
@@ -280,7 +328,10 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 				end
 			else
 				corde(etat, c, h, C)
-				if dist < C.DistanceArrivee and etat.vitesse.Magnitude < C.VitesseArc * 0.6 and c.age > 0.25 then
+				-- Le point visé du décor est atteint ou dépassé : on lâche, l'élan reste.
+				if c.normale and c.age > 0.12 and dist < C.DistanceArrivee + 6 + etat.vitesse.Magnitude * 0.06 and (vers:Dot(etat.vitesse) < 0 or dist < C.DistanceArrivee) then
+					c.fini = true
+				elseif dist < C.DistanceArrivee and etat.vitesse.Magnitude < C.VitesseArc * 0.6 and c.age > 0.25 then
 					c.fini = true
 				end
 			end
