@@ -103,7 +103,8 @@ return function(q)
 	ok("Colossal, Cuirassé, Féminin, Marteau et les titans futurs ne crient jamais", muets == 5, muets)
 	local duree, encore; fais(function() duree = Sons.crier("bestial", "b", ici + V3.new(60, 0, 0)) end)
 	ok("un cri passe toujours", departs[#departs].nom == "voix_bestial", departs[#departs].nom)
-	ok("sa durée est celle du vrai son", duree and math.abs(duree - 6) < 0.06, duree)
+	local fb = Decoupe.voix_bestial[3]
+	ok("sa durée est celle du vrai son, plus de 10 secondes", duree and math.abs(duree - (fb[2] - fb[1])) < 0.06 and duree > 10, duree)
 	fais(function() encore = Sons.crier("bestial", "b", ici + V3.new(60, 0, 0)) end)
 	ok("jamais deux cris à la fois pour le même titan", encore == nil)
 	Faux.avancer(0.4)
@@ -113,7 +114,7 @@ return function(q)
 	local lecteur = departs[#departs].l
 	fais(function() Sons.taire("b") end); Faux.avancer(0.5)
 	ok("s'il meurt, son cri s'arrête proprement", not lecteur.IsPlaying)
-	Faux.avancer(9)
+	Faux.avancer(14)
 	ok("puis tout remonte", noeud("Baisse musique").Volume == 1 and noeud("Baisse decor").Volume == 1)
 	departs = {}
 	fais(function() Sons.jouer("lame", ici + V3.new(4000, 0, 0)) end); Faux.avancer(0.2)
@@ -164,4 +165,25 @@ return function(q)
 	local nLect = 0; for _, d in SS:GetDescendants() do if d.ClassName == "AudioPlayer" then nLect += 1 end end
 	ok("les objets sont réutilisés", nLect < 70, nLect)
 	Faux.surSon = nil; M("FondSonore").avancer = vrai
+	-- Un fichier de sons qui arrive très tard est attendu, jamais abandonné.
+	local RS = Faux.jeu:GetService("ReplicatedStorage")
+	local pret = nil
+	fais(function() Faux.task.spawn(function() pret = Apercu.charger("retard") end) end)
+	Faux.avancer(40)
+	local attend = pret == nil
+	local d = Faux.nouvelle("Folder"); d.Name = "retard"; d:SetAttribute("Morceaux", 1); d.Parent = RS.SonsApercu
+	Faux.avancer(20)
+	RS.SonsApercu.equipement:FindFirstChild("P1"):Clone().Parent = d
+	Faux.avancer(1)
+	ok("une version légère en retard de 60 secondes finit par arriver", attend and pret == true, tostring(pret))
+	-- Un son importé et posé n'importe où est reconnu à son nom.
+	local monde = require("./monde")
+	for nom, id in { ["Titans.ogg"] = "rbxassetid://11", ["cri-assaillant"] = "rbxassetid://12", ["Autre chose"] = "rbxassetid://13" } do
+		local x = Faux.nouvelle("Sound"); x.Name = nom; x.SoundId = id; x.Parent = Faux.workspace
+	end
+	monde.module("Imports").ranger()
+	ok("un grand fichier importé est reconnu à son nom", RS:GetAttribute("Planche_titans") == "rbxassetid://11", RS:GetAttribute("Planche_titans"))
+	ok("le cri de l'Assaillant importé prend sa place", RS:FindFirstChild("Sons") and RS.Sons:FindFirstChild("voix_assaillant") ~= nil)
+	fais(function() Sons.recharger(); ok("et c'est lui qu'on entend", Sons.source("voix_assaillant") == "importé", Sons.source("voix_assaillant")) end)
+	ok("un son inconnu ne bouge pas", Faux.workspace:FindFirstChild("Autre chose") ~= nil)
 end

@@ -151,9 +151,13 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 
 1. Dans Studio, ouvre **Fenêtre > Gestionnaire d'éléments** (Asset Manager), puis clique sur **Importer**.
 2. Choisis les 5 fichiers et valide. Roblox les vérifie : quelques minutes en général.
-3. Pour chacun : clic droit, **Copier l'ID de l'élément**.
-4. Ouvre `ReplicatedStorage > Vertige > Config > Sons`. Tout en haut, dans `Sons.Planches`, colle chaque numéro entre les guillemets de la ligne du même nom.
+3. Pour chacun : clic droit, **Insérer**. Le son apparaît dans le jeu, avec le même nom que le fichier. Laisse-le là où il est : le jeu le reconnaît tout seul.
+4. Fais **Ctrl + S**, puis publie.
 5. Si un son reste muet une fois le jeu publié, c'est l'autorisation : sur le **Creator Dashboard**, ouvre **Creations > Development Items > Audio**, clique sur le son, puis **Permissions**, et ajoute ton jeu.
+
+(Autre façon : copie le numéro de chaque son et colle-le dans `ReplicatedStorage > Vertige > Config > Sons`, tout en haut, sur la ligne du même nom.)
+
+**Tu entends des bruits bizarres dans Studio ?** Ce sont les bruits de base de Roblox. Ça arrive si ta partie est ouverte à plusieurs (« Team Create ») : Studio interdit alors la version légère. Importe les 5 fichiers comme au-dessus, et les vrais sons reviennent.
 
 **Dans quel ordre, si tu ne fais pas tout d'un coup :**
 
@@ -167,7 +171,7 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 
 ## Remplacer un seul son par le tien
 
-Importe ton fichier, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
+Le plus simple : importe ton fichier, insère-le dans le jeu et donne-lui le nom du son (première colonne des tableaux plus bas). Sinon, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
 
 Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Roblox (onglet Audio). La dernière colonne se colle telle quelle dans un générateur de sons.
 ]])
@@ -183,7 +187,7 @@ p(table.concat(afaire, "\n"))
 p([[| `cri-assaillant` | le cri de l'Assaillant (en attendant, il garde le cri qu'il avait) | `Config > Cris`, `assaillant` |
 | tes pas de titan | un pas par pied posé (en attendant, les pas du jeu) | `Config > TitanAnimConfig`, `SonsDePas` |
 
-Le cri du Bestial est ton fichier : il est déjà dans le jeu.
+Le cri du Bestial est ton fichier : il est déjà dans le jeu, tenu plus longtemps (de 6 à 11 secondes).
 ]])
 for _, t in TITRES do
 	p(string.format("## %s\n", t[2]))

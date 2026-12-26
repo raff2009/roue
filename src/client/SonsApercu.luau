@@ -17,8 +17,9 @@ local PAS = { 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 3
 local SAUTS = { -1, -1, -1, -1, 2, 4, 6, 8 }
 
 local planches: { [string]: buffer } = {}
-local absent = false -- le jeu n'a pas de version légère
+local PATIENCE = 300 -- secondes laissées à Studio pour faire arriver un gros morceau de son
 Apercu.possible = false -- vrai si ce Studio accepte de jouer des sons calculés
+Apercu.refus = false -- vrai si ce Studio l'interdit (partie ouverte à plusieurs avec Team Create)
 
 export type Voix = {
 	noeud: any, large: boolean, source: buffer?, place: number, n: number, pos: number, vitesse: number, volume: number, actuel: number,
@@ -27,18 +28,24 @@ export type Voix = {
 local voix: { Voix } = {}
 local sortieG, sortieD = buffer.create(PAQUET * 4), buffer.create(PAQUET * 4)
 
--- Charge une planche en arrière-plan. Rend vrai quand elle est prête.
+-- Les gros morceaux arrivent quelques secondes après le début : on les attend, sans jamais abandonner au premier retard.
+local function attendre(parent: Instance, nom: string): Instance?
+	local fin = os.clock() + PATIENCE
+	while true do
+		local x = parent:FindFirstChild(nom)
+		if x or os.clock() > fin then
+			return x
+		end
+		task.wait(0.1)
+	end
+end
+
+-- Charge une planche en arrière-plan. Rend vrai quand elle est prête. On peut redemander : rien n'est refusé pour toujours.
 function Apercu.charger(nom: string): boolean
 	if planches[nom] then
 		return true
 	end
-	if absent or not RunService:IsStudio() then
-		return false
-	end
-	local range = ReplicatedStorage:WaitForChild("SonsApercu", 8)
-	absent = range == nil
-	local dossier = range and range:WaitForChild(nom, 6)
-	if not dossier then
+	if Apercu.refus or not RunService:IsStudio() then
 		return false
 	end
 	if not Apercu.possible then
@@ -48,13 +55,19 @@ function Apercu.charger(nom: string): boolean
 			essai:Destroy()
 		end)
 		if not Apercu.possible then
+			Apercu.refus = true
 			return false
 		end
+	end
+	local range = attendre(ReplicatedStorage, "SonsApercu")
+	local dossier = range and attendre(range, nom)
+	if not dossier then
+		return false
 	end
 	local morceaux: { string } = {}
 	local total = dossier:GetAttribute("Morceaux") or #dossier:GetChildren()
 	for i = 1, total :: number do
-		local m = dossier:WaitForChild("P" .. i, 6)
+		local m = attendre(dossier, "P" .. i)
 		if not m then
 			return false
 		end

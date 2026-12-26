@@ -3,10 +3,12 @@
 -- Titans : reconnus à leur nom de fichier, sinon à la forme de leur squelette. Sérums : « serum_ » suivi du nom.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local SoundService = game:GetService("SoundService")
 local Vertige = ReplicatedStorage:WaitForChild("Vertige")
 local Rigs = require(Vertige.Commun.Rigs) :: any
 local Imports = {}
 local TITANS = require(Vertige.Config.Titans).Fournis
+local CS = require(Vertige.Config.Sons)
 local SERUMS = { { "assaillant", "assaillant" }, { "femini", "feminin" }, { "femal", "feminin" }, { "cuirasse", "cuirasse" }, { "colos", "colossal" }, { "bestial", "bestial" }, { "marteau", "marteau" } }
 local MESURES = { { "bassin", "buste" }, { "epauleG", "epauleD" }, { "epauleD", "coudeD" }, { "coudeD", "poignetD" }, { "hancheD", "genouD" }, { "genouD", "chevilleD" } }
 
@@ -71,7 +73,35 @@ local function reconnaitre(x: Instance): string?
 	return parForme(x)
 end
 
+-- Un son importé puis posé dans le jeu (Workspace, SoundService ou ReplicatedStorage) est reconnu à son nom :
+-- un des 5 grands fichiers (« titans », « equipement »…), ou un son de la liste (« voix_assaillant », ou « cri-assaillant »).
+local SURNOMS = { cri_assaillant = "voix_assaillant", cri_titan_assaillant = "voix_assaillant" }
+local function rangerSons()
+	local sons = ReplicatedStorage:FindFirstChild("Sons")
+	for _, lieu in { workspace, SoundService, ReplicatedStorage } :: { Instance } do
+		for _, x: any in lieu:GetChildren() do
+			if x:IsA("Sound") or x:IsA("AudioPlayer") then
+				local nom: string = string.gsub(string.gsub(simple(x.Name), "%.%w+$", ""), "[%s%-]+", "_")
+				nom = SURNOMS[nom] or nom
+				if CS.Planches[nom] then
+					ReplicatedStorage:SetAttribute("Planche_" .. nom, if x:IsA("Sound") then x.SoundId else tostring(x.Asset))
+					x.Parent = nil
+				elseif CS.Liste[nom] then
+					if not sons then
+						sons = Instance.new("Folder")
+						sons.Name = "Sons"
+						sons.Parent = ReplicatedStorage
+					end
+					x.Name = nom
+					x.Parent = sons
+				end
+			end
+		end
+	end
+end
+
 function Imports.ranger(): number
+	rangerSons()
 	local dossier = ReplicatedStorage:WaitForChild("Modeles")
 	local n = 0
 	for _, x in workspace:GetChildren() do

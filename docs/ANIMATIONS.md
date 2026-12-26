@@ -116,7 +116,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `saut_lourd` | Tous les titans | 1,00 s | oui | En l'air, genoux remontés, bras ouverts. | — | jump loop |
 | `genoux` | Tous les titans | 1,00 s | oui | Il tombe à genoux, les bras pendent. | — | kneeling stunned |
 | `crier_ciel` | Assaillant | 6,16 s | non | Le cri de l'Assaillant : le torse se gonfle, la tête part en arrière, poings serrés. Il dure exactement comme le son. | — | monster roar |
-| `crier_devant` | Bestial | 7,30 s | non | Le rugissement du Bestial : penché, longs bras vers le sol, tête relevée. Il dure exactement comme le son. | — | gorilla roar |
+| `crier_devant` | Bestial | 12,04 s | non | Le rugissement du Bestial : penché, longs bras vers le sol, tête relevée. Il dure exactement comme le son. | — | gorilla roar |
 | `dresser` | Féminin, Cuirassé, Colossal, Marteau d'armes | 2,70 s | non | Les titans qui ne crient pas : bouche fermée, ils se redressent, tournent la tête, puis font un premier pas très lourd. | touche à 2,12 s | heavy step |
 | `eveil` | Tous les titans | 4,00 s | non | Transformation : accroupi dans la vapeur, il déplie son corps et se met debout. | — | rising from crouch |
 | `accroupi` | Tous les titans | 1,00 s | oui | Le début de la transformation, en boule. | — | crouching idle |

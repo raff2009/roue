@@ -39,11 +39,12 @@ def lame_prete(i): return tinte(1, 1.5, 2600)
 @son(E, 4)
 def lame_touche(i):
     c = pris(f'i:impactSoft_heavy_00{i}', v=.92 + .05 * i); t_ = pris(num(i, ('k:knifeSlice', 'k:knifeSlice2')), .06, None, 1.05)
-    return mele((0, filtre(t_, 900), .75), (.02, c, 1.1), (.02, glisse(.16, 190, 62, .03) * env(.16, .001, .05), .8), (.05, coupe(filtre(air(1, 1.25), 1500), .32, .28), .22), (.03, tinte(i, 1.2, 2200), .1))
+    return mele((0, filtre(t_, 900), .75), (.02, c, 1.1), (.02, glisse(.16, 190, 62, .03) * env(.16, .001, .05), .8), (.05, coupe(filtre(air(1, 1.25), 1500), .32, .28), .22))
 @son(E, 2)
-def nuque_tranchee(i):
-    y = mele((0, filtre(pris('k:knifeSlice2', .04, None, .85), 700), .9), (.015, pris(f'i:impactPunch_heavy_00{1 + i}', v=.62), 1.1), (.015, sous(.8, 150, 36, .001, .22), 1.1), (.03, tinte(2, .55, 500), .3), (.05, coupe(air(0, .9), .9, .8), .32), (.02, pris('m:356ec8d3', 0, .7, .9), .35))
-    return piece(compresse(norme(y)), 1.1, 3500, .28)
+def nuque_tranchee(i):   # le beau bruit de la mort : l'air fendu, la coupe nette, le choc sourd du corps, puis la vapeur. Rien qui tinte, rien qui ressemble à du verre.
+    fend = pris(num(i, ('o:Swish 3', 'o:Whistle 5')), v=.95); coupe_ = filtre(pris('k:knifeSlice2', .04, None, .72), 250, 5200); lame_ = filtre(pris(f'r:blade_0{1 + i}', v=.62), 300, 3800)
+    y = mele((0, filtre(fend, 180, 6000), .7), (.05, coupe_, 1.), (.06, lame_, .45), (.07, pris(f'i:impactSoft_heavy_00{1 + i}', v=.5), 1.), (.07, pris(f'i:impactPunch_heavy_00{1 + i}', v=.55), .8), (.07, sous(.6, 120, 38, .001, .16), .8), (.12, forme(filtre(souffle(1.1, .75, 43 + i), 250, 3500), (0, 0), (.12, .8), (1.1, 0)), .16))
+    return filtre(piece(compresse(norme(filtre(y, 45))), 1.2, 2200, .3), 40, 7500)
 @son(E, 3)
 def lame_rebond(i): return piece(mele((0, pris(f'i:impactMetal_medium_00{i}', v=1.1)), (0, tinte(i, .95 + .12 * i), .75), (0, filtre(bruit(.09), 4500) * env(.09, .001, .018), .5), (.03, filtre(pris(f'r:chain_0{1 + i % 2}', v=1.3), 4000), .22)), .5, 7000, .2)
 @son(E, 2)
@@ -121,11 +122,6 @@ def decrochage_parfait(i):
     y = mele(*[(j * .05, np.sin(2 * np.pi * f * t(.6)) * env(.6, .002, .14) + .3 * np.sin(2 * np.pi * f * 2.01 * t(.6)) * env(.6, .001, .05), .5) for j, f in enumerate((587.3, 880, 1174.7))], (0, pris('o:Swish 2', v=1.3), .5), (.02, tinte(2, 1.2), .25)); return piece(y, .5, 6000, .25)
 
 # ================================================================ LE CORPS DU SOLDAT ET L'AIR
-@son(E, 1, True, .7)
-def cape(i):
-    g = np.random.default_rng(4); d = 2.4; y = np.zeros(int(d * SR)); q = 0.
-    while q < d: s = filtre(pris(f'k:cloth{g.integers(1, 5)}', v=g.uniform(1.1, 1.7)), 260) * g.uniform(.4, 1); k = (int(q * SR) + np.arange(len(s))) % len(y); np.add.at(y, k, s); q += g.uniform(.09, .24)
-    return y
 @son(E, 2)
 def saut(i): return mele((0, pris(f'k:cloth{1 + 2 * i}', v=1.25), .7), (0, pris(f'k:footstep0{1 + i}'), .6), (.02, filtre(pris('o:Gentle Swish', v=1.1), 300), .4))
 @son(E, 2)
@@ -169,12 +165,18 @@ def lance_recharge(i): return mele((0, pris('w:metal_open_01'), .8), (.2, pris('
 # ================================================================ LES TITANS : pas, coups, corps
 def gravats(d=1., v=.6, n=5, g=1):
     r = np.random.default_rng(g); return mele(*[(r.uniform(0, d) ** 1.3 * d ** -.3, cailloux(r.integers(0, 9), v * r.uniform(.8, 1.25)), r.uniform(.3, 1)) for _ in range(n)])
+def semelle(i, v):   # un vrai pas dans la terre, ralenti : le talon, puis tout le pied qui s'écrase
+    return mele((0, pris(f'i:footstep_grass_00{i % 5}', v=v), 1.), (.02, pris(f'i:footstep_concrete_00{i % 5}', v=v * .92), .6), (.11, filtre(pris(f'i:footstep_snow_00{i % 5}', v=v * .9), None, 3200), .45))
+def craque(i, v, n=4):   # le sol qui se fend un peu sous le poids
+    return mele((0, filtre(pris(f'b:bfh1_rock_breaking_0{1 + i % 2}', 0, .5, v), 200, 4500), .8), (.05, gravats(.55, v, n, 11 + i), .7))
 @son(T, 4)
-def pas_titan(i): return piece(compresse(norme(mele((0, pris(f'i:impactSoft_heavy_00{i}', v=.36), .9), (0, sous(.75, 88, 27, .002, .2), 1.3), (0, pris(f'i:impactPunch_heavy_00{i}', v=.33), .5), (.05, gravats(.5, .6, 5, i), .22)))), .9, 900, .25)
+def pas_titan(i):   # poum sourd + la terre qui s'écrase + quelques cailloux. Peu d'infra-basses : on doit l'entendre aussi sur de petites enceintes.
+    return piece(compresse(norme(filtre(mele((0, semelle(i, .5), 1.1), (0, pris(f'i:impactSoft_heavy_00{i}', v=.8), .9), (0, pris(f'i:impactPunch_heavy_00{i}', v=.55), .55), (0, sous(.4, 92, 48, .004, .1), .4), (.05, craque(i, .62), .42), (.05, forme(filtre(souffle(.8, .7, 170 + i), 220, 2000), (0, 0), (.09, 1), (.8, 0)), .16)), 48, 5500))), .6, 1600, .16)
 @son(T, 3)
 def pas_metal(i): return piece(compresse(norme(mele((0, pas_titan(i), 1.), (.01, pris(f'i:impactPlate_heavy_00{i}', v=.45), .55), (.06, pris(num(i, ('w:metal_slam_01', 'b:bfh1_metal_falling_01', 'w:metal_sheet_06')), v=.5), .3)))), .7, 2200, .2)
 @son(T, 2)
-def pas_colosse(i): return piece(compresse(norme(mele((0, sous(2., 62, 19, .004, .55), 1.4), (0, pris('m:3c7eddc2', .12, 2.2, .72 + .06 * i), .75), (0, forme(filtre(tonnerre(1, .6), 30, 500), (0, 1), (2.2, 0)), .6), (.12, gravats(1.1, .5, 9, 20 + i), .22)))), 1.5, 700, .3)
+def pas_colosse(i):
+    return piece(compresse(norme(filtre(mele((0, semelle(i, .3), 1.1), (0, pris(f'i:impactSoft_heavy_00{i}', v=.5), 1.), (0, sous(1., 70, 36, .006, .28), .6), (0, pris('m:3c7eddc2', .12, 2.2, .85 + .06 * i), .4), (.1, craque(i, .45, 9), .5), (.12, forme(filtre(souffle(2., .7, 180 + i), 140, 1300), (0, 0), (.25, 1), (2., 0)), .2)), 34, 4500))), 1.4, 1000, .26)
 @son(T, 3)
 def pas_leger(i): return mele((0, pris(f'i:impactSoft_medium_00{i}', v=.45)), (0, sous(.3, 120, 45, .001, .07), .7), (.02, pris(f'n:Serrated Knife - Scrape {2 + i}', .5, .9, .8), .1), (.03, cailloux(i, .9), .25))
 @son(T, 4)
@@ -192,7 +194,8 @@ def grognement(i):
 def respiration_titan(i):
     a = filtre(pris('x:1-18631-A', .9, 1.65, .5), 60, 1500); b = filtre(pris('x:1-18631-A', 2.1, 2.8, .42), 50, 900); g = pris('c:snore', v=.35); return tourne(mele((0, forme(a, (0, 0), (.5, 1), (1.5, 0))), (.1, g, .3), (2., forme(b, (0, 0), (.4, 1), (1.7, 0)), 1.1), (2.05, forme(grave(1.5, 34, 300, .5), (0, 0), (.4, .4), (1.5, 0)), .5), (4.4, np.zeros(10))), 4.4)
 @son(T, 2)
-def effondrement(i): return compresse(norme(mele((0, pris('m:3c7eddc2', v=.72 + .08 * i)), (0, sous(1.8, 80, 23, .003, .5), 1.1), (.1, gravats(1.6, .55, 14, 40 + i), .3), (.12, pris(num(i, ('w:wood_breaking_02', 'w:wood_breaking_01')), v=.5), .25), (.35, forme(filtre(souffle(1.8, .7, 50), 200, 1800), (0, 0), (.3, 1), (1.8, 0)), .12))), .3, 3)
+def effondrement(i):   # tout le corps qui tombe : le buste, un bras juste après, la terre soulevée, des pierres qui roulent
+    return compresse(norme(filtre(mele((0, pris(f'i:impactSoft_heavy_00{1 + i}', v=.55), 1.1), (0, pris(f'i:impactPunch_heavy_00{1 + i}', v=.42), .8), (0, pris('m:3c7eddc2', v=.8 + .08 * i), .5), (0, sous(.9, 78, 38, .004, .26), .5), (.04, semelle(2 + i, .34), .9), (.34, pris(f'i:impactSoft_heavy_00{3 + i}', v=.7), .6), (.08, craque(i, .5, 14), .5), (.2, forme(filtre(souffle(2., .7, 50), 180, 1800), (0, 0), (.35, 1), (2., 0)), .22)), 38, 6000)), .3, 3)
 @son(T)
 def evaporation(i): d = 3.4; return forme(norme(souffle(d, .72, 61) + .5 * filtre(norme(texture(brut('l:water_boiling'), d, .3, .8, .9, 5)), 300)), (0, 0), (.25, 1), (1.4, .6), (d, 0))
 @son(T, 2)
@@ -253,7 +256,12 @@ def bete(i):   # une voix de bête, pour les efforts et l'onde du Bestial
     a = pris('x:5-194899-D', 0, 2.2, .66 + .05 * i); b = etire(pris('x:2-158746-B', 1.95, 2.6, .55), 2.2); c = etire(pris('c:howl', v=.36), 1.6); d = len(a) / SR
     y = mele((0, forme(gorge(a, 24, .3), (0, 0), (.3, 1), (d * .75, 1), (d, 0))), (.1, forme(b, (0, 0), (.4, .8), (2.4, 0)), .65), (.15, forme(c, (0, 0), (.4, 1), (len(c) / SR, 0)), .45), (0, forme(grave(d, 45, 600, .5), (0, 0), (.4, 1), (d, 0)), .4)); return ampli(cloche_eq(y, 330, 1.3, 4), 2.3, 2200, 2.3, .4)
 @son(T)
-def voix_bestial(i): return pris('m:529ec41b')   # le cri fourni pour le jeu, tel quel
+def voix_bestial(i):   # le cri fourni pour le jeu, la même voix, tenue presque deux fois plus longtemps : elle monte, elle tient, puis elle s'éteint
+    x = brut('m:529ec41b'); utilises.add('m:529ec41b'); a, b = int(1.2 * SR), int(5.55 * SR); n = int(.12 * SR); q = np.linspace(0, 1, n)
+    tenue = etire(x[a - n:b], 1.95, .09); d = len(tenue) / SR
+    tenue = tenue * (1 + .06 * np.sin(2 * np.pi * .43 * np.arange(len(tenue)) / SR))   # la force va et vient, comme un vrai souffle
+    y = np.concatenate([x[:a], np.zeros(len(tenue) - n)]); y[a - n:a] *= np.sqrt(1 - q); tenue[:n] *= np.sqrt(q); y[a - n:a - n + len(tenue)] += tenue
+    T_ = len(y) / SR; y = y * np.interp(np.arange(len(y)) / SR, [0, T_ - 2.2, T_ - .9, T_], [1, 1, .55, 0]); return piece(norme(y), 1.6, 2400, .22)
 # ----- efforts : une voix courte à chaque attaque
 def effort(v, a, b, i, k=1.): x = v(i); return bords(vit(x[int(a * SR):int(b * SR)], k * (1 + .07 * i)), .01, .16)
 @son(T, 2)
@@ -282,8 +290,9 @@ def ennemi_cri_3(i): return ampli(mele((0, glissando(pris('x:3-146964-A', .05, 1
 @son(T)
 def ennemi_cri_4(i): return ampli(mele((0, etire(pris('r:creature_roar_03', v=.62), 1.4)), (.05, etire(pris('c:roar_03', v=.6), 1.7), .55)), 2., 2200, 1.4, .3)
 @son(T, 2)
-def ennemi_mort(i): return etrange(mele((0, glissando(pris(num(i, ('x:1-202111-A', 'x:4-174860-B')), .4, 1.6), .55, .3), .9), (.2, etire(pris('d:die_02', v=.45), 1.3), .35)), 1300)
-
+def ennemi_mort(i):   # un dernier souffle grave qui se vide, sans cri
+    v = num(i, ('x:1-202111-A', 'x:4-174860-B')); a = glissando(pris(v, .4, 1.6), .5, .26); d = len(a) / SR
+    return etrange(mele((0, forme(a, (0, 0), (.15, 1), (d * .6, .6), (d, 0)), .7), (.1, etire(pris('d:die_02', v=.42), 1.25), .4), (.15, forme(filtre(souffle(d, .7, 285 + i), 150, 1400), (0, 0), (.4, 1), (d, 0)), .3)), 1100)
 # ================================================================ LES TRANSFORMATIONS ET LES SÉRUMS
 @son(T, 3)
 def serum_eclair(i): return piece(mele((0, pris('m:4d7cfc3c', v=(1., .82, 1.2)[i])), (0, pris(num(i, ('x:2-117615-B', 'x:2-117615-D', 'x:2-117615-B')), *num(i, ((.33, .7), (.2, .55), (2.52, 2.9))), 1.1), .5), (.01, sous(.8, 130, 34, .001, .2), .7)), 1.2, 4000, .25)

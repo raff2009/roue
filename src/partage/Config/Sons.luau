@@ -82,11 +82,11 @@ Sons.Liste = {
 	lame = { cat = "equipement", volume = 0.55, portee = 120, secours = "swordslash.wav" }, -- coup dans le vide
 	lame_lourde = { cat = "equipement", volume = 0.7, portee = 140, secours = "swordslash.wav", allure = 0.72 }, -- coup chargé dans le vide
 	lame_tourbillon = { cat = "equipement", volume = 0.65, portee = 140, secours = "swordslash.wav", allure = 0.9 }, -- attaque tourbillon
-	lame_prete = { cat = "equipement", volume = 0.3, portee = 30, secours = "electronicpingshort.wav", allure = 2.4 }, -- le coup chargé est prêt
+	lame_prete = { cat = "equipement", volume = 0.3, portee = 30 }, -- le coup chargé est prêt
 	lame_touche = { cat = "equipement", volume = 0.85, portee = 200, secours = "swordlunge.wav", allure = 0.85 }, -- la lame touche un titan
-	nuque_tranchee = { cat = "equipement", volume = 1, portee = 520, secours = "glassbreak.wav", allure = 0.75, prio = 2 }, -- nuque tranchée
+	nuque_tranchee = { cat = "equipement", volume = 1, portee = 520, secours = "swordlunge.wav", allure = 0.6, prio = 2 }, -- nuque tranchée
 	lame_rebond = { cat = "equipement", volume = 0.6, portee = 180, secours = "collide.wav", allure = 1.5 }, -- la lame rebondit sur une armure ou un mur
-	lame_casse = { cat = "equipement", volume = 0.8, portee = 140, secours = "glassbreak.wav", allure = 1.35 }, -- la lame casse
+	lame_casse = { cat = "equipement", volume = 0.8, portee = 140, secours = "collide.wav", allure = 1.7 }, -- la lame casse
 	lame_jeter = { cat = "equipement", volume = 0.6, portee = 90, secours = "unsheath.wav", allure = 1.1 }, -- jeter les lames usées
 	lame_tombe = { cat = "equipement", volume = 0.4, portee = 90, secours = "collide.wav", allure = 2.2 }, -- un bout de lame tombe au sol
 	lame_change = { cat = "equipement", volume = 0.6, portee = 80, secours = "unsheath.wav" }, -- nouvelles lames
@@ -95,7 +95,7 @@ Sons.Liste = {
 	gaz_arret = { cat = "equipement", volume = 0.4, portee = 80 }, -- le gaz s'arrête
 	gaz_faible = { cat = "equipement", volume = 0.55, portee = 110, secours = "action_falling.ogg", allure = 2.6 }, -- le gaz crachote, presque vide
 	gaz_vide = { cat = "equipement", volume = 0.55, portee = 60, secours = "clickfast.wav", allure = 0.8 }, -- clic à vide : plus de gaz
-	gaz_alerte = { cat = "equipement", volume = 0.45, portee = 40, secours = "electronicpingshort.wav", allure = 0.7 }, -- gaz bientôt vide
+	gaz_alerte = { cat = "equipement", volume = 0.45, portee = 40 }, -- gaz bientôt vide
 	valve = { cat = "equipement", volume = 0.55, portee = 80, secours = "switch.wav", allure = 0.7 }, -- valve qu'on tourne
 	gaz_plein = { cat = "equipement", volume = 0.65, portee = 100, secours = "action_falling.ogg", allure = 2.4 }, -- la bonbonne se remplit
 	bonbonne_tombe = { cat = "equipement", volume = 0.6, portee = 110, secours = "collide.wav", allure = 0.9 }, -- une bonbonne vide roule au sol
@@ -105,14 +105,13 @@ Sons.Liste = {
 	cable_accroche = { cat = "equipement", volume = 0.55, portee = 130, secours = "snap.mp3", allure = 0.9 }, -- le grappin se plante dans du métal
 	cable_pierre = { cat = "equipement", volume = 0.6, portee = 150, secours = "collide.wav", allure = 1.8 }, -- le grappin mord la pierre
 	cable_bois = { cat = "equipement", volume = 0.6, portee = 140, secours = "snap.mp3", allure = 0.7 }, -- le grappin entre dans le bois
-	cable_tuile = { cat = "equipement", volume = 0.6, portee = 150, secours = "glassbreak.wav", allure = 1.2 }, -- le grappin casse des tuiles
+	cable_tuile = { cat = "equipement", volume = 0.6, portee = 150, secours = "collide.wav", allure = 1.6 }, -- le grappin casse des tuiles
 	cable_chair = { cat = "equipement", volume = 0.65, portee = 170, secours = "hit.wav", allure = 0.7 }, -- le grappin se plante dans un titan
 	cable_tendu = { cat = "equipement", volume = 0.35, portee = 90 }, -- le câble se tend et vibre
 	cable_moteur = { cat = "equipement", volume = 0.28, portee = 70 }, -- le moteur tire sur le câble, en continu
 	cable_retour = { cat = "equipement", volume = 0.45, portee = 100, secours = "swoosh.wav", allure = 1.4 }, -- le câble rentre dans la bobine
 	cable_rate = { cat = "equipement", volume = 0.4, portee = 80, secours = "swoosh.wav", allure = 0.8 }, -- rien à portée : le câble revient
-	decrochage_parfait = { cat = "equipement", volume = 0.4, portee = 30, secours = "electronicpingshort.wav", allure = 1.6 }, -- décrochage au bon moment
-	cape = { cat = "equipement", volume = 0.35, portee = 60 }, -- la cape claque pendant le vol, en continu
+	decrochage_parfait = { cat = "equipement", volume = 0.4, portee = 30 }, -- décrochage au bon moment
 	saut = { cat = "equipement", volume = 0.4, portee = 60, secours = "action_jump.mp3" }, -- saut
 	double_saut = { cat = "equipement", volume = 0.65, portee = 130, secours = "Rocket whoosh 01.wav", allure = 1.4 }, -- double saut au gaz
 	reception = { cat = "equipement", volume = 0.55, portee = 90, secours = "action_jump_land.mp3" }, -- atterrissage
@@ -122,7 +121,7 @@ Sons.Liste = {
 	pas_bois = { cat = "equipement", volume = 0.3, portee = 60 }, -- pas du soldat sur le bois et les toits
 	degats = { cat = "equipement", volume = 0.75, portee = 90, secours = "hit.wav", allure = 0.8 }, -- le soldat est touché
 	bois_brise = { cat = "equipement", volume = 0.6, portee = 200, secours = "collide.wav", allure = 0.7 }, -- un tonneau ou un étal se casse
-	tuile = { cat = "equipement", volume = 0.4, portee = 90, secours = "glassbreak.wav", allure = 0.7 }, -- une tuile se casse au sol
+	tuile = { cat = "equipement", volume = 0.4, portee = 90, secours = "collide.wav", allure = 1.6 }, -- une tuile se casse au sol
 	lance_part = { cat = "equipement", volume = 0.85, portee = 420, secours = "Rocket shot.wav", allure = 1.1 }, -- une lance part
 	lance_vol = { cat = "equipement", volume = 0.55, portee = 260, secours = "Rocket whoosh 01.wav" }, -- la lance file
 	lance_plante = { cat = "equipement", volume = 0.8, portee = 320, secours = "collide.wav", allure = 0.9 }, -- la lance se plante
@@ -130,29 +129,29 @@ Sons.Liste = {
 	lance_explose = { cat = "equipement", volume = 1, portee = 1400, secours = "impact_explosion_03.mp3", prio = 2, loin = true, sous = "Explosion" }, -- explosion d'une lance
 	lance_recharge = { cat = "equipement", volume = 0.6, portee = 90, secours = "unsheath.wav", allure = 0.7 }, -- lances neuves sur les bras
 	-- LES TITANS
-	pas_titan = { cat = "titans", volume = 0.85, portee = 420, secours = "bass.wav", allure = 0.55 }, -- pas d'un titan
+	pas_titan = { cat = "titans", volume = 0.85, portee = 420, secours = "action_jump_land.mp3", allure = 0.4 }, -- pas d'un titan
 	pas_leger = { cat = "titans", volume = 0.8, portee = 420 }, -- pas d'un petit titan
-	pas_metal = { cat = "titans", volume = 0.85, portee = 460, secours = "bass.wav", allure = 0.6 }, -- pas du Cuirassé
-	pas_colosse = { cat = "titans", volume = 1, portee = 1500, secours = "bass.wav", allure = 0.35, loin = true, sous = "Des pas énormes" }, -- pas du Colossal
+	pas_metal = { cat = "titans", volume = 0.85, portee = 460, secours = "action_jump_land.mp3", allure = 0.42 }, -- pas du Cuirassé
+	pas_colosse = { cat = "titans", volume = 1, portee = 1500, secours = "action_jump_land.mp3", allure = 0.28, loin = true, sous = "Des pas énormes" }, -- pas du Colossal
 	coup_titan = { cat = "titans", volume = 0.95, portee = 460, secours = "collide.wav", allure = 0.45 }, -- gros coup d'un titan
 	coup_sec = { cat = "titans", volume = 0.8, portee = 360, secours = "collide.wav", allure = 0.7 }, -- coup sec et rapide
 	coup_air = { cat = "titans", volume = 0.6, portee = 260, secours = "swoosh.wav", allure = 0.5 }, -- un bras fend l'air
 	coup_pied = { cat = "titans", volume = 0.65, portee = 280, secours = "swoosh.wav", allure = 0.7 }, -- un coup de pied fend l'air
-	grognement = { cat = "titans", volume = 0.7, portee = 320, secours = "bass.wav", allure = 0.5 }, -- un titan est touché
+	grognement = { cat = "titans", volume = 0.7, portee = 320 }, -- un titan est touché
 	respiration_titan = { cat = "titans", volume = 0.5, portee = 120 }, -- respiration, quand on est tout près
 	effondrement = { cat = "titans", volume = 0.95, portee = 900, secours = "impact_explosion_03.mp3", allure = 0.7, prio = 2, loin = true, sous = "Un titan tombe" }, -- un titan s'effondre
 	evaporation = { cat = "titans", volume = 0.6, portee = 320, secours = "action_falling.ogg", allure = 1.8 }, -- un corps s'évapore
 	vapeur = { cat = "titans", volume = 0.6, portee = 320, secours = "action_falling.ogg", allure = 2.2 }, -- jet de vapeur
 	vapeur_pression = { cat = "titans", volume = 0.7, portee = 460, secours = "action_falling.ogg", allure = 1.6 }, -- vapeur sous pression, en continu
 	morsure = { cat = "titans", volume = 0.7, portee = 70, secours = "snap.mp3", allure = 0.8 }, -- la morsure avant la transformation
-	cristaux = { cat = "titans", volume = 0.75, portee = 380, secours = "glassbreak.wav", allure = 1.9 }, -- des cristaux poussent
-	cristal_fissure = { cat = "titans", volume = 0.7, portee = 340, secours = "glassbreak.wav", allure = 1.2 }, -- le cristal se fissure
-	coeur_rage = { cat = "titans", volume = 0.6, portee = 240, secours = "bass.wav", allure = 0.8 }, -- le cœur du mode enragé, en continu
-	charge_train = { cat = "titans", volume = 0.85, portee = 700, secours = "bass.wav", allure = 0.7 }, -- la charge du Cuirassé, en continu
+	cristaux = { cat = "titans", volume = 0.75, portee = 380 }, -- des cristaux poussent
+	cristal_fissure = { cat = "titans", volume = 0.7, portee = 340 }, -- le cristal se fissure
+	coeur_rage = { cat = "titans", volume = 0.6, portee = 240 }, -- le cœur du mode enragé, en continu
+	charge_train = { cat = "titans", volume = 0.85, portee = 700 }, -- la charge du Cuirassé, en continu
 	plaque = { cat = "titans", volume = 0.85, portee = 420, secours = "collide.wav", allure = 0.6 }, -- une plaque d'armure se fend
 	maison_brisee = { cat = "titans", volume = 0.95, portee = 800, secours = "impact_explosion_03.mp3", loin = true, sous = "Une maison s'écroule" }, -- une maison s'écroule
 	explosion = { cat = "titans", volume = 1, portee = 2600, secours = "impact_explosion_03.mp3", allure = 0.5, prio = 3, loin = true, sous = "Une énorme explosion" }, -- grande explosion
-	marteau_creation = { cat = "titans", volume = 0.8, portee = 420, secours = "glassbreak.wav", allure = 0.9 }, -- le Marteau d'armes crée une arme
+	marteau_creation = { cat = "titans", volume = 0.8, portee = 420 }, -- le Marteau d'armes crée une arme
 	marteau_lame = { cat = "titans", volume = 0.8, portee = 380, secours = "swordslash.wav", allure = 0.5 }, -- son épée tranche
 	marteau_ecrase = { cat = "titans", volume = 0.95, portee = 560, secours = "collide.wav", allure = 0.4 }, -- son marteau écrase
 	roche_broyee = { cat = "titans", volume = 0.8, portee = 420, secours = "collide.wav", allure = 0.6 }, -- le Bestial broie un rocher
@@ -160,19 +159,19 @@ Sons.Liste = {
 	pierre_siffle = { cat = "titans", volume = 0.7, portee = 260, secours = "Rocket whoosh 01.wav", allure = 1.3 }, -- une pierre siffle
 	pluie_pierres = { cat = "titans", volume = 0.9, portee = 480, secours = "collide.wav", allure = 0.7 }, -- la pluie de pierres frappe
 	griffes = { cat = "titans", volume = 0.8, portee = 360, secours = "swordslash.wav", allure = 0.7 }, -- griffes sur la pierre
-	onde_sonore = { cat = "titans", volume = 0.95, portee = 900, secours = "bass.wav", allure = 0.3, loin = true }, -- l'onde du hurlement
+	onde_sonore = { cat = "titans", volume = 0.95, portee = 900, loin = true }, -- l'onde du hurlement
 	effort_assaillant = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : assaillant
 	effort_bestial = { cat = "titans", volume = 0.8, portee = 360 }, -- sa voix quand il frappe : bestial
-	ennemi_1 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.55 }, -- voix de titan ordinaire n° 1
-	ennemi_2 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.65 }, -- voix de titan ordinaire n° 2
-	ennemi_3 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.5 }, -- voix de titan ordinaire n° 3
-	ennemi_4 = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.7 }, -- voix de titan ordinaire n° 4
-	ennemi_deviant = { cat = "titans", volume = 0.7, portee = 300, secours = "bass.wav", allure = 0.8 }, -- voix d'un titan imprévisible
-	ennemi_cri_1 = { cat = "titans", volume = 0.9, portee = 700, secours = "bass.wav", allure = 0.4, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 1)
-	ennemi_cri_2 = { cat = "titans", volume = 0.9, portee = 700, secours = "bass.wav", allure = 0.48, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 2)
-	ennemi_cri_3 = { cat = "titans", volume = 0.9, portee = 700, secours = "bass.wav", allure = 0.35, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 3)
-	ennemi_cri_4 = { cat = "titans", volume = 0.9, portee = 700, secours = "bass.wav", allure = 0.52, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 4)
-	ennemi_mort = { cat = "titans", volume = 0.85, portee = 500, secours = "bass.wav", allure = 0.3 }, -- dernier souffle d'un titan
+	ennemi_1 = { cat = "titans", volume = 0.7, portee = 300 }, -- voix de titan ordinaire n° 1
+	ennemi_2 = { cat = "titans", volume = 0.7, portee = 300 }, -- voix de titan ordinaire n° 2
+	ennemi_3 = { cat = "titans", volume = 0.7, portee = 300 }, -- voix de titan ordinaire n° 3
+	ennemi_4 = { cat = "titans", volume = 0.7, portee = 300 }, -- voix de titan ordinaire n° 4
+	ennemi_deviant = { cat = "titans", volume = 0.7, portee = 300 }, -- voix d'un titan imprévisible
+	ennemi_cri_1 = { cat = "titans", volume = 0.9, portee = 700, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 1)
+	ennemi_cri_2 = { cat = "titans", volume = 0.9, portee = 700, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 2)
+	ennemi_cri_3 = { cat = "titans", volume = 0.9, portee = 700, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 3)
+	ennemi_cri_4 = { cat = "titans", volume = 0.9, portee = 700, prio = 2, sous = "Un titan crie" }, -- un titan ordinaire t'a vu (voix n° 4)
+	ennemi_mort = { cat = "titans", volume = 0.85, portee = 500 }, -- dernier souffle d'un titan
 	serum_eclair = { cat = "titans", volume = 1, portee = 1400, secours = "impact_explosion_03.mp3", allure = 0.8, prio = 2, loin = true }, -- éclair
 	transfo_assaillant = { cat = "titans", volume = 1, portee = 2200, secours = "impact_explosion_03.mp3", allure = 0.75, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : assaillant
 	transfo_cuirasse = { cat = "titans", volume = 1, portee = 2200, secours = "impact_explosion_03.mp3", allure = 0.65, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : cuirasse
@@ -180,7 +179,7 @@ Sons.Liste = {
 	transfo_colossal = { cat = "titans", volume = 1, portee = 4000, secours = "impact_explosion_03.mp3", allure = 0.45, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : colossal
 	transfo_marteau = { cat = "titans", volume = 1, portee = 2000, secours = "impact_explosion_03.mp3", prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : marteau
 	transfo_bestial = { cat = "titans", volume = 1, portee = 2200, secours = "impact_explosion_03.mp3", allure = 0.6, prio = 3, loin = true, sous = "Quelqu'un se transforme" }, -- transformation : bestial
-	serum_gronde = { cat = "titans", volume = 0.85, portee = 900, secours = "bass.wav", allure = 0.35, prio = 2, loin = true }, -- le corps du titan se forme
+	serum_gronde = { cat = "titans", volume = 0.85, portee = 900, prio = 2, loin = true }, -- le corps du titan se forme
 	-- LE DÉCOR
 	ville = { cat = "decor", volume = 0.42, portee = 0 }, -- fond de la ville, en continu
 	foret = { cat = "decor", volume = 0.42, portee = 0 }, -- fond de la forêt, en continu
@@ -189,8 +188,8 @@ Sons.Liste = {
 	champs = { cat = "decor", volume = 0.4, portee = 0 }, -- fond des champs, en continu
 	bataille = { cat = "decor", volume = 0.3, portee = 0 }, -- la bataille au loin, en continu
 	feu = { cat = "decor", volume = 0.5, portee = 90 }, -- un feu, en continu
-	cloche = { cat = "decor", volume = 0.6, portee = 900, secours = "electronicpingshort.wav", allure = 0.35 }, -- la cloche du clocher
-	cloche_alerte = { cat = "decor", volume = 0.7, portee = 1200, secours = "electronicpingshort.wav", allure = 0.5, loin = true, sous = "La cloche d'alerte sonne" }, -- la cloche d'alerte
+	cloche = { cat = "decor", volume = 0.6, portee = 900 }, -- la cloche du clocher
+	cloche_alerte = { cat = "decor", volume = 0.7, portee = 1200, loin = true, sous = "La cloche d'alerte sonne" }, -- la cloche d'alerte
 	oiseaux_envol = { cat = "decor", volume = 0.6, portee = 170 }, -- une volée d'oiseaux part
 	corbeau = { cat = "decor", volume = 0.35, portee = 220 }, -- un corbeau
 	poule = { cat = "decor", volume = 0.45, portee = 90 }, -- une poule affolée
@@ -212,17 +211,17 @@ Sons.Liste = {
 	ui_compte = { cat = "interface", volume = 0.14, portee = 0, secours = "clickfast.wav", allure = 2.2 }, -- un nombre qui défile
 	ui_carte = { cat = "interface", volume = 0.4, portee = 0, secours = "swoosh.wav", allure = 1.5 }, -- une carte arrive
 	ui_retourne = { cat = "interface", volume = 0.55, portee = 0, secours = "switch.wav", allure = 0.9 }, -- une carte se retourne
-	ui_achat = { cat = "interface", volume = 0.6, portee = 0, secours = "electronicpingshort.wav", allure = 0.9 }, -- achat réussi
+	ui_achat = { cat = "interface", volume = 0.6, portee = 0 }, -- achat réussi
 	ui_equiper = { cat = "interface", volume = 0.55, portee = 0, secours = "unsheath.wav", allure = 1.3 }, -- objet équipé
-	ui_etoile = { cat = "interface", volume = 0.6, portee = 0, secours = "electronicpingshort.wav", allure = 1.2 }, -- une étoile s'allume
+	ui_etoile = { cat = "interface", volume = 0.6, portee = 0 }, -- une étoile s'allume
 	ui_niveau = { cat = "interface", volume = 0.65, portee = 0, secours = "victory.wav", allure = 1.5 }, -- niveau gagné
 	ui_message = { cat = "interface", volume = 0.4, portee = 0, secours = "clickfast.wav", allure = 0.8 }, -- un message arrive
-	ui_double = { cat = "interface", volume = 0.7, portee = 0, secours = "bass.wav", allure = 1.2 }, -- double élimination, coup parfait
-	ui_annonce = { cat = "interface", volume = 0.65, portee = 0, secours = "bass.wav", allure = 0.7 }, -- grande annonce
+	ui_double = { cat = "interface", volume = 0.7, portee = 0 }, -- double élimination, coup parfait
+	ui_annonce = { cat = "interface", volume = 0.65, portee = 0 }, -- grande annonce
 	serum_souffle = { cat = "interface", volume = 0.7, portee = 60, secours = "action_falling.ogg", allure = 0.5 }, -- respiration avant l'injection
 	serum_declic = { cat = "interface", volume = 0.75, portee = 60, secours = "switch.wav", allure = 0.8 }, -- seringue enclenchée
-	serum_coeur = { cat = "interface", volume = 0.8, portee = 60, secours = "bass.wav", allure = 0.8 }, -- battement de cœur
-	serum_sceau = { cat = "interface", volume = 0.7, portee = 60, secours = "glassbreak.wav", allure = 1.4 }, -- le verre se brise
+	serum_coeur = { cat = "interface", volume = 0.8, portee = 60 }, -- battement de cœur
+	serum_sceau = { cat = "interface", volume = 0.7, portee = 60 }, -- le verre se brise
 	serum_montee = { cat = "interface", volume = 0.6, portee = 0 }, -- l'énergie du sérum monte
 	serum_trouve = { cat = "interface", volume = 0.85, portee = 0, secours = "victory.wav", allure = 0.7 }, -- un sérum trouvé en mission
 	-- LES MUSIQUES

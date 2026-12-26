@@ -68,6 +68,13 @@ end
 type Prise = { id: string?, planche: string, a: number, b: number, place: number, n: number, entier: boolean, vitesse: number }
 local memoire: { [string]: { Prise } } = {}
 local refusees: { [string]: boolean } = {} -- planches que Roblox n'a pas voulu lire
+-- Un grand fichier de sons posé dans le jeu est reconnu à son nom (voir Serveur/Imports) : aucun numéro à recopier.
+for nom in Config.Planches do
+	local id = ReplicatedStorage:GetAttribute("Planche_" .. nom)
+	if type(id) == "string" and id ~= "" then
+		Config.Planches[nom] = id
+	end
+end
 local signalees: { [string]: boolean } = {}
 local function prevenir(cle: string, texte: string)
 	if not signalees[cle] then
@@ -821,13 +828,30 @@ function Sons.precharger()
 	table.sort(vides, function(a, b)
 		return (if a == "equipement" then 0 elseif a == "titans" then 1 elseif a == "musique_lobby" then 2 else 3) < (if b == "equipement" then 0 elseif b == "titans" then 1 elseif b == "musique_lobby" then 2 else 3)
 	end)
-	for _, nom in vides do
-		if Apercu.charger(nom) then
-			Sons.recharger()
+	-- Un fichier en retard est redemandé : les vrais sons finissent toujours par arriver.
+	for tour = 1, 3 do
+		local reste: { string } = {}
+		for _, nom in vides do
+			if Apercu.charger(nom) then
+				Sons.recharger()
+			else
+				table.insert(reste, nom)
+			end
 		end
+		vides = reste
+		if #vides == 0 or Apercu.refus or not RunService:IsStudio() then
+			break
+		end
+		task.wait(2 * tour)
 	end
-	if RunService:IsStudio() then
-		print(`[VERTIGE] Sons : version légère de Studio pour {table.concat(vides, ", ")}. Avant de publier, importe les fichiers et colle leurs numéros dans Config/Sons.`)
+	if not RunService:IsStudio() then
+		return
+	elseif Apercu.refus then
+		warn("[VERTIGE] Sons : ce Studio ne peut pas jouer la version légère (partie ouverte à plusieurs avec « Team Create »). Les bruits que tu entends sont ceux de Roblox. Pour avoir les vrais, importe les 5 fichiers de sons : tout est dans ServerStorage > LISEZ_SONS.")
+	elseif #vides > 0 then
+		warn(`[VERTIGE] Sons : la version légère de {table.concat(vides, ", ")} n'est pas arrivée. Arrête l'essai et relance-le.`)
+	else
+		print("[VERTIGE] Sons : tous les sons sont prêts (version légère de Studio). Avant de publier, importe les 5 fichiers : ServerStorage > LISEZ_SONS.")
 	end
 end
 

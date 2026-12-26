@@ -10,9 +10,13 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 
 1. Dans Studio, ouvre **Fenêtre > Gestionnaire d'éléments** (Asset Manager), puis clique sur **Importer**.
 2. Choisis les 5 fichiers et valide. Roblox les vérifie : quelques minutes en général.
-3. Pour chacun : clic droit, **Copier l'ID de l'élément**.
-4. Ouvre `ReplicatedStorage > Vertige > Config > Sons`. Tout en haut, dans `Sons.Planches`, colle chaque numéro entre les guillemets de la ligne du même nom.
+3. Pour chacun : clic droit, **Insérer**. Le son apparaît dans le jeu, avec le même nom que le fichier. Laisse-le là où il est : le jeu le reconnaît tout seul.
+4. Fais **Ctrl + S**, puis publie.
 5. Si un son reste muet une fois le jeu publié, c'est l'autorisation : sur le **Creator Dashboard**, ouvre **Creations > Development Items > Audio**, clique sur le son, puis **Permissions**, et ajoute ton jeu.
+
+(Autre façon : copie le numéro de chaque son et colle-le dans `ReplicatedStorage > Vertige > Config > Sons`, tout en haut, sur la ligne du même nom.)
+
+**Tu entends des bruits bizarres dans Studio ?** Ce sont les bruits de base de Roblox. Ça arrive si ta partie est ouverte à plusieurs (« Team Create ») : Studio interdit alors la version légère. Importe les 5 fichiers comme au-dessus, et les vrais sons reviennent.
 
 **Dans quel ordre, si tu ne fais pas tout d'un coup :**
 
@@ -26,7 +30,7 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 
 ## Remplacer un seul son par le tien
 
-Importe ton fichier, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
+Le plus simple : importe ton fichier, insère-le dans le jeu et donne-lui le nom du son (première colonne des tableaux plus bas). Sinon, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
 
 Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Roblox (onglet Audio). La dernière colonne se colle telle quelle dans un générateur de sons.
 
@@ -39,7 +43,7 @@ Pour en ajouter un : importe ton fichier dans Roblox, copie son numéro, puis co
 | Ton fichier | À quoi il sert | Ligne |
 |---|---|---|
 | `bombe-atomique` | l'explosion du Colossal | `bombe_atomique` |
-| `eclair` | l'éclair de 3 secondes de la transformation | `scene_eclair` |
+| `eclair` | l'éclair de 4 à 5 secondes de la transformation | `scene_eclair` |
 | `boule` | la boule d'énergie qui bat | `scene_boule` |
 | `explosion` | la naissance du titan | `scene_explosion` |
 | `eclair-main` | le petit éclair dans la paume | `eclair_main` |
@@ -54,7 +58,7 @@ Pour en ajouter un : importe ton fichier dans Roblox, copie son numéro, puis co
 | `cri-assaillant` | le cri de l'Assaillant (en attendant, il garde le cri qu'il avait) | `Config > Cris`, `assaillant` |
 | tes pas de titan | un pas par pied posé (en attendant, les pas du jeu) | `Config > TitanAnimConfig`, `SonsDePas` |
 
-Le cri du Bestial est ton fichier : il est déjà dans le jeu.
+Le cri du Bestial est ton fichier : il est déjà dans le jeu, tenu plus longtemps (de 6 à 11 secondes).
 
 ## L'équipement du soldat
 
@@ -69,7 +73,7 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 | `lame_tourbillon` | attaque tourbillon | 1,2 s | non | spinning blades; whirl whoosh | Two blades spinning around twice, circular whooshes that speed up then slow down |
 | `lame_prete` | le coup chargé est prêt | 0,2 s | non | metal ping; charge ready | Very short bright metallic shimmer, a blade edge catching light, subtle ready cue |
 | `lame_touche` | la lame touche un titan (4 variantes) | 0,4 s | non | sword hit; blade impact flesh | Blade hitting thick giant skin, heavy sharp impact with a puff of steam, no gore |
-| `nuque_tranchee` | nuque tranchée (2 variantes) | 1,6 s | non | heavy slash finisher; epic sword impact | Huge clean finishing slash, deep low impact, steel resonance and a burst of steam, cinematic |
+| `nuque_tranchee` | nuque tranchée (2 variantes) | 1,6 s | non | sword slash finisher; heavy blade cut body hit | Huge clean finishing slash cutting through air, deep dull body impact, a breath of steam, no glass and no ringing |
 | `lame_rebond` | la lame rebondit sur une armure ou un mur (3 variantes) | 1,8 s | non | metal clang; sword parry | Blade bouncing off hard armor, bright metallic clang with sparks |
 | `lame_casse` | la lame casse (2 variantes) | 0,9 s | non | metal snap; blade break | Steel blade snapping in two, dry crack followed by small shards falling |
 | `lame_jeter` | jeter les lames usées | 2,5 s | non | metal release; spring eject | Spring mechanism ejecting a worn blade, quick metal slide |
@@ -85,7 +89,7 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 | `gaz_plein` | la bonbonne se remplit | 1,5 s | non | gas refill; tank filling | Gas tank filling under pressure, rising hiss that ends with a firm lock |
 | `bonbonne_tombe` | une bonbonne vide roule au sol (2 variantes) | 1,8 s | non | metal canister roll; empty can drop | Empty metal canister dropping and rolling on stone |
 | `caisse` | caisse de ravitaillement | 0,9 s | non | crate open; wooden chest latch | Wooden supply crate with metal latch opening |
-| `cable_part` | le câble part (3 variantes) | 0,4 s | non | grappling hook fire; wire launch | Grappling hook launched, dry pop then a steel wire unspooling with a whistle |
+| `cable_part` | le câble part (3 variantes) | 0,5 s | non | grappling hook fire; wire launch | Grappling hook launched, dry pop then a steel wire unspooling with a whistle |
 | `cable_vol` | le câble file dans l'air | 1,2 s | oui | wire whizz; steel cable fly | Steel cable flying through the air, thin spinning whistle |
 | `cable_accroche` | le grappin se plante dans du métal (2 variantes) | 2,1 s | non | metal hook impact; grapple latch | Metal hook biting into metal, solid clank |
 | `cable_pierre` | le grappin mord la pierre (3 variantes) | 0,6 s | non | hook stone impact; rock hit | Metal hook biting into stone, hard hit with small falling chips |
@@ -97,7 +101,6 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 | `cable_retour` | le câble rentre dans la bobine (2 variantes) | 0,7 s | non | cable retract; zip reel | Steel cable reeling back quickly, ending with a click |
 | `cable_rate` | rien à portée : le câble revient | 0,7 s | non | small whoosh; miss swing | Hook finding nothing, short air whoosh and a soft return |
 | `decrochage_parfait` | décrochage au bon moment | 0,8 s | non | soft chime; perfect cue | Tiny clean metallic chime, perfect timing reward |
-| `cape` | la cape claque pendant le vol, en continu | 2,4 s | oui | cloth flap loop; flag flutter | Heavy cloth cape flapping in strong wind, loop |
 | `saut` | saut (2 variantes) | 0,4 s | non | jump effort cloth; light foot push | Light boots pushing off the ground with cloth movement |
 | `double_saut` | double saut au gaz (2 variantes) | 0,6 s | non | gas dash; air boost jump | Short gas burst pushing upward, airy and punchy |
 | `reception` | atterrissage (3 variantes) | 0,5 s | non | boots landing; land on stone | Boots landing on stone, gear rattling lightly |
@@ -119,17 +122,17 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 
 | Nom | À quoi il sert | Durée idéale | Boucle | Mots à chercher | Description pour un générateur |
 |---|---|---|---|---|---|
-| `pas_titan` | pas d'un titan (4 variantes) | 1,4 s | non | giant footstep; huge stomp | Giant barefoot step on earth, deep ground thump with dust |
+| `pas_titan` | pas d'un titan (4 variantes) | 1,0 s | non | giant footstep dirt; heavy barefoot step | Giant barefoot step crushing earth and small stones, dull soft thud, realistic |
 | `pas_leger` | pas d'un petit titan (3 variantes) | 0,8 s | non | big beast step; claw footstep | Quick heavy beast step with claws on stone |
-| `pas_metal` | pas du Cuirassé (3 variantes) | 1,5 s | non | armored giant step; metal stomp | Giant armored footstep, deep thump with clattering plates |
-| `pas_colosse` | pas du Colossal (2 variantes) | 3,6 s | non | colossal footstep; earthquake step | Enormous footstep like a small earthquake, very low rumble |
+| `pas_metal` | pas du Cuirassé (3 variantes) | 1,1 s | non | armored giant step; metal stomp | Giant armored footstep, deep thump with clattering plates |
+| `pas_colosse` | pas du Colossal (2 variantes) | 3,0 s | non | colossal footstep; earthquake step | Enormous footstep like a small earthquake, very low rumble |
 | `coup_titan` | gros coup d'un titan (4 variantes) | 1,9 s | non | giant punch impact; heavy body hit | Giant fist hitting a giant body, massive low impact |
 | `coup_sec` | coup sec et rapide (3 variantes) | 1,0 s | non | heavy kick impact; sharp thud | Fast hard kick landing on a giant leg, sharp and dense |
 | `coup_air` | un bras fend l'air (3 variantes) | 1,2 s | non | big whoosh; giant arm swing | Huge arm swinging through air, slow deep whoosh |
 | `coup_pied` | un coup de pied fend l'air (2 variantes) | 0,8 s | non | heavy kick whoosh; leg swing | Fast giant kick cutting the air |
 | `grognement` | un titan est touché (4 variantes) | 1,2 s | non | monster grunt; creature hurt | Giant creature hurt grunt, deep and short |
 | `respiration_titan` | respiration, quand on est tout près | 4,4 s | oui | monster breathing; giant breath loop | Giant creature breathing slowly, warm and low, loop |
-| `effondrement` | un titan s'effondre (2 variantes) | 4,1 s | non | giant fall; building collapse thud | Giant body collapsing on the ground, huge thud, dust and debris |
+| `effondrement` | un titan s'effondre (2 variantes) | 3,7 s | non | giant fall; building collapse thud | Giant body collapsing on the ground, huge thud, dust and debris |
 | `evaporation` | un corps s'évapore | 3,4 s | non | steam hiss long; evaporate | Large body dissolving in steam, long soft hiss |
 | `vapeur` | jet de vapeur (2 variantes) | 1,7 s | non | steam burst; steam vent | Strong burst of hot steam |
 | `vapeur_pression` | vapeur sous pression, en continu | 3,0 s | oui | steam pressure loop; boiler steam loop | Massive high pressure steam, roaring loop |
@@ -161,7 +164,7 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 | `ennemi_cri_2` | un titan ordinaire t'a vu (voix n° 2) | 3,4 s | non | creature yell; monster alert | Giant spotting its prey, hoarse yell, variation two |
 | `ennemi_cri_3` | un titan ordinaire t'a vu (voix n° 3) | 7,7 s | non | deep roar alert; giant yell | Giant spotting its prey, very deep roar, variation three |
 | `ennemi_cri_4` | un titan ordinaire t'a vu (voix n° 4) | 2,6 s | non | creature howl; raspy scream | Giant spotting its prey, raspy howl, variation four |
-| `ennemi_mort` | dernier souffle d'un titan (2 variantes) | 3,8 s | non | monster death; creature last breath | Giant creature last breath, long falling groan |
+| `ennemi_mort` | dernier souffle d'un titan (2 variantes) | 3,9 s | non | monster last breath; creature exhale | Giant creature last breath, long low exhale fading out |
 | `serum_eclair` | éclair (3 variantes) | 1,7 s | non | lightning strike; thunder crack | Lightning bolt striking very close, violent crack and rolling thunder |
 | `transfo_assaillant` | transformation : assaillant | 3,8 s | non | lightning explosion roar; transformation | Lightning strike, body forming, raging burst, cinematic |
 | `transfo_cuirasse` | transformation : cuirasse | 5,1 s | non | metal lightning explosion; armor forming | Lightning strike with heavy plates locking together, cinematic |
@@ -228,7 +231,7 @@ Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 | `ui_onglet` | ouvrir un onglet | 0,2 s | non | paper slide; page turn ui | Parchment page sliding |
 | `ui_ferme` | fermer une fenêtre | 0,2 s | non | ui close; book close | Old book closing softly |
 | `ui_refus` | bouton bloqué | 0,2 s | non | ui error soft; locked | Dull locked latch, refusal |
-| `ui_compte` | un nombre qui défile | 0,1 s | non | counter tick; coin tick | Tiny tick for numbers counting up |
+| `ui_compte` | un nombre qui défile | 0,0 s | non | counter tick; coin tick | Tiny tick for numbers counting up |
 | `ui_carte` | une carte arrive (2 variantes) | 0,3 s | non | card slide; card deal | Thick card sliding on a table |
 | `ui_retourne` | une carte se retourne | 0,3 s | non | card flip; card turn | Thick card flipping over |
 | `ui_achat` | achat réussi | 0,7 s | non | coins purchase; cash register old | Handful of coins dropped, purchase confirmed |

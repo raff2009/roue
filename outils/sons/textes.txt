@@ -7,7 +7,7 @@ lame_lourde|heavy sword swing; big whoosh|Heavy charged blade swing, deep air ri
 lame_tourbillon|spinning blades; whirl whoosh|Two blades spinning around twice, circular whooshes that speed up then slow down
 lame_prete|metal ping; charge ready|Very short bright metallic shimmer, a blade edge catching light, subtle ready cue
 lame_touche|sword hit; blade impact flesh|Blade hitting thick giant skin, heavy sharp impact with a puff of steam, no gore
-nuque_tranchee|heavy slash finisher; epic sword impact|Huge clean finishing slash, deep low impact, steel resonance and a burst of steam, cinematic
+nuque_tranchee|sword slash finisher; heavy blade cut body hit|Huge clean finishing slash cutting through air, deep dull body impact, a breath of steam, no glass and no ringing
 lame_rebond|metal clang; sword parry|Blade bouncing off hard armor, bright metallic clang with sparks
 lame_casse|metal snap; blade break|Steel blade snapping in two, dry crack followed by small shards falling
 lame_jeter|metal release; spring eject|Spring mechanism ejecting a worn blade, quick metal slide
@@ -36,7 +36,6 @@ cable_retour|cable retract; zip reel|Steel cable reeling back quickly, ending wi
 cable_rate|small whoosh; miss swing|Hook finding nothing, short air whoosh and a soft return
 decrochage_parfait|soft chime; perfect cue|Tiny clean metallic chime, perfect timing reward
 vent|wind rush loop; fast air loop|Fast wind rushing past the ears while flying, seamless loop
-cape|cloth flap loop; flag flutter|Heavy cloth cape flapping in strong wind, loop
 saut|jump effort cloth; light foot push|Light boots pushing off the ground with cloth movement
 double_saut|gas dash; air boost jump|Short gas burst pushing upward, airy and punchy
 reception|boots landing; land on stone|Boots landing on stone, gear rattling lightly
@@ -53,7 +52,7 @@ lance_plante|metal spear impact; harpoon hit|Heavy metal spear planting deep, so
 lance_meche|fuse burning; hiss sparks|Short fuse hiss rising in pitch, tension before a blast
 lance_explose|explosion; bomb blast|Big outdoor explosion, tight punch, deep rumble and falling debris
 lance_recharge|heavy reload; metal lock|Heavy metal launchers locked onto forearms, two clanks
-pas_titan|giant footstep; huge stomp|Giant barefoot step on earth, deep ground thump with dust
+pas_titan|giant footstep dirt; heavy barefoot step|Giant barefoot step crushing earth and small stones, dull soft thud, realistic
 pas_metal|armored giant step; metal stomp|Giant armored footstep, deep thump with clattering plates
 pas_colosse|colossal footstep; earthquake step|Enormous footstep like a small earthquake, very low rumble
 pas_leger|big beast step; claw footstep|Quick heavy beast step with claws on stone
@@ -109,7 +108,7 @@ ennemi_cri_1|monster scream alert; zombie roar|Giant spotting its prey, sudden r
 ennemi_cri_2|creature yell; monster alert|Giant spotting its prey, hoarse yell, variation two
 ennemi_cri_3|deep roar alert; giant yell|Giant spotting its prey, very deep roar, variation three
 ennemi_cri_4|creature howl; raspy scream|Giant spotting its prey, raspy howl, variation four
-ennemi_mort|monster death; creature last breath|Giant creature last breath, long falling groan
+ennemi_mort|monster last breath; creature exhale|Giant creature last breath, long low exhale fading out
 serum_eclair|lightning strike; thunder crack|Lightning bolt striking very close, violent crack and rolling thunder
 transfo_assaillant|lightning explosion roar; transformation|Lightning strike, body forming, raging burst, cinematic
 transfo_cuirasse|metal lightning explosion; armor forming|Lightning strike with heavy plates locking together, cinematic
