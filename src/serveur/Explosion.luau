@@ -329,7 +329,7 @@ function Explosion.lancer(centre: Vector3, quand: number, auteur: Etat.Joueur?, 
 			workspace:SetAttribute("BruleRayon", C.Rayon)
 		end
 	end)
-	task.delay(math.max(0, quand - os.clock()) + C.Duree, function()
+	task.delay(math.max(0, quand - os.clock()) + C.CielDebut, function()
 		if Carte.modele == modele and workspace:GetAttribute("BruleCentre") then
 			workspace:SetAttribute("Ciel", "rouge")
 		end

@@ -116,18 +116,26 @@ function Serums.demander(e: Etat.Joueur, regard: Vector3?)
 	local perso = e.perso
 	if explose then
 		e.protege = os.clock() + duree + 1 -- rien ne l'atteint pendant la scène
-		Explosion.lancer(centre :: Vector3, os.clock() + T.Naissance + Colossal.Silence, e, place, function(): boolean
+		Explosion.lancer(centre :: Vector3, os.clock() + T.naissance(id) + Colossal.Silence, e, place, function(): boolean
 			return e.perso == perso and e.vivant
 		end)
 	end
-	task.delay(T.Naissance, function()
+	task.delay(T.naissance(id), function()
 		if e.perso ~= perso or not e.vivant or explose then
 			return
 		end
 		-- L'onde de choc repousse les titans.
 		local rayon = T.RayonSouffle * T.Titans[id].souffle
 		if id == "colossal" then
-			Carte.ecrouler(place, rayon * 0.6)
+			-- Tout ce qui l'entoure est cassé, du plus proche au plus loin.
+			local modele = Carte.modele
+			for i = 1, 6 do
+				task.delay((i - 1) * 0.14, function()
+					if Carte.modele == modele then
+						Carte.ecrouler(place, Colossal.Ecroule * i / 6)
+					end
+				end)
+			end
 		end
 		for _, t in table.clone(Titans.liste) do
 			local v = Maths.plat(t.pos - place)

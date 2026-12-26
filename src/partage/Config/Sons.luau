@@ -257,7 +257,7 @@ end
 -- (Ou range un objet Sound qui porte ce nom dans ReplicatedStorage > Sons.)
 Sons.AFournir = {
 	bombe_atomique = { cat = "titans", volume = 1, portee = 6000, prio = 3, loin = true, sous = "Une explosion énorme", id = "" }, -- « bombe-atomique » : l'explosion du Colossal
-	scene_eclair = { cat = "titans", volume = 1, portee = 2600, prio = 3, sous = "L'éclair", id = "" }, -- « eclair » : l'éclair de 3 secondes de la transformation
+	scene_eclair = { cat = "titans", volume = 1, portee = 2600, prio = 3, sous = "L'éclair", id = "" }, -- « eclair » : l'éclair de 4 à 5 secondes de la transformation
 	scene_boule = { cat = "titans", volume = 0.9, portee = 900, prio = 3, id = "" }, -- « boule » : la boule d'énergie qui bat
 	scene_explosion = { cat = "titans", volume = 1, portee = 3000, prio = 3, loin = true, sous = "Une explosion", id = "" }, -- « explosion » : la naissance du titan
 	eclair_main = { cat = "titans", volume = 0.7, portee = 420, id = "" }, -- « eclair-main » : le petit éclair dans la paume

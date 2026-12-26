@@ -32,7 +32,7 @@ return function(X)
 	X.centre = s.explose
 	local v = string.split(vue or "jeu", "/")
 	for _, t in string.split(temps, ",") do
-		X.avancer(s.debut + s.detonation + tonumber(t) - Faux.temps)
+		X.avancer(s.debut + s.detonation + X.Monde.config("TransformationConfig").plus("colossal") + tonumber(t) - Faux.temps)
 		local cam = nil
 		if v[1] ~= "jeu" then
 			local d, h = tonumber(v[2]), tonumber(v[3] or "0")

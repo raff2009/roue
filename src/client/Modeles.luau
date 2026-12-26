@@ -25,7 +25,8 @@ export type Visuel = {
 	fins: { Bone }, rig: any, transformeFins: { CFrame },
 	morceaux: boolean, repere: { number }, visibles: { BasePart }, transforme: { CFrame }, apparences: { SurfaceAppearance }, echelle: number,
 }
-type Gabarit = { modele: Model?, source: string }
+-- maille : le maillage modifiable dont il a besoin pour rester à l'écran (il occupe la réserve de Roblox) ; vivants : ses exemplaires en jeu.
+type Gabarit = { modele: Model?, source: string, maille: any?, vivants: number, vu: number, court: boolean? }
 local gabarits: { [string]: Gabarit } = {}
 Modeles.Noms = {} :: { string }
 for _, paire in Squelette.Ordre do
@@ -252,13 +253,14 @@ local function piece(contenu: Content): MeshPart
 end
 -- Un maillage sans os devient une pièce, au plus léger : figé, sinon réduit à sa taille exacte.
 -- `reste` : constructions encore possibles à laisser derrière soi quand Roblox refuse de figer (le décor passe après les titans).
-local function pieceFigee(mesh: any, reste: number?): MeshPart
+-- Le deuxième résultat est le maillage à garder tant que la pièce sert (rien si elle est figée).
+local function pieceFigee(mesh: any, reste: number?): (MeshPart, any)
 	local fige = Atelier.figer(mesh)
 	if fige then
 		local ok, q = pcall(piece, fige)
 		if ok then
 			Atelier.jeter(mesh)
-			return q
+			return q, nil
 		end
 	end
 	local petit = Atelier.reduire(mesh)
@@ -266,7 +268,7 @@ local function pieceFigee(mesh: any, reste: number?): MeshPart
 		local ok, q = pcall(piece, Content.fromObject(petit))
 		Atelier.jeter(mesh)
 		if ok and Atelier.place(reste) then
-			return q
+			return q, petit
 		end
 		petit:Destroy()
 	else
@@ -288,9 +290,11 @@ end
 --   figée (gratuite, mais Roblox y perd souvent le squelette), réduite à sa taille exacte, ou entière (rare : près de 10 Mo).
 -- La première qui garde le squelette sert ensuite pour tous. Sans place, une erreur : l'appelant découpe alors le corps aux articulations.
 local voies = { os = true, figee = true, reduite = true }
+local familles: { [any]: string } = {} -- maillages gardés entiers : ils comptent dans `entiers` jusqu'à ce qu'on les range
 local ENTIERS: { [string]: number } = { titan = 2, corps = 2, tete = 0, habitant = 0 } -- pièces gardées entières, au plus
 local entiers: { [string]: number } = {}
-function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille: string): (MeshPart, Vector3)
+-- Le troisième résultat est le maillage à garder tant que la pièce sert (rien si elle est figée).
+function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille: string): (MeshPart, Vector3, any)
 	if not voies.os then
 		error("Roblox refuse les squelettes", 0)
 	end
@@ -318,7 +322,7 @@ function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille:
 		local p = if fige then essayer(fige) else nil
 		if typeof(p) == "Instance" then
 			Atelier.jeter(mesh)
-			return p :: MeshPart, centre
+			return p :: MeshPart, centre, nil
 		elseif p == false then
 			voies.figee = false
 		end
@@ -330,7 +334,7 @@ function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille:
 			Atelier.jeter(mesh)
 			-- Les titans, jouables ou ennemis, passent avant les habitants et le décor.
 			if Atelier.place(if famille == "habitant" and not Atelier.fige then 2 else 1) then
-				return p :: MeshPart, centre
+				return p :: MeshPart, centre, petit
 			end
 			(p :: MeshPart):Destroy()
 			petit:Destroy()
@@ -348,8 +352,9 @@ function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille:
 		if typeof(p) == "Instance" then
 			if Atelier.place() then
 				entiers[famille] = (entiers[famille] or 0) + 1
+				familles[mesh] = famille
 				Atelier.garder(mesh)
-				return p :: MeshPart, centre
+				return p :: MeshPart, centre, mesh
 			end
 			(p :: MeshPart):Destroy()
 		elseif p == false then
@@ -440,13 +445,21 @@ function Modeles.monter(id: string, p: MeshPart, centre: Vector3): Model
 end
 
 Modeles.piece, Modeles.pieceFigee, Modeles.habiller, Modeles.texture = piece, pieceFigee, habiller, texture
+-- Rend la place d'une pièce qui ne sert pas ; faux s'il n'y en a plus. Les titans ennemis y mettent leur façon de faire.
+Modeles.secours = function(): boolean
+	return false
+end
 -- Le titan en une seule pièce qui se plie, ou le même modèle découpé aux articulations si Roblox refuse les os.
-local function construireTitan(id: string): (Model, string)
+local function construireTitan(id: string): (Model, string, any)
 	local bf, bi = donnees("titan_" .. id)
-	local ok, souple, centre = pcall(Modeles.pieceSouple, bf, TAILLE, Modeles.osDe(id), "titan")
+	-- Il faut deux chantiers libres (le neuf et sa copie réduite) : les pièces des titans ennemis qui ne servent pas, puis
+	-- un titan que personne ne porte, laissent leur place.
+	while not Atelier.place(2) and (Modeles.secours() or Modeles.liberer()) do
+	end
+	local ok, souple, centre, maille = pcall(Modeles.pieceSouple, bf, TAILLE, Modeles.osDe(id), "titan")
 	if ok then
 		habiller(souple, peinture(id, bi))
-		return Modeles.monter(id, souple, centre), "intégré"
+		return Modeles.monter(id, souple, centre), "intégré", maille
 	end
 	local e = souple
 	warn(`VERTIGE : « {id} » est affiché en plusieurs morceaux ({e}).`)
@@ -465,7 +478,7 @@ local function construireTitan(id: string): (Model, string)
 		end
 	end
 	m.PrimaryPart = m:FindFirstChild("bassin") :: BasePart
-	return m, "morceaux"
+	return m, "morceaux", nil
 end
 
 -- Titan absent : un squelette invisible, pour que le reste du jeu ne plante pas. Aucune forme ne le remplace à l'écran.
@@ -526,10 +539,20 @@ function Modeles.preparer(id: string): Gabarit
 		while deja.source == "en cours" do
 			task.wait()
 		end
-		return deja
+		if gabarits[id] ~= deja then
+			return Modeles.preparer(id) -- rangé pendant qu'on l'attendait
+		end
+		deja.vu = os.clock()
+		-- Il avait été découpé faute de place : dès que personne ne le porte, il a droit à un nouvel essai.
+		if not deja.court or deja.vivants > 0 then
+			return deja
+		end
 	end
-	local g: Gabarit = { modele = nil, source = "en cours" }
+	local g: Gabarit = { modele = nil, source = "en cours", vivants = 0, vu = os.clock() }
 	gabarits[id] = g
+	-- Seuls quelques titans restent prêts : la réserve de Roblox est petite, et on n'en porte jamais six à la fois.
+	while Atelier.fige and Modeles.gardes() >= CT.Gardes and Modeles.liberer() do
+	end
 	-- Le serveur range d'abord les modèles importés à leur place.
 	local limite = os.clock() + 8
 	while not dossier:GetAttribute("Pret") and os.clock() < limite do
@@ -541,6 +564,7 @@ function Modeles.preparer(id: string): Gabarit
 	if emprunt and not importe then
 		local p = Modeles.preparer(emprunt)
 		g.modele, g.source = p.modele, p.source
+		p.vivants += 1 -- il sert aussi ici : on ne le range plus
 		return g
 	end
 	if importe and importe:IsA("Model") and trouverOs(importe) then
@@ -554,15 +578,53 @@ function Modeles.preparer(id: string): Gabarit
 		g.modele, g.source = copie, "importé"
 		return g
 	end
-	local ok, m, source = pcall(construireTitan, id)
+	local ok, m, source, maille = pcall(construireTitan, id)
 	if ok then
-		g.modele, g.source = m, source
+		g.modele, g.source, g.maille = m, source, maille
+		g.court = source == "morceaux" and voies.os
 		return g
 	end
 	Modeles.raison = tostring(m)
 	warn(`VERTIGE : ton titan « {id} » n'est pas chargé : {m}`)
 	g.modele, g.source = construireVide(id), "manquant"
 	return g
+end
+
+-- Combien de titans occupent la réserve en ce moment.
+function Modeles.gardes(): number
+	local n = 0
+	for _, g in gabarits do
+		if g.maille then
+			n += 1
+		end
+	end
+	return n
+end
+-- Range le titan qui n'a pas servi depuis le plus longtemps et que personne ne porte : sa place est rendue. Faux s'il n'y en a pas.
+-- Il se recharge tout seul la prochaine fois qu'on en a besoin. `sauf` : titans à garder prêts.
+function Modeles.liberer(sauf: { [string]: boolean }?): boolean
+	local vieux: string? = nil
+	for id, g in gabarits do
+		if g.maille and g.vivants <= 0 and not (sauf and sauf[id]) and (not vieux or g.vu < gabarits[vieux].vu) then
+			vieux = id
+		end
+	end
+	if not vieux then
+		return false
+	end
+	local g = gabarits[vieux] :: Gabarit
+	gabarits[vieux] = nil
+	if g.modele then
+		g.modele:Destroy()
+	end
+	local maille: any = g.maille
+	local famille = familles[maille]
+	if famille then
+		familles[maille] = nil
+		entiers[famille] -= 1
+	end
+	maille:Destroy()
+	return true
 end
 
 function Modeles.source(id: string): string
@@ -578,6 +640,11 @@ end
 local function creer(id: string, taille: number): Visuel
 	local g = Modeles.preparer(id)
 	local m = (g.modele :: Model):Clone()
+	g.vivants += 1
+	m.Destroying:Once(function()
+		g.vivants -= 1
+		g.vu = os.clock()
+	end)
 	local v: Visuel = { modele = m, fins = {}, rig = Rigs[id], transformeFins = {}, pieces = {}, os = {}, repos = {}, relatif = CFrame.identity, bassin = Vector3.zero, appuis = {}, morceaux = g.source == "manquant" or g.source == "morceaux", repere = {}, visibles = {}, transforme = {}, apparences = {}, echelle = taille / TAILLE }
 	-- Les pièces cachées que Studio ajoute à l'import doivent le rester.
 	for _, d in m:GetDescendants() do
@@ -791,13 +858,22 @@ end
 Modeles.refuse = refuse
 
 Modeles.occupe = false -- vrai pendant que tes titans se chargent
-function Modeles.precharger(suivi: ((number, number) -> ())?)
-	local ids = CT.Fournis
+-- ids : les titans à avoir sous la main tout de suite. Les autres se chargent quand ils servent (l'éclair de la transformation leur en laisse le temps).
+function Modeles.precharger(ids: { string }, suivi: ((number, number) -> ())?)
 	Modeles.occupe = true
 	for i, id in ids do
 		Modeles.preparer(id)
 		if suivi then
 			suivi(i, #ids)
+		end
+	end
+	if not Atelier.fige or Modeles.source(ids[1]) ~= "intégré" then
+		-- Roblox refuse de figer : la mémoire va se remplir pour de bon, tous tes titans passent alors avant le reste.
+		-- Titans enregistrés sur ton compte, ou découpés : ils ne prennent pas de place dans la réserve, autant les avoir tous.
+		-- Titan manquant : on regarde les autres, pour dire lesquels manquent.
+		ids = CT.Fournis
+		for _, id in ids do
+			Modeles.preparer(id)
 		end
 	end
 	-- Un titan a échoué pendant que tout se chargeait en même temps : deuxième essai, au calme.

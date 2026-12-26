@@ -291,7 +291,7 @@ function M.pouvoirs.Pluie(f: any, retard: number, depart: Vector3, vers: Vector3
 end
 
 function M.pouvoirs.Cri(f: any, retard: number, rayon: number)
-	f.charge = { nom = "Cri", mode = "fixe", debut = os.clock(), fin = os.clock() + 1.3 - retard }
+	f.charge = { nom = "Cri", mode = "fixe", debut = os.clock(), fin = os.clock() + K.E.pose - retard }
 	Commun.jouer(f, Cris.de("bestial").geste, 1, retard)
 	Crier.lancer({ id = "bestial", cle = f, corps = f.corps, geste = false, retard = retard, actif = function(): boolean
 		return Commun.actif(f)
@@ -300,8 +300,7 @@ function M.pouvoirs.Cri(f: any, retard: number, rayon: number)
 		local p = f.corps:os("tete").Position
 		Sons.jouer("onde_sonore", p, 1)
 		Contexte.dire("tremble", p, 1.3, rayon * 2.4)
-		Effets.cri(p, Commun.avant(f), f.taille * 1.4, OR, 6)
-		Commun.ondes(f.pos, rayon, 4, 0.13, OR, 0.8)
+		Effets.cri(p, Commun.avant(f), f.taille * 1.4, nil, 4)
 		Effets.souffle("poussiere", f.pos, 20, 4)
 	end)
 end

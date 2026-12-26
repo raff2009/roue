@@ -20,7 +20,8 @@ local TAILLE: number = Modeles.TAILLE
 local BLANC = Color3.new(1, 1, 1)
 
 export type Look = { corps: string, visage: string, coiffure: string, peau: number, cheveux: number }
-type Gabarit = { etat: "attente" | "pret" | "absent", piece: MeshPart?, centre: Vector3, morceaux: { [number]: MeshPart }? }
+-- mailles : ce qui occupe la réserve de Roblox pour cette pièce ; vivants : titans à l'écran qui la portent.
+type Gabarit = { etat: "attente" | "pret" | "absent", piece: MeshPart?, centre: Vector3, morceaux: { [number]: MeshPart }?, mailles: { any }?, vivants: number?, vu: number? }
 
 local NIVEAUX = { "pres", "moyen", "loin" }
 local gabarits: { [string]: Gabarit } = {}
@@ -73,22 +74,22 @@ local function construire(nom: string): Gabarit
 	end
 	if not liste then
 		local mesh, c = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh, 1)
+		local q, reste = Modeles.pieceFigee(mesh, 1)
 		finir(q)
-		return { etat = "pret", piece = q, centre = c }
+		return { etat = "pret", piece = q, centre = c, mailles = { reste } }
 	end
-	local ok, r, c = pcall(Modeles.pieceSouple, b, TAILLE, liste, sorte)
+	local ok, r, c, maille = pcall(Modeles.pieceSouple, b, TAILLE, liste, sorte)
 	if ok then
 		finir(r)
 		Modeles.ajouterOs(r, c, liste)
-		return { etat = "pret", piece = r, centre = c }
+		return { etat = "pret", piece = r, centre = c, mailles = { maille } }
 	end
 	-- Roblox refuse les os : la tête reste d'une pièce, le corps est découpé aux articulations.
 	if sorte == "tete" then
 		local mesh, c0 = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh, 1)
+		local q, reste = Modeles.pieceFigee(mesh, 1)
 		finir(q)
-		return { etat = "pret", piece = q, centre = c0 }
+		return { etat = "pret", piece = q, centre = c0, mailles = { reste } }
 	end
 	-- De loin, une autre version du même corps, d'un seul tenant, vaut mieux que vingt morceaux.
 	local corps, niveau = string.match(nom, "^(corps_%w+)_(%w+)$")
@@ -100,7 +101,7 @@ local function construire(nom: string): Gabarit
 			end
 		end
 	end
-	local g: Gabarit = { etat = "pret", piece = nil, centre = Vector3.zero, morceaux = {} }
+	local g: Gabarit = { etat = "pret", piece = nil, centre = Vector3.zero, morceaux = {}, mailles = {} }
 	local porteur: { number } = {}
 	for i, o in liste do
 		porteur[i] = table.find(Modeles.Noms, if o.nom == "ventre" then "colonne" else o.nom) :: number
@@ -109,8 +110,9 @@ local function construire(nom: string): Gabarit
 	for i, os_ in Modeles.Noms do
 		local mesh, c0 = Modeles.morceau(b, TAILLE, i, porteur)
 		if mesh then
-			local q = Modeles.pieceFigee(mesh, 1)
+			local q, reste = Modeles.pieceFigee(mesh, 1)
 			finir(q)
+			table.insert(g.mailles :: any, reste)
 			q:SetAttribute("Appui", c0 - rig.repos[os_] * TAILLE)
 			local m: any = g.morceaux
 			m[i] = q
@@ -119,17 +121,61 @@ local function construire(nom: string): Gabarit
 	return g
 end
 
+-- Un titan jouable manque de place : la pièce ennemie qui n'a pas servi depuis le plus longtemps, et que personne ne porte, rend la sienne.
+-- Elle se recharge toute seule quand un ennemi en a besoin. Il reste toujours une pièce de chaque sorte à prêter.
+Modeles.secours = function(): boolean
+	local par: { [string]: number } = {}
+	for nom, g in gabarits do
+		if g.etat == "pret" then
+			local sorte = string.split(nom, "_")[1]
+			par[sorte] = (par[sorte] or 0) + 1
+		end
+	end
+	local vieux: Gabarit? = nil
+	for nom, g in gabarits do
+		if g.etat == "pret" and g.mailles and #g.mailles > 0 and (g.vivants or 0) <= 0 and par[string.split(nom, "_")[1]] > 1 then
+			if not vieux or (g.vu or 0) < (vieux.vu or 0) then
+				vieux = g
+			end
+		end
+	end
+	if not vieux then
+		return false
+	end
+	for nom, g in gabarits do
+		if g == vieux then
+			gabarits[nom] = nil -- la même pièce sert parfois sous deux noms
+		end
+	end
+	if vieux.piece then
+		vieux.piece:Destroy()
+	end
+	if vieux.morceaux then
+		for _, q in vieux.morceaux do
+			q:Destroy()
+		end
+	end
+	for _, m: any in vieux.mailles :: { any } do
+		m:Destroy()
+	end
+	return true
+end
+
 -- Prépare une pièce. Peut attendre : à lancer dans une tâche à part.
 local file: { { nom: string, rang: number } } = {} -- les pièces les plus utiles d'abord
 local ouvriers = 0
 local manquantes: { string }, raison = {}, ""
 local ESSAIS = 3
-local function charger(nom: string): Gabarit
+local charger: (string) -> Gabarit
+function charger(nom: string): Gabarit
 	local g = gabarits[nom]
 	if g then
 		while g.etat == "attente" do
 			task.wait()
 			g = gabarits[nom]
+			if not g then
+				return charger(nom) -- rangée pendant qu'on l'attendait
+			end
 		end
 		return g
 	end
@@ -330,6 +376,20 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 		end
 	end
 	local peauC = C.Peaux[look.peau] or BLANC
+	-- Les pièces portées ne sont pas rangées tant que ce titan existe (voir Modeles.secours).
+	local portees: { Gabarit } = {}
+	local function porter(g: Gabarit?)
+		if g then
+			g.vivants = (g.vivants or 0) + 1
+			table.insert(portees, g)
+		end
+	end
+	modele.Destroying:Once(function()
+		for _, g in portees do
+			g.vivants = (g.vivants or 1) - 1
+			g.vu = os.clock()
+		end
+	end)
 	-- Quand Roblox refuse de figer, tout est long à charger : on emprunte tout de suite ce qui est prêt.
 	local presse = not Atelier.fige
 	local gc, porte = choisir(look, niveau, 1, presse), rig
@@ -339,6 +399,7 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 		porte = Rigs["ennemi_" .. nom]
 		gc = gc or choisir(look, niveau, 1)
 	end
+	porter(gc)
 	if gc and gc.piece then
 		local p = copier(gc.piece, k, modele)
 		v.corps = p
@@ -367,6 +428,7 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 		visage = RigsEnnemis.Visages[nom] or visage
 		v.ferme = visage.ferme
 	end
+	porter(gt)
 	if gt and gt.piece then
 		local p = copier(gt.piece, v.kt, modele)
 		v.tete = p
@@ -382,6 +444,7 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 	if not gh and look.coiffure ~= "chauve" then
 		gh = preter("cheveux", C.Coiffures, look.coiffure, niveau)
 	end
+	porter(gh)
 	if gh and gh.piece then
 		local p = copier(gh.piece, v.kt, modele)
 		v.cheveux = p

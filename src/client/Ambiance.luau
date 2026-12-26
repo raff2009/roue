@@ -210,7 +210,36 @@ traits.Rate = 0
 traits.Parent = porte
 
 local cumul = 0
+-- L'air qui tremble pendant un cri : tout devient flou autour du titan, lui seul reste net. À rappeler à chaque image.
+local trouble: { centre: Vector3, nette: number, force: number, fin: number }? = nil
+local floute = 0
+function Ambiance.troubler(centre: Vector3, nette: number, force: number)
+	trouble = { centre = centre, nette = nette, force = force, fin = os.clock() + 0.12 }
+end
+local function flouter(dt: number)
+	local d = trouble
+	if d and os.clock() > d.fin then
+		trouble, d = nil, nil
+	end
+	local but = if d then d.force else 0
+	if but <= 0 and floute <= 0 then
+		return
+	end
+	floute += (but - floute) * math.min(1, dt * 5)
+	if not d and floute < 0.02 then
+		floute = 0
+		flou.Enabled = false
+		return
+	end
+	flou.Enabled = true
+	if d then
+		flou.FocusDistance, flou.InFocusRadius = (Camera.dernier.Position - d.centre).Magnitude, d.nette
+	end
+	flou.FarIntensity, flou.NearIntensity = math.min(1, floute), 0.35 * math.min(1, floute)
+end
+
 function Ambiance.avancer(dt: number)
+	flouter(dt)
 	local t = os.clock()
 	local cam = workspace.CurrentCamera
 	local oeil = if cam then cam.CFrame.Position else Vector3.zero

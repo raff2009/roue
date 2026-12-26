@@ -11,6 +11,7 @@ export type Attaque = {
 local C = {
 	-- Les titans dans lesquels on se transforme : ce sont tes modèles 3D. Un nom de fichier « titan_ » suivi de ce nom.
 	Fournis = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" },
+	Gardes = 3, -- titans jouables gardés prêts en même temps : les autres se chargent quand quelqu'un les met (la mémoire de Roblox est petite)
 	Modeles = {
 		-- rythme : vitesse des gestes (la façon de marcher est dans Commun/Allures). nuque et yeux : taille des zones à toucher.
 		assaillant = { rythme = 1.12, matiere = Color3.fromRGB(196, 142, 104), nuque = 0.062, yeux = 0.05 }, -- penché, prêt à courir

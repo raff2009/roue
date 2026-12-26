@@ -14,6 +14,7 @@ local CV = require(Vertige.Config.Vol)
 local Contexte = require(script.Parent.Contexte)
 local Sons = require(script.Parent.Sons)
 local SonsConfig = require(Vertige.Config.Sons)
+local FormesConfig = require(Vertige.Config.Formes)
 local Camera = require(script.Parent.Camera)
 local Entrees = require(script.Parent.Entrees)
 local Modeles = require(script.Parent.Modeles)
@@ -63,6 +64,37 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
+
+-- Les titans à garder prêts : le mien (avec son skin), et le titan de raid s'il y en a un.
+local raid: string? = nil
+local function utiles(): { string }
+	local l: { string } = {}
+	local p = Contexte.profil
+	if raid then
+		table.insert(l, raid)
+	end
+	if p and p.serum then
+		table.insert(l, (Skins.modele(Contexte.joueur, p.serum)))
+	end
+	return l
+end
+local function preparerTitans()
+	task.spawn(function()
+		for _, id in utiles() do
+			Modeles.preparer(id)
+		end
+	end)
+end
+-- Une partie commence : la place des titans qui ne servent pas est rendue à la map et aux titans ennemis.
+local function alleger()
+	local garde: { [string]: boolean } = {}
+	for _, id in utiles() do
+		garde[id] = true
+	end
+	while Atelier.fige and Modeles.liberer(garde) do
+	end
+	preparerTitans()
+end
 
 local function ecran(nom: string)
 	if Contexte.ecran ~= nom then
@@ -171,6 +203,8 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = false
 		ecran("chargement")
 		Decor.cacher()
+		raid = if reglages and reglages.mode == "raid" and FormesConfig.Formes[reglages.id] then FormesConfig.Formes[reglages.id].modele else nil
+		alleger()
 		Horizon.montrer(idMap)
 		Ciel.poser("bleu") -- chaque mission commence en plein jour, sous un ciel bleu
 		-- La musique du lobby s'éteint, une tension monte pendant le voyage.
@@ -240,6 +274,9 @@ Reseau.Profil.OnClientEvent:Connect(function(p: any)
 	end
 	Contexte.dire("options")
 	Contexte.dire("profil")
+	if p.serum and not Modeles.occupe then
+		preparerTitans() -- il vient peut-être de changer de sérum
+	end
 end)
 Reseau.Groupe.OnClientEvent:Connect(function(nom: string, ...)
 	Contexte.dire("groupe_" .. nom, ...)
@@ -315,7 +352,12 @@ end)
 
 task.spawn(Sons.precharger)
 task.spawn(function()
-	Modeles.precharger(function(i: number, n: number)
+	local fin = os.clock() + 6
+	while not Contexte.profil and os.clock() < fin do
+		task.wait(0.05)
+	end
+	local ids = utiles()
+	Modeles.precharger(if #ids > 0 then ids else { "assaillant" }, function(i: number, n: number)
 		if i == 1 and not Atelier.fige then
 			Ennemis.reserver() -- Roblox refuse de figer : la mémoire va se remplir, on garde vite de quoi montrer les titans ennemis
 		end

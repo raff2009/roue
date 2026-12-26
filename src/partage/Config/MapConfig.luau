@@ -31,12 +31,12 @@ C.Ciel = {
 		nuages = rgb(132, 132, 148), coupole = 1,
 	},
 	rouge = {
-		lumiere = 1.9, exposition = 0.03, ombres = rgb(172, 92, 78), interieur = rgb(104, 62, 56), brume = rgb(206, 84, 58), fond = rgb(118, 26, 20),
-		densite = 0.31, decalage = 0.14, voile = 2, eclat = 0.2, rayons = 0.02, teinte = rgb(255, 226, 214), contraste = 0.1, saturation = 0.1,
-		nuages = rgb(74, 34, 34), coupole = 0,
+		lumiere = 1.8, exposition = 0, ombres = rgb(178, 74, 66), interieur = rgb(108, 50, 46), brume = rgb(196, 26, 20), fond = rgb(150, 10, 10),
+		densite = 0.34, decalage = 0.1, voile = 1.2, eclat = 0.1, rayons = 0.01, teinte = rgb(255, 204, 194), contraste = 0.12, saturation = 0.12,
+		nuages = rgb(92, 12, 14), coupole = 0,
 	},
 } :: { [string]: { [string]: any } }
-C.Coupole = { rgb(226, 92, 48), rgb(188, 50, 34), rgb(136, 26, 26), rgb(96, 17, 22), rgb(76, 12, 18) } -- le ciel rouge, de l'horizon au sommet
+C.Coupole = { rgb(214, 30, 20), rgb(204, 22, 16), rgb(190, 16, 14), rgb(172, 12, 14), rgb(156, 10, 14) } -- le ciel entièrement rouge, de l'horizon au sommet
 
 -- 2. LES NUAGES : de gros nuages dessinés, presque immobiles.
 C.Nuages = {

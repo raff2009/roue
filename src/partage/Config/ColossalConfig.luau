@@ -15,6 +15,7 @@ C.EnRaid = false -- mets true pour qu'elle se lance aussi quand le boss Colossal
 C.Devant = 130 -- l'explosion éclate devant lui, à cette distance
 C.MarcheMur = 60 -- place qu'il lui faut autour, loin du grand mur et des limites (les maisons ne gênent pas : elles sont détruites)
 C.Cherche = 260 -- il cherche une place libre jusqu'à cette distance
+C.Ecroule = 230 -- les fois suivantes, sans explosion : les maisons s'écroulent quand même jusqu'à cette distance
 C.Refus = "Le grand mur est trop près : éloigne-toi pour devenir le Titan Colossal." -- message affiché sinon
 
 -- 3. LES CINQ SECONDES
@@ -49,8 +50,9 @@ C.RuineFeu = 90 -- les petits feux des ruines durent ce temps-là
 C.Feux = { basse = 5, moyenne = 10, haute = 18 } :: { [string]: number } -- nombre de feux visibles en même temps, selon la qualité
 C.Debris = { basse = 8, moyenne = 16, haute = 26 } :: { [string]: number } -- nombre de gros débris qui volent
 
--- 6. LE CIEL ROUGE, jusqu'à la fin de la mission, pour tous les joueurs
-C.CielEn = 2 -- il devient rouge en ce temps-là, juste après l'explosion
+-- 6. LE CIEL ENTIÈREMENT ROUGE, jusqu'à la fin de la mission, pour tous les joueurs
+C.CielDebut = 0.6 -- il commence à rougir ce temps-là après la détonation
+C.CielEn = 1.6 -- il est tout rouge en ce temps-là
 C.Cendres = { basse = 26, moyenne = 60, haute = 100 } :: { [string]: number } -- cendres et braises qui tombent, tout droit, par seconde
 
 -- 7. LE BRUIT (ton fichier « bombe-atomique » : numéro à mettre dans Config/Sons, ligne bombe_atomique)
@@ -61,11 +63,11 @@ C.Baisse = 6 -- les autres sons baissent, puis reviennent en ce temps-là
 -- 8. LA CAMÉRA de celui qui se transforme, pendant l'explosion
 -- { temps, angle (0 = dans son dos, 3,14 = en face), distance, hauteur, hauteur regardée, part du regard vers l'explosion (0 à 1), champ }
 C.Camera = {
-	{ 0, 1.72, 330, 70, 60, 0.5, 74 }, -- le silence, puis le flash
-	{ 0.6, 1.7, 460, 150, 90, 0.52, 74 }, -- elle est loin et haute : on voit le titan et l'explosion
-	{ 2.4, 1.62, 600, 210, 170, 0.55, 74 }, -- l'onde de choc rase la ville
-	{ 3.7, 1.72, 560, 150, 200, 0.4, 74 }, -- le champignon s'ouvre
-	{ 5, 2, 300, 40, 100, 0, 68 }, -- la fumée s'écarte : on le voit en entier
+	{ 0, 1.72, 330, 180, 60, 0.5, 74 }, -- le silence, puis le flash
+	{ 0.6, 1.7, 460, 240, 90, 0.52, 74 }, -- elle est loin et haute : on voit le titan et l'explosion
+	{ 2.4, 1.62, 600, 270, 170, 0.55, 74 }, -- l'onde de choc rase la ville
+	{ 3.7, 1.72, 540, 190, 190, 0.4, 74 }, -- le champignon s'ouvre
+	{ 5, 2, 300, 60, 100, 0, 68 }, -- la fumée s'écarte : on le voit en entier
 } :: { { number } }
 
 -- 9. ZONE DE TEST (seulement dans Roblox Studio, pendant une partie)

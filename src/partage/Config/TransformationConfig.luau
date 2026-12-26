@@ -1,5 +1,6 @@
 --!strict
--- TOUTE LA SCÈNE DE TRANSFORMATION. Les temps sont en secondes depuis le début de la scène.
+-- TOUTE LA SCÈNE DE TRANSFORMATION. Les temps sont en secondes depuis le début de la scène, pour un éclair de 3 secondes ;
+-- la durée réelle de l'éclair se règle plus bas, titan par titan (« orage »), et tout le reste se décale tout seul.
 -- 0 : la caméra recule. 1 : il mord sa main. 2 : l'éclair tombe et la boule vivante grossit. 5 : elle explose, le titan est là.
 -- Aucun sang ni blessure : une petite étincelle, c'est tout.
 local Cris = require(script.Parent.Cris)
@@ -13,7 +14,7 @@ T.Dents = 1.6 -- les dents se ferment : le bruit de morsure part à cet instant
 T.Silence = 1.8 -- tout se fige et se tait
 T.Eclair = 2 -- l'éclair frappe
 T.Contracte = 4.85 -- la boule devient d'un coup toute petite et très brillante
-T.Naissance = 5 -- elle explose : le titan est là, accroupi (3 secondes d'éclair)
+T.Naissance = 5 -- elle explose : le titan est là, accroupi
 T.Debout = 6.2 -- il est debout ; à partir d'ici, il crie ou se redresse en silence
 T.FinCri = 8.6 -- fin de la scène pour les titans qui crient (le cri, lui, va jusqu'au bout du son)
 T.FinMuet = 8.2 -- fin de la scène pour les autres, un peu plus courte
@@ -75,15 +76,15 @@ T.Reprise = 1.62 -- la naissance prend le geste « eveil » à cet instant : il 
 T.RepriseMuet = 0.3 -- la même chose pour le geste « dresser » des titans qui ne crient pas
 T.RayonSouffle = 60 -- onde de choc : les titans proches reculent (dans tout le jeu, c'est le serveur qui compte)
 
--- 7. CHAQUE TITAN. eclair et coeur : couleurs ; boule et souffle : fois plus gros ; vapeur : quantité ; pose : le geste de naissance.
+-- 7. CHAQUE TITAN. orage : durée de l'éclair, en secondes ; eclair et coeur : couleurs ; boule et souffle : fois plus gros ; vapeur : quantité de fumée ; pose : le geste de naissance.
 T.Titans = {
-	assaillant = { eclair = rgb(255, 214, 92), coeur = rgb(255, 253, 238), boule = 1, souffle = 1, vapeur = 1, pose = "eveil" },
-	feminin = { eclair = rgb(255, 222, 128), coeur = rgb(255, 254, 246), boule = 0.95, souffle = 0.95, vapeur = 0.9, pose = "eveil" },
-	cuirasse = { eclair = rgb(255, 196, 78), coeur = rgb(255, 248, 226), boule = 1.05, souffle = 1.15, vapeur = 1.1, pose = "eveil" },
-	colossal = { eclair = rgb(255, 150, 60), coeur = rgb(255, 244, 214), boule = 1.35, souffle = 2.4, vapeur = 2.4, pose = "eveil" },
-	bestial = { eclair = rgb(255, 208, 84), coeur = rgb(255, 251, 232), boule = 1.05, souffle = 1.1, vapeur = 1.1, pose = "eveil" },
-	marteau = { eclair = rgb(214, 232, 255), coeur = rgb(255, 255, 255), boule = 0.95, souffle = 0.95, vapeur = 0.8, pose = "eveil" },
-} :: { [string]: { eclair: Color3, coeur: Color3, boule: number, souffle: number, vapeur: number, pose: string } }
+	assaillant = { orage = 4, eclair = rgb(255, 214, 92), coeur = rgb(255, 253, 238), boule = 1, souffle = 1, vapeur = 1, pose = "eveil" },
+	feminin = { orage = 4, eclair = rgb(255, 222, 128), coeur = rgb(255, 254, 246), boule = 0.95, souffle = 0.95, vapeur = 0.9, pose = "eveil" },
+	cuirasse = { orage = 4, eclair = rgb(255, 196, 78), coeur = rgb(255, 248, 226), boule = 1.05, souffle = 1.15, vapeur = 1.1, pose = "eveil" },
+	colossal = { orage = 5, eclair = rgb(255, 150, 60), coeur = rgb(255, 244, 214), boule = 1.35, souffle = 2.4, vapeur = 2.4, pose = "eveil" },
+	bestial = { orage = 4, eclair = rgb(255, 208, 84), coeur = rgb(255, 251, 232), boule = 1.05, souffle = 1.1, vapeur = 1.1, pose = "eveil" },
+	marteau = { orage = 4, eclair = rgb(214, 232, 255), coeur = rgb(255, 255, 255), boule = 0.95, souffle = 0.95, vapeur = 0.8, pose = "eveil" },
+} :: { [string]: { orage: number, eclair: Color3, coeur: Color3, boule: number, souffle: number, vapeur: number, pose: string } }
 
 -- 8. SI TU N'AS PAS LA PLACE
 T.Cherche = 180 -- il cherche une place libre jusqu'à cette distance, en studs
@@ -106,9 +107,29 @@ T.ToucheRelancer = "K" -- rejoue la scène sur place, avec le titan du sérum é
 T.ToucheRalenti = "L" -- la même, au ralenti
 T.Ralenti = 0.25 -- vitesse du ralenti (1 = normal)
 
--- Durée de la scène de ce titan. explose : avec la grande explosion du Colossal.
+-- Secondes d'éclair en plus des 3 de base, pour ce titan.
+function T.plus(id: string): number
+	local r = T.Titans[id] or T.Titans.assaillant
+	return math.max(0, r.orage - (T.Naissance - T.Eclair))
+end
+-- L'instant réel où ce titan naît.
+function T.naissance(id: string): number
+	return T.Naissance + T.plus(id)
+end
+-- Où en est la scène, `reel` secondes après son début : l'éclair est étiré, le reste garde sa vitesse.
+function T.horloge(id: string, reel: number): number
+	local plus = T.plus(id)
+	local base = T.Contracte - T.Eclair
+	if reel <= T.Eclair then
+		return reel
+	elseif reel >= T.Contracte + plus then
+		return reel - plus
+	end
+	return T.Eclair + (reel - T.Eclair) * base / (base + plus)
+end
+-- Durée réelle de la scène de ce titan. explose : avec la grande explosion du Colossal.
 function T.duree(id: string, explose: boolean?): number
-	return if explose then T.Naissance + Colossal.dureeScene() elseif Cris.de(id).crie then T.FinCri else T.FinMuet
+	return T.plus(id) + if explose then T.Naissance + Colossal.dureeScene() elseif Cris.de(id).crie then T.FinCri else T.FinMuet
 end
 
 return T

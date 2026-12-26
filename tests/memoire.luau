@@ -32,8 +32,8 @@ if mission then
 	local Contexte, Rendu = M("Contexte"), M("RenduTitans")
 	local pret
 	local t = 0
-	while t < 60 and not (function() for _, id in ids do if not Modeles.pret(id) then return false end end return true end)() do Faux.avancer(0.05); t += 0.05 end
-	print(string.format("       les six titans prêts en %.1f s", t))
+	while t < 60 and (t < 1 or Modeles.occupe) do Faux.avancer(0.05); t += 0.05 end
+	print(string.format("       les titans utiles prêts en %.1f s", t))
 	demande("creer", { mode = "mission", objectif = "elimination", id = "quartiers", rang = "C" }, true); Faux.avancer(0.4)
 	demande("lancer")
 	t = 0
@@ -79,17 +79,31 @@ cote(function()
 		if n then local i = Faux.nouvelle("ImageLabel", a.PlayerGui); images[n] = i; Images.mettre(i, n) end
 	end
 end)
-local charges = attendre(function() for _, id in ids do if not Modeles.pret(id) then return false end end return Ennemis.enAttente() == 0 end, 240)
+local charges = attendre(function() return not Modeles.occupe and Ennemis.enAttente() == 0 end, 240)
 ok("tout est chargé", charges)
-for _, id in ids do
-	local s = Modeles.source(id)
-	ok("titan " .. id, s == "intégré" or s == "morceaux", s)
+-- Chaque titan à son tour, comme quand on se transforme : il se charge, on le montre, on le range. Puis on recommence.
+local pire = 0
+for tour = 1, 2 do
+	for _, id in ids do
+		local v
+		local t0 = Faux.temps
+		cote(function() Faux.env.task.spawn(function() v = Modeles.creer(id, 51); v.modele.Parent = Faux.workspace end) end)
+		attendre(function() return v ~= nil end, 30)
+		pire = math.max(pire, Faux.temps - t0)
+		local s = Modeles.source(id)
+		ok("titan " .. id .. (if tour == 2 then " une deuxième fois" else ""), v ~= nil and s == "intégré" or ((sorte == "copie" or sorte == "sansfige" or sorte == "petit") and s == "morceaux"), s)
+		Faux.avancer(0.2)
+		if v then v.modele:Destroy() end
+	end
 end
+ok("un titan se charge pendant l'éclair de sa transformation", pire < 4, string.format("%.1f s au pire", pire))
+ok("les titans qui ne servent pas rendent leur place", Modeles.gardes() <= Faux.requerir(Config.Titans, "joueur1").Gardes, Modeles.gardes() .. " gardés")
 local entiers, decoupes, manque = 0, 0, {}
 for _, l in looks do
 	for n = 1, 3 do
 		local v
-		cote(function() v = Ennemis.creer(l, 30, n); v.modele.Parent = Faux.workspace end)
+		cote(function() Faux.env.task.spawn(function() v = Ennemis.creer(l, 30, n); v.modele.Parent = Faux.workspace end) end)
+		attendre(function() return v ~= nil end, 30) -- une pièce rangée se recharge
 		if v.corps then entiers += 1 elseif v.morceaux and #v.morceaux > 10 then decoupes += 1 else table.insert(manque, "corps_" .. l.corps .. n) end
 		if not v.tete then table.insert(manque, "tete_" .. l.visage .. n) end
 		if l.coiffure ~= "chauve" and not v.cheveux then table.insert(manque, "cheveux_" .. l.coiffure .. n) end

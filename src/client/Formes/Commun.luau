@@ -161,39 +161,51 @@ end
 -------------------------------------------------------------- De la vraie fumée
 -- De gros nuages épais et blancs qui sortent du corps lui-même et le suivent. Chaque bouche : un os (ou un point du modèle), sa place
 -- autour de cet os (en part de la taille du titan), et le sens du jet dans le repère du titan (z vers son dos).
-export type Bouche = { os: string, place: Vector3?, vers: Vector3, debit: number? }
-function Commun.fumer(f: any, cle: string, bouches: { Bouche }, duree: number, o: { debit: number, vitesse: number?, vie: number?, couleur: Color3?, force: (number) -> number })
-	local H = f.taille
+export type Bouche = { os: string, place: Vector3?, vers: Vector3, debit: number?, taille: number? }
+export type Fumee = { debit: number, vitesse: number?, vie: number?, couleur: Color3?, taille: number?, opacite: number?, monte: number?, large: number? }
+-- corps : le corps du titan. Renvoie deux fonctions : `avancer(temps, lacet, force)` à chaque image, et `fermer()`.
+function Commun.jets(corps: any, bouches: { Bouche }, o: Fumee): ((number, number, number) -> (), () -> ())
+	local H = corps.taille :: number
 	local vie, vitesse = o.vie or 2.2, H * (o.vitesse or 0.34)
 	local clair = o.couleur or rgb(250, 249, 247)
+	local gros, plein = o.taille or 1, o.opacite or 0.88
 	local jets: { { p: Part, e: ParticleEmitter, b: Bouche, a: number } } = {}
 	for i, b in bouches do
-		local p = Effets.piece(V(1, 1, 1), CFrame.new(f.pos), clair, Enum.Material.SmoothPlastic, 1)
+		-- large : la bouche s'étale sur la peau (en part de sa taille), les nuages se fondent alors en un seul écran.
+		local L = math.max(1, H * (o.large or 0))
+		local p = Effets.piece(V(L, 1, L), CFrame.new(0, -500, 0), clair, Enum.Material.SmoothPlastic, 1)
 		local e = Effets.emetteur("vapeur", 1, p)
+		local g = gros * (b.taille or 1)
 		-- Un nuage naît petit et serré contre la peau, gonfle, puis se dissout.
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, H * 0.04), NumberSequenceKeypoint.new(0.2, math.min(30, H * 0.15), H * 0.03), NumberSequenceKeypoint.new(1, math.min(48, H * 0.36), H * 0.05) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.07, 0.12), NumberSequenceKeypoint.new(0.5, 0.36), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, math.min(16, H * 0.04 * g)),
+			NumberSequenceKeypoint.new(0.2, math.min(32, H * 0.15 * g), math.min(6, H * 0.03)),
+			NumberSequenceKeypoint.new(1, math.min(48, H * 0.36 * g), math.min(8, H * 0.05)),
+		})
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(0.07, 1 - plein),
+			NumberSequenceKeypoint.new(0.5, 1 - plein * 0.73),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		e.Color = ColorSequence.new(clair, clair:Lerp(rgb(186, 186, 190), 0.55))
 		e.Lifetime, e.Speed = NumberRange.new(vie * 0.7, vie), NumberRange.new(vitesse * 0.6, vitesse * 1.15)
-		e.SpreadAngle, e.Drag, e.Acceleration = Vector2.new(20, 20), 1.7, V(0, H * 0.16, 0)
+		e.SpreadAngle, e.Drag, e.Acceleration = Vector2.new(20, 20), 1.7, V(0, H * (o.monte or 0.16), 0)
 		e.RotSpeed, e.LightEmission, e.LightInfluence = NumberRange.new(-26, 26), 0.05, 0.85
 		e.Enabled = true
 		jets[i] = { p = p, e = e, b = b, a = i * 2.4 }
 	end
-	local debut = os.clock()
-	Commun.effet(f, cle, function(t: number): boolean
-		local age = t - debut
-		local k = math.clamp(o.force(age), 0, 1) * Effets.qualite()
-		local repere = CFrame.Angles(0, f.lacet, 0)
+	return function(t: number, lacet: number, force: number)
+		local k = math.clamp(force, 0, 1) * Effets.qualite()
+		local repere = CFrame.Angles(0, lacet, 0)
 		for _, j in jets do
 			j.e.Rate = o.debit * (j.b.debit or 1) * k
-			local base: Vector3 = if j.b.os == "nuque" then f.corps:point("nuque") else (f.corps:os(j.b.os) * CFrame.new((j.b.place or Vector3.zero) * H)).Position
+			local base: Vector3 = if j.b.os == "nuque" then corps:point("nuque") else (corps:os(j.b.os) * CFrame.new((j.b.place or Vector3.zero) * H)).Position
 			-- Le jet ondule un peu : il ne sort jamais deux fois pareil.
 			local dir = repere:VectorToWorldSpace((j.b.vers + V(math.sin(t * 1.9 + j.a), math.sin(t * 1.3 + j.a * 2), math.cos(t * 1.6 + j.a)) * 0.22).Unit)
 			local cote = dir:Cross(if math.abs(dir.Y) > 0.9 then V(1, 0, 0) else V(0, 1, 0)).Unit
 			j.p.CFrame = CFrame.fromMatrix(base, cote, dir)
 		end
-		return age < duree
 	end, function()
 		-- Les derniers nuages finissent de monter tout seuls.
 		for _, j in jets do
@@ -202,8 +214,34 @@ function Commun.fumer(f: any, cle: string, bouches: { Bouche }, duree: number, o
 				j.p:Destroy()
 			end)
 		end
-	end)
+	end
 end
+-- La même chose, attachée à un titan jouable. force : de 0 à 1, selon l'âge de la fumée.
+function Commun.fumer(f: any, cle: string, bouches: { Bouche }, duree: number, o: { debit: number, vitesse: number?, vie: number?, couleur: Color3?, taille: number?, opacite: number?, monte: number?, large: number?, force: (number) -> number })
+	local avancer, fermer = Commun.jets(f.corps, bouches, o)
+	local debut = os.clock()
+	Commun.effet(f, cle, function(t: number): boolean
+		local age = t - debut
+		avancer(t, f.lacet, o.force(age))
+		return age < duree
+	end, fermer)
+end
+-- Tout le corps fume : le dos, le torse, les épaules, les bras, les hanches et les jambes, par devant comme par derrière.
+Commun.CORPS = {
+	{ os = "buste", place = V(0, 0.05, 0.05), vers = V(0, 0.5, 1), debit = 1.5, taille = 1.2 },
+	{ os = "buste", place = V(0, 0.02, -0.05), vers = V(0, 0.35, -1), taille = 1.1 },
+	{ os = "colonne", place = V(0, 0, 0.05), vers = V(0.2, 0.3, 1), taille = 1.1 },
+	{ os = "colonne", place = V(0, 0, -0.04), vers = V(-0.2, 0.15, -1) },
+	{ os = "cou", vers = V(0, 1, 0.35), debit = 1.2 },
+	{ os = "epauleG", vers = V(-0.9, 0.8, 0.1), debit = 1.2 },
+	{ os = "epauleD", vers = V(0.9, 0.8, 0.1), debit = 1.2 },
+	{ os = "coudeG", vers = V(-1, 0.4, 0.1), debit = 0.8, taille = 0.8 },
+	{ os = "coudeD", vers = V(1, 0.4, 0.1), debit = 0.8, taille = 0.8 },
+	{ os = "hancheG", vers = V(-1, 0.2, 0.2) },
+	{ os = "hancheD", vers = V(1, 0.2, 0.2) },
+	{ os = "genouG", vers = V(-0.6, 0.1, -0.7), debit = 0.8 },
+	{ os = "genouD", vers = V(0.6, 0.1, 0.7), debit = 0.8 },
+} :: { Bouche }
 
 -------------------------------------------------------------- Écraser le sol (capacité « Onde »)
 Commun.pouvoirs = {} :: { [string]: (any, number, ...any) -> () }

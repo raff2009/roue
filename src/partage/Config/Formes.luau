@@ -79,7 +79,7 @@ return {
 		},
 		-- 60 mètres (Config/ColossalConfig), énormément de vie, coups dévastateurs. Faible : très lent.
 		colossal = {
-			modele = "colossal", taille = Colossal.Taille, vie = 1900, vitesse = 22, course = 38, rythme = 0.5, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
+			modele = "colossal", taille = Colossal.Taille, vie = 1900, vitesse = 22, course = 38, rythme = 0.58, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
 			coups = { "balayage", "direct_g", "balayage_g" }, avant = { "direct", "direct_g" }, cote = { "balayage", "balayage_g" }, arriere = { "balayage", "direct" },
 			sol = { "raser", "ecraser", "raser_g" }, haut = { "direct", "direct_g" },
 		},
@@ -137,7 +137,7 @@ return {
 		},
 		bestial = {
 			A = { nom = "Rocher", icone = "rocher", cout = Cap.Lancer.Cout, attente = Cap.Lancer.Attente, cailloux = Cap.Lancer.Pierres, vitesse = Cap.Lancer.Vitesse, ecart = Cap.Lancer.Ecart, degats = Cap.Lancer.Degats, rayon = 13, portee = Cap.Lancer.Portee }, -- garde A appuyé pour viser
-			E = { nom = "Cri", icone = "cri", cout = 40, attente = 28, rayon = 260, obeissance = 9, hypnose = 5 }, -- les titans obéissent, un joueur transformé perd le contrôle
+			E = { nom = "Cri", icone = "cri", cout = 40, attente = 28, rayon = 260, pose = 2.6, obeissance = 14, hypnose = 5 }, -- les titans obéissent, un joueur transformé perd le contrôle ; pose : secondes où il reste planté (le cri, lui, continue)
 			R = { nom = "Fauchage", icone = "tour", cout = 25, attente = 9, degats = 300, rayon = 60, vitesse = 95, montee = 46 }, -- ses longs bras dégagent tout autour
 			T = { nom = "Onde", icone = "onde", cout = 30, attente = 12, geste = "marteau", rythme = 0.95, rayon = 74, degats = 380, vitesse = 80, montee = 46 }, -- ses deux longs bras écrasent le sol
 		},

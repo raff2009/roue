@@ -42,6 +42,11 @@ function Corps.nouveau(modele: string, taille: number, graine: number, racine: C
 	end
 	task.spawn(function()
 		local v = Modeles.creer(modele, taille)
+		if Modeles.source(modele) == "manquant" and self.style ~= modele and Rigs[self.style] then
+			-- Le skin n'a pas pu se charger : son titan normal le remplace, avec les mêmes mesures.
+			v.modele:Destroy()
+			v = Modeles.creer(self.style, taille)
+		end
 		if self.detruit then
 			v.modele:Destroy()
 			return

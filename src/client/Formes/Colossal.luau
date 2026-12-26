@@ -14,12 +14,12 @@ local V = Vector3.new
 local HAUT = V(0, 1, 0)
 local rgb = Color3.fromRGB
 local M = { pouvoirs = {} } :: any
-local BRULANT = rgb(255, 226, 200)
+local FUMEE = rgb(248, 244, 240)
 
--- D'où sort la vapeur : tout le dos, les épaules, les côtes et les cuisses.
-local BOUCHES = { "buste", "colonne", "epauleG", "epauleD", "cou", "hancheG", "hancheD", "coudeG", "coudeD", "genouG", "genouD" }
+-- L'ÉCRAN DE FUMÉE. De la vraie fumée brûlante sort de tout son corps, puis roule au sol jusqu'au bord de la zone.
 function M.pouvoirs.Vapeur(f: any, retard: number, duree: number, rayon: number)
 	local t0 = os.clock() - retard
+	local H = f.taille :: number
 	f.charge = { nom = "Vapeur", mode = "libre", part = 0.5, debut = t0, fin = t0 + duree }
 	Commun.jouer(f, "vapeur", 1, retard)
 	Sons.pendant("vapeur_pression", function(): Vector3
@@ -28,65 +28,37 @@ function M.pouvoirs.Vapeur(f: any, retard: number, duree: number, rayon: number)
 	if not f.moi then
 		Contexte.dire("annonce", "VAPEUR BRÛLANTE ! ÉLOIGNE-TOI")
 	end
-	-- Des jets continus sur le corps, et un mur de vapeur qui roule vers l'extérieur.
-	local jets: { any } = {}
-	for i, nom in BOUCHES do
-		local p = Effets.piece(V(1, 1, 1), CFrame.new(f.pos), BRULANT, Enum.Material.SmoothPlastic, 1)
-		local e = Effets.emetteur("vapeur", 4.6, p)
-		e.Rate, e.Speed, e.Lifetime = 26, NumberRange.new(60, 130), NumberRange.new(0.8, 1.7)
-		e.SpreadAngle, e.LightEmission = Vector2.new(38, 38), 0.45
-		e.Color = ColorSequence.new(rgb(255, 244, 232), rgb(236, 224, 216))
-		e.Enabled = true
-		jets[i] = { p = p, nom = nom, a = i * 2.4 }
+	-- Sa force : elle jaillit d'un coup, puis se calme à la fin.
+	local function force(t: number): number
+		return math.clamp((t - t0) / 0.45, 0, 1) * math.clamp((t0 + duree - t) / 0.7, 0, 1)
 	end
-	-- L'air qui tremble : une grande bulle de verre presque invisible déforme ce qu'il y a derrière.
-	local air = Effets.piece(V(4, 4, 4), CFrame.new(f.pos), rgb(255, 250, 244), Enum.Material.Glass, 0.985)
-	air.Shape = Enum.PartType.Ball
+	Commun.fumer(f, "vapeur", Commun.CORPS, duree - retard, { debit = 26, vitesse = 0.36, vie = 3.4, taille = 1.3, opacite = 0.92, monte = 0.06, large = 0.13, couleur = FUMEE, force = function(age: number): number
+		return force(t0 + retard + age)
+	end })
+	-- Au sol, la fumée part de ses pieds et s'étale : c'est elle qui montre jusqu'où ça brûle.
+	local nappe = Effets.nappe(12, { portee = rayon * 0.85, taille = 42, vie = 2.8, couleur = FUMEE, debit = 11, opacite = 0.85 })
 	local tour, sifflet = 0, 0
-	Commun.effet(f, "vapeur", function(t: number, dt: number): boolean
-		local u = math.clamp((t - t0) / 0.7, 0, 1) * math.clamp((t0 + duree - t) / 0.5, 0, 1)
-		for _, j in jets do
-			local cf = f.corps:os(j.nom)
-			local d = CFrame.Angles(0, j.a + math.sin(t * 1.7 + j.a) * 0.5, 0) * CFrame.Angles(0.35, 0, 0)
-			j.p.CFrame = CFrame.lookAt(cf.Position, cf.Position + (CFrame.Angles(0, f.lacet, 0) * d).LookVector) * CFrame.Angles(-math.pi / 2, 0, 0)
-		end
-		local d = math.min(2000, rayon * 1.5 * (0.35 + 0.65 * u) * (1 + 0.03 * math.sin(t * 11)))
-		air.Size = V(d, d, d)
-		air.CFrame = CFrame.new(f.pos + HAUT * f.taille * 0.4)
+	Commun.effet(f, "vapeurSol", function(t: number, dt: number): boolean
+		local k = force(t)
+		nappe.avancer(f.pos, H * 0.1, k, Commun.sol)
 		tour += dt
-		if tour > 0.09 then
+		if tour > 0.12 then
 			tour = 0
-			for _ = 1, 3 do
-				local a = math.random() * math.pi * 2
-				local dir = V(math.cos(a), 0, math.sin(a))
-				local r = rayon * (0.15 + 0.6 * math.random())
-				Effets.souffle("vapeur", Commun.sol(f.pos + dir * r) + HAUT * 6, 3, 7, dir + HAUT * 0.25, BRULANT)
-			end
-			-- Tout ce qui traîne au sol est soufflé.
+			-- Tout ce qui traîne au sol est soufflé vers l'extérieur.
 			local a = math.random() * math.pi * 2
-			local p = Commun.sol(f.pos + V(math.cos(a), 0, math.sin(a)) * rayon * 0.4)
-			Effets.gravats(p, 2, 1.6, 60, rgb(140, 128, 114))
+			local d = V(math.cos(a), 0, math.sin(a))
+			local p = Commun.sol(f.pos + d * rayon * (0.25 + 0.5 * math.random()))
+			Effets.gravats(p, 2, 1.6, 60 * k, rgb(140, 128, 114))
+			Effets.souffle("poussiere", p, 2, 5, d + HAUT * 0.3)
 		end
 		sifflet -= dt
 		if sifflet <= 0 then
 			sifflet = 0.75
 			Sons.jouer("vapeur", f.corps:os("buste").Position, 1, 0.8 + math.random() * 0.2)
-			Effets.onde(f.pos, rayon, BRULANT, 0.9)
 			Contexte.dire("tremble", f.pos, 0.6, rayon * 2.4)
 		end
 		return t < t0 + duree
-	end, function()
-		for _, j in jets do
-			local e = j.p:FindFirstChildOfClass("ParticleEmitter")
-			if e then
-				e.Enabled = false
-			end
-			task.delay(2, function()
-				j.p:Destroy()
-			end)
-		end
-		air:Destroy()
-	end)
+	end, nappe.fermer)
 end
 
 function M.pouvoirs.CoupDePied(f: any, retard: number)

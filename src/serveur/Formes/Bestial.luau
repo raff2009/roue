@@ -84,7 +84,7 @@ function M.A(e: any, f: any, point: Vector3?): boolean
 end
 function M.E(e: any, f: any)
 	Commun.annoncer(e, "Cri", K.E.rayon)
-	f.charge = os.clock() + 1.3
+	f.charge = os.clock() + K.E.pose
 	task.delay(0.55, function()
 		if not Commun.tient(e, f) then
 			return

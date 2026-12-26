@@ -121,6 +121,61 @@ function Effets.souffle(sorte: string, position: Vector3, nombre: number, k: num
 	x.e:Emit(math.max(1, math.round(nombre * qualite())))
 end
 
+-- UNE NAPPE DE FUMÉE qui roule au sol, en cercle, du centre vers l'extérieur. n : nombre de jets ; o : ses réglages.
+-- Renvoie `avancer(centre, départ, force, sol)` (force de 0 à 1), `bouffee(centre, départ, nombre, sol)` (d'un seul coup) et `fermer()`.
+export type Nappe = { portee: number, taille: number, vie: number, couleur: Color3, debit: number?, opacite: number? }
+function Effets.nappe(n: number, o: Nappe): any
+	local jets: { { p: Part, e: ParticleEmitter, a: number } } = {}
+	local plein = o.opacite or 0.8
+	for i = 1, n do
+		local p = Effets.piece(V(o.taille * 0.3, 1, o.taille * 0.3), CFrame.new(0, -500, 0), o.couleur, Enum.Material.SmoothPlastic, 1)
+		local e = Effets.emetteur("vapeur", 1, p)
+		local g = o.taille
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.min(20, g * 0.3)), NumberSequenceKeypoint.new(0.35, math.min(38, g * 0.75), math.min(8, g * 0.15)), NumberSequenceKeypoint.new(1, math.min(48, g * 1.1), math.min(8, g * 0.15)) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.1, 1 - plein), NumberSequenceKeypoint.new(0.55, 1 - plein * 0.65), NumberSequenceKeypoint.new(1, 1) })
+		e.Color = ColorSequence.new(o.couleur, o.couleur:Lerp(rgb(150, 144, 140), 0.4))
+		-- Freinée par l'air, elle parcourt environ « portee » studs pendant sa vie.
+		local frein = 1.1
+		local v = o.portee * frein / (1 - math.exp(-frein * o.vie * 0.85))
+		e.Lifetime, e.Speed, e.Drag = NumberRange.new(o.vie * 0.7, o.vie), NumberRange.new(v * 0.65, v * 1.05), frein
+		e.SpreadAngle, e.Acceleration = Vector2.new(180 / n + 4, 5), V(0, g * 0.12, 0)
+		e.RotSpeed, e.LightEmission, e.LightInfluence = NumberRange.new(-22, 22), 0.05, 0.85
+		jets[i] = { p = p, e = e, a = i / n * math.pi * 2 }
+	end
+	local function poser(centre: Vector3, depart: number, sol: (Vector3) -> Vector3)
+		local t = os.clock()
+		for _, j in jets do
+			local a = j.a + 0.12 * math.sin(t * 1.3 + j.a * 3)
+			local dir = V(math.cos(a), 0.05, math.sin(a)).Unit
+			local cote = dir:Cross(V(0, 1, 0)).Unit
+			j.p.CFrame = CFrame.fromMatrix(sol(centre + dir * depart) + V(0, o.taille * 0.22, 0), cote, dir)
+		end
+	end
+	return {
+		avancer = function(centre: Vector3, depart: number, force: number, sol: (Vector3) -> Vector3)
+			poser(centre, depart, sol)
+			for _, j in jets do
+				j.e.Enabled = force > 0.01
+				j.e.Rate = (o.debit or 8) * math.clamp(force, 0, 1) * qualite()
+			end
+		end,
+		bouffee = function(centre: Vector3, depart: number, nombre: number, sol: (Vector3) -> Vector3)
+			poser(centre, depart, sol)
+			for _, j in jets do
+				j.e:Emit(math.max(1, math.round(nombre * qualite())))
+			end
+		end,
+		fermer = function()
+			for _, j in jets do
+				j.e.Enabled = false
+				task.delay(o.vie + 0.3, function()
+					j.p:Destroy()
+				end)
+			end
+		end,
+	}
+end
+
 -- Un tir : la flamme sort du canon, avec sa lumière, ses étincelles et un peu de fumée.
 local lueurs: { PointLight } = {}
 local iLueur = 0
@@ -163,12 +218,8 @@ Effets.piece = piece
 -- Anneau de poussière et cercle qui s'étend au sol.
 function Effets.onde(centre: Vector3, rayon: number, couleur: Color3?, duree: number?)
 	local d = duree or 0.55
-	local p = piece(V(0.6, 2, 2), CFrame.new(centre + V(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), couleur or rgb(236, 228, 214), Enum.Material.Neon, 0.55)
-	p.Shape = Enum.PartType.Cylinder
-	TweenService:Create(p, TweenInfo.new(d, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = V(0.2, rayon * 2, rayon * 2), Transparency = 1 }):Play()
-	task.delay(d + 0.05, function()
-		p:Destroy()
-	end)
+	-- Un trait fin court au sol, sans disque de lumière : l'air, puis la poussière qu'il soulève.
+	Effets.anneau(CFrame.new(centre + V(0, 0.8, 0)) * CFrame.Angles(math.pi / 2, 0, 0), rayon * 0.12, rayon, d, (couleur or rgb(236, 228, 214)):Lerp(rgb(255, 252, 244), 0.35), math.clamp(rayon * 0.035, 0.3, 3.2))
 	local n = math.clamp(math.floor(rayon / 5), 6, 18)
 	for i = 1, n do
 		local a = i / n * math.pi * 2

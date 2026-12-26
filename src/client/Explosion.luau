@@ -148,6 +148,18 @@ local function detoner(e: any)
 	e.pied, e.piedFeu = creer(e, "champignon_pied", SUIE, LISSE), creer(e, "champignon_pied", ORANGE, NEON)
 	e.tete, e.teteFeu = creer(e, "champignon_tete", SUIE, LISSE), creer(e, "champignon_tete", ORANGE, NEON)
 	e.jupe = creer(e, "collerette", FUMEE, LISSE)
+	e.volutes = {}
+	for i = 1, 16 do
+		local p = Effets.piece(V(40, 1, 40), CF(0, -500, 0), FUMEE, LISSE, 1)
+		table.insert(e.pieces, p)
+		local f = Effets.emetteur("vapeur", 1, p)
+		f.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 22), NumberSequenceKeypoint.new(0.4, 40, 6), NumberSequenceKeypoint.new(1, 48, 4) })
+		f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.3), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		f.Lifetime, f.Speed, f.SpreadAngle, f.Drag = NumberRange.new(3, 4.6), NumberRange.new(5, 14), Vector2.new(30, 30), 0.4
+		f.Acceleration, f.RotSpeed, f.LightEmission = V(0, 4, 0), NumberRange.new(-12, 12), 0
+		local haut = i > 8
+		table.insert(e.volutes, { p = p, e = f, a = i * 2.39996, h = if haut then 0.7 + 0.22 * ((i - 9) / 7) else 0.08 + 0.5 * ((i - 1) / 7), debit = if haut then 8 else 5 })
+	end
 	-- Quelques gros morceaux projetés : leur trajet est connu d'avance.
 	local n = C.Debris[Contexte.options.qualite] or C.Debris.moyenne
 	for i = 1, n do
@@ -243,7 +255,7 @@ local function champignon(e: any, t: number, dt: number)
 	local lent = plage(t, K.fin, C.Fumee) -- ensuite il continue de monter, tout doucement, et s'efface
 	local h = K.hauteur * (0.3 + 0.7 * u) * (1 + 0.1 * lent)
 	local large = K.largeur * (0.42 + 0.58 * u) * (1 + 0.22 * lent)
-	local efface = doux(plage(t, C.Fumee * 0.5, C.Fumee))
+	local efface = doux(plage(t, C.Fumee * 0.56, C.Fumee * 0.8))
 	local vient = plage(t, K.debut, K.debut + 0.7)
 	local a = math.max(1 - vient, efface)
 	-- Le feu qu'on voit entre les bourrelets s'éteint peu à peu.
@@ -257,6 +269,18 @@ local function champignon(e: any, t: number, dt: number)
 	poser(e.pied, CF(c) * A(0, -t * 0.1, 0), tige, fumee, a)
 	poser(e.piedFeu, CF(c) * A(0, 0.7 - t * 0.16, 0), V(tige.X * 0.93, tige.Y, tige.Z * 0.93), feu, aFeu)
 	poser(e.jupe, CF(c) * A(0, t * 0.05, 0), V(large * 0.8, large * 0.7, large * 0.8) * (0.75 + 0.4 * u + 0.2 * lent), fumee, math.max(a, 0.12 + 0.88 * plage(t, 3.4, 5.4)))
+	-- De la vraie fumée l'enveloppe peu à peu : quand sa forme disparaît, il ne reste qu'elle, et elle s'en va doucement.
+	if e.volutes then
+		local force = plage(t, K.debut + 1.2, K.fin) * (1 - plage(t, C.Fumee * 0.72, C.Fumee * 0.86))
+		for _, v in e.volutes do
+			v.e.Rate = v.debit * force * Effets.qualite()
+			v.e.Enabled = force > 0.01
+			v.e.Color = ColorSequence.new(fumee:Lerp(FUMEE, 0.35), FUMEE)
+			local w = v.a + t * 0.12
+			local r = large * (if v.h > 0.6 then 0.62 else 0.34)
+			v.p.CFrame = CFrame.lookAt(c + V(math.cos(w) * r, h * v.h, math.sin(w) * r), c + V(math.cos(w) * r * 2, h * v.h, math.sin(w) * r * 2)) * A(-math.pi / 2, 0, 0)
+		end
+	end
 	-- Des volutes qui roulent autour du pied.
 	e.poussieres -= dt
 	if e.poussieres <= 0 and t < C.Fumee * 0.5 then

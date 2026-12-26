@@ -1,12 +1,13 @@
 --!strict
 -- Les skins de titan : quand un joueur en porte un, son titan prend un autre modèle 3D, avec les mêmes gestes et la même force.
 -- Le skin est connu de tous par un attribut que le serveur pose sur le joueur (« Skin_assaillant », « Skin_colossal »…).
--- Si le modèle du skin n'est pas prêt, le joueur garde son titan normal : jamais d'écran vide, jamais d'attente.
+-- Le modèle du skin se charge pendant l'éclair de la transformation ; s'il ne peut pas se charger, le joueur garde son titan normal.
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
 local Formes = require(Vertige.Config.Formes)
 local Rigs = require(Vertige.Commun.Rigs) :: any
+local Contexte = require(script.Parent.Contexte)
 local Modeles = require(script.Parent.Modeles)
 local Skins = {}
 
@@ -28,50 +29,31 @@ end
 function Skins.modele(joueur: Player?, titan: string): (string, string)
 	local normal = Formes.Formes[titan].modele
 	local m = duSkin(joueur, titan)
-	if m and Modeles.pret(m) and Modeles.source(m) ~= "manquant" then
+	if m and Modeles.source(m) ~= "manquant" then
+		if not Rigs[m] then
+			Rigs[m] = Rigs[normal]
+		end
 		return m, normal
 	end
 	return normal, normal
 end
 
--- Dès qu'un joueur porte un skin, on prépare son modèle, un à la fois.
-local vus: { [string]: boolean } = {}
-local file: { { any } } = {}
-local travaille = false
-local function prevoir(j: Player)
-	for titan in Formes.Formes do
-		local m = duSkin(j, titan)
-		if m and not vus[m] then
-			vus[m] = true
-			table.insert(file, { m, titan })
-		end
-	end
-	if travaille then
-		return
-	end
-	travaille = true
-	task.spawn(function()
-		while #file > 0 do
-			local x = table.remove(file, 1) :: { any }
-			Skins.preparer(x[1], x[2])
-			task.wait(0.2)
-		end
-		travaille = false
-	end)
-end
+-- Dès que je mets un skin, son modèle se prépare. Ceux des autres joueurs se chargent quand ils se transforment.
 function Skins.demarrer()
-	local function suivre(j: Player)
-		j.AttributeChanged:Connect(function(nom: string)
-			if string.sub(nom, 1, 5) == "Skin_" then
-				prevoir(j)
+	local j = Players.LocalPlayer
+	local function prevoir()
+		for titan in Formes.Formes do
+			local m = duSkin(j, titan)
+			if m and Contexte.profil and Contexte.profil.serum == titan then
+				task.spawn(Skins.preparer, m, titan)
 			end
-		end)
-		prevoir(j)
+		end
 	end
-	Players.PlayerAdded:Connect(suivre)
-	for _, j in Players:GetPlayers() do
-		suivre(j)
-	end
+	j.AttributeChanged:Connect(function(nom: string)
+		if string.sub(nom, 1, 5) == "Skin_" then
+			prevoir()
+		end
+	end)
 end
 
 return Skins

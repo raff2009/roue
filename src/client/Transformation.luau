@@ -1,6 +1,6 @@
 --!strict
 -- LA TRANSFORMATION, dans la partie et sans coupure (réglages : Config/TransformationConfig).
--- La caméra recule, il mord sa main à la base du pouce, un silence, puis l'éclair le frappe 3 secondes : une boule d'énergie
+-- La caméra recule, il mord sa main à la base du pouce, un silence, puis l'éclair le frappe 4 ou 5 secondes : une boule d'énergie
 -- vivante grossit autour de lui, se contracte, explose. Dans la lumière, le titan est là, accroupi ; il se redresse et crie,
 -- ou se redresse en silence si ce titan ne crie pas (Config/Cris). Aucun sang, aucune blessure.
 -- Le Titan Colossal, une fois par mission : la boule se contracte, un silence, et une énorme explosion éclate devant lui (Config/ColossalConfig).
@@ -30,6 +30,7 @@ local Sons = require(script.Parent.Sons)
 local Skins = require(script.Parent.Skins)
 local Crier = require(script.Parent.Crier)
 local Vie = require(script.Parent.Vie)
+local Commun = require(script.Parent.Formes.Commun)
 local Transformation = {}
 local V = Vector3.new
 local A = CFrame.Angles
@@ -131,6 +132,10 @@ local function trajet(duree: number): { { number } }
 end
 
 -------------------------------------------------------------- Une scène
+-- L'heure de la scène : elle avance moins vite pendant l'éclair, qui dure plus longtemps chez certains titans.
+local function temps(s: any): number
+	return T.horloge(s.id, (os.clock() - s.debut) * s.vite)
+end
 local filtre = RaycastParams.new()
 filtre.FilterType = Enum.RaycastFilterType.Include
 
@@ -149,7 +154,7 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	local forme = CF_.Formes[idForme]
 	local moi = j == Contexte.joueur
 	local r = T.Titans[idForme] or T.Titans.assaillant
-	local duree = T.duree(idForme, centre ~= nil)
+	local duree = T.duree(idForme, centre ~= nil) - T.plus(idForme) -- à l'heure de la scène
 	local s: any = {
 		userId = userId, perso = perso, racine = racine, poseur = poseur, moi = moi, id = idForme, forme = forme, taille = forme.taille, reglage = r,
 		debut = os.clock() - math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5), duree = duree, vite = essai or 1, essai = essai ~= nil,
@@ -160,7 +165,7 @@ local function commencer(userId: number, idForme: string, place: Vector3, lacet:
 	}
 	Transformation.scenes[userId] = s
 	if centre then
-		s.explosion = Explosion.lancer(centre, s.debut + s.detonation / s.vite, s.vite)
+		s.explosion = Explosion.lancer(centre, s.debut + (s.detonation + T.plus(idForme)) / s.vite, s.vite)
 	end
 	local map = workspace:FindFirstChild("Map")
 	filtre.FilterDescendantsInstances = if map then { map, workspace.Terrain } else { workspace.Terrain }
@@ -403,7 +408,7 @@ local function silhouette(s: any)
 		end
 	end)
 end
--- La boule éclate : une bulle de lumière cache l'instant où le titan apparaît, puis un anneau de poussière roule au ras du sol.
+-- La boule éclate : une bulle de lumière cache l'instant où le titan apparaît, puis une nappe de poussière roule au ras du sol.
 local function eclater(s: any)
 	local r, taille = s.reglage, s.taille :: number
 	local centre = s.place + V(0, taille * 0.3, 0)
@@ -415,8 +420,12 @@ local function eclater(s: any)
 			table.insert(bulles, { x = x, k = k })
 		end
 	end
-	local anneau = if Pieces.pret("collerette") then Pieces.creer("collerette", rgb(178, 164, 142), Enum.Material.SmoothPlastic) else nil
 	local rayon = T.RayonSouffle * r.souffle * math.sqrt(taille / 54) * 1.25
+	local nappe = Effets.nappe(14, { portee = rayon, taille = math.clamp(taille * 0.5, 14, 44), vie = 2.4, couleur = rgb(206, 194, 174), opacite = 0.7 })
+	for i = 0, 3 do
+		task.delay(i * 0.09 / s.vite, nappe.bouffee, s.place, taille * (0.12 + 0.05 * i), 4, Commun.sol)
+	end
+	task.delay(0.5 / s.vite, nappe.fermer)
 	local tour = math.random() * 6
 	task.spawn(function()
 		local t0 = os.clock()
@@ -427,22 +436,13 @@ local function eclater(s: any)
 				Pieces.poser(b.x, CFrame.new(centre) * A(tour + t, t * 2, 0), V(1, 0.9, 1) * math.max(1, grand))
 				b.x.p.Transparency = Maths.plage(t, if b.k == 1 then 0.12 else 0.2, if b.k == 1 then 0.62 else 0.5)
 			end
-			if anneau then
-				local u = Maths.freine(math.min(1, t / 1.5))
-				local g = taille * 0.2 + (rayon - taille * 0.2) * u
-				Pieces.poser(anneau, CFrame.new(s.place) * A(0, tour, 0), V(g, taille * (0.3 + 0.16 * u), g))
-				anneau.p.Transparency = 0.2 + 0.8 * Maths.plage(t, 0.35, 1.3)
-			end
-			if t > 1.5 then
+			if t > 0.7 then
 				break
 			end
 			task.wait()
 		end
 		for _, b in bulles do
 			b.x.p:Destroy()
-		end
-		if anneau then
-			anneau.p:Destroy()
 		end
 	end)
 	for i = 1, 16 do
@@ -475,21 +475,23 @@ local function regarder(s: any, f: number)
 		end
 	end
 end
--- La vapeur sort de son corps, et encore quelques secondes après la scène.
+-- De la vraie fumée sort de tout son corps, et encore quelques secondes après la scène.
 local function vapeur(s: any)
-	local corps, taille = s.corps, s.taille :: number
+	local corps = s.corps
 	local fin = s.duree + T.Vapeur
+	local colosse = s.taille > 100
+	local avancer, fermer = Commun.jets(corps, Commun.CORPS, { debit = if colosse then 11 else 9, vitesse = 0.3, vie = 2.6, taille = if colosse then 1.2 else 1.15, opacite = if colosse then 0.85 else 0.5, large = 0.1, couleur = rgb(246, 242, 238) })
 	task.spawn(function()
 		while not corps.detruit do
-			local st = (os.clock() - s.debut) * s.vite
+			local st = temps(s)
 			if st > fin then
 				break
 			end
-			local force = s.reglage.vapeur * (1 - 0.8 * Maths.plage(st, (if s.explose then s.detonation + Colossal.Duree else T.Naissance) + 0.6, fin))
-			local nom = ({ "buste", "epauleG", "epauleD", "cou", "colonne", "coudeD", "coudeG" })[math.random(1, 7)]
-			Effets.souffle("vapeur", corps:os(nom).Position, math.max(1, math.round(4 * force)), math.clamp(taille / 16, 1, 6), HAUT)
-			task.wait(0.07)
+			local force = math.min(1, 0.7 * s.reglage.vapeur) * (1 - 0.85 * Maths.plage(st, (if s.explose then s.detonation + Colossal.Duree else T.Naissance) + 0.4, fin))
+			avancer(os.clock(), s.lacet, force)
+			task.wait()
 		end
+		fermer()
 	end)
 end
 local function naitre(s: any)
@@ -641,7 +643,7 @@ local function titan(s: any, st: number, dt: number)
 end
 
 local function avancerUne(s: any, dt: number)
-	local st = (os.clock() - s.debut) * s.vite
+	local st = temps(s)
 	local r = s.racine :: BasePart
 	if not s.perso.Parent or not r.Parent or st > s.duree + (if s.essai then 0 else 1.6) then
 		Transformation.fermer(s.userId)
@@ -685,7 +687,7 @@ local function filmer(_dt: number, cf: CFrame, champ: number): (CFrame?, number?
 	if not s then
 		return cf, champ
 	end
-	local st = math.min((os.clock() - s.debut) * s.vite, s.duree)
+	local st = math.min(temps(s), s.duree)
 	local H, K = s.taille, s.cles
 	if s.explose and st >= s.detonation then
 		-- L'explosion : la caméra saute loin et haut pendant le flash, du côté le plus dégagé.
@@ -753,7 +755,7 @@ function Transformation.fermer(userId: number, garderCorps: boolean?)
 		s.muet = false
 		Sons.silence(false)
 	end
-	if s.explosion and (s.essai or (os.clock() - s.debut) * s.vite < s.detonation) then
+	if s.explosion and (s.essai or temps(s) < s.detonation) then
 		Explosion.annuler(s.explosion) -- interrompue avant la détonation : elle n'a jamais lieu
 	end
 	s.poseur.scene = nil
@@ -808,7 +810,7 @@ end
 -- Temps restant avant la fin de la scène, pour garder les touches appuyées un peu trop tôt.
 function Transformation.reste(): number
 	local s = Transformation.scenes[Contexte.joueur.UserId]
-	return if s then s.duree - (os.clock() - s.debut) * s.vite else 0
+	return if s then s.duree - temps(s) else 0
 end
 
 -- Charge d'avance la main, la boule et l'anneau de poussière : aucun blocage pendant la scène. Peut attendre.

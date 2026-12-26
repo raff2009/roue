@@ -1,15 +1,19 @@
 --!strict
 -- Le cri d'un titan (Config/Cris) : il inspire, la bouche s'ouvre pile avec le son et se referme avec lui,
--- la tête tremble, un souffle repousse la poussière et la vapeur devant lui, la caméra vibre plus fort de près.
+-- la tête tremble, un souffle repousse la poussière et la vapeur devant lui, la caméra vibre plus fort de près,
+-- et tout ce qui l'entoure se trouble : flou, poussière qui roule au sol (Config/Cris, « trouble »).
 -- Un titan qui ne crie pas ne fait rien ici : pas de son, pas de bouche ouverte, pas de souffle.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Cris = require(Vertige.Config.Cris)
 local Gestes = require(Vertige.Commun.Gestes)
 local Contexte = require(script.Parent.Contexte)
+local Camera = require(script.Parent.Camera)
 local Effets = require(script.Parent.Effets)
+local Ambiance = require(script.Parent.Ambiance)
 local Sons = require(script.Parent.Sons)
 local Crier = {}
 local V = Vector3.new
+local rgb = Color3.fromRGB
 
 -- Combien de temps dure ce cri, inspiration comprise. Rien si ce titan ne crie pas.
 function Crier.duree(id: string): number?
@@ -50,6 +54,12 @@ function Crier.lancer(o: { id: string, cle: any, corps: any, actif: () -> boolea
 		end
 		corps.anim:crier(vrai)
 		local t0, anneau, souffle = os.clock(), 0, 0
+		local taille = corps.taille :: number
+		local rayon = taille * Cris.Zone
+		local nappe = if c.trouble > 0 then Effets.nappe(12, { portee = rayon * 0.8, taille = math.clamp(taille * 0.7, 16, 44), vie = 3, couleur = rgb(196, 186, 170), debit = 7 * c.trouble, opacite = 0.75 }) else nil
+		local function auSol(q: Vector3): Vector3
+			return V(q.X, if Contexte.carte then Contexte.carte.hauteur(q.X, q.Z) else q.Y, q.Z)
+		end
 		while true do
 			local t = os.clock() - t0
 			if t >= vrai then
@@ -63,7 +73,7 @@ function Crier.lancer(o: { id: string, cle: any, corps: any, actif: () -> boolea
 			local p, dir = gueule()
 			if force > 0.2 and t >= anneau then
 				anneau = t + 0.42
-				Effets.cri(p, dir, corps.taille, nil, 2)
+				Effets.cri(p, dir, corps.taille, nil, 1)
 				Contexte.dire("tremble", p, Cris.Camera * (0.55 + 0.45 * force), 260 + corps.taille * 6)
 			end
 			if force > 0.2 and Cris.Souffle > 0 and t >= souffle then
@@ -80,7 +90,17 @@ function Crier.lancer(o: { id: string, cle: any, corps: any, actif: () -> boolea
 					Effets.souffle("poussiere", sol + V(0, 1, 0), math.max(1, math.round(2 * Cris.Souffle)), k, avant + V(0, 0.15, 0))
 				end
 			end
+			if nappe then
+				local pieds = (corps.racine :: CFrame).Position
+				nappe.avancer(pieds, taille * 0.35, force, auSol)
+				-- De loin, on le voit crier sans que rien ne se brouille.
+				local loin = (Camera.dernier.Position - pieds).Magnitude
+				Ambiance.troubler(pieds + V(0, taille * 0.6, 0), taille * 0.75, c.trouble * force * math.clamp(1.6 - loin / rayon, 0, 1))
+			end
 			task.wait()
+		end
+		if nappe then
+			nappe.fermer()
 		end
 	end)
 	return Cris.Inspire + d

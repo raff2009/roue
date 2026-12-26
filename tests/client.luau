@@ -501,7 +501,7 @@ if partie == "raid" then
 	ok("raid lancé", Contexte.enJeu() and Contexte.boss ~= nil)
 	Etat.joueurs[a].protege = 1e12
 	local b; for _, t in Rendu.liste do if t.boss then b = t end end
-	ok("boss affiché", b ~= nil and b.taille == 50)
+	ok("boss affiché", b ~= nil and b.taille == Monde.config("Raids").Boss.feminin.taille, b and b.taille)
 	for _ = 1, 8 do Faux.avancer(2.5) end
 	Etat.joueurs[a].protege = 0
 	-- Prise par la main du boss
@@ -744,10 +744,10 @@ if partie == "transfo" then
 	end
 	ok("une vraie main avec un pouce pour la morsure", main_)
 	ok("le bruit de morsure tombe quand les dents se ferment", math.abs(quand("morsure", t0) - T.Dents) < 0.05, string.format("%.2f s", quand("morsure", t0)))
-	ok("l'éclair et la boule durent 3 secondes", math.abs(eclairs[#eclairs] - eclairs[1] - 3) < 0.1, string.format("%.2f s", eclairs[#eclairs] - eclairs[1]))
+	ok("l'éclair et la boule durent 4 secondes", T.Titans.assaillant.orage >= 4 and math.abs(eclairs[#eclairs] - eclairs[1] - T.Titans.assaillant.orage) < 0.1, string.format("%.2f s", eclairs[#eclairs] - eclairs[1]))
 	ok("la boule grossit", bouleMax > 9, bouleMax)
 	ok("le joueur disparaît dans la boule", changeCache and changeCache > T.Eclair + 0.8 and changeCache < T.Contracte, changeCache)
-	ok("le titan apparaît caché par l'explosion", montre and montre > T.Naissance and montre < T.Naissance + 0.2, montre)
+	ok("le titan apparaît caché par l'explosion", montre and montre > T.naissance("assaillant") and montre < T.naissance("assaillant") + 0.2, montre)
 	ok("la caméra ne fait aucune coupure", saut < 0.5, string.format("%.2f rad par image", saut))
 	ok("devenu titan, sans changer de corps", Contexte.forme ~= nil and Contexte.forme.corps == corpsAvant)
 	ok("plus aucune menace pour les habitants", next(Vie.menaces) == nil)
@@ -826,7 +826,7 @@ if partie == "explosion" then
 		local c0 = os.clock()
 		Faux.image(1 / 60)
 		pire = math.max(pire, os.clock() - c0)
-		local st = Faux.temps - s.debut - s.detonation
+		local st = Faux.temps - s.debut - s.detonation - T.plus("colossal") -- l'éclair du Colossal dure plus longtemps
 		if s.muet then note("muet", st) end
 		if Ex.actives[1] and Ex.actives[1].coeur and Ex.actives[1].coeur.p.Transparency < 0.5 then note("boule", st) end
 		if Ex.actives[1] and Ex.actives[1].anneau and Ex.actives[1].anneau.p.Transparency < 0.5 then note("onde", st) end
@@ -840,7 +840,7 @@ if partie == "explosion" then
 	ok("l'onde de choc à 1 seconde", vu.onde and math.abs(vu.onde - C.Onde.debut) < 0.4, vu.onde)
 	ok("puis le champignon", vu.champignon and vu.champignon > 1.6 and vu.champignon < 2.8, vu.champignon)
 	ok("ses yeux avant la fin", vu.yeux and vu.yeux < C.Silhouette + 0.2, vu.yeux)
-	ok("le ciel rouge à la fin de l'explosion", vu.rouge and math.abs(vu.rouge - C.Duree) < 0.3, vu.rouge)
+	ok("le ciel devient rouge pendant l'explosion", vu.rouge and math.abs(vu.rouge - C.CielDebut) < 0.3, vu.rouge)
 	ok("devenu le Colossal, sans changer de corps", Contexte.forme ~= nil and Contexte.forme.corps == s.corps)
 	ok("60 mètres : 34 fois un joueur", math.abs(Contexte.forme.taille - 34 * C.Joueur) < 0.5, Contexte.forme.taille)
 	Faux.avancer(2)
@@ -931,7 +931,12 @@ if partie == "titan" then
 	demande("essai"); Faux.avancer(6)
 	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
 	local Modeles, Forme = M("Modeles"), M("Forme")
-	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
+	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
+		local s
+		cote(function() Faux.env.task.spawn(function() Modeles.preparer(id); s = Modeles.source(id) end) end) -- seuls quelques titans restent prêts : on les demande un par un
+		for _ = 1, 100 do if s then break end Faux.avancer(0.1) end
+		ok("modèle " .. id .. " reconstruit", s == "intégré", s)
+	end
 	Partie.active.prochain = 1e12; Titans.vider()
 	presser("LeftControl"); Faux.avancer(0.1) -- la souris au centre : le clic droit sert à se protéger
 	local e = Etat.joueurs[a]; e.protege = 1e12
