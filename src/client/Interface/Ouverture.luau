@@ -135,7 +135,7 @@ function Ouverture.jouer(id: string, lot: any)
 		Kit.texte(bande, Kit.maj(Noms.Raretes[lot.rarete or "commun"]), 25, { x = "c", dim = UDim2.fromScale(1, 1) })
 		local nom = Confirmer.lot(carte, lot, D(0.5, -80, 0, 50), D2(160, 160))
 		Kit.texte(carte, nom, 25, { x = "c", plis = true, pos = D(0, 10, 1, -100), dim = D(1, -20, 0, 60), z = 3 })
-		Kit.texte(carte, if lot.doublon then `Déjà à toi : +{Kit.nombre(lot.doublon)} pièces` elseif lot.genre == "objet" then "NOUVEAU SKIN" else "", 18, { x = "c", couleur = C.OrClair, pos = D(0, 6, 1, -40), dim = D(1, -12, 0, 28), z = 3 })
+		Kit.texte(carte, if lot.doublon then `Déjà à toi : +{Kit.nombre(lot.doublon)} pièces` elseif lot.genre == "objet" then "NOUVEAU SKIN" elseif lot.genre == "potion" then "Bois-la dans l'inventaire" else "", 18, { x = "c", couleur = C.OrClair, pos = D(0, 6, 1, -40), dim = D(1, -12, 0, 28), z = 3 })
 		Sons.jouer(if rang >= 4 then "ui_double" else "ui_recompense")
 		if rang >= 3 then
 			Kit.confettis(racine, 24 + rang * 12)
@@ -145,10 +145,11 @@ function Ouverture.jouer(id: string, lot: any)
 		local ok = Kit.bouton(bas, { nom = "Super", texte = "SUPER !", style = "vert", taille = 30, rayon = 20, relief = 9, dim = D(0.5, -8, 1, 0), action = function()
 			fini = true
 		end })
-		Kit.bouton(bas, { nom = "Encore", texte = Kit.nombre(fiche.prix), icone = id, style = "or_", taille = 27, tailleIcone = 56, rayon = 20, relief = 9, pos = D(0.5, 8, 0, 0), dim = D(0.5, -8, 1, 0), action = function()
+		Kit.bouton(bas, { nom = "Encore", texte = Kit.nombre(fiche.prix), icone = fiche.icone, style = "or_", taille = 27, tailleIcone = 56, rayon = 20, relief = 9, pos = D(0.5, 8, 0, 0), dim = D(0.5, -8, 1, 0), action = function()
 			fini = true
-			if (Contexte.profil and Contexte.profil.cristaux or 0) < fiche.prix then
-				Confirmer.manque("cristaux", fiche.prix - (Contexte.profil and Contexte.profil.cristaux or 0))
+			local a = Contexte.profil and Contexte.profil[fiche.monnaie] or 0
+			if a < fiche.prix then
+				Confirmer.manque(fiche.monnaie, fiche.prix - a)
 			else
 				Reseau.Demande:FireServer("coffre", id)
 			end

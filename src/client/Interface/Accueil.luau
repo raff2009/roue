@@ -1,10 +1,11 @@
 --!strict
 -- L'écran principal, posé sur la scène 3D : le logo en haut, les six gros boutons à gauche, les pièces et les cristaux en bas,
--- et l'énorme bouton JOUER en bas à droite. Chaque page s'ouvre dans la même fenêtre et a son propre fichier.
+-- le cadeau et les quêtes du jour à droite, et l'énorme bouton JOUER en bas à droite. Chaque page s'ouvre dans la même fenêtre et a son propre fichier.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
+local Butin = require(Vertige.Config.Boutique)
 local Noms = require(Vertige.Config.Noms)
 local Mv = require(Vertige.Config.Mouvements)
 local Kit = require(script.Parent.Kit)
@@ -14,6 +15,7 @@ local Images = require(script.Parent.Parent.Images)
 local Sons = require(script.Parent.Parent.Sons)
 local Aide = require(script.Parent.Aide)
 local Boutique = require(script.Parent.Boutique)
+local Cadeaux = require(script.Parent.Cadeaux)
 local Code = require(script.Parent.Code)
 local Confirmer = require(script.Parent.Confirmer)
 local Ouverture = require(script.Parent.Ouverture)
@@ -44,11 +46,13 @@ local COLONNE = { { "boutique", "BOUTIQUE" }, { "inventaire", "INVENTAIRE" }, { 
 local FENETRES: { [string]: { any } } = {
 	boutique = { "BOUTIQUE", "boutique", 0, 0 }, inventaire = { "INVENTAIRE", "inventaire", 0, 0 }, quetes = { "QUÊTES", "quetes", 1060, 640 }, passe = { "PASS DE COMBAT", "passe", 0, 640 },
 	famille = { "FAMILLE", "famille", 0, 0 }, code = { "CODE", "code", 720, 480 }, parametres = { "RÉGLAGES", "parametres", 1060, 640 }, aide = { "AIDE", "livre", 860, 560 },
+	cadeaux = { "CADEAU DU JOUR", "cadeau", 1120, 470 },
 	jouer = { "JOUER", "jouer", 1120, 560 }, missions = { "MISSIONS", "missions", 0, 0 }, raids = { "RAIDS", "raids", 0, 0 }, rejoindre = { "REJOINDRE", "rejoindre", 1080, 600 }, salon = { "TON ESCOUADE", "rejoindre", 1080, 600 },
 }
 local PAGES: { [string]: (Frame) -> any } = {
 	jouer = Jouer.construire, inventaire = Inventaire.construire, boutique = Boutique.construire, passe = Passe.construire, quetes = Quetes.construire,
 	famille = Famille.construire, code = Code.construire, parametres = Parametres.construire, aide = Aide.construire,
+	cadeaux = Cadeaux.construire,
 }
 
 -- La hauteur prise en haut par les boutons de Roblox, dans nos mesures.
@@ -78,7 +82,7 @@ end
 local function disposer()
 	local compact, W, H, haut = Kit.compact, Kit.large, Kit.haut, bandeau()
 	local ouverte = ouvert ~= nil
-	for _, n in { "profil", "colonne", "droite", "logo", "potions" } do
+	for _, n in { "profil", "colonne", "droite", "logo", "potions", "cadeau", "journal" } do
 		vues[n].Visible = not ouverte
 	end
 	vues.jouer.o.Visible, vues.halo.Visible = not ouverte, not ouverte
@@ -89,7 +93,12 @@ local function disposer()
 		vues.logo.Position, vues.echelleLogo.Scale = placeLogo()
 	end
 	Kit.placer(vues.droite, D(1, -16, 0, haut))
-	vues.potions.Position = D(1, -16, 0, haut + 84)
+	vues.potions.Position = D(1, -26, 1, if compact then -200 else -238)
+	-- À droite : le cadeau du jour, puis les quêtes du jour s'il reste de la place.
+	Kit.placer(vues.cadeau, D(1, -18, 0, haut + (if compact then 84 else 92)))
+	vues.cadeau.Size = if compact then D2(236, 70) else D2(290, 88)
+	Kit.placer(vues.journal, D(1, -18, 0, haut + 194))
+	vues.journal.Visible = not ouverte and not compact and H - haut - 194 - 214 > 250
 	-- La colonne de gauche : deux boutons par ligne, trois lignes.
 	local debut = haut + (if compact then 88 else 104)
 	local fin = H - (if compact then 72 else 86)
@@ -132,7 +141,7 @@ end
 local function habiller(nom: string, retour: boolean?)
 	habit = nom
 	local f = FENETRES[nom]
-	fenetre.habiller(if nom == "salon" then "rejoindre" elseif nom == "aide" then "parametres" else nom, f[1], f[2])
+	fenetre.habiller(if nom == "salon" then "rejoindre" elseif nom == "aide" then "parametres" elseif nom == "cadeaux" then "passe" else nom, f[1], f[2])
 	fenetre.retour.o.Visible = retour == true
 	disposer()
 end
@@ -159,7 +168,7 @@ function Accueil.ouvrir(nom: string?)
 		return
 	end
 	-- Les cartes de la page prennent la couleur de son onglet.
-	Kit.teindre(if nom == "aide" then "parametres" else nom)
+	Kit.teindre(if nom == "aide" then "parametres" elseif nom == "cadeaux" then "passe" else nom)
 	habiller(nom)
 	local c = contenus[nom]
 	if not c then
@@ -308,7 +317,83 @@ local function commandes()
 		Accueil.ouvrir("jouer")
 	end })
 	vues.escouade.o.Visible = false
-	vues.potions = Potions.creer(racine, D(1, -16, 0, 120), V2(1, 0), true)
+	vues.potions = Potions.creer(racine, D(1, -26, 1, -238), V2(1, 1), true)
+end
+
+-------------------------------------------------------------- À droite : le cadeau du jour et les quêtes du jour
+local function jour()
+	local b = Kit.bouton(racine, { nom = "cadeau", style = "rose", rayon = 20, relief = 7, contour = 4, grossir = 1.04, pos = D(1, -18, 0, 130), ancre = V2(1, 0), dim = D2(290, 88), action = function()
+		Accueil.basculer("cadeaux")
+	end })
+	vues.cadeau = b.o
+	Kit.motif(b.plaque, 0.86, nil, 18)
+	local rayons = Kit.rayons(b.plaque, 150, C.OrClair, 0.35, D(0, 44, 0.5, 0))
+	b.plaque.ClipsDescendants = true
+	local paquet = Kit.icone(b.corps, "cadeau", 86, nil, nil, D(0, 44, 0.5, -8), V2(0.5, 0.5))
+	paquet.ZIndex = 5
+	Kit.flotter(paquet, 3)
+	Kit.texte(b.plaque, "CADEAU DU JOUR", 20, { pos = D(0, 90, 0.5, -28), dim = D(1, -96, 0, 26), coupe = true, z = 3 })
+	local etat = Kit.texte(b.plaque, "", 24, { pos = D(0, 90, 0.5, -2), dim = D(1, -96, 0, 30), couleur = C.OrClair, coupe = true, z = 3 })
+	local pastille = Kit.pastille(b.o)
+
+	local j = Kit.bouton(racine, { nom = "journal", couleurs = { T.Boutons.sombre[1], T.Boutons.sombre[2], T.Boutons.sombre[3] }, rayon = 20, relief = 6, contour = 4, grossir = 1.02, pos = D(1, -18, 0, 230), ancre = V2(1, 0), dim = D2(290, 214), action = function()
+		Accueil.basculer("quetes")
+	end })
+	vues.journal = j.o
+	Kit.motif(j.plaque, 0.9, nil, 18)
+	Kit.icone(j.plaque, "quetes", 36, nil, nil, D2(10, 6)).ZIndex = 3
+	Kit.texte(j.plaque, "QUÊTES DU JOUR", 20, { pos = D2(52, 9), dim = D(1, -60, 0, 28), z = 3 })
+	local lignes: { any } = {}
+	for i = 1, Butin.Quetes.ParJour do
+		local l = Kit.cadre(j.plaque, D2(10, 44 + (i - 1) * 53), D(1, -20, 0, 48), { Name = "Quete" .. i, ZIndex = 3 })
+		local case = Kit.fond(l, D2(0, 3), D2(42, 42), C.Vert, 0, { Name = "Case" })
+		Kit.coins(case, 11)
+		Kit.bord(case, C.Contour, 2.6, 0)
+		local texte = Kit.texte(l, "", 15, { pos = D2(52, 1), dim = D(1, -52, 0, 20), coupe = true })
+		local barre = Kit.barre(l, D2(52, 23), D(1, -52, 0, 21), C.Vert, { rayon = 9, contour = 2.6 })
+		lignes[i] = { l = l, case = case, texte = texte, barre = barre, compte = Kit.texte(barre.o, "", 14, { x = "c", dim = UDim2.fromScale(1, 1), z = 4 }), id = "" }
+	end
+	local function peindre()
+		local p = Contexte.profil
+		if not p then
+			return
+		end
+		local attente = Cadeaux.attente(p)
+		etat.Text = if attente <= 0 then "PRENDS-LE !" else "dans " .. Passe.reste(attente)
+		rayons.Visible = attente <= 0
+		pastille.mettre(attente <= 0)
+		local i = 0
+		for _, q in Butin.quetes(os.time()) do
+			if q.genre == "jour" and lignes[i + 1] then
+				i += 1
+				local x = lignes[i]
+				local sorte: { any } = Quetes.SORTES[q.compte] or { "cible", C.Bleu } :: { any }
+				if x.id ~= q.id then
+					x.id = q.id
+					Kit.vider(x.case)
+					x.case.BackgroundColor3 = sorte[2]
+					Kit.icone(x.case, sorte[1], 40, nil, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
+					x.texte.Text = string.gsub(q.texte, "{n}", tostring(q.but))
+				end
+				local n = math.min(q.but, p.quetes.progres[q.id] or 0)
+				x.barre.mettre(n / q.but)
+				x.barre.teinter(if n >= q.but and not p.quetes.prises[q.id] then C.Or else C.Vert)
+				x.compte.Text = if p.quetes.prises[q.id] then "FAIT" elseif n >= q.but then "À RÉCUPÉRER" else `{n} / {q.but}`
+			end
+		end
+		for k = i + 1, #lignes do
+			lignes[k].l.Visible = false
+		end
+	end
+	Contexte.sur("profil", peindre)
+	task.spawn(function() -- le temps qui reste avance tout seul
+		while true do
+			task.wait(20)
+			if Contexte.ecran == "menu" then
+				peindre()
+			end
+		end
+	end)
 end
 
 -------------------------------------------------------------- Petits avis de l'accueil
@@ -355,6 +440,8 @@ local function entree(lent: boolean)
 	end
 	Kit.entrer(vues.bourse, 0, 60, e * 5)
 	Kit.entrer(vues.droite, 60, 0, e * 6)
+	Kit.entrer(vues.cadeau, 80, 0, e * 7)
+	Kit.entrer(vues.journal, 80, 0, e * 8)
 	Kit.surgir(vues.jouer.corps, e * 8)
 end
 local function introduire()
@@ -374,7 +461,7 @@ local function introduire()
 			task.wait()
 		end
 	end
-	for _, n in { "profil", "colonne", "bourse", "droite", "halo" } do
+	for _, n in { "profil", "colonne", "bourse", "droite", "halo", "cadeau", "journal" } do
 		vues[n].Visible = false
 	end
 	vues.jouer.o.Visible = false
@@ -439,6 +526,7 @@ function Accueil.demarrer()
 	logo()
 	profil()
 	commandes()
+	jour()
 	vues.voile = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), C.Contour, 1, { Name = "Voile", ZIndex = 9 })
 	bourse()
 	fenetre = Kit.fenetre(racine, "Fenetre", D2(92, 130), D2(800, 560), function()

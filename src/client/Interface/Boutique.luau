@@ -1,5 +1,5 @@
 --!strict
--- La boutique : les deux coffres en grand, puis les cristaux et les pièces du plus petit au plus gros pack, puis les potions.
+-- La boutique : les coffres en grand, les offres du jour, puis les cristaux et les pièces du plus petit au plus gros pack, puis les potions.
 -- On ne vend que de l'apparence, des potions et de la monnaie. Jamais de sérum, ni de chance d'en avoir.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
@@ -10,6 +10,7 @@ local Kit = require(script.Parent.Kit)
 local Coffre3D = require(script.Parent.Coffre3D)
 local Confirmer = require(script.Parent.Confirmer)
 local Lots = require(script.Parent.Lots)
+local Passe = require(script.Parent.Passe)
 local Vignettes = require(script.Parent.Vignettes)
 local Achats = require(script.Parent.Parent.Achats)
 local Contexte = require(script.Parent.Parent.Contexte)
@@ -17,7 +18,8 @@ local C, T = Kit.C, Kit.T
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Boutique = {}
 
-local SECTIONS = { "coffres", "cristaux", "or_", "potions" }
+local SECTIONS = { "coffres", "offres", "cristaux", "or_", "potions" }
+local COLONNES = 2 -- coffres par ligne
 local MONNAIES = Confirmer.MONNAIES
 -- L'étiquette rouge d'un pack ou d'une potion mis à la une (Config/Boutique, ALaUne).
 local function aLaUne(cle: string, id: string): string?
@@ -44,8 +46,9 @@ end
 -------------------------------------------------------------- Un coffre : le modèle 3D sur son socle, ses chances, le bouton pour l'ouvrir
 local function carteCoffre(parent: Frame, id: string, i: number): any
 	local fiche = Coffres.Liste[id]
-	local style = if id == "coffre2" then { cadre = Color3.fromHex("8A3BFF"), creux = Color3.fromHex("3C1478") } else { cadre = Color3.fromHex("2E9BFF"), creux = Color3.fromHex("123F9A") }
-	local c = Kit.carte(parent, D((i - 1) / 2, if i == 1 then 6 else 8, 0, 6), D(0.5, -14, 1, -12), style.cadre, { rayon = 24, contour = 5, props = { Name = id, ClipsDescendants = true } })
+	local style = { cadre = fiche.cadre, creux = fiche.creux }
+	local colonne, rang = (i - 1) % COLONNES, (i - 1) // COLONNES
+	local c = Kit.carte(parent, nil, nil, style.cadre, { rayon = 24, contour = 5, props = { Name = id, ClipsDescendants = true } })
 	local fond = Kit.fond(c, D2(9, 9), D(0.5, -9, 1, -18), style.creux, 0, { Name = "Scene", ClipsDescendants = true })
 	Kit.coins(fond, 18)
 	Kit.rayons(fond, 460, fiche.lueur, 0.55, UDim2.fromScale(0.5, 0.52))
@@ -55,8 +58,18 @@ local function carteCoffre(parent: Frame, id: string, i: number): any
 		Kit.coins(m, 200)
 		Kit.bord(m, C.Contour, 3, 0)
 	end
-	local coffre = Coffre3D.creer(fond, id, UDim2.fromScale(0.5, 0.45), UDim2.fromScale(1.04, 0.96))
-	coffre.o.AnchorPoint, coffre.o.ZIndex = V2(0.5, 0.5), 3
+	-- Les coffres du haut sont là tout de suite. Les autres sont fabriqués juste après, un par un, pour ne jamais bloquer l'écran.
+	local coffre: Coffre3D.Coffre? = nil
+	local function fabriquer()
+		local x = Coffre3D.creer(fond, id, UDim2.fromScale(0.5, 0.45), UDim2.fromScale(1.04, 0.96))
+		x.o.AnchorPoint, x.o.ZIndex = V2(0.5, 0.5), 3
+		coffre = x
+	end
+	if rang == 0 then
+		fabriquer()
+	else
+		task.delay(0.06 * i, fabriquer)
+	end
 	local d = Kit.cadre(c, D(0.5, 12, 0, 0), D(0.5, -24, 1, 0), { Name = "Detail" })
 	local nom = Kit.texte(d, Kit.maj(fiche.nom), 28, { pos = D2(0, 12), dim = D(1, 0, 0, 36), coupe = true })
 	-- Les chances de chaque sorte de lot, dans sa couleur. Tout le détail est derrière « Voir les chances ».
@@ -68,17 +81,18 @@ local function carteCoffre(parent: Frame, id: string, i: number): any
 		local p = Kit.fond(liste, nil, nil, couleur, 0, { Name = "Puce", LayoutOrder = 100 - k })
 		Kit.coins(p, 11)
 		Kit.bord(p, C.Contour, 2.6, 0)
-		local mot = if l.genre == "or_" then Kit.nombre(l.nombre or 0) else Noms.Raretes[l.rarete]
-		if l.genre == "or_" then
-			Kit.icone(p, "or_", 26, nil, nil, D(0, 5, 0.5, 0), V2(0, 0.5))
+		local mot = if l.genre == "or_" or l.genre == "cristaux" then Kit.nombre(l.nombre or 0) elseif l.genre == "potion" then "Potion" else Noms.Raretes[l.rarete]
+		local image = if l.genre == "or_" then "or_" elseif l.genre == "cristaux" then "cristal" elseif l.genre == "potion" and l.ids then (if Butin.Objets[l.ids[1]].gain == "xp" then "potion_xp" else "potion_or") else nil
+		if image then
+			Kit.icone(p, image, 26, nil, nil, D(0, 5, 0.5, 0), V2(0, 0.5))
 		end
-		table.insert(puces, Kit.texte(p, mot, 16, { pos = D2(if l.genre == "or_" then 34 else 10, 0), dim = D(1, if l.genre == "or_" then -40 else -12, 1, 0) }))
+		table.insert(puces, Kit.texte(p, mot, 16, { pos = D2(if image then 34 else 10, 0), dim = D(1, if image then -40 else -12, 1, 0) }))
 		table.insert(puces, Kit.texte(p, Chances.ecrire(l.chance), 19, { x = "d", couleur = C.OrClair, pos = D(1, -9, 0, 0), ancre = V2(1, 0), dim = D(0, 74, 1, 0) }))
 	end
 	local voir = Kit.bouton(d, { nom = "Chances", texte = "VOIR LES CHANCES", icone = "info", style = "bleu", taille = 19, tailleIcone = 34, marge = 4, rayon = 16, pos = D(0, 0, 1, -88), ancre = V2(0, 1), dim = D(1, -4, 0, 48), action = function()
 		Confirmer.chances(id)
 	end })
-	local ouvre = Kit.bouton(d, { nom = "Ouvrir", texte = Kit.nombre(fiche.prix), icone = "cristal", style = "vert", taille = 34, tailleIcone = 50, marge = 4, rayon = 20, relief = 9, contour = 5, pos = D(0, 0, 1, -12), ancre = V2(0, 1), dim = D(1, -4, 0, 70), action = function()
+	local ouvre = Kit.bouton(d, { nom = "Ouvrir", texte = Kit.nombre(fiche.prix), icone = MONNAIES[fiche.monnaie][1], style = "vert", taille = 34, tailleIcone = 50, marge = 4, rayon = 20, relief = 9, contour = 5, pos = D(0, 0, 1, -12), ancre = V2(0, 1), dim = D(1, -4, 0, 70), action = function()
 		Confirmer.coffre(id)
 	end })
 	Kit.reflet(ouvre.plaque, 3.2, 20)
@@ -90,9 +104,16 @@ local function carteCoffre(parent: Frame, id: string, i: number): any
 		cadenas.ZIndex = 5
 	end
 	return {
-		avancer = coffre.avancer, premier = ouvre.o,
-		serrer = function(compact: boolean)
-			nom.TextSize = if compact then 21 else 28
+		avancer = function(dt: number)
+			if coffre then
+				coffre.avancer(dt)
+			end
+		end,
+		premier = ouvre.o, rang = rang,
+		serrer = function(compact: boolean, h: number)
+			c.Position = D(colonne / COLONNES, if colonne == 0 then 6 else 8, 0, rang * h + 6)
+			c.Size = D(1 / COLONNES, -14, 0, h - 12)
+			nom.TextSize = (if compact then 21 else 28) * (if #fiche.nom > 18 then 0.8 else 1) -- un nom long s'écrit un peu plus petit
 			nom.Position = D2(0, if compact then 6 else 12)
 			liste.Position = D2(0, if compact then 40 else 54)
 			grille.CellSize, grille.CellPadding = D(0.5, -5, 0, if compact then 25 else 30), D2(8, if compact then 5 else 7)
@@ -145,6 +166,54 @@ function Boutique.construire(parent: Frame): any
 				else
 					t.etat(Kit.nombre(Coffres.PrixDirect[Butin.Objets[id].rarete]), "cristal", Kit.BLANC)
 				end
+			end
+		end
+	end
+
+	-- Les offres du jour : des skins vendus directement, sans tirage. La première est la moins chère.
+	local offres = { jour = -1, liste = {} :: { any }, tuiles = {} :: { [string]: Vignettes.Tuile } }
+	local grilleOffres, tempsOffres
+	do
+		local f = parties.offres
+		Kit.icone(f, "etoile", 46, nil, nil, D2(6, 0))
+		Kit.texte(f, "OFFRES DU JOUR", 32, { pos = D2(60, 2), dim = D(1, -340, 0, 42), coupe = true })
+		local t = Kit.fond(f, D(1, -12, 0, 23), D2(0, 34), C.Contour, 0.35, { AnchorPoint = V2(1, 0.5), AutomaticSize = Enum.AutomaticSize.X, Name = "Temps" })
+		Kit.coins(t, 12)
+		Kit.liste(t, "x", 6)
+		Kit.marges(t, 10, 0)
+		Kit.icone(t, "temps", 30)
+		tempsOffres = Kit.texte(t, "", 18, { auto = true, ordre = 2 })
+		local g = Kit.cadre(f, D2(6, 52), D(1, -14, 1, -52), { Name = "Cartes" })
+		grilleOffres = Kit.neuf("UIGridLayout", g, { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = D2(12, 12), CellSize = D(1 / #Butin.Offres.Places, -12, 1, -4) })
+	end
+	local function peindreOffres(p: any)
+		local t = os.time()
+		local jour = math.floor(t / 86400)
+		tempsOffres.Text = "Nouvelles dans " .. Passe.reste((jour + 1) * 86400 - t)
+		if offres.jour ~= jour then
+			offres.jour, offres.liste = jour, Butin.offres(t)
+			local g = grilleOffres.Parent
+			for _, x in offres.tuiles do
+				x.o:Destroy()
+			end
+			offres.tuiles = {}
+			for i, x in offres.liste do
+				local tuile = Vignettes.tuile(g, x.id, { ordre = i, action = function()
+					if not Contexte.profil.objets[x.id] then
+						Confirmer.acheter(x.id)
+					end
+				end })
+				if x.remise > 0 then
+					Kit.etiquette(tuile.o, `-{math.floor(x.remise * 100 + 0.5)} %`, C.Rouge, D(0, 34, 0, 6), nil, 17, -8).ZIndex = 6
+				end
+				offres.tuiles[x.id] = tuile
+			end
+		end
+		for id, x in offres.tuiles do
+			if p.objets[id] then
+				x.etat("À TOI", "valide", C.VertClair)
+			else
+				x.etat(Kit.nombre((Chances.direct(id, t))), "cristal", Kit.BLANC)
 			end
 		end
 	end
@@ -227,7 +296,7 @@ function Boutique.construire(parent: Frame): any
 	Kit.selonEcran(function()
 		local compact = Kit.compact
 		local h = {
-			coffres = if compact then 268 else 330,
+			coffres = math.ceil(#Coffres.Ordre / COLONNES) * (if compact then 274 else 336), offres = 52 + (if compact then 172 else 196),
 			cristaux = 52 + (if compact then 172 else 196), or_ = 52 + (if compact then 172 else 196), potions = 52 + (if compact then 176 else 202),
 		} :: { [string]: number }
 		local y = 0
@@ -242,14 +311,14 @@ function Boutique.construire(parent: Frame): any
 			g.CellSize = D(1 / k, -12, 1, -4)
 		end
 		for _, c in coffres do
-			c.serrer(compact)
+			c.serrer(compact, if compact then 274 else 336)
 		end
 	end)
 	local actuel = "coffres"
 	local function montrer(quoi: string)
 		-- Un objet précis : on va à sa partie.
 		if Butin.Objets[quoi] then
-			quoi = if Butin.Objets[quoi].type == "potion" then "potions" else "coffres"
+			quoi = if Butin.Objets[quoi].type == "potion" then "potions" elseif offres.tuiles[quoi] then "offres" else "coffres"
 		end
 		if not places[quoi] then
 			return
@@ -258,7 +327,7 @@ function Boutique.construire(parent: Frame): any
 		onglets.choisir(quoi)
 		Kit.anime(z, { CanvasPosition = V2(0, places[quoi] * Kit.e) }, 0.25)
 	end
-	onglets = Kit.onglets(parent, D2(4, 0), D(1, -8, 0, 46), { { "coffres", "COFFRES", "coffre1", "sombre" }, { "cristaux", "CRISTAUX", "cristal", "sombre" }, { "or_", "PIÈCES", "or_", "sombre" }, { "potions", "POTIONS", "potion_xp", "sombre" } }, montrer, 18)
+	onglets = Kit.onglets(parent, D2(4, 0), D(1, -8, 0, 46), { { "coffres", "COFFRES", "coffre1", "sombre" }, { "offres", "OFFRES", "etoile", "sombre" }, { "cristaux", "CRISTAUX", "cristal", "sombre" }, { "or_", "PIÈCES", "or_", "sombre" }, { "potions", "POTIONS", "potion_xp", "sombre" } }, montrer, 18)
 	local function peindre()
 		local p = Contexte.profil
 		if not p then
@@ -277,12 +346,18 @@ function Boutique.construire(parent: Frame): any
 		if sans then
 			vendreDirect(p)
 		end
+		peindreOffres(p)
 	end
 	Contexte.sur("profil", peindre)
 	Contexte.sur("image", function(dt: number)
 		if Contexte.ecran == "menu" and Contexte.pageOuverte == "boutique" and not Kit.calme() then
+			-- Seuls les coffres qu'on voit bougent.
+			local h = if Kit.compact then 274 else 336
+			local haut, bas = z.CanvasPosition.Y / Kit.e, (z.CanvasPosition.Y + z.AbsoluteWindowSize.Y) / Kit.e
 			for _, c in coffres do
-				c.avancer(dt)
+				if (c.rang + 1) * h > haut and c.rang * h < bas then
+					c.avancer(dt)
+				end
 			end
 		end
 	end)
@@ -290,6 +365,7 @@ function Boutique.construire(parent: Frame): any
 	onglets.choisir(actuel)
 	return {
 		ouvrir = function()
+			peindre()
 			for _, x in prix do -- le vrai prix, demandé à Roblox
 				Achats.prix(x.p.produit, x.p.robux, function(n: number)
 					x.t.Text = Kit.nombre(n)

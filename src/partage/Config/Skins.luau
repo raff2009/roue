@@ -50,6 +50,12 @@ return {
 	{ id = "odm_noir", nom = "Équipement de nuit", categorie = "equipement", rarete = "rare", teintes = { metal = rgb(40, 42, 48), clair = rgb(86, 90, 100), cuir = rgb(26, 24, 26) }, texte = "Noir de la première à la dernière vis." },
 	{ id = "odm_rouge", nom = "Équipement de braise", categorie = "equipement", rarete = "epique", teintes = { metal = rgb(134, 32, 34), clair = rgb(214, 160, 90), cuir = rgb(46, 26, 22) }, texte = "Rouge sombre et cuivre, comme une forge." },
 	{ id = "odm_or", nom = "Équipement royal", categorie = "equipement", rarete = "legendaire", teintes = { metal = rgb(214, 164, 62), clair = rgb(246, 236, 210), cuir = rgb(84, 40, 32) }, reflet = 0.18, texte = "Doré à l'or fin, pour les défilés et les victoires." },
+	{ id = "odm_cuivre", nom = "Équipement du forgeron", categorie = "equipement", rarete = "commun", teintes = { metal = rgb(150, 92, 54), clair = rgb(206, 150, 104), cuir = rgb(58, 40, 28) }, texte = "Du cuivre battu à la main, chaud comme une forge." },
+	{ id = "odm_bleu", nom = "Équipement de la garde", categorie = "equipement", rarete = "rare", teintes = { metal = rgb(38, 72, 140), clair = rgb(196, 206, 224), cuir = rgb(40, 36, 52) }, texte = "Le bleu de ceux qui gardent les portes." },
+	{ id = "odm_neige", nom = "Équipement des neiges", categorie = "equipement", rarete = "rare", teintes = { metal = rgb(206, 216, 228), clair = rgb(246, 250, 255), cuir = rgb(118, 124, 138) }, texte = "Blanc comme l'hiver derrière le mur." },
+	{ id = "odm_violet", nom = "Équipement du crépuscule", categorie = "equipement", rarete = "epique", teintes = { metal = rgb(92, 48, 150), clair = rgb(206, 176, 240), cuir = rgb(38, 26, 58) }, reflet = 0.08, texte = "La couleur du ciel quand le soleil s'en va." },
+	{ id = "odm_emeraude", nom = "Équipement d'émeraude", categorie = "equipement", rarete = "legendaire", teintes = { metal = rgb(18, 132, 92), clair = rgb(236, 206, 122), cuir = rgb(26, 46, 40) }, reflet = 0.16, texte = "Vert profond et or, taillé comme une pierre." },
+	{ id = "odm_abime", nom = "Équipement de l'abîme", categorie = "equipement", rarete = "mythique", teintes = { metal = rgb(18, 16, 26), clair = rgb(190, 40, 78), cuir = rgb(70, 14, 34) }, reflet = 0.24, texte = "Noir et rouge. Personne n'a vu qui le portait avant." },
 
 	-- SACS À DOS : aucun modèle fourni pour l'instant. Exemple de ligne à copier :
 	-- { id = "voyageur", nom = "Sac du voyageur", categorie = "sac", rarete = "rare", modele = "voyageur", texte = "Il a fait tout le tour du mur." },

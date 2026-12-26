@@ -31,6 +31,7 @@ export type Profil = {
 	codes: { [string]: boolean }, essais: { jour: number, n: number }, -- codes déjà utilisés, et codes faux du jour
 	capacites: { [string]: string }, -- les trois capacités choisies pour chaque titan (voir Commun/Capacites)
 	rangs: { [string]: string }, -- meilleur rang réussi sur chaque map et chaque raid
+	cadeau: { jour: number, rang: number }, -- jour du dernier cadeau gratuit, et son numéro
 	jour: number, sansSerum: number, -- jour de la dernière première victoire, missions B et A sans sérum
 }
 
@@ -56,7 +57,7 @@ local function neuf(): Profil
 		options = { volume = 0.8, musique = 0.7, sonDecor = 1, sonEquipement = 1, sonTitans = 1, sonInterface = 1, sousTitres = false, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
 		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
 		potions = {}, actives = { xp = 0, or_ = 0 }, pass = { saison = 0, xp = 0, gratuits = {}, premiums = {} }, premiums = {},
-		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, familles = {}, famille = nil, capacites = {}, codes = {}, essais = { jour = 0, n = 0 }, rangs = {}, jour = 0, sansSerum = 0,
+		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, familles = {}, famille = nil, capacites = {}, codes = {}, cadeau = { jour = 0, rang = 0 }, essais = { jour = 0, n = 0 }, rangs = {}, jour = 0, sansSerum = 0,
 	}
 end
 
@@ -69,7 +70,7 @@ local function reparer(p: any): Profil
 	for cle, valeur in base do
 		if type(p[cle]) ~= type(valeur) then
 			p[cle] = valeur
-		elseif type(valeur) == "table" and (cle == "options" or cle == "stats" or cle == "actives" or cle == "pass" or cle == "quetes" or cle == "essais") then
+		elseif type(valeur) == "table" and (cle == "options" or cle == "stats" or cle == "actives" or cle == "pass" or cle == "quetes" or cle == "essais" or cle == "cadeau") then
 			for k, v in valeur do
 				if type(p[cle][k]) ~= type(v) then
 					p[cle][k] = v
@@ -180,7 +181,7 @@ function Donnees.envoyer(j: Player)
 		objets = p.objets, equipe = p.equipe, serums = serums, serum = p.serum, scenes = p.scenes,
 		options = p.options, stats = p.stats, pitie = p.pitie, memoire = memoire,
 		potions = p.potions, actives = p.actives, pass = p.pass, premiums = p.premiums, quetes = p.quetes, nouveaux = p.nouveaux,
-		familles = p.familles, famille = p.famille, capacites = p.capacites, rangs = p.rangs, sansCoffre = j:GetAttribute("SansCoffre") == true,
+		familles = p.familles, famille = p.famille, capacites = p.capacites, rangs = p.rangs, cadeau = p.cadeau, sansCoffre = j:GetAttribute("SansCoffre") == true,
 		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p), mapsLibres = RunService:IsStudio() and Missions.MapsLibresDansStudio,
 	})
 	j:SetAttribute("Niveau", p.niveau)

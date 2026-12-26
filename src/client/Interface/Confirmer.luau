@@ -6,6 +6,7 @@ local Coffres = require(Vertige.Config.Coffres)
 local Noms = require(Vertige.Config.Noms)
 local Chances = require(Vertige.Commun.Chances)
 local Reseau = require(Vertige.Commun.Reseau)
+local Coffre3D = require(script.Parent.Coffre3D)
 local Kit = require(script.Parent.Kit)
 local Lots = require(script.Parent.Lots)
 local Vignettes = require(script.Parent.Vignettes)
@@ -63,9 +64,12 @@ function Confirmer.acheter(id: string)
 	local o = Butin.Objets[id]
 	local prix, monnaie = Butin.prix(id)
 	local demande = "acheter"
-	if o.skin and Contexte.profil and Contexte.profil.sansCoffre then
-		-- Dans les pays sans coffre, un skin s'achète directement, à prix fixe.
-		prix, monnaie, demande = Coffres.PrixDirect[o.rarete], "cristaux", "direct"
+	if o.skin then
+		-- Une offre du jour, ou n'importe quel skin dans les pays sans coffre : achat direct, à prix fixe.
+		local direct, _, offre = Chances.direct(id, os.time())
+		if offre or Contexte.profil and Contexte.profil.sansCoffre then
+			prix, monnaie, demande = direct, "cristaux", "direct"
+		end
 	end
 	if not prix or not monnaie then
 		return
@@ -135,7 +139,7 @@ local function ligne(z: Instance, i: number, lot: Lots.Lot, chance: number, deja
 	local c = Kit.carte(z, nil, D(1, -14, 0, 62), couleur, { rayon = 14, props = { LayoutOrder = i, Name = "Ligne" } })
 	local im = Lots.image(c, lot, D2(34, 28), D2(52, 52))
 	im.AnchorPoint = V2(0.5, 0.5)
-	local nom = if lot.genre == "or_" then `{Kit.nombre(lot.nombre or 0)} pièces` else Lots.nom(lot)
+	local nom = if lot.genre == "or_" then `{Kit.nombre(lot.nombre or 0)} pièces` elseif lot.genre == "cristaux" then `{Kit.nombre(lot.nombre or 0)} cristaux` else Lots.nom(lot)
 	Kit.texte(c, nom, 20, { pos = D2(72, 5), dim = D(1, -196, 0, 28), coupe = true })
 	Kit.texte(c, Noms.Raretes[lot.rarete or "commun"] .. (if deja then ", déjà à toi" else ""), 16, { couleur = couleur:Lerp(Kit.BLANC, 0.65), pos = D2(72, 32), dim = D(1, -196, 0, 22) })
 	Kit.texte(c, Chances.ecrire(chance), 29, { x = "d", couleur = C.OrClair, pos = D(1, -14, 0, 0), ancre = V2(1, 0), dim = D(0, 130, 1, 0) }).Name = "Chance"
@@ -169,11 +173,15 @@ function Confirmer.expliquer(l: Chances.Ligne)
 	end
 end
 
--- Ce que rapporte un skin déjà possédé, écrit avant l'achat.
-local function doublons(): string
+-- Ce que rapporte un skin de ce coffre s'il est déjà possédé, écrit avant l'achat.
+local function doublons(id: string): string
 	local l = {}
+	local la: { [string]: boolean } = {}
+	for _, x in Chances.coffre(id) do
+		la[x.rarete] = la[x.rarete] or x.genre == "skin"
+	end
 	for _, r in Butin.Raretes do
-		if Coffres.Doublon[r] and #Chances.objets(r, "skin") > 0 then
+		if Coffres.Doublon[r] and la[r] then
 			table.insert(l, `{Noms.Raretes[r]} {Kit.nombre(Coffres.Doublon[r])}`)
 		end
 	end
@@ -182,18 +190,20 @@ end
 -- Avant d'ouvrir un coffre : le prix, et ce qui se passe si le skin est déjà à toi.
 function Confirmer.coffre(id: string)
 	local coffre = Coffres.Liste[id]
-	local a = Contexte.profil and Contexte.profil.cristaux or 0
+	local m = MONNAIES[coffre.monnaie]
+	local a = Contexte.profil and Contexte.profil[coffre.monnaie] or 0
 	if a < coffre.prix then
-		Confirmer.manque("cristaux", coffre.prix - a)
+		Confirmer.manque(coffre.monnaie, coffre.prix - a)
 		return
 	end
-	local b = ouvrir(540, 420, "OUVRIR LE COFFRE ?", id, "boutique")
+	local b = ouvrir(540, 420, "OUVRIR LE COFFRE ?", coffre.icone, "boutique")
 	Kit.rayons(b, 260, C.OrClair, 0.55, D(0.5, 0, 0, 76))
-	Kit.icone(b, id, 150, nil, nil, D(0.5, 0, 0, 0), V2(0.5, 0))
+	local vue = Coffre3D.creer(b, id, D(0.5, 0, 0, -16), D2(230, 176)) -- le vrai coffre, pas une image
+	vue.o.AnchorPoint = V2(0.5, 0)
 	Kit.texte(b, coffre.nom, 27, { x = "c", pos = D2(0, 150), dim = D(1, 0, 0, 34) })
-	Kit.texte(b, `Skin déjà à toi ? Tu reçois des pièces à la place : {doublons()}.`, 17, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(10, 186), dim = D(1, -20, 0, 46) })
+	Kit.texte(b, `Skin déjà à toi ? Tu reçois des pièces à la place : {doublons(id)}.`, 17, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(10, 186), dim = D(1, -20, 0, 46) })
 	Kit.bouton(b, { nom = "Annuler", texte = "NON", style = "rouge", taille = 24, rayon = 18, pos = D(0, 4, 1, -4), ancre = V2(0, 1), dim = D(0.36, -8, 0, 66), action = fermer })
-	local oui = Kit.bouton(b, { nom = "Confirmer", texte = Kit.nombre(coffre.prix), icone = "cristal", tailleIcone = 46, taille = 32, style = "vert", rayon = 18, pos = D(1, -4, 1, -4), ancre = V2(1, 1), dim = D(0.64, -8, 0, 66), action = function()
+	local oui = Kit.bouton(b, { nom = "Confirmer", texte = Kit.nombre(coffre.prix), icone = m[1], tailleIcone = 46, taille = 32, style = "vert", rayon = 18, pos = D(1, -4, 1, -4), ancre = V2(1, 1), dim = D(0.64, -8, 0, 66), action = function()
 		fermer()
 		Reseau.Demande:FireServer("coffre", id)
 	end })
@@ -203,7 +213,7 @@ end
 -- « Voir les chances » : tout ce qu'un coffre peut donner, avec la chance de chaque objet. Le total fait 100 %.
 function Confirmer.chances(id: string)
 	local coffre = Coffres.Liste[id]
-	local b = ouvrir(660, 620, Kit.maj(coffre.nom), id, "boutique")
+	local b = ouvrir(660, 620, Kit.maj(coffre.nom), coffre.icone, "boutique")
 	Kit.texte(b, "Un seul lot par coffre, tiré au sort par le serveur. Si tu as déjà le skin, tu reçois des pièces à la place.", 17, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(8, 0), dim = D(1, -16, 0, 44) })
 	local z = Kit.defile(b, D2(0, 50), D(1, 0, 1, -92))
 	Kit.liste(z, "y", 10)
@@ -214,7 +224,7 @@ function Confirmer.chances(id: string)
 		local lot = { genre = x.ligne.genre, rarete = x.ligne.rarete, id = x.id, nombre = x.ligne.nombre }
 		ligne(z, i, lot, x.chance, aDeja(lot))
 	end
-	Kit.texte(b, `Total : {Chances.ecrire(total)}. Pièces pour un skin déjà à toi : {doublons()}.`, 15, { x = "c", plis = true, couleur = C.OrClair, pos = D(0, 4, 1, 0), ancre = V2(0, 1), dim = D(1, -8, 0, 40) })
+	Kit.texte(b, `Total : {Chances.ecrire(total)}. Pièces pour un skin déjà à toi : {doublons(id)}.`, 15, { x = "c", plis = true, couleur = C.OrClair, pos = D(0, 4, 1, 0), ancre = V2(0, 1), dim = D(1, -8, 0, 40) })
 end
 
 -- « Tu as gagné » : les lots arrivent un par un.

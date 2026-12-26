@@ -17,6 +17,7 @@ local SORTES: { [string]: { any } } = {
 	missionsB = { "epee", C.Bleu, "missions" }, missionsA = { "epee", C.Rouge, "missions" }, sansChute = { "bouclier", C.Violet, "missions" }, transformations = { "serum", C.Or, "missions" },
 	etoiles = { "etoile", C.OrSombre, "missions" },
 }
+Quetes.SORTES = SORTES
 
 -- Combien de quêtes sont finies et pas encore récupérées.
 function Quetes.aPrendre(p: any): number

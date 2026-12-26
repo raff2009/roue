@@ -531,7 +531,7 @@ if partie == "coffres" then
 		local vus, n, rien = {}, 60000, 0
 		for _ = 1, n do local r = Chances.tirer(l, alea); if #r ~= 1 then rien += 1 else local k = r[1].id or r[1].ligne; vus[k] = (vus[k] or 0) + 1 end end
 		local bon, dit = true, ""
-		for _, x in Chances.detail(l) do local k = x.id or x.ligne; local v = (vus[k] or 0) / n; bon = bon and math.abs(v - x.chance) < 0.007; dit ..= string.format("%s %s (%.2f %%)  ", x.id or x.ligne.nombre .. " pièces", Chances.ecrire(x.chance), v * 100) end
+		for _, x in Chances.detail(l) do local k = x.id or x.ligne; local v = (vus[k] or 0) / n; bon = bon and math.abs(v - x.chance) < 0.007; dit ..= string.format("%s %s (%.2f %%)  ", x.id or x.ligne.nombre .. " " .. x.ligne.genre, Chances.ecrire(x.chance), v * 100) end
 		ok(id .. " : toujours un lot, tiré comme affiché", bon and rien == 0, dit)
 	end
 	ok("pourcentages lisibles", Chances.ecrire(0.12) == "12 %" and Chances.ecrire(0.001) == "0,1 %" and Chances.ecrire(1) == "100 %" and Chances.ecrire(0.045) == "4,5 %" and Chances.ecrire(0.0005) == "0,05 %", Chances.ecrire(0.045))
@@ -563,6 +563,59 @@ if partie == "coffres" then
 	pa.cristaux = 99999; pa.objets.oni = nil
 	de(a, "Demande", "direct", "oni"); Faux.avancer(0.3)
 	ok("achat direct réservé aux joueurs concernés", pa.objets.oni == nil and pa.cristaux == 99999)
+	-- Le coffre à pièces, et ceux qui ne donnent qu'une sorte de skins
+	Faux.police = nil
+	local e = Faux.arriver("Eve", 5); brancher(e); Faux.avancer(1)
+	local pe = Donnees.de(e); pe.or_, pe.cristaux = 1499, 0
+	de(e, "Demande", "coffre", "coffre3"); Faux.avancer(0.3)
+	ok("coffre de la Recrue : pas assez de pièces", pe.or_ == 1499 and dernier(e, "Magasin", "manque")[3] == "or_")
+	local sortes, purs = {}, true
+	for _ = 1, 40 do
+		pe.or_ = 1500; pe.objets = {}
+		local c0, o0 = pe.cristaux, pe.potions
+		de(e, "Demande", "coffre", "coffre3"); Faux.avancer(0.4)
+		local x = dernier(e, "Magasin", "coffre")[4]
+		sortes[x.genre] = true
+		purs = purs and pe.or_ == 0 and (x.genre ~= "cristaux" or pe.cristaux == c0 + 100) and (x.genre ~= "potion" or pe.potions[x.id] > 0) and (x.genre ~= "objet" or pe.objets[x.id])
+	end
+	ok("il coûte 1 500 pièces et donne une potion, un skin ou des cristaux", purs and sortes.potion and sortes.objet, table.concat((function() local l = {}; for k in sortes do table.insert(l, k) end return l end)(), " "))
+	for id, sorte in { coffre4 = "lames", coffre5 = "equipement" } do
+		local bon = true
+		for _, x in Chances.detail(Chances.coffre(id)) do bon = bon and x.id ~= nil and Boutique.Objets[x.id].categorie == sorte end
+		ok(id .. " : seulement des skins de cette sorte", bon)
+	end
+	local haut = true
+	for _, x in Chances.detail(Chances.coffre("coffre6")) do local r2 = Boutique.Objets[x.id].rarete; haut = haut and (r2 == "legendaire" or r2 == "mythique") end
+	ok("coffre de la Légende : toujours légendaire ou mythique", haut)
+	-- Les offres du jour : un vrai prix fixe, jamais un skin qui n'est pas dans la liste
+	local offres = Boutique.offres(os.time())
+	local memes = Boutique.offres(os.time())
+	local distincts, vusO = true, {}
+	for i, x in offres do distincts = distincts and not vusO[x.id] and memes[i].id == x.id; vusO[x.id] = true end
+	ok("six offres différentes, les mêmes pour tous", #offres == 6 and distincts, #offres)
+	local jours = {}
+	for k = 0, 29 do for _, x in Boutique.offres(os.time() + k * 86400) do jours[x.id] = true end end
+	local nj = 0; for _ in jours do nj += 1 end
+	ok("elles changent chaque jour", nj >= 25, nj)
+	pe.objets = {}; pe.cristaux = 50000
+	local prix = math.floor(Coffres.PrixDirect[Boutique.Objets[offres[1].id].rarete] * (1 - Boutique.Offres.remise) + 0.5)
+	de(e, "Demande", "direct", offres[1].id); Faux.avancer(0.3)
+	ok("offre achetée au prix écrit", pe.objets[offres[1].id] == true and pe.cristaux == 50000 - prix and Chances.direct(offres[1].id, os.time()) == prix, 50000 - pe.cristaux)
+	de(e, "Demande", "direct", offres[1].id); Faux.avancer(0.3)
+	ok("jamais payée deux fois", pe.cristaux == 50000 - prix)
+	local hors; for _, s in Monde.config("Skins") do if not vusO[s.id] then hors = s.id end end
+	de(e, "Demande", "direct", hors); Faux.avancer(0.3)
+	ok("un skin hors des offres ne s'achète pas", pe.objets[hors] == nil and pe.cristaux == 50000 - prix)
+	-- Le cadeau du jour : un seul par jour, les sept à la suite
+	pe.or_, pe.cristaux, pe.potions = 0, 0, {}
+	de(e, "Demande", "cadeau"); de(e, "Demande", "cadeau", 7); Faux.avancer(0.3)
+	ok("un seul cadeau par jour", pe.or_ == 200 and pe.cristaux == 0 and pe.cadeau.rang == 1, pe.or_)
+	local reel = os.time()
+	for k = 1, 7 do Faux.date = reel + k * 86400 * (if k == 3 then 1 else 1); de(e, "Demande", "cadeau"); Faux.avancer(0.3) end
+	ok("sept jours, sept cadeaux, puis on recommence", pe.cadeau.rang == 1 and pe.or_ == 200 + 500 + 200 and pe.cristaux == 145 and pe.potions.potion_xp_15 == 1 and pe.potions.potion_or_30 == 1, `{pe.or_} {pe.cristaux}`)
+	Faux.date = nil
+	-- Le bug du Bestial : un skin réservé à l'Assaillant ne va jamais sur un autre titan, même dans une vieille sauvegarde
+	ok("skin de l'Assaillant : jamais sur le Bestial", Boutique.skinTitan({ skin_titan = "metal", skin_assaillant = "oni" }, "bestial") == nil and Boutique.skinTitan({ skin_titan = "metal" }, "assaillant") == "metal" and Boutique.skinTitan({ skin_bestial = "oni" }, "bestial") == nil)
 	Faux.police = "panne"
 	local d = Faux.arriver("Dan", 4); brancher(d); Faux.avancer(1); Donnees.de(d).cristaux = 5000
 	de(d, "Demande", "coffre", "coffre1"); Faux.avancer(0.3)

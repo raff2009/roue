@@ -65,6 +65,8 @@ return function(o)
 				if string.find(b.Name, "^Onglet_") then Faux.cliquer(b, "joueur1"); Faux.avancer(1.2); dessiner(n .. "_" .. string.sub(b.Name, 8) .. s) end
 			end
 		end
+		ouvrir("cadeaux"); dessiner("cadeaux" .. s)
+		ok("les sept cadeaux du jour " .. t[1], visible(trouver("Cadeau7", trouver("cadeaux", trouver("Fenetre")))))
 		cliquer("Fermer", trouver("Fenetre"))
 		ok("la croix ferme la page " .. t[1], not visible(trouver("Fenetre")) and visible(trouver("jouer")))
 	end
@@ -130,6 +132,16 @@ return function(o)
 		ok("sans coffre : skins en vente directe", texte("SKINS EN VENTE DIRECTE", zone) ~= nil and not visible(trouver("coffre1", zone)))
 		o.cote(function() Contexte.profil.sansCoffre = false; Contexte.dire("profil") end); Faux.avancer(0.3)
 		ouvrir(nil)
+	end
+	-- Le cadeau du jour, depuis l'accueil.
+	do
+		local p = o.Monde.module("Donnees").de(o.joueur)
+		local avant = p.or_
+		cliquer("cadeau", trouver("Accueil")); cliquer("Prendre", trouver("Fenetre")); Faux.avancer(0.6); dessiner("cadeau_1280")
+		ok("le cadeau du jour se prend d'un clic", p.or_ == avant + 200 and texte("TU AS GAGNÉ", trouver("Boite")) ~= nil, p.or_ - avant)
+		cliquer("Fermer", trouver("Boite"))
+		ok("et le prochain est annoncé", texte("Prochain dans", trouver("Fenetre")) ~= nil)
+		dessiner("cadeaux_pris_1280"); ouvrir(nil)
 	end
 	-- Une récompense s'explique quand on la touche.
 	cliquer("jouer"); cliquer("Carte_missions"); cliquer("RangA", trouver("missions", trouver("Fenetre")))

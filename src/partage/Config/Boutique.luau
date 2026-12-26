@@ -80,6 +80,25 @@ C.ALaUne = {
 	{ pack = "or_5000" }, -- et sur celui-ci
 } :: { any }
 
+-- OFFRES DU JOUR : des skins vendus directement, sans tirage. Les mêmes pour tout le monde, elles changent chaque jour à minuit (heure de Londres).
+-- Le prix vient de Config/Coffres (PrixDirect).
+C.Offres = {
+	Places = { "titan", "lames", "lames", "lames", "equipement", "equipement" }, -- une offre par place : la catégorie du skin
+	remise = 0.3, -- la première offre est à -30 %
+}
+
+-- CADEAU DU JOUR : gratuit, un par jour. Après le dernier, on revient au premier. Un jour manqué ne fait rien perdre.
+-- o = pièces, c = cristaux, objet = une potion.
+C.Cadeaux = {
+	{ o = 200 }, -- premier cadeau : 200 pièces
+	{ objet = "potion_xp_15" }, -- deuxième : une potion d'expérience
+	{ c = 15 }, -- troisième : 15 cristaux
+	{ o = 500 }, -- quatrième : 500 pièces
+	{ objet = "potion_or_30" }, -- cinquième : une grande potion de pièces
+	{ c = 30 }, -- sixième : 30 cristaux
+	{ c = 100 }, -- septième, le gros : 100 cristaux
+} :: { any }
+
 -- PASS DE COMBAT. Une saison = une ligne. Le Premium s'achète pour UNE saison : crée un nouveau produit à chaque saison.
 -- Dates : année, mois, jour (heure de Londres).
 C.Saisons = {
@@ -137,7 +156,13 @@ C.Quetes = {
 -------------------------------------------------------------- Petites aides (ne rien changer en dessous)
 -- Le skin que porte ce titan : celui qui lui est réservé, sinon le skin porté par tous.
 function C.skinTitan(equipe: { [string]: string }, titan: string): string?
-	return equipe["skin_" .. titan] or equipe.skin_titan
+	for _, id in { equipe["skin_" .. titan] or "", equipe.skin_titan or "" } do
+		local o = C.Objets[id]
+		if o and (o.titan == nil or o.titan == titan) then -- un skin réservé à un titan ne va jamais sur un autre
+			return id
+		end
+	end
+	return nil
 end
 -- La place où un objet s'équipe : un seul skin par catégorie, une seule paire de lames…
 function C.place(id: string): string
@@ -158,6 +183,29 @@ function C.prix(id: string): (number?, string?, number)
 	end
 	local monnaie = if o.or_ then "or_" elseif o.cristaux then "cristaux" else nil
 	return if monnaie then math.max(1, math.floor(o[monnaie] * (1 - remise) + 0.5)) else nil, monnaie, remise
+end
+-- Les offres du moment : { id, remise }, dans l'ordre des places. Le même calcul chez le joueur et sur le serveur.
+function C.offres(maintenant: number): { { id: string, remise: number } }
+	local jour = math.floor(maintenant / 86400)
+	local r, pris = {}, {}
+	for i, categorie in C.Offres.Places do
+		local liste = {}
+		for _, s in Skins do
+			if s.categorie == categorie and not s.exclusif and not pris[s.id] then
+				table.insert(liste, s.id)
+			end
+		end
+		if #liste > 0 then
+			local id = liste[(jour * 5 + i * 7 + jour // #liste) % #liste + 1]
+			pris[id] = true
+			table.insert(r, { id = id, remise = if i == 1 then C.Offres.remise else 0 })
+		end
+	end
+	return r
+end
+-- Le cadeau du jour : celui qui attend, et vrai s'il peut être pris maintenant.
+function C.cadeau(p: { jour: number, rang: number }, maintenant: number): (number, boolean)
+	return p.rang % #C.Cadeaux + 1, math.floor(maintenant / 86400) > p.jour
 end
 function C.temps(d: { number }): number
 	return DateTime.fromUniversalTime(d[1], d[2], d[3]).UnixTimestamp

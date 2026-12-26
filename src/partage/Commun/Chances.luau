@@ -29,17 +29,17 @@ function Chances.serums(): { string }
 	return r
 end
 
--- Les objets d'une rareté que l'on peut gagner. `genre` : "skin", ou "materiel" (lames, réservoirs, bobines).
+-- Les objets d'une rareté que l'on peut gagner. `genre` : "skin", ou "materiel" (lames, réservoirs, bobines). `categorie` : une seule sorte de skins.
 local listes: { [string]: { string } } = {}
-function Chances.objets(rarete: string, genre: string): { string }
-	local cle = rarete .. "_" .. genre
+function Chances.objets(rarete: string, genre: string, categorie: string?): { string }
+	local cle = `{rarete}_{genre}_{categorie or ""}`
 	local deja = listes[cle]
 	if deja then
 		return deja
 	end
 	local r = {}
 	for id, o in Boutique.Objets do
-		if o.rarete == rarete and not o.exclusif and o.type ~= "potion" and (o.skin == true) == (genre == "skin") then
+		if o.rarete == rarete and not o.exclusif and o.type ~= "potion" and (o.skin == true) == (genre == "skin") and (not categorie or o.categorie == categorie) then
 			table.insert(r, id)
 		end
 	end
@@ -125,8 +125,12 @@ function Chances.coffre(id: string): { Ligne }
 		local chance = x[1] / 100
 		if x.pieces then
 			ajouter(l, "coffre", "or_", chance, x.rarete, x.pieces)
+		elseif x.cristaux then
+			ajouter(l, "coffre", "cristaux", chance, x.rarete, x.cristaux)
+		elseif x.potion then
+			ajouter(l, "coffre", "potion", chance, Boutique.Objets[x.potion].rarete, 1, { x.potion })
 		else
-			local ids = Chances.objets(x.skins, "skin")
+			local ids = Chances.objets(x.skins, "skin", x.categorie)
 			if #ids == 0 then
 				perdu += chance
 			end
@@ -136,6 +140,17 @@ function Chances.coffre(id: string): { Ligne }
 	l[1].chance += perdu
 	gardees[id] = l
 	return l
+end
+
+-- Le prix en cristaux d'un skin sans tirage, sa remise, et vrai si c'est une offre du jour. Le serveur et les menus lisent le même.
+function Chances.direct(id: string, maintenant: number): (number, number, boolean)
+	local prix: number = Coffres.PrixDirect[Boutique.Objets[id].rarete]
+	for _, x in Boutique.offres(maintenant) do
+		if x.id == id then
+			return math.floor(prix * (1 - x.remise) + 0.5), x.remise, true
+		end
+	end
+	return prix, 0, false
 end
 
 -- La même liste, un objet par ligne, du plus fréquent au plus rare : ce que montre « Voir les chances ».

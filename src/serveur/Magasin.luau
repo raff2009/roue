@@ -156,14 +156,17 @@ function Magasin.coffre(j: Player, id: any)
 		dire(j, "refus", "Roblox ne répond pas. Réessaie dans un instant.")
 	elseif interdit then
 		dire(j, "refus", "Les coffres ne sont pas disponibles dans ton pays. Tu peux acheter les skins directement.")
-	elseif p.cristaux < c.prix then
-		dire(j, "manque", "cristaux", c.prix - p.cristaux)
+	elseif (p :: any)[c.monnaie] < c.prix then
+		dire(j, "manque", c.monnaie, c.prix - (p :: any)[c.monnaie])
 	else
-		p.cristaux -= c.prix
+		(p :: any)[c.monnaie] -= c.prix
 		local lot = Chances.tirer(Chances.coffre(id), alea)[1]
 		local gain: any
 		if lot.id then
 			gain = Gains.objet(p, lot.id, Coffres.Doublon)
+		elseif lot.ligne.genre == "cristaux" then
+			p.cristaux += lot.ligne.nombre or 0
+			gain = { genre = "cristaux", nombre = lot.ligne.nombre, rarete = lot.ligne.rarete }
 		else
 			p.or_ += lot.ligne.nombre or 0
 			gain = { genre = "or_", nombre = lot.ligne.nombre, rarete = lot.ligne.rarete }
@@ -173,15 +176,17 @@ function Magasin.coffre(j: Player, id: any)
 	end
 end
 
--- Pour ceux qui n'ont pas le droit aux coffres : le skin, directement, à prix fixe.
+-- Un skin acheté directement, à prix fixe : une offre du jour, ou n'importe lequel pour ceux qui n'ont pas le droit aux coffres.
 function Magasin.direct(j: Player, id: any)
 	local p = Donnees.de(j)
 	local o = type(id) == "string" and C.Objets[id]
-	if not p or not o or not o.skin or o.exclusif or interdits[j] ~= true then
+	if not p or not o or not o.skin or o.exclusif then
 		return
 	end
-	local prix = Coffres.PrixDirect[o.rarete]
-	if p.objets[id] then
+	local prix, _, offre = Chances.direct(id, os.time())
+	if not offre and interdits[j] ~= true then
+		dire(j, "refus", "Cette offre est terminée. Regarde les nouvelles !")
+	elseif p.objets[id] then
 		dire(j, "refus", "Tu as déjà ce skin.")
 	elseif p.cristaux < prix then
 		dire(j, "manque", "cristaux", prix - p.cristaux)
@@ -189,6 +194,32 @@ function Magasin.direct(j: Player, id: any)
 		p.cristaux -= prix
 		finir(j, { Gains.objet(p, id) })
 	end
+end
+
+-- Le cadeau du jour. Le joueur dit « je le prends » : le jour et le cadeau viennent d'ici.
+function Magasin.cadeau(j: Player)
+	local p = Donnees.de(j)
+	if not p then
+		return
+	end
+	local n, pret = C.cadeau(p.cadeau, os.time())
+	if not pret then
+		dire(j, "refus", "Ton prochain cadeau arrive demain.")
+		return
+	end
+	p.cadeau.jour, p.cadeau.rang = math.floor(os.time() / 86400), n
+	local x = C.Cadeaux[n]
+	local lot: any
+	if x.objet then
+		lot = Gains.objet(p, x.objet)
+	elseif x.c then
+		p.cristaux += x.c
+		lot = { genre = "cristaux", nombre = x.c, rarete = "rare" }
+	else
+		p.or_ += x.o
+		lot = { genre = "or_", nombre = x.o, rarete = "commun" }
+	end
+	finir(j, { lot })
 end
 
 -------------------------------------------------------------- Robux

@@ -144,6 +144,7 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	code = Magasin.code,
 	coffre = Magasin.coffre,
 	direct = Magasin.direct,
+	cadeau = Magasin.cadeau,
 	option = function(j, cle, valeur)
 		local p = Donnees.de(j)
 		local regle = type(cle) == "string" and OPTIONS[cle]
