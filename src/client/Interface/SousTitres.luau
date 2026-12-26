@@ -20,10 +20,10 @@ function SousTitres.demarrer()
 		if #lignes >= 3 then
 			(table.remove(lignes, 1) :: GuiObject):Destroy()
 		end
-		local f = Kit.fond(zone, nil, D2(0, 28), Kit.NOIR, 0.4, { LayoutOrder = n, AutomaticSize = Enum.AutomaticSize.X, Name = "Ligne" })
-		Kit.coins(f, 4)
+		local f = Kit.fond(zone, nil, D2(0, 32), Kit.C.Contour, 0.25, { LayoutOrder = n, AutomaticSize = Enum.AutomaticSize.X, Name = "Ligne" })
+		Kit.coins(f, 11)
 		Kit.marges(f, 12, 0)
-		local t = Kit.texte(f, texte, 16, { x = "c", dim = UDim2.fromScale(0, 1) })
+		local t = Kit.texte(f, texte, 19, { x = "c", dim = UDim2.fromScale(0, 1) })
 		t.AutomaticSize = Enum.AutomaticSize.X
 		table.insert(lignes, f)
 		task.delay(DUREE, function()

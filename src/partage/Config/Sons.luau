@@ -206,9 +206,7 @@ Sons.Liste = {
 	plouf = { cat = "decor", volume = 0.6, portee = 120 }, -- quelqu'un tombe à l'eau
 	-- L'INTERFACE
 	ui_survol = { cat = "interface", volume = 0.16, portee = 0, secours = "clickfast.wav", allure = 1.5 }, -- survol d'un bouton
-	ui_clic = { cat = "interface", volume = 0.4, portee = 0, secours = "switch.wav", allure = 1.2 }, -- clic
 	ui_onglet = { cat = "interface", volume = 0.45, portee = 0, secours = "swoosh.wav", allure = 1.6 }, -- ouvrir un onglet
-	ui_ouvre = { cat = "interface", volume = 0.45, portee = 0, secours = "swoosh.wav", allure = 1.2 }, -- ouvrir une fenêtre
 	ui_ferme = { cat = "interface", volume = 0.35, portee = 0, secours = "swoosh.wav" }, -- fermer une fenêtre
 	ui_refus = { cat = "interface", volume = 0.4, portee = 0, secours = "switch.wav", allure = 0.6 }, -- bouton bloqué
 	ui_compte = { cat = "interface", volume = 0.14, portee = 0, secours = "clickfast.wav", allure = 2.2 }, -- un nombre qui défile
@@ -216,7 +214,6 @@ Sons.Liste = {
 	ui_retourne = { cat = "interface", volume = 0.55, portee = 0, secours = "switch.wav", allure = 0.9 }, -- une carte se retourne
 	ui_achat = { cat = "interface", volume = 0.6, portee = 0, secours = "electronicpingshort.wav", allure = 0.9 }, -- achat réussi
 	ui_equiper = { cat = "interface", volume = 0.55, portee = 0, secours = "unsheath.wav", allure = 1.3 }, -- objet équipé
-	ui_recompense = { cat = "interface", volume = 0.55, portee = 0, secours = "electronicpingshort.wav" }, -- récompense
 	ui_etoile = { cat = "interface", volume = 0.6, portee = 0, secours = "electronicpingshort.wav", allure = 1.2 }, -- une étoile s'allume
 	ui_niveau = { cat = "interface", volume = 0.65, portee = 0, secours = "victory.wav", allure = 1.5 }, -- niveau gagné
 	ui_message = { cat = "interface", volume = 0.4, portee = 0, secours = "clickfast.wav", allure = 0.8 }, -- un message arrive
@@ -229,7 +226,6 @@ Sons.Liste = {
 	serum_montee = { cat = "interface", volume = 0.6, portee = 0 }, -- l'énergie du sérum monte
 	serum_trouve = { cat = "interface", volume = 0.85, portee = 0, secours = "victory.wav", allure = 0.7 }, -- un sérum trouvé en mission
 	-- LES MUSIQUES
-	musique_accueil = { cat = "musique", volume = 0.55, portee = 0 }, -- écran d'accueil : piano et cordes
 	musique_lobby_1 = { cat = "musique", volume = 0.5, portee = 0 }, -- lobby, premier morceau
 	musique_lobby_2 = { cat = "musique", volume = 0.5, portee = 0 }, -- lobby, deuxième morceau
 	musique_lobby_3 = { cat = "musique", volume = 0.5, portee = 0 }, -- lobby, troisième morceau
@@ -269,6 +265,10 @@ Sons.AFournir = {
 	arme_formee = { cat = "titans", volume = 0.8, portee = 460, id = "" }, -- « arme-formee » : l'arme du Marteau est finie
 	carre_casse = { cat = "equipement", volume = 0.6, portee = 0, id = "" }, -- « carre-casse » : un carré de lame se casse, en bas de l'écran
 	atout_pret = { cat = "interface", volume = 0.6, portee = 0, id = "" }, -- « atout-pret » : un atout est de nouveau prêt
+	ui_clic = { cat = "interface", volume = 0.4, portee = 0, id = "" }, -- « clic » : un clic dans les menus
+	ui_ouvre = { cat = "interface", volume = 0.45, portee = 0, id = "" }, -- « ouverture » : une fenêtre ou un coffre s'ouvre
+	ui_recompense = { cat = "interface", volume = 0.55, portee = 0, id = "" }, -- « recompense » : une récompense est gagnée
+	musique_accueil = { cat = "musique", volume = 0.55, portee = 0, id = "" }, -- « musique-accueil » : la musique quand on arrive sur le jeu
 	pas_marche = { cat = "titans", volume = 0.85, portee = 420, id = Pas.marche }, -- ton pas de marche (numéro à coller dans Config/TitanAnimConfig)
 	pas_course = { cat = "titans", volume = 0.95, portee = 460, id = Pas.course }, -- ton pas de course (même endroit)
 } :: { [string]: Son }

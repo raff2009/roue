@@ -50,6 +50,7 @@ function Reglages.demarrer()
 	Kit.liste(z, "y", 1)
 	local boutons: { [string]: Kit.Bouton } = {}
 	local function montrer(nom: string)
+		Kit.teindre("parametres")
 		for n, b in boutons do
 			b.choisir(n == nom)
 		end

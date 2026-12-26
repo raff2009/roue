@@ -49,6 +49,8 @@ function Mythique.jouer(id: string)
 	local couleur = Butin.Couleurs[o.rarete]
 	local page, racine = Kit.page("Mythique", 70, true)
 	local noir = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Kit.NOIR, 1, { Name = "Noir" })
+	local rayons = Kit.rayons(racine, math.floor(math.max(Kit.large, Kit.haut) * 1.4), couleur, 1, UDim2.fromScale(0.5, 0.45))
+	rayons.ZIndex = 1
 	-- La lueur : des ronds de plus en plus petits, presque transparents, qui s'additionnent en douceur.
 	local ronds: { Frame } = {}
 	for i = 1, 14 do
@@ -70,9 +72,9 @@ function Mythique.jouer(id: string)
 	vue.montrer(id)
 	local texte = Kit.cadre(racine, UDim2.fromScale(0.5, 0.86), D2(1000, 130), { AnchorPoint = V2(0.5, 0.5), Name = "Texte", ZIndex = 5, Visible = false })
 	local zoomTexte = Kit.neuf("UIScale", texte, {})
-	Kit.texte(texte, `{Kit.maj(Noms.Raretes[o.rarete])} !`, 24, { titre = true, x = "c", couleur = couleur, pos = D2(0, 0), dim = D(1, 0, 0, 30), contour = 0.3 })
-	Kit.texte(texte, Kit.maj(o.nom), math.floor(58 * math.min(1, Kit.large / 1100)), { titre = true, x = "c", couleur = C.OrClair, pos = D2(0, 28), dim = D(1, 0, 0, 70), contour = 0.2 })
-	local suite = Kit.texte(racine, "Continuer", 18, { titre = true, x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -12), ancre = V2(0.5, 1), dim = D2(300, 26), z = 5 })
+	Kit.texte(texte, `{Kit.maj(Noms.Raretes[o.rarete])} !`, 30, { x = "c", couleur = couleur:Lerp(Kit.BLANC, 0.35), pos = D2(0, -6), dim = D(1, 0, 0, 36) })
+	Kit.texte(texte, Kit.maj(o.nom), math.floor(58 * math.min(1, Kit.large / 1100)), { x = "c", couleur = C.OrClair, pos = D2(0, 28), dim = D(1, 0, 0, 70) })
+	local suite = Kit.texte(racine, "Touche pour continuer", 20, { x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -12), ancre = V2(0.5, 1), dim = D2(300, 26), z = 5 })
 	suite.Visible = false
 	local blanc = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Color3.new(1, 1, 1), 1, { Name = "Blanc", ZIndex = 8 })
 
@@ -96,12 +98,14 @@ function Mythique.jouer(id: string)
 				Kit.anime(r, { BackgroundTransparency = 0.965 }, 0.8)
 			end
 			vue.elancer(9)
+			Kit.anime(rayons, { ImageTransparency = 0.45 }, 0.8)
 		end },
 		{ a = 2.75, f = function()
 			texte.Visible = true
 			zoomTexte.Scale = 1.5
 			Kit.anime(zoomTexte, { Scale = 1 }, 0.3, Enum.EasingStyle.Quint)
 			Sons.jouer("serum_trouve")
+			Kit.confettis(racine, 70)
 		end },
 	}
 	local t, i, vite = 0, 1, 1

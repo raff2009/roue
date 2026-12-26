@@ -11,7 +11,7 @@ local Avis = {}
 
 local LIGNE = "require(game.ServerStorage.INSTALLER)()"
 local ETAPES = {
-	"Copie la ligne rouge ci-dessous (clique dedans, Ctrl + A, Ctrl + C), puis arrête l'essai avec <b>Stop</b>.",
+	"Copie la ligne tout en bas (clique dedans, Ctrl + A, Ctrl + C), puis arrête l'essai avec <b>Stop</b>.",
 	"Ouvre <b>Fenêtre &gt; Script &gt; Barre de commande</b> (ou <b>Ctrl + 9</b>).",
 	"Colle la ligne et clique sur <b>Exécuter</b>. Attends « C'EST PRÊT » dans <b>Fenêtre &gt; Sortie</b>.",
 	"Fais <b>Ctrl + S</b>, puis <b>F5</b>. C'est fait une fois pour toutes.",
@@ -25,32 +25,42 @@ function Avis.demarrer()
 		return
 	end
 	local page, racine = Kit.page("Avis", 60, false)
-	local p = Kit.panneau(racine, UDim2.fromScale(0.5, 0.5), D2(640, 440), { AnchorPoint = V2(0.5, 0.5), Name = "Avis", Active = true })
-	p.BackgroundTransparency = 0.03
-	local titre = Kit.texte(p, "TES TITANS NE SONT PAS ENCORE CHARGÉS", 26, { titre = true, pos = D2(26, 20), dim = D(1, -90, 0, 34) })
-	local pourquoi = Kit.texte(p, "", 16, { couleur = C.TexteDoux, plis = true, y = "h", pos = D2(26, 58), dim = D(1, -52, 0, 44) })
-	Kit.separation(p, 110)
+	Kit.teindre("parametres")
+	local f: Kit.Fenetre
+	f = Kit.fenetre(racine, "Avis", D(0.5, 0, 0.5, 18), D2(760, 560), function()
+		page.Enabled = false
+	end, V2(0.5, 0.5))
+	f.habiller("parametres", "À FAIRE UNE FOIS", "alerte")
+	local p = f.zone
+	local titre = Kit.texte(p, "TES TITANS NE SONT PAS ENCORE CHARGÉS", 26, { couleur = C.OrClair, pos = D2(4, 0), dim = D(1, -8, 0, 34) })
+	local pourquoi = Kit.texte(p, "", 18, { plis = true, y = "h", pos = D2(4, 36), dim = D(1, -8, 0, 66) })
 	local etapes: { GuiObject } = {}
 	for i, texte in ETAPES do
-		local y = 118 + (i - 1) * 48
-		local numero = Kit.texte(p, tostring(i), 26, { titre = true, couleur = C.RougeClair, x = "c", pos = D2(22, y), dim = D2(30, 42) })
-		local ligne = Kit.texte(p, texte, 17, { riche = true, plis = true, pos = D2(64, y), dim = D(1, -90, 0, 42) })
-		table.insert(etapes, numero)
-		table.insert(etapes, ligne)
+		local l = Kit.carte(p, D2(2, 106 + (i - 1) * 62), D(1, -4, 0, 54), C.Fond, { rayon = 16, contour = 3.6 })
+		local numero = Kit.fond(l, D(0, 8, 0.5, 0), D2(38, 38), C.Or, 0, { AnchorPoint = V2(0, 0.5) })
+		Kit.coins(numero, 19)
+		Kit.bord(numero, C.Contour, 3, 0)
+		Kit.texte(numero, tostring(i), 23, { x = "c", dim = UDim2.fromScale(1, 1) })
+		Kit.texte(l, texte, 18, { riche = true, plis = true, pos = D2(58, 0), dim = D(1, -68, 1, 0) })
+		table.insert(etapes, l)
 	end
 	-- Une zone de texte, pour pouvoir copier la ligne.
-	local zone = Kit.neuf("TextBox", p, { Text = LIGNE, ClearTextOnFocus = false, TextSize = 18, FontFace = Kit.CORPS, TextColor3 = C.RougeClair, BackgroundColor3 = Kit.NOIR, BackgroundTransparency = 0.2, Position = D2(26, 320), Size = D(1, -52, 0, 40) })
+	local zone = Kit.neuf("TextBox", p, { Text = LIGNE, ClearTextOnFocus = false, TextSize = 21, FontFace = Kit.CORPS, TextColor3 = C.OrClair, BackgroundColor3 = C.Contour, Position = D(0, 4, 1, -2), AnchorPoint = V2(0, 1), Size = D(1, -200, 0, 56), Name = "Ligne" })
 	zone.FocusLost:Connect(function()
 		zone.Text = LIGNE
 	end)
+	Kit.coins(zone, 14)
+	Kit.bord(zone, C.Rouge, 3.6, 0)
 	table.insert(etapes, zone)
-	local erreur = Kit.texte(p, "", 18, { couleur = C.RougeClair, plis = true, y = "h", pos = D2(26, 128), dim = D(1, -52, 0, 220) })
-	Kit.coins(zone, 6)
-	Kit.bord(zone, C.RougeSombre, 1.2, 0)
-	local detail = Kit.texte(p, "", 13, { couleur = C.TexteDoux, coupe = true, pos = D(0, 26, 1, -46), dim = D(1, -220, 0, 30) })
-	Kit.bouton(p, { nom = "Compris", texte = "COMPRIS", style = "rouge", taille = 18, pos = D(1, -20, 1, -18), ancre = V2(1, 1), dim = D2(150, 40), action = function()
+	local erreur = Kit.texte(p, "", 20, { couleur = C.OrClair, plis = true, y = "h", pos = D2(4, 124), dim = D(1, -8, 0, 200) })
+	local detail = Kit.texte(p, "", 15, { couleur = C.TexteDoux, coupe = true, pos = D(0, 4, 1, -62), ancre = V2(0, 1), dim = D(1, -8, 0, 20) })
+	Kit.bouton(p, { nom = "Compris", texte = "COMPRIS", style = "vert", taille = 24, rayon = 18, relief = 8, pos = D(1, -2, 1, 0), ancre = V2(1, 1), dim = D2(182, 62), action = function()
 		page.Enabled = false
 	end })
+	Kit.teindre("missions")
+	Kit.selonEcran(function()
+		f.o.Size = D2(math.min(760, Kit.large - 60), math.min(560, Kit.haut - 60))
+	end)
 	Contexte.sur("modeles", function(manquants: { string }, raison: string)
 		if #manquants == 0 then
 			return

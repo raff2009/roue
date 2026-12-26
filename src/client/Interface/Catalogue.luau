@@ -61,7 +61,8 @@ function Catalogue.creer(parent: Frame, o: Reglages): Vue
 		note.Position, note.Size, note.TextSize = D2(12, if compact then 48 else 66), D(1, -24, 0, if compact then 34 else 42), if compact then 14 else 17
 		effet.Visible = not compact
 		zoneBouton.Size, zoneBouton.Position = D(1, -24, 0, if compact then 54 else 62), D(0, 12, 1, if compact then -8 else -12)
-		grille.CellSize = if compact then D2(126, 146) else D2(150, 176)
+		local n = if compact then 5 else 4 -- cartes par ligne
+		grille.CellSize = D(1 / n, -12, 0, if compact then 146 else 180)
 	end)
 
 	local tuiles: { [string]: { t: Vignettes.Tuile, e: Entree } } = {}

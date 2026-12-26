@@ -20,6 +20,7 @@ local Alertes = {}
 local avis: any
 local annonce: any
 local traitAnnonce: any
+local PLACE = UDim2.fromScale(0.5, 0.61) -- où s'écrivent les petits avis
 local bonus: any
 local finAvis, finAnnonce, finBonus = 0, 0, 0
 local attenteAnnonces: { string } = {}
@@ -199,8 +200,8 @@ local function suivante()
 	finAnnonce = os.clock() + (if #attenteAnnonces > 0 then 1.1 else 2.4)
 	Kit.effacer(annonce, 0)
 	traitAnnonce.BackgroundTransparency = 0
-	traitAnnonce.Size = D2(0, 2)
-	Kit.anime(traitAnnonce, { Size = D2(340, 2) }, 0.35)
+	traitAnnonce.Size = D2(0, 7)
+	Kit.anime(traitAnnonce, { Size = D2(340, 7) }, 0.35)
 	Kit.entrer(annonce, 0, -14)
 end
 
@@ -252,10 +253,11 @@ end
 function Alertes.demarrer()
 	local page, racine = Kit.page("Alertes", 6, false)
 	construireDouleur(racine)
-	avis = Kit.texte(racine, "", 20, { titre = true, x = "c", pos = UDim2.fromScale(0.5, 0.61), ancre = V2(0.5, 0.5), dim = D2(700, 28), contour = 0.5 })
+	avis = Kit.texte(racine, "", 24, { x = "c", pos = PLACE, ancre = V2(0.5, 0.5), dim = D2(760, 34) })
 	bonus = Kit.texte(racine, "DÉCROCHAGE PARFAIT", 17, { titre = true, x = "c", couleur = Color3.fromRGB(255, 214, 130), pos = UDim2.fromScale(0.5, 0.565), ancre = V2(0.5, 0.5), dim = D2(400, 24), contour = 0.5 })
-	annonce = Kit.texte(racine, "", 38, { titre = true, x = "c", pos = D(0.5, 0, 0, 118), ancre = V2(0.5, 0), dim = D2(900, 48), contour = 0.45 })
-	traitAnnonce = Kit.fond(racine, D(0.5, 0, 0, 170), D2(340, 2), C.Rouge, 1, { AnchorPoint = V2(0.5, 0) })
+	annonce = Kit.texte(racine, "", 48, { x = "c", pos = D(0.5, 0, 0, 108), ancre = V2(0.5, 0), dim = D2(900, 58) })
+	traitAnnonce = Kit.fond(racine, D(0.5, 0, 0, 170), D2(340, 7), C.Or, 1, { AnchorPoint = V2(0.5, 0) })
+	Kit.coins(traitAnnonce, 4)
 	construireSeries(racine)
 	construirePrise(racine)
 	construireGuide(racine)
@@ -368,7 +370,8 @@ function Alertes.demarrer()
 		end
 		table.insert(attenteAnnonces, if victoire then "VICTOIRE" else "DÉFAITE")
 		suivante()
-		annonce.TextColor3 = if victoire then Color3.fromRGB(255, 220, 140) else C.RougeClair
+		annonce.TextColor3 = if victoire then C.OrClair else C.RougeClair
+		avis.Position = D(0.5, 0, 0, 202) -- la raison, juste sous le mot
 		avis.Text = raison
 		finAvis = os.clock() + 2.6
 	end)
@@ -391,6 +394,7 @@ function Alertes.demarrer()
 		douleur = { 0, 0, 0, 0 }
 		mort.Visible = false
 		annonce.TextColor3 = C.Texte
+		avis.Position = PLACE
 		local r = Contexte.reglages
 		guide.Visible = r.mode == "essai" and not Kit.compact
 		if guide.Visible then

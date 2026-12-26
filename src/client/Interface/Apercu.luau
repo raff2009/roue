@@ -64,7 +64,7 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 			glisse = nil
 		end
 	end)
-	local indice = Kit.texte(parent, "", 13, { x = "c", couleur = C.TexteDoux, pos = pos + D(0, 0, dim.Y.Scale, dim.Y.Offset - 20), dim = D(dim.X.Scale, dim.X.Offset, 0, 18) })
+	local indice = Kit.texte(v, "", 15, { x = "c", couleur = C.TexteDoux, pos = D(0, 0, 1, -22), dim = D(1, 0, 0, 20), z = 3 })
 	indice.Name = "Indice"
 
 	-- id : un objet du catalogue, un sérum (serum = true), ou nil pour ne rien montrer.

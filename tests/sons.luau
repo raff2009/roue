@@ -40,7 +40,10 @@ return function(q)
 	local ecrit = {}
 	Faux.surEcoute = function(w, c) local n = buffer.len(c[1]) / 4; local x = ecrit[w]; if not x then x = {}; ecrit[w] = x end for i = 0, n - 1 do table.insert(x, buffer.readf32(c[1], i * 4)) end end
 	ok("musique d'accueil", Sons.actuelle() == "accueil", Sons.actuelle())
-	Faux.avancer(1)
+	ok("la musique d'accueil est à fournir : silence, rien à sa place", not Sons.existe("musique_accueil") and not Sons.existe("ui_clic"))
+	fais(function() M("Decor").cacher() end) -- le titan qui marche derrière le menu ferait des pas pendant l'essai
+	fais(function() Sons.musique("lobby") end)
+	Faux.avancer(3)
 	local bruit = 0
 	for _, x in ecrit do for _, v in x do bruit = math.max(bruit, math.abs(v)) end end
 	ok("la musique s'entend vraiment, sans saturer", bruit > 0.05 and bruit <= 1, string.format("%.2f", bruit))

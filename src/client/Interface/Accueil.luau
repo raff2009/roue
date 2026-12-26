@@ -370,7 +370,7 @@ local function introduire()
 	Kit.effacer(mot, 1)
 	local function attendre(s: number)
 		local fin = os.clock() + s
-		while os.clock() < fin and not passer do
+		while os.clock() < fin and not passer and Contexte.ecran == "menu" do
 			task.wait()
 		end
 	end
@@ -380,7 +380,7 @@ local function introduire()
 	vues.jouer.o.Visible = false
 	-- On attend, dans les nuages, que la ville soit construite.
 	local debut = os.clock()
-	while not Decor.pret and os.clock() - debut < 5 and not passer do
+	while not Decor.pret and os.clock() - debut < 5 and not passer and Contexte.ecran == "menu" do
 		task.wait()
 	end
 	Decor.arriver()
@@ -485,8 +485,11 @@ function Accueil.demarrer()
 			contenus.boutique.vue.montrer(quoi)
 		end
 	end)
-	Contexte.sur("page", function(nom: string)
+	Contexte.sur("page", function(nom: string, partie: string?) -- partie : "missions" ou "raids", pour la page JOUER
 		Accueil.ouvrir(nom)
+		if nom == "jouer" and partie then
+			Jouer.onglet(partie)
+		end
 	end)
 	Contexte.sur("ecran", function(nom: string)
 		page.Enabled = nom == "menu"

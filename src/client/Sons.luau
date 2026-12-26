@@ -108,6 +108,9 @@ local function prises(nom: string): { Prise }
 		for _, x in if type(d.id) == "table" then d.id else { d.id } do
 			table.insert(liste, entiere(adresse(x), 1))
 		end
+	elseif Config.AFournir[nom] then
+		memoire[nom] = liste -- pas encore fourni : silence, jamais un autre son à la place
+		return liste
 	elseif fiche and ((id ~= "" and not refusees[planche]) or Apercu.prete(planche)) then
 		local importee = id ~= "" and not refusees[planche]
 		for i = 3, #fiche do
@@ -116,9 +119,6 @@ local function prises(nom: string): { Prise }
 		end
 	elseif d.secours then
 		table.insert(liste, entiere("rbxasset://sounds/" .. d.secours, d.allure or 1))
-	elseif Config.AFournir[nom] then
-		memoire[nom] = liste -- pas encore fourni : silence, jamais un autre son à la place
-		return liste
 	elseif not RunService:IsStudio() or id ~= "" then
 		prevenir("planche_" .. planche, `le fichier de sons « {planche} » n'est pas encore importé : ses sons sont ignorés (voir Config/Sons).`)
 	end
