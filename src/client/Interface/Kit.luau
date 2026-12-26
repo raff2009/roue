@@ -424,10 +424,6 @@ function Kit.creux(parent: Instance?, pos: UDim2?, taille: UDim2?, props: Option
 	Kit.bord(f, C.Contour, 2.4, 0)
 	return f
 end
--- Feuille claire, pour les textes à lire.
-function Kit.parchemin(parent: Instance?, pos: UDim2?, taille: UDim2?, props: Options?): any
-	return Kit.carte(parent, pos, taille, C.Papier, { props = props, plat = true })
-end
 -- Petite étiquette penchée : « NOUVEAU », « GARANTI »…
 function Kit.etiquette(parent: Instance?, texte: string, couleur: Color3, pos: UDim2, ancre: Vector2?, taille: number?, angle: number?): any
 	local n = taille or 14

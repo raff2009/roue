@@ -2,7 +2,7 @@
 
 **Un seul fichier suffit : `VERTIGE.rbxl`.** Les maps, les menus, tes titans, tes sérums, les réglages et ces explications sont dedans.
 
-Trois autres textes sont rangés au même endroit, dans `ServerStorage` : `LISEZ_ANIMATIONS` (toutes les animations), `LISEZ_SONS` (tous les sons) et `LISEZ_MODELES` (les modèles qui manquent et quoi coller dans Meshy).
+Trois autres textes sont rangés au même endroit, dans `ServerStorage` : `LISEZ_ANIMATIONS` (toutes les animations), `LISEZ_SONS` (tous les sons) et `LISEZ_MODELES` (les modèles, et comment ajouter les tiens).
 
 ---
 
@@ -11,9 +11,9 @@ Trois autres textes sont rangés au même endroit, dans `ServerStorage` : `LISEZ
 1. Lance **Roblox Studio** et connecte-toi.
 2. **Fichier > Ouvrir à partir d'un fichier** (Open from File), puis choisis `VERTIGE.rbxl`.
 3. Appuie sur **F5**. L'accueil s'affiche, tes titans arrivent en quelques secondes.
-4. Clique sur **JOUER**, puis sur **Terrain d'entraînement** pour apprendre à voler.
+4. Clique sur **JOUER**, puis **MISSIONS**, puis **S'ENTRAÎNER** tout en bas de la liste, pour apprendre à voler sans danger.
 
-Dans Studio, tous les sérums sont débloqués, la jauge est pleine, le rang A est ouvert et les achats en Robux sont offerts, exprès pour tester. Dans le jeu publié, il faut les gagner ou les payer.
+Dans Studio, tous les sérums sont débloqués, la jauge est pleine, le rang A et toutes les maps sont ouverts, et les achats en Robux sont offerts, exprès pour tester. Dans le jeu publié, il faut les gagner ou les payer.
 
 ## 2. Enregistrer tes modèles sur ton compte (une seule fois)
 
@@ -38,9 +38,9 @@ Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en ét
 
 | Touche | En soldat | En titan |
 |---|---|---|
-| Z Q S D | se diriger, au sol et en vol | se diriger |
-| A (maintenir) | câble gauche, droit vers le point visé | capacité 1 |
-| E (maintenir) | câble droit, droit vers le même point | capacité 2 |
+| Z Q S D | au sol : marcher. **En vol : Z monter, S descendre, Q à gauche, D à droite** | se diriger |
+| A (maintenir) | câble gauche : il te tire droit vers le petit carré du milieu | capacité 1 |
+| E (maintenir) | câble droit : pareil, vers le même point | capacité 2 |
 | Espace | saut, puis gaz si tu maintiens ; deux fois : double saut | saut lourd |
 | S deux fois vite | saut en arrière | |
 | Clic gauche | lames : maintenir pour charger, relâcher pour frapper ; lances : tirer | frapper (le coup change selon ta direction) |
@@ -53,25 +53,42 @@ Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en ét
 | **P** (Studio) | tous les réglages, avec des curseurs | |
 | **O** (Studio) | la salle de test : animations et sons | |
 
-La manette et le téléphone marchent aussi : les boutons apparaissent tout seuls.
+Le petit carré du milieu change quand le point visé est accrochable. La manette et le téléphone marchent aussi : les boutons apparaissent tout seuls.
 
 **Trois conseils pour voler** : accroche en hauteur, laisse-toi tirer, lâche quand tu **remontes**. Alterne gauche et droite. Vise la **nuque** : les chevilles font tomber le titan, les yeux l'aveuglent.
 
-## 4. Les commandes de test (Studio seulement)
+## 4. Tester vite (Studio seulement)
 
-Lance une partie, ouvre le tchat et écris :
+**Les touches de test**, pendant une partie :
+
+| Touche | Ce qu'elle fait |
+|---|---|
+| **K**, **L** | rejoue la grande transformation sur place ; L au ralenti |
+| **J** | la grande explosion du Colossal, devant toi |
+| **N** | remet la map à neuf : maisons, arbres, sol, ciel |
+| **U**, **I** | en titan : joue sa capacité (mains durcies, marteau, épée, lancer) ; I au ralenti |
+| **5** | vide un quart du gaz |
+| **6** | casse un carré de lame |
+| **7** | casse la lame |
+| **8** | recharge tout |
+| **9** | met la transformation en recharge, puis la rend prête |
+| **O** | la salle de test : toutes les animations et tous les sons |
+| **P** | tous les réglages, avec des curseurs |
+
+**Les commandes** : ouvre le tchat et écris :
 
 | Commande | Ce qu'elle fait |
 |---|---|
 | `/titan rapide` | un titan devant toi. Types : `normal`, `rapide`, `quatre`, `deviant` |
 | `/titan deviant grand 3` | avec la taille (`petit`, `moyen`, `grand`) et le nombre |
 | `/titan normal ventru sourire long` | avec le corps, le visage et la coiffure |
+| `/riche` | 100 000 pièces et 100 000 cristaux, pour ouvrir des coffres |
+| `/famille ackerman` | donne une famille |
 | `/serum colossal` | force un sérum et montre l'animation de la mallette |
 | `/prochain feminin` | ta prochaine mission réussie donnera ce sérum |
 | `/gagner` | termine la mission, gagnée |
-| `/simuler` | tire un million de missions par rang et compte les sérums |
-| `/riche` | 50 000 or et 5 000 cristaux |
 | `/xp 5000` | de l'XP, pour essayer les niveaux et le pass |
+| `/simuler` | tire un million de missions par rang et compte les sérums |
 | `/aide` | la liste |
 
 ## 5. Publier sur Roblox
@@ -84,29 +101,55 @@ Lance une partie, ouvre le tchat et écris :
 
 **Nombre de joueurs** : sur le [tableau de bord](https://create.roblox.com/dashboard/creations), ouvre ton jeu, puis sa place, et mets au moins **8** joueurs par serveur (les raids se jouent à 8). Chaque partie se lance ensuite dans son propre serveur.
 
+**L'image du jeu** : l'icône (512 x 512) et la grande image (1920 x 1080) de ta page Roblox sont prêtes. Demande-les-moi : elles ne peuvent pas être rangées dans `VERTIGE.rbxl`.
+
 **Les sons** : le jeu publié a besoin de 5 fichiers à importer sur ton compte. Tout est expliqué dans `LISEZ_SONS`.
 
 ## 6. Les achats en Robux
 
-Le jeu doit être publié. Sur le tableau de bord, ouvre ton jeu, puis **Monetization > Developer Products > Create developer product**. Crée un produit par ligne, avec le même prix. Ensuite, survole le produit, clique sur **⋯ > Copy Asset ID**, et colle le numéro dans `ReplicatedStorage > Vertige > Config > Boutique`, à la place du `0` de `produit = 0`.
+**Les prix sont une proposition : change-les si tu veux.** Le jeu doit d'abord être publié. Ensuite, pour chaque ligne :
 
-| Produit | Contenu | Prix en Robux | Ligne dans `Boutique` |
-|---|---|---|---|
-| Bourse d'or | 500 or | 49 | `or_1` |
-| Sacoche d'or | 1 600 or | 129 | `or_2` |
-| Coffret d'or | 4 200 or | 299 | `or_3` |
-| Coffre d'or | 10 000 or | 649 | `or_4` |
-| Trésor du mur | 30 000 or | 1 599 | `or_5` |
-| Éclats de cristal | 40 cristaux | 49 | `cristaux_1` |
-| Poignée de cristaux | 125 cristaux | 129 | `cristaux_2` |
-| Grappe de cristaux | 330 cristaux | 299 | `cristaux_3` |
-| Géode | 820 cristaux | 649 | `cristaux_4` |
-| Filon de cristal | 2 500 cristaux | 1 599 | `cristaux_5` |
-| Corbeau de guerre | tenue | 399 | `tenue_corbeau` |
-| Lames rubis | apparence des lames | 249 | `lame_rubis` |
-| Pass premium, Saison des Braises | le pass de cette saison | 449 | `C.Saisons`, numéro 1 |
+1. Va sur le [tableau de bord](https://create.roblox.com/dashboard/creations) et ouvre ton jeu.
+2. **Monetization > Developer Products > Create developer product**.
+3. Écris le nom, mets le même prix que dans le tableau, puis enregistre.
+4. Survole le produit, clique sur **⋯ > Copy Asset ID**.
+5. Dans Studio, ouvre `ReplicatedStorage > Vertige > Config > Boutique` et colle le numéro à la place du `0` de `produit = 0`, sur la bonne ligne.
+6. Publie encore une fois.
 
-Les saisons 2 et 3 sont déjà écrites : crée leur produit avant avril et août 2027. **Les sérums et leur chance ne sont jamais vendus.** Tant qu'un numéro vaut 0, le bouton le dit au joueur et rien n'est débité.
+| Produit | Prix en Robux | Ligne dans `Boutique` |
+|---|---|---|
+| 10 cristaux | 5 | `cristaux_10` |
+| 100 cristaux | 39 | `cristaux_100` |
+| 500 cristaux | 169 | `cristaux_500` |
+| 1 000 cristaux | 299 | `cristaux_1000` |
+| 2 500 cristaux | 699 | `cristaux_2500` |
+| 5 000 cristaux | 1 299 | `cristaux_5000` |
+| 10 000 cristaux | 2 399 | `cristaux_10000` |
+| 10 pièces | 5 | `or_10` |
+| 100 pièces | 9 | `or_100` |
+| 500 pièces | 25 | `or_500` |
+| 1 000 pièces | 45 | `or_1000` |
+| 2 500 pièces | 99 | `or_2500` |
+| 5 000 pièces | 179 | `or_5000` |
+| 10 000 pièces | 329 | `or_10000` |
+| Pass premium, Saison des Braises | 449 | `C.Saisons`, numéro 1 |
+
+Les saisons 2 et 3 sont déjà écrites : crée leur produit avant avril et août 2027. **Les sérums et leur chance ne sont jamais vendus.** Un achat n'est donné qu'une fois, même si le joueur quitte pendant le paiement. Tant qu'un numéro vaut 0, le bouton le dit au joueur et rien n'est débité.
+
+### Les coffres
+
+Ils s'ouvrent avec des cristaux. Tout est dans `Config > Coffres` : le serveur tire dans la liste que le joueur voit avant d'acheter.
+
+| Lot | Coffre du Soldat, 1 000 cristaux | Coffre du Titan, 5 000 cristaux |
+|---|---|---|
+| Skin mythique | 1 % | 8 % |
+| Skin légendaire | 6 % | 30 % |
+| Skin épique | 18 % | 42 % |
+| Pièces | 30 % : 3 500, 45 % : 1 500 | 20 % : 20 000 |
+
+- **Déjà le skin ?** Le joueur reçoit des pièces à la place : 3 000 (épique), 8 000 (légendaire), 20 000 (mythique). C'est écrit avant l'achat.
+- **Fermer les coffres** : `Ouverts = false`. Ils restent visibles, avec « Bientôt ».
+- **Règle de Roblox** : certains pays interdisent les tirages payés. Le jeu le vérifie tout seul, et ces joueurs achètent le skin directement.
 
 ## 7. Régler le jeu
 
@@ -126,37 +169,87 @@ Les saisons 2 et 3 sont déjà écrites : crée leur produit avant avril et aoû
 
 **Les lames** (`Config > Combat`) : si elles cassent trop souvent, baisse `UsureCorps` (6 % par coup), puis `UsureNuque` (4 %), ou monte `Paires` (3 paires de rechange).
 
-**Le monde** (`Config > Monde`) : `Vent.force` pour tout le vent ; dans `Maps`, les nombres `vent`, `herbe`, `habitants`, `animaux` et `pluie` de chaque map (0 = aucun, 1 = normal, 2 = le double), et `ambiance` pour l'heure, la brume et les couleurs.
+**Le ciel et les alentours** (`Config > MapConfig`) : la lumière, les nuages, les arbres, la distance du mur invisible. C'est toujours la journée, sans vent ni pluie. **La vie des maps** (`Config > Monde`, partie `Maps`) : `herbe`, `habitants`, `animaux` (0 = aucun, 1 = normal, 2 = le double).
+
+**Les cris** (`Config > Cris`) : seulement l'Assaillant et le Bestial. **L'explosion du Colossal** : `Config > ColossalConfig`. **La grande transformation** : `Config > TransformationConfig`. **Les menus** (couleurs, police) : `Config > ThemeMenu`. **Le bas de l'écran** (gaz, lames, atouts) : `Config > HudConfig`.
 
 **Les titans ennemis** (`Config > Ennemis`) : nombre par rang, vitesse, vue, dégâts. **Les titans jouables** : `Config > Formes`. **Les noms** : `Config > Noms`.
 
-## 8. Les récompenses et les sérums
+## 8. Les récompenses, les familles, les codes et tes skins
 
 Tout est dans `Config > Recompenses`. Une chance s'écrit entre 0 et 1 : `0.05` = 5 %, `0.001` = 0,1 %.
 
-| Rang | Or | XP | Cristaux | Potion | Objet | Mythique | Sérum |
+| Rang | Pièces | XP | Cristaux | Potion | Matériel | Skins | Sérum |
 |---|---|---|---|---|---|---|---|
-| C | 100 | 50 | 5 % de chance d'en gagner 5 | 3 % | 5 % commun | non | **0** |
-| B | 250 | 120 | 15 % : 10 | 6 % | 4 % rare | non | **0,1 %** |
-| A | 600 | 300 | 30 % : 20 | 10 % | 2 % épique | 0,5 % | **0,3 %** |
+| C | 100 | 50 | 5 % : 5 | 3 % | 5 % commun | non | **0** |
+| B | 250 | 120 | 15 % : 10 | 6 % | 4 % rare | 3 % épique | **0,1 %** |
+| A | 600 | 300 | 30 % : 20 | 10 % | 2 % épique | 5 % épique, 2 % légendaire, 0,5 % mythique | **0,3 %** |
 
-Deux étoiles donnent +25 % d'or et d'XP, trois étoiles +50 %, la première victoire du jour double. Les chances ne bougent jamais.
+Deux étoiles donnent +25 % de pièces et d'XP, trois étoiles +50 %, la première victoire du jour double. Les chances ne bougent jamais. Les cartes de l'écran MISSIONS lisent ce même tableau.
 
-**Ce qui a changé** : avant, une victoire donnait toujours un objet, avec 350 or en rang B et 1 200 en rang A. Les montants suivent maintenant ton tableau, et les objets sont vraiment rares.
+**Les maps à débloquer** : Ville-Haute au niveau 3, Château en Ruine au niveau 5 (`Config > Missions`, `Deblocage`). Le rang A s'ouvre après 10 missions de rang B.
 
-- **Changer une chance** : change le nombre de la ligne. `serum = 0.002` en rang B double la chance.
-- **Ajouter une récompense** : copie une ligne `skin = { chance = 0.04, rarete = "rare" }` dans un autre rang et change la rareté.
-- **Ajouter un sérum** : mets son modèle dans `ReplicatedStorage > Modeles` avec le nom `serum_` suivi du titan, par exemple `serum_machoire`. Il entre tout seul dans le tirage, à part égale avec les autres. Le titan lui-même doit exister dans `Config > Formes` : ceux des 7 titans sont déjà prêts.
-
-**Simulation de 1 000 000 de missions** (commande `/simuler`), partagée entre les 7 sérums :
+**Simulation de 1 000 000 de missions**, partagée entre les 6 sérums :
 
 | Rang | Attendu | Obtenu |
 |---|---|---|
 | C | 0 | 0 |
-| B | environ 1 000 | 1 005 |
-| A | environ 3 000 | 2 989 |
+| B | environ 1 000 | 949 |
+| A | environ 3 000 | 3 063 |
 
 Si un joueur quitte pendant l'animation, il ne perd rien : le sérum est enregistré **avant** que la mallette s'ouvre.
+
+### Les familles
+
+On les gagne en mission. Une seule est active à la fois. Bonus et noms : `Config > Familles`. Chances : ligne `familles` de chaque rang, dans `Config > Recompenses`.
+
+| Famille | Rareté | Bonus |
+|---|---|---|
+| **Ackerman** | mythique | +20 % de dégâts, +12 % de gaz, +10 % de vie |
+| **Valmorg** | légendaire | transformation 25 % plus rapide à recharger, +12 % de vie |
+| **Eisenhart** | épique | +20 % de solidité des lames, +8 % de dégâts |
+| **Rochefer** | épique | +15 % de gaz, +10 % d'XP |
+| Halvard | rare | +5 % de dégâts |
+| Tessier | rare | +8 % de solidité des lames |
+| Kestrel | rare | +6 % de gaz |
+| Brandt | commune | +5 % de vie |
+| Lorme | commune | +5 % d'XP |
+| Dubosc | commune | +5 % de pièces |
+
+| Chance d'en gagner une | Commune | Rare | Épique | Légendaire | Mythique (Ackerman) |
+|---|---|---|---|---|---|
+| Rang C | 4 % | 1 % | | | |
+| Rang B | 4 % | 4 % | 1 % | 0,2 % | |
+| Rang A | 2 % | 5 % | 3 % | 1 % | 0,2 % |
+
+### Les codes à 6 chiffres
+
+Ils sont dans `ServerScriptService > Vertige > Codes`, que les joueurs ne peuvent pas lire. Trois exemples pour essayer : `202700` (500 pièces et 20 cristaux), `151515` (une potion d'XP), `606060` (déjà expiré). **Change-les avant de publier.** Pour en ajouter un, copie une ligne :
+
+```lua
+["482913"] = { pieces = 2000, cristaux = 50, fin = { 2027, 6, 30 } },
+```
+
+Un code marche une fois par joueur. Après 5 codes faux, il faut attendre 5 minutes.
+
+### Ajouter un skin (une ligne)
+
+1. **Le modèle** : dans Studio, **Accueil > Importer 3D**, choisis ton fichier, puis range le résultat dans `ReplicatedStorage > Modeles` avec ce nom :
+
+| Skin de… | Nom du modèle |
+|---|---|
+| titan (avec un squelette) | `dragon` |
+| lames | `lame_dragon` |
+| équipement tridimensionnel | `equipement_dragon` |
+| sac à dos | `sac_dragon` |
+
+2. **La ligne** : dans `Config > Skins`, copie une ligne et change-la :
+
+```lua
+{ id = "dragon", nom = "Dragon noir", categorie = "lames", rarete = "legendaire", modele = "dragon", texte = "Une petite phrase." },
+```
+
+Il apparaît tout seul dans l'inventaire, les coffres et les récompenses. Le plus simple reste de **m'envoyer le fichier** : je règle la taille, la place dans la main et la version légère pour le téléphone. Pour le pass, écris `{ objet = "dragon" }` dans une case vide `{}` de `Config > Boutique`.
 
 ## 9. Les maps : ancienne taille, nouvelle taille
 
@@ -202,17 +295,17 @@ Tu n'as **aucun script à placer** : tout est déjà à sa place dans `VERTIGE.r
 
 Coche au fur et à mesure et note ce qui te gêne : tu peux me l'écrire tel quel.
 
-**Accueil et boutique** (10 min) : ouvre chaque onglet, achète un objet (`/riche` avant), équipe-le, bois une potion, récupère une récompense du pass et une quête, quitte, reviens : tout est encore là.
+**Accueil et boutique** (10 min) : ouvre chaque onglet, ouvre les deux coffres (`/riche` avant), équipe un skin, entre le code `202700`, bois une potion, récupère une récompense du pass et une quête, quitte, reviens : tout est encore là.
 
 **Le vol** (10 min, terrain d'entraînement) : câble gauche seul, câble droit seul, les deux, puis le gaz. Traverse la map sans toucher le sol. Charge un coup, vole, relâche sur une nuque. Passe aux lances, tire au sol puis en plein vol.
 
-**Gaz et lames** : une mission de chaque rang à ton rythme, il doit rester du gaz. Descends sous 10 % : alerte et icône de ravitaillement. Casse une lame. Change de lames au sol, puis en vol. Vide tes 3 paires, puis ravitaille-toi.
+**Gaz et lames** : une mission de chaque rang à ton rythme, il doit rester du gaz. Descends sous 10 % : alerte et icône de ravitaillement. Casse une lame : les carrés rouges disparaissent un par un. Change de lames au sol, puis en vol. Vide tes 3 paires, puis ravitaille-toi.
 
 **Les titans ennemis** : 20, 35 puis 50 titans selon le rang, tous là dès le début, aucun ne revient. Approche-toi : il court vers toi dès qu'il te voit. Repère les quatre types. Essaie la nuque, les chevilles, les yeux. Laisse-toi attraper et libère-toi.
 
-**Les maps** : traverse chacune d'un bout à l'autre avec les câbles, regarde le vent, les habitants, les oiseaux.
+**Les maps** : traverse chacune d'un bout à l'autre avec les câbles, regarde le ciel bleu, les montagnes au loin, les habitants, les oiseaux. Sors de la ville : la campagne continue, puis un mur invisible t'arrête en douceur.
 
-**Tes titans** : transforme-toi avec chacun, essaie les trois capacités, la garde, la course, puis laisse le temps s'écouler. Sur le terrain d'entraînement, deux joueurs transformés peuvent se battre.
+**Tes titans** : transforme-toi avec chacun (l'éclair, puis la boule d'énergie), essaie les trois capacités, la garde, la course, puis laisse le temps s'écouler. Avec le Colossal, attends l'explosion : maisons détruites, arbres brûlés, ciel rouge. Seuls l'Assaillant et le Bestial crient. Sur le terrain d'entraînement, deux joueurs transformés peuvent se battre.
 
 **Les récompenses** : `/gagner` dans chaque rang, vérifie les gains. `/prochain colossal`, gagne, quitte pendant l'animation, reviens : le sérum est dans l'inventaire.
 
@@ -226,12 +319,15 @@ Coche au fur et à mesure et note ce qui te gêne : tu peux me l'écrire tel que
 
 | Quoi | Aujourd'hui | Ce qu'il faut |
 |---|---|---|
-| Titan Mâchoire | il emprunte le corps du Marteau d'armes | son modèle 3D (`LISEZ_MODELES`) |
+| Cri de l'Assaillant | il garde le cri qu'il avait | ton fichier `cri-assaillant` |
+| Sons de la transformation, « bombe atomique », clics des menus, musique d'arrivée… | silence à ces endroits | tes fichiers : la liste est dans `LISEZ_SONS`. La page que tu m'as envoyée pour la transformation ne contenait aucun son |
+| Logo du gaz en 3D | un logo dessiné par moi | ton fichier `logo-gaz` |
+| Skins de sacs à dos | catégorie vide, « Bientôt » | tes modèles |
 | Sons dans le jeu publié | bruits de secours fournis par Roblox | importer 5 fichiers (`LISEZ_SONS`) |
-| Achats en Robux | offerts dans Studio, bloqués dans le jeu publié | créer les 13 produits, étape 6 |
+| Achats en Robux | offerts dans Studio, bloqués dans le jeu publié | créer les 15 produits, étape 6 |
 | Relever un coéquipier à terre | les animations sont prêtes, le système n'existe pas | à décider ensemble |
 
 ## 14. À savoir avant de rendre le jeu public
 
-- **Droits d'auteur.** Tes titans et plusieurs étiquettes de sérums ressemblent beaucoup à une licence connue. Roblox peut refuser les modèles ou retirer le jeu si le propriétaire le demande. Le reste (nom, logo, maps, menus, ennemis, musiques, code) est original ou libre de droits. Pour tester entre amis, le risque est faible ; pour un jeu public, le plus sûr est de changer ces modèles.
+- **Droits d'auteur.** Tes titans, plusieurs étiquettes de sérums et le nom de famille « Ackerman » ressemblent beaucoup à une licence connue. Roblox peut refuser les modèles ou retirer le jeu si le propriétaire le demande. Le reste (nom, logo, maps, menus, ennemis, musiques, code) est original ou libre de droits. Pour tester entre amis, le risque est faible ; pour un jeu public, le plus sûr est de changer ces modèles et ce nom (`Config > Familles`, une ligne).
 - **Ce qui a été testé, et comment.** Le jeu entier tourne dans un simulateur de Roblox que j'ai écrit : vol, missions, raids, transformations, menus, achats, sauvegarde. Mais **je n'ai pas accès à Studio** : la sensation de vol, la fluidité sur ton appareil et le jeu à plusieurs restent à essayer par toi. Je ne peux pas non plus écouter les sons.

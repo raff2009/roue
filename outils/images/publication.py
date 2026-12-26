@@ -1,37 +1,31 @@
-# Fabrique l'icône (512 x 512) et la vignette (1920 x 1080) à mettre sur la page Roblox du jeu.
-# Utilisation : python3 publication.py <décor 1920x1080 transparent> <colossal transparent> <logo transparent> <dossier de sortie>
-import sys
-import numpy as np
+# Fabrique l'icône (512 x 512) et la vignette (1920 x 1080) à mettre sur la page Roblox du jeu : ciel bleu, titans fournis, logo du jeu.
+# Utilisation : python3 publication.py <dossier des rendus portrait_*.png et map_*.png> <assets/integres> <assets/publication>
+import sys, struct, base64
+import numpy as np, zstandard
 from PIL import Image, ImageEnhance, ImageFilter
-decor, colosse, logo, sortie = (Image.open(sys.argv[1]).convert('RGBA'), Image.open(sys.argv[2]).convert('RGBA'), Image.open(sys.argv[3]).convert('RGBA'), sys.argv[4])
-g = np.random.default_rng(8)
-def nuage(L, H, base, octaves=6):
-    r = np.zeros((H, L)); a = 1.0; s = 0
-    for i in range(octaves):
-        k = base * 2 ** i; r += np.asarray(Image.fromarray((g.random((k * H // L + 2, k)) * 255).astype('uint8')).resize((L, H), Image.BICUBIC)) / 255 * a; s += a; a *= .55
-    return r / s
-def ciel(L, H, feu):
-    y, x = np.mgrid[0:H, 0:L]; u, v = x / L, y / H
-    c = np.clip((nuage(L, H, 3) - .3) * 2, 0, 1)[..., None] * [.36, .31, .33] + [.05, .04, .045]
-    f = np.clip(1 - np.hypot((u - feu[0]) * 1.0, (v - feu[1]) * 1.2) * 1.25, 0, 1)[..., None] * (.35 + nuage(L, H, 5)[..., None]) * [1.15, .40, .15]
-    return Image.fromarray((np.clip(c + f, 0, 1) * 255).astype('uint8')).convert('RGBA')
-def finir(im, fumee, braises, bas=.35):
-    L, H = im.size; y, x = np.mgrid[0:H, 0:L]; u, v = x / L, y / H; a = np.asarray(im.convert('RGB')) / 255.
-    s = np.clip((nuage(L, H, 4) - .42) * 2, 0, 1) * np.clip((v - bas) * 1.8, 0, 1) * fumee; a = a * (1 - s[..., None]) + s[..., None] * np.array([.17, .11, .10])
-    b = np.zeros((H, L))
-    for _ in range(braises):
-        X, Y, r = g.integers(8, L - 8), g.integers(H // 6, H - 6), (g.random() * 1.6 + .7) * L / 1280; R = int(r * 5) + 1
-        sy, sx = slice(max(0, Y - R), min(H, Y + R)), slice(max(0, X - R), min(L, X + R)); yy, xx = np.mgrid[sy, sx]; b[sy, sx] += np.exp(-((xx - X) ** 2 + (yy - Y) ** 2) / (r * r))
-    a = a + b[..., None] * [1, .45, .14]; a *= np.clip(1.15 - ((u - .5) ** 2 + (v - .5) ** 2) * 1.1, 0, 1)[..., None]
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8'))
-def poser_logo(im, largeur, haut):
-    l = logo.crop(logo.getbbox()); l = l.resize((largeur, l.height * largeur // l.width), Image.LANCZOS); x = (im.width - largeur) // 2
-    o = Image.new('RGBA', im.size); o.paste((0, 0, 0, 255), (x, haut + 6), l.getchannel('A')); o = o.filter(ImageFilter.GaussianBlur(largeur / 55)); im = im.convert('RGBA'); im.alpha_composite(o); im.alpha_composite(o); im.alpha_composite(l, (x, haut)); return im.convert('RGB')
-# vignette
-v = ciel(1920, 1080, (.9, .5)); d = decor.resize((1920, 1080), Image.LANCZOS); al = d.getchannel('A'); d = ImageEnhance.Brightness(d.convert('RGB')).enhance(1.45).convert('RGBA'); d.putalpha(al); v.alpha_composite(d)
-poser_logo(finir(v, .4, 230), 980, 26).save(f'{sortie}/vignette.png')
-# icône : le visage du colosse en gros, le nom en bas
-n = 1024; i = ciel(n, n, (.5, .35)); c = colosse.crop(colosse.getbbox()); k = float(sys.argv[5]) if len(sys.argv) > 5 else 1.0
-t = int(n * 1.5 * k); c = c.resize((t, c.height * t // c.width), Image.LANCZOS); al = c.getchannel('A'); c = ImageEnhance.Contrast(ImageEnhance.Brightness(c.convert('RGB')).enhance(1.25)).enhance(1.1).convert('RGBA'); c.putalpha(al)
-halo = Image.new('RGBA', i.size); halo.paste((255, 110, 40, 255), ((n - t) // 2, int(n * .07)), al); i.alpha_composite(halo.filter(ImageFilter.GaussianBlur(26))); i.alpha_composite(c, (0, int(n * .07)), ((t - n) // 2, 0, (t + n) // 2, min(c.height, int(n * .93))))
-poser_logo(finir(i, .75, 120, .5), 940, 735).resize((512, 512), Image.LANCZOS).save(f'{sortie}/icone.png')
+SRC, INT, DST = sys.argv[1:4]
+def lire(nom): # une image du jeu, avec sa transparence
+    b = zstandard.ZstdDecompressor().decompress(base64.b64decode(open(f'{INT}/image_{nom}.txt').read())); l, h = struct.unpack('<2H', b[:4]); l -= 32768
+    p = np.frombuffer(b[4:1028], 'uint8').reshape(256, 4); return Image.fromarray(p[np.frombuffer(b[1028:1028 + l * h], 'uint8')].reshape(h, l, 4), 'RGBA')
+def fond(carte, L, H, flou, zoom=1.0, haut=.35):
+    im = Image.open(f'{SRC}/map_{carte}.png').convert('RGB'); im = im.crop((0, int(im.height * .035), im.width, im.height)); k = max(L / im.width, H / im.height) * zoom; im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    x, y = (im.width - L) // 2, int((im.height - H) * haut); im = im.crop((x, y, x + L, y + H))
+    a = np.asarray(im).astype(float) / 255; v = np.linspace(0, 1, H)[:, None, None]
+    ciel = np.clip((a[..., 2:] - a[..., :1]) * 8, 0, 1) * np.clip((a.sum(2, keepdims=True) - 1.6) * 4, 0, 1) * np.clip((.62 - v) * 6, 0, 1)
+    a = a * (1 - ciel * .8) + (np.array([.16, .52, .98]) * (1 - v) + np.array([.78, .93, 1.0]) * v) * ciel * .8
+    return ImageEnhance.Color(Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(flou))).enhance(1.25).convert('RGBA')
+def poser(im, nom, haut, x, y, trait): # un titan, avec sa lueur et son contour sombre
+    t = Image.open(f'{SRC}/portrait_{nom}.png').convert('RGBA'); t = t.crop(t.getbbox()); t = t.resize((t.width * haut // t.height, haut), Image.LANCZOS)
+    al = t.getchannel('A'); t = ImageEnhance.Contrast(ImageEnhance.Brightness(t.convert('RGB')).enhance(1.18)).enhance(1.08).convert('RGBA'); t.putalpha(al)
+    c = Image.new('RGBA', im.size); c.paste(t, (x - t.width // 2, y)); f = c.getchannel('A')
+    im = Image.composite(Image.new('RGBA', im.size, (255, 240, 190, 255)), im, f.filter(ImageFilter.GaussianBlur(trait * 4)).point(lambda q: int(q * .7)))
+    im = Image.composite(Image.new('RGBA', im.size, (24, 14, 36, 255)), im, f.filter(ImageFilter.MaxFilter(trait * 2 + 1)).filter(ImageFilter.GaussianBlur(1.2)))
+    im.alpha_composite(c); return im
+def nom_du_jeu(im, large, y):
+    l = lire('logo'); l = l.crop(l.getbbox()); l = l.resize((large, l.height * large // l.width), Image.LANCZOS); x = (im.width - large) // 2
+    o = Image.new('RGBA', im.size); o.paste((10, 4, 24, 235), (x, y + large // 70), l.getchannel('A')); im.alpha_composite(o.filter(ImageFilter.GaussianBlur(large / 45))); im.alpha_composite(l, (x, y)); return im
+v = fond('Rempart', 1920, 1080, 2.5)
+for nom, haut, x, y in (('colossal', 1010, 960, 70), ('feminin', 760, 330, 560), ('cuirasse', 680, 1600, 400), ('bestial', 520, 1270, 560), ('assaillant', 620, 690, 460)): v = poser(v, nom, haut, x, y, 5)
+nom_du_jeu(v, 1120, 730).convert('RGB').save(f'{DST}/vignette.png')
+i = poser(fond('Quartiers', 1024, 1024, 6), 'colossal', 1060, 512, 60, 9)
+nom_du_jeu(i, 940, 720).convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{DST}/icone.png')

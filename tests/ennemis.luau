@@ -79,6 +79,7 @@ for i = 1, 60 * 75 do
 	local loin = (V3.new(but.X, 0, but.Z) - V3.new(p.X, 0, p.Z)).Magnitude > 260
 	local dp = if pose then V3.new(0, 0, 0) else d.Unit * math.min(d.Magnitude, (if loin then 170 else 46) / 60)
 	p += dp
+	if pose then p = V3.new(p.X, math.max(Nav.sol(p.X, p.Z) + 3, p.Y - 1), p.Z) end -- posé : les pieds au sol, à portée des titans
 	e.racine.__p.AssemblyLinearVelocity = dp * 60
 	if not e.pris then e.racine.CFrame = CF.new(p) end
 	if i % 40 == 0 and not pose then Etat.faireBruit(e, p, CE.Perception.gaz, true) end

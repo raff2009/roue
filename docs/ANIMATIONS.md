@@ -27,7 +27,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 
 **Ce qui ne se remplace pas par un numéro** : la marche, la course, le vol, les figures en l'air et les gestes des titans ennemis des missions. Ils sont calculés en direct pour poser les pieds sur le sol, suivre les câbles et regarder la cible. Pour ceux-là, envoie-moi le fichier.
 
-**134 animations en tout** : 91 indispensables, 30 importantes, 13 bonus. Un geste de titan avec un côté existe aussi en miroir : ajoute `_g` au nom (`direct_g`).
+**137 animations en tout** : 93 indispensables, 31 importantes, 13 bonus. Un geste de titan avec un côté existe aussi en miroir : ajoute `_g` au nom (`direct_g`).
 
 ## 1. Animations indispensables
 
@@ -78,12 +78,13 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `pied_retourne` | Féminin | 1,03 s | non | Il se retourne et le talon part en dernier. | touche à 0,48 s | spinning back kick |
 | `coup_pied` | Marteau d'armes, Titans ennemis | 1,40 s | non | Coup de pied de face, comme dans un ballon. | touche à 0,80 s | front kick |
 | `coup_pied_lourd` | Colossal | 2,60 s | non | Colossal : la jambe recule longtemps, puis traverse tout. Lent et dévastateur. | touche à 1,26 s | giant heavy kick |
-| `balayage` | Colossal, Cuirassé, Mâchoire, Titans ennemis | 1,70 s | non | Le bras rase le sol en grand arc. | touche à 0,95 s | arm sweep attack |
+| `balayage` | Colossal, Cuirassé, Titans ennemis | 1,70 s | non | Le bras rase le sol en grand arc. | touche à 0,95 s | arm sweep attack |
+| `raser` | Colossal | 1,80 s | non | Le géant se penche, plie les genoux, et sa main rase le sol en grand arc. | touche à 1,00 s | giant ground sweep |
 | `ecraser` | Colossal, Titans ennemis | 1,46 s | non | Le genou monte très haut, puis le pied s'écrase. | touche à 0,86 s | stomp |
 | `grand_bras` | Bestial | 1,46 s | non | Bras très long lancé en fouet, le poing arrive en dernier. | touche à 0,76 s | long arm swipe |
-| `griffe` | Mâchoire | 0,55 s | non | Coup de griffe rapide, le corps bondit avec. | touche à 0,27 s | claw swipe |
-| `morsure` | Mâchoire, Titans ennemis | 1,48 s | non | La tête part en avant, la mâchoire claque. | touche à 0,78 s | bite attack |
-| `durcir` | Assaillant, Cuirassé, Féminin | 1,20 s | non | Il cogne ses poings l'un contre l'autre : le cristal pousse, étincelles. | touche à 0,70 s | fists together power up |
+| `morsure` | Titans ennemis | 1,48 s | non | La tête part en avant, la mâchoire claque. | touche à 0,78 s | bite attack |
+| `durcir` | Cuirassé, Féminin | 1,20 s | non | Il cogne ses poings l'un contre l'autre : le cristal pousse, étincelles. | touche à 0,70 s | fists together power up |
+| `mains_durcies` | Assaillant | 2,35 s | non | Il lève les mains et les regarde, doigts écartés ; elles tremblent, durcissent, puis les poings se ferment d'un coup. | touche à 1,60 s | looking at hands power up |
 | `enrage` | Assaillant | 1,90 s | non | Il hurle vers le ciel, bras ouverts, puis se jette en avant. | touche à 0,85 s | rage roar |
 | `charge` | Assaillant | 1,00 s | oui | Il court tête baissée à travers tout. | — | charge run |
 | `epaule` | Cuirassé | 1,00 s | oui | Charge l'épaule en avant, l'autre bras en arrière. | — | shoulder charge |
@@ -94,7 +95,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `esquive` | Féminin | 0,50 s | non | Pas de côté très rapide, le buste se penche. | — | dodge |
 | `vapeur` | Colossal | 1,00 s | oui | Bras écartés, tout le corps se contracte, la vapeur sort. | — | power release |
 | `explosion` | Colossal | 4,00 s | non | Il se recroqueville, retient sa chaleur, puis s'ouvre d'un coup. | touche à 3,00 s | charging explosion |
-| `forger` | Marteau d'armes | 1,15 s | non | La main se lève vers l'éclair, l'arme se forme pendant qu'il tourne. | touche à 0,70 s | summon weapon |
+| `forger` | Marteau d'armes | 4,70 s | non | Bras tendu sur le côté, main ouverte ; l'éclair danse dans la paume, l'arme s'y forme, puis son poids tire le bras. | touche à 3,80 s | summon weapon |
 | `epee_droite` | Marteau d'armes | 0,78 s | non | Coup d'épée large, de droite à gauche. | touche à 0,38 s | great sword slash |
 | `epee_revers` | Marteau d'armes | 0,76 s | non | Le retour, de gauche à droite. | touche à 0,36 s | great sword backslash |
 | `epee_haut` | Marteau d'armes | 0,92 s | non | L'épée tombe de haut en bas. | touche à 0,46 s | great sword overhead |
@@ -102,10 +103,9 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `masse_large` | Marteau d'armes | 1,61 s | non | Le marteau géant part en arrière et balaie tout devant. | touche à 0,86 s | hammer swing |
 | `masse_haut` | Marteau d'armes | 1,75 s | non | Le marteau monte lentement, puis s'écrase. | touche à 0,90 s | hammer overhead |
 | `masse_saut` | Marteau d'armes | 2,30 s | non | Il saute, le marteau au-dessus de la tête, et retombe avec. | touche à 1,25 s | hammer jump attack |
-| `rocher` | Bestial | 3,00 s | non | Lancer de baseball complet : il ramasse, arme le bras, monte la jambe, puis fouette. | touche à 2,08 s | baseball pitch |
-| `plongeon` | Féminin, Mâchoire | 1,00 s | oui | Il bondit, corps tendu vers la cible. | — | leap attack |
-| `mordre_nuque` | Mâchoire | 1,35 s | non | Sur le dos de l'autre, il referme la mâchoire sur sa nuque et tire. | touche à 0,62 s | bite neck |
-| `garde` | Assaillant, Colossal, Bestial, Marteau d'armes, Mâchoire | 1,00 s | oui | Les deux avant-bras devant le visage. | — | boxing guard |
+| `rocher` | Bestial | 3,10 s | non | Lancer de baseball complet : il ramasse, arme le bras, monte la jambe, puis fouette. | touche à 2,15 s | baseball pitch |
+| `plongeon` | Féminin | 1,00 s | oui | Il bondit, corps tendu vers la cible. | — | leap attack |
+| `garde` | Assaillant, Colossal, Bestial, Marteau d'armes | 1,00 s | oui | Les deux avant-bras devant le visage. | — | boxing guard |
 | `garde_nuque` | Titans de raid | 1,00 s | oui | Une main plaquée sur la nuque pour la protéger. | — | hand on neck |
 | `touche` | Tous les titans | 0,60 s | non | Coup léger : l'épaule et la tête partent en arrière. | — | hit reaction light |
 | `projete` | Tous les titans | 1,00 s | oui | Coup lourd : il est soulevé du sol, bras et jambes en avant. | — | knockback flying |
@@ -114,8 +114,10 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `reception` | Tous les titans | 0,71 s | non | Atterrissage lourd, genoux fléchis, une main près du sol. | touche à 0,26 s | hard landing |
 | `saut_lourd` | Tous les titans | 1,00 s | oui | En l'air, genoux remontés, bras ouverts. | — | jump loop |
 | `genoux` | Tous les titans | 1,00 s | oui | Il tombe à genoux, les bras pendent. | — | kneeling stunned |
-| `rugir` | Tous les titans | 2,25 s | non | Il se penche, puis crie en levant la tête. | touche à 0,75 s | monster roar |
-| `eveil` | Tous les titans | 4,90 s | non | Transformation : accroupi dans la vapeur, il déplie son corps, lève la tête et hurle. | touche à 3,62 s | rising from crouch roar |
+| `crier_ciel` | Assaillant | 6,16 s | non | Le cri de l'Assaillant : le torse se gonfle, la tête part en arrière, poings serrés. Il dure exactement comme le son. | — | monster roar |
+| `crier_devant` | Bestial | 7,30 s | non | Le rugissement du Bestial : penché, longs bras vers le sol, tête relevée. Il dure exactement comme le son. | — | gorilla roar |
+| `dresser` | Féminin, Cuirassé, Colossal, Marteau d'armes | 2,70 s | non | Les titans qui ne crient pas : bouche fermée, ils se redressent, tournent la tête, puis font un premier pas très lourd. | touche à 2,12 s | heavy step |
+| `eveil` | Tous les titans | 4,00 s | non | Transformation : accroupi dans la vapeur, il déplie son corps et se met debout. | — | rising from crouch |
 | `accroupi` | Tous les titans | 1,00 s | oui | Le début de la transformation, en boule. | — | crouching idle |
 | `repere` | Titans ennemis | 1,60 s | non | Il se fige, puis la tête tourne lentement vers sa proie. | touche à 0,60 s | alert look |
 | `attraper` | Titans ennemis, Féminin | 1,82 s | non | La main s'ouvre et se referme sur le joueur, les doigts un par un. | touche à 0,92 s | grab reach |
@@ -149,11 +151,12 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `balayage_jambe` | Féminin | 1,12 s | non | Accroupi, la jambe rase le sol et fait un demi-cercle. | touche à 0,52 s | leg sweep |
 | `epuise` | Assaillant | 1,00 s | oui | Après la rage : penché, mains sur les genoux, il souffle. | — | exhausted breathing |
 | `parade` | Marteau d'armes | 1,00 s | oui | L'arme en travers devant lui. | — | sword block |
-| `grimper` | Bestial, Mâchoire | 1,00 s | oui | Il monte au mur, une main puis l'autre. | — | climbing wall |
+| `grimper` | Bestial | 1,00 s | oui | Il monte au mur, une main puis l'autre. | — | climbing wall |
 | `garde_legere` | Féminin | 1,00 s | oui | Garde de boxeuse, une main ouverte devant. | — | martial arts idle |
 | `garde_armure` | Cuirassé | 1,00 s | oui | Bras croisés devant la poitrine, tête rentrée. | — | cross arm block |
 | `saisi` | Tous les titans | 1,00 s | oui | Tenu par la tête, il se débat. | — | choked struggling |
 | `aveugle` | Titans ennemis, Titans de raid | 1,00 s | oui | Yeux touchés : une main sur le visage, l'autre fouille devant. | — | blinded holding face |
+| `defier` | Titans de raid | 2,20 s | non | Un boss change de phase : il se ramasse, puis se redresse d'un coup, bouche fermée. | touche à 0,85 s | power up |
 | `attraper_deux` | Titans ennemis | 1,90 s | non | Il lance les deux mains en avant. | touche à 0,95 s | two hand grab |
 | `broyer` | Titans ennemis | 1,19 s | non | La main serre plus fort. | touche à 0,59 s | crush hand |
 | `plonger` | Titans ennemis | 3,10 s | non | Il se jette à plat ventre, bras tendus. | touche à 0,95 s | dive tackle |

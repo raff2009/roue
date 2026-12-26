@@ -170,19 +170,6 @@ Commandes.liste.gagner = {
 		return "Mission gagnée."
 	end,
 }
--- De quoi tout essayer dans la boutique.
-Commandes.liste.riche = {
-	aide = "/riche — 50 000 or et 5 000 cristaux pour essayer la boutique",
-	faire = function(j: Player): string
-		local p = Donnees.de(j)
-		if p then
-			p.or_ += 50000
-			p.cristaux += 5000
-			Donnees.envoyer(j)
-		end
-		return "Or et cristaux ajoutés."
-	end,
-}
 Commandes.liste.xp = {
 	aide = "/xp nombre — ajoute de l'XP, pour essayer les niveaux et le pass",
 	faire = function(j: Player, mots: { string }): string

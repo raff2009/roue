@@ -21,7 +21,7 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 | 1 | `equipement.ogg` | lames, câbles, gaz, lances, menus : on les entend sans arrêt |
 | 2 | `titans.ogg` | pas, coups, cris, transformations |
 | 3 | `musique_combat.ogg` | missions, raids, victoire, défaite |
-| 4 | `decor.ogg` | ville, vent, forêt, pluie, animaux, cloches |
+| 4 | `decor.ogg` | ville, forêt, animaux, cloches |
 | 5 | `musique_lobby.ogg` | accueil, lobby, scène du sérum |
 
 ## Remplacer un seul son par le tien
@@ -29,6 +29,32 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 Importe ton fichier, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
 
 Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Roblox (onglet Audio). La dernière colonne se colle telle quelle dans un générateur de sons.
+
+## Les sons que tu dois encore fournir
+
+Leur place est prête. Tant qu'un son n'est pas là, **le jeu se tait à cet endroit** : je n'en mets jamais un autre à la place, et je n'invente jamais de numéro.
+
+Pour en ajouter un : importe ton fichier dans Roblox, copie son numéro, puis colle-le entre les guillemets de `id = ""`, sur sa ligne, tout en bas de `Config > Sons` (partie `Sons.AFournir`).
+
+| Ton fichier | À quoi il sert | Ligne |
+|---|---|---|
+| `bombe-atomique` | l'explosion du Colossal | `bombe_atomique` |
+| `eclair` | l'éclair de 3 secondes de la transformation | `scene_eclair` |
+| `boule` | la boule d'énergie qui bat | `scene_boule` |
+| `explosion` | la naissance du titan | `scene_explosion` |
+| `eclair-main` | le petit éclair dans la paume | `eclair_main` |
+| `durcissement` | les plaques qui poussent sur les doigts | `durcissement` |
+| `arme-formee` | l'arme du Marteau est finie | `arme_formee` |
+| `carre-casse` | un carré de lame se casse, en bas de l'écran | `carre_casse` |
+| `atout-pret` | un atout est de nouveau prêt | `atout_pret` |
+| `clic` | un clic dans les menus | `ui_clic` |
+| `ouverture` | une fenêtre ou un coffre s'ouvre | `ui_ouvre` |
+| `recompense` | une récompense est gagnée | `ui_recompense` |
+| `musique-accueil` | la musique quand on arrive sur le jeu | `musique_accueil` |
+| `cri-assaillant` | le cri de l'Assaillant (en attendant, il garde le cri qu'il avait) | `Config > Cris`, `assaillant` |
+| tes pas de titan | un pas par pied posé (en attendant, les pas du jeu) | `Config > TitanAnimConfig`, `SonsDePas` |
+
+Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 
 ## L'équipement du soldat
 
@@ -71,7 +97,7 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `cable_retour` | le câble rentre dans la bobine (2 variantes) | 0,7 s | non | cable retract; zip reel | Steel cable reeling back quickly, ending with a click |
 | `cable_rate` | rien à portée : le câble revient | 0,7 s | non | small whoosh; miss swing | Hook finding nothing, short air whoosh and a soft return |
 | `decrochage_parfait` | décrochage au bon moment | 0,8 s | non | soft chime; perfect cue | Tiny clean metallic chime, perfect timing reward |
-| `cape` | la cape claque au vent, en continu | 2,4 s | oui | cloth flap loop; flag flutter | Heavy cloth cape flapping in strong wind, loop |
+| `cape` | la cape claque pendant le vol, en continu | 2,4 s | oui | cloth flap loop; flag flutter | Heavy cloth cape flapping in strong wind, loop |
 | `saut` | saut (2 variantes) | 0,4 s | non | jump effort cloth; light foot push | Light boots pushing off the ground with cloth movement |
 | `double_saut` | double saut au gaz (2 variantes) | 0,6 s | non | gas dash; air boost jump | Short gas burst pushing upward, airy and punchy |
 | `reception` | atterrissage (3 variantes) | 0,5 s | non | boots landing; land on stone | Boots landing on stone, gear rattling lightly |
@@ -94,9 +120,9 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | Nom | À quoi il sert | Durée idéale | Boucle | Mots à chercher | Description pour un générateur |
 |---|---|---|---|---|---|
 | `pas_titan` | pas d'un titan (4 variantes) | 1,4 s | non | giant footstep; huge stomp | Giant barefoot step on earth, deep ground thump with dust |
+| `pas_leger` | pas d'un petit titan (3 variantes) | 0,8 s | non | big beast step; claw footstep | Quick heavy beast step with claws on stone |
 | `pas_metal` | pas du Cuirassé (3 variantes) | 1,5 s | non | armored giant step; metal stomp | Giant armored footstep, deep thump with clattering plates |
 | `pas_colosse` | pas du Colossal (2 variantes) | 3,6 s | non | colossal footstep; earthquake step | Enormous footstep like a small earthquake, very low rumble |
-| `pas_leger` | pas de la Mâchoire (3 variantes) | 0,8 s | non | big beast step; claw footstep | Quick heavy beast step with claws on stone |
 | `coup_titan` | gros coup d'un titan (4 variantes) | 1,9 s | non | giant punch impact; heavy body hit | Giant fist hitting a giant body, massive low impact |
 | `coup_sec` | coup sec et rapide (3 variantes) | 1,0 s | non | heavy kick impact; sharp thud | Fast hard kick landing on a giant leg, sharp and dense |
 | `coup_air` | un bras fend l'air (3 variantes) | 1,2 s | non | big whoosh; giant arm swing | Huge arm swinging through air, slow deep whoosh |
@@ -123,23 +149,9 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `pierre_siffle` | une pierre siffle (3 variantes) | 1,1 s | non | rock whistle; projectile fly by | Stone flying past at high speed, whistling |
 | `pluie_pierres` | la pluie de pierres frappe | 2,7 s | non | rocks falling; debris rain | Dozens of stones hitting ground and walls |
 | `griffes` | griffes sur la pierre (3 variantes) | 1,6 s | non | claw scratch stone; claw swipe | Large claws scraping stone, quick and harsh |
-| `machoire_claque` | la mâchoire claque (2 variantes) | 0,5 s | non | jaw snap; monster bite | Giant jaw snapping shut, hard clack |
-| `machoire_broie` | la mâchoire broie (2 variantes) | 1,7 s | non | heavy crunch; jaw crush crystal | Giant jaw crushing hard crystal, strong crunch |
 | `onde_sonore` | l'onde du hurlement | 2,4 s | non | sonic wave; bass shockwave | Shockwave from a roar, low expanding wave |
-| `voix_assaillant` | cri de l'Assaillant (2 variantes) | 5,0 s | non | monster roar rage; furious beast roar | Furious young giant roar, raw and rising, original creature voice |
-| `voix_cuirasse` | cri du Cuirassé (2 variantes) | 4,0 s | non | deep monster growl; armored beast roar | Low heavy armored giant roar, closed mouth rumble, metallic tone |
-| `voix_feminin` | cri du Féminin (2 variantes) | 4,8 s | non | creature scream high; monster shriek | Powerful high creature shriek, long and piercing |
-| `voix_colossal` | cri du Colossal (2 variantes) | 7,4 s | non | giant steam roar; colossal groan | Colossal low groan mixed with steam, very slow |
-| `voix_marteau` | cri du Marteau d'armes (2 variantes) | 4,0 s | non | eerie monster scream; ethereal creature | Elegant eerie creature cry, hollow and cold |
-| `voix_bestial` | cri du Bestial (2 variantes) | 5,2 s | non | ape roar; gorilla howl giant | Giant ape-like roar, chesty and long |
-| `voix_machoire` | cri de la Mâchoire (2 variantes) | 1,9 s | non | big cat snarl; feral screech | Small fierce beast screech, fast and raspy |
 | `effort_assaillant` | sa voix quand il frappe : assaillant (2 variantes) | 0,5 s | non | monster attack grunt; beast effort | Short furious effort grunt of a giant fighter |
-| `effort_cuirasse` | sa voix quand il frappe : cuirasse (2 variantes) | 0,6 s | non | deep effort grunt; heavy monster | Short low effort grunt of a heavy giant |
-| `effort_feminin` | sa voix quand il frappe : feminin (2 variantes) | 0,5 s | non | creature effort high; sharp exhale | Short sharp effort of an agile giant |
-| `effort_colossal` | sa voix quand il frappe : colossal (2 variantes) | 1,2 s | non | giant slow groan; huge effort | Slow enormous effort groan |
-| `effort_marteau` | sa voix quand il frappe : marteau (2 variantes) | 0,5 s | non | eerie effort; ghostly grunt | Short hollow effort, cold tone |
 | `effort_bestial` | sa voix quand il frappe : bestial (2 variantes) | 0,6 s | non | ape grunt; gorilla effort | Short ape-like effort grunt |
-| `effort_machoire` | sa voix quand il frappe : machoire (2 variantes) | 0,4 s | non | snarl short; feral bark | Short feral snarl |
 | `ennemi_1` | voix de titan ordinaire n° 1 (2 variantes) | 2,3 s | non | zombie moan deep; monster idle | Vacant giant moan, deep and slow, variation one |
 | `ennemi_2` | voix de titan ordinaire n° 2 (2 variantes) | 2,1 s | non | zombie groan; creature murmur | Vacant giant groan, breathy, variation two |
 | `ennemi_3` | voix de titan ordinaire n° 3 (2 variantes) | 2,0 s | non | monster low moan; giant hum | Vacant giant hum, very low, variation three |
@@ -157,14 +169,12 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `transfo_colossal` | transformation : colossal | 9,7 s | non | nuclear explosion; giant blast rumble | Catastrophic blast, long earth-shaking rumble, steam |
 | `transfo_marteau` | transformation : marteau | 4,1 s | non | crystal explosion; magic impact | Lightning strike followed by white crystal erupting from the ground |
 | `transfo_bestial` | transformation : bestial | 6,0 s | non | thunder explosion beast; heavy blast | Lightning strike, deep chest growl rising inside the smoke |
-| `transfo_machoire` | transformation : machoire | 1,4 s | non | quick lightning blast; feral burst | Fast sharp lightning burst with a feral snarl |
 | `serum_gronde` | le corps du titan se forme | 3,2 s | non | deep rumble; earth tremor | Deep growing rumble as a giant body forms |
 
 ## Les musiques
 
 | Nom | À quoi il sert | Durée idéale | Boucle | Mots à chercher | Description pour un générateur |
 |---|---|---|---|---|---|
-| `musique_accueil` | écran d'accueil : piano et cordes | 87 s | oui | epic piano strings; emotional orchestral | Original slow piano and strings theme, melancholic then hopeful, loop |
 | `musique_lobby_1` | lobby, premier morceau | 53 s | oui | calm orchestral loop; medieval lobby | Original calm strings and acoustic guitar, warm, loop |
 | `musique_lobby_2` | lobby, deuxième morceau | 44 s | oui | soft military drums; calm strategy | Original light military drums with low strings, loop |
 | `musique_lobby_3` | lobby, troisième morceau | 56 s | oui | evening strings; peaceful tavern | Original peaceful evening melody, flute and strings, loop |
@@ -179,7 +189,6 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `raid_colossal` | raid : la couleur du titan (colossal) | 29 s | oui | slow choir; giant theme | Original slow deep choir layer for a gigantic boss, loop |
 | `raid_marteau` | raid : la couleur du titan (marteau) | 29 s | oui | eerie bells battle; crystal choir | Original eerie bells and choir layer, loop |
 | `raid_bestial` | raid : la couleur du titan (bestial) | 29 s | oui | tribal drums; beast theme | Original tribal drums layer, loop |
-| `raid_machoire` | raid : la couleur du titan (machoire) | 29 s | oui | fast percussion; feral theme | Original fast nervous percussion layer, loop |
 | `musique_victoire` | victoire | 21 s | non | victory fanfare; triumphant orchestral | Original short triumphant fanfare |
 | `musique_defaite` | défaite | 23 s | non | defeat theme; sad strings | Original short sad strings, defeat |
 | `musique_serum` | scène d'un sérum gagné | 10 s | non | magical reveal; choir and strings | Original solemn choir and strings for a legendary discovery |
@@ -188,19 +197,15 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 
 | Nom | À quoi il sert | Durée idéale | Boucle | Mots à chercher | Description pour un générateur |
 |---|---|---|---|---|---|
-| `vent` | le vent dans les oreilles, en continu | 7,0 s | oui | wind rush loop; fast air loop | Fast wind rushing past the ears while flying, seamless loop |
 | `ville` | fond de la ville, en continu | 18 s | oui | medieval town ambience loop; village square | Quiet old town ambience, distant voices, footsteps, loop |
 | `foret` | fond de la forêt, en continu | 18 s | oui | forest ambience loop; birds wind trees | Giant forest ambience, wind in high leaves, birds, loop |
 | `rempart` | fond en haut du mur, en continu | 15 s | oui | high wind loop; wall wind | Strong wind on top of a high stone wall, loop |
 | `riviere` | fond près de l'eau, en continu | 9,0 s | oui | river stream loop; water flow | Calm river flowing along stone banks, loop |
 | `champs` | fond des champs, en continu | 16 s | oui | countryside ambience loop; crickets field | Open fields ambience, light wind, insects, loop |
 | `bataille` | la bataille au loin, en continu | 20 s | oui | distant battle loop; far cannons | Far away battle, muffled cannons and rumbles, loop |
-| `pluie` | la pluie, en continu | 7,0 s | oui | rain loop; steady rain roof | Steady rain on roofs and cobblestones, loop |
-| `vent_monde` | le vent qui souffle sur la map, en continu | 12 s | oui | wind ambience loop; breeze | Soft wind over rooftops, loop |
 | `feu` | un feu, en continu | 5,0 s | oui | fire crackle loop; campfire | Small fire crackling, loop |
 | `cloche` | la cloche du clocher (2 variantes) | 6,0 s | non | church bell; bell tower single | Single church bell strike from a tower, long tail |
 | `cloche_alerte` | la cloche d'alerte | 4,2 s | non | alarm bell; urgent bell ringing | Urgent alarm bell ringing fast |
-| `tonnerre_loin` | tonnerre au loin, pendant l'orage (2 variantes) | 4,4 s | non | distant thunder; far storm | Thunder rolling far away |
 | `oiseaux_envol` | une volée d'oiseaux part (2 variantes) | 1,9 s | non | birds take off; pigeons flapping | Flock of birds suddenly taking off, wings |
 | `corbeau` | un corbeau (2 variantes) | 1,7 s | non | crow caw; raven | Single crow cawing |
 | `poule` | une poule affolée (2 variantes) | 0,7 s | non | chicken panic; hen cluck | Startled hen clucking |
@@ -209,7 +214,6 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `charrette` | une charrette passe | 3,2 s | non | wooden cart; wagon wheels | Wooden cart rolling on cobblestones |
 | `volet` | un volet grince et claque (3 variantes) | 1,1 s | non | wood shutter creak; window bang | Wooden shutter creaking then banging in the wind |
 | `enseigne` | une enseigne grince (2 variantes) | 1,7 s | non | metal sign creak; hanging sign | Hanging metal sign squeaking in the wind |
-| `drapeau` | un drapeau claque (2 variantes) | 1,0 s | non | flag flap; cloth wind | Large flag snapping in the wind |
 | `cri_habitant` | un homme s'enfuit (3 variantes) | 1,1 s | non | man scream scared; crowd panic man | Frightened man shouting while running away, distant |
 | `cri_habitante` | une femme s'enfuit (3 variantes) | 1,1 s | non | woman scream scared; crowd panic woman | Frightened woman shouting while running away, distant |
 | `forge` | le marteau du forgeron (3 variantes) | 1,0 s | non | blacksmith hammer; anvil hit | Blacksmith hammer on an anvil |
@@ -221,9 +225,7 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | Nom | À quoi il sert | Durée idéale | Boucle | Mots à chercher | Description pour un générateur |
 |---|---|---|---|---|---|
 | `ui_survol` | survol d'un bouton | 0,1 s | non | soft tick; ui hover | Very soft leather tick, menu hover |
-| `ui_clic` | clic (2 variantes) | 0,1 s | non | ui click leather; button press | Short solid leather and metal click |
 | `ui_onglet` | ouvrir un onglet | 0,2 s | non | paper slide; page turn ui | Parchment page sliding |
-| `ui_ouvre` | ouvrir une fenêtre | 0,3 s | non | ui open; book open | Old book opening softly |
 | `ui_ferme` | fermer une fenêtre | 0,2 s | non | ui close; book close | Old book closing softly |
 | `ui_refus` | bouton bloqué | 0,2 s | non | ui error soft; locked | Dull locked latch, refusal |
 | `ui_compte` | un nombre qui défile | 0,1 s | non | counter tick; coin tick | Tiny tick for numbers counting up |
@@ -231,7 +233,6 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 | `ui_retourne` | une carte se retourne | 0,3 s | non | card flip; card turn | Thick card flipping over |
 | `ui_achat` | achat réussi | 0,7 s | non | coins purchase; cash register old | Handful of coins dropped, purchase confirmed |
 | `ui_equiper` | objet équipé | 1,7 s | non | equip gear; armor equip | Leather and metal gear being strapped on |
-| `ui_recompense` | récompense | 1,1 s | non | reward chime; coin reward | Warm reward chime with coins |
 | `ui_etoile` | une étoile s'allume | 1,4 s | non | star ding; achievement tick | Bright bell ding with a light sparkle |
 | `ui_niveau` | niveau gagné | 1,7 s | non | level up; fanfare short | Short heroic brass level up |
 | `ui_message` | un message arrive | 0,2 s | non | notification soft; letter arrive | Soft paper and bell notification |
@@ -254,12 +255,12 @@ Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Robl
 
 ## Le test à suivre, avec un casque
 
-1. **Accueil** : la musique arrive en douceur, le vent souffle, les boutons cliquent sans agacer.
+1. **Accueil** : la musique du menu arrive en douceur. La musique de l'arrivée et les clics restent muets tant que tu ne les as pas fournis.
 2. **Lancement d'une mission** : la musique change sans trou.
 3. **Câbles** : tire sur la pierre, le bois, les tuiles, puis un titan. Quatre bruits différents, et le câble gauche s'entend à gauche.
 4. **Gaz** : maintiens Espace. Le souffle est continu et monte avec la vitesse. Vide la bonbonne : il crachote, puis un clic.
 5. **Lames** : coup dans le vide, sur un corps, sur la nuque, sur un mur.
 6. **Lances** : tire au loin. L'explosion arrive un peu en retard, et plus sourde.
-7. **Transformations** : essaie chaque titan (salle de test ou sérum). Chacun a sa voix, et la musique baisse pendant le cri.
+7. **Transformations** : essaie chaque titan (salle de test ou sérum). Seuls l'Assaillant et le Bestial crient, et la musique baisse pendant leur cri.
 8. **À plusieurs** : quatre joueurs et vingt titans. On doit toujours entendre le titan le plus proche.
 9. **Téléphone** : même mission, sans casque. Les sons graves doivent rester lisibles.

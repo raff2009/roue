@@ -2,7 +2,7 @@
 # Lance tous les essais en même temps. Utilisation : tests/tout.sh <chemin de lune>
 L=${1:-lune}; cd "$(dirname "$0")/.."; D=$(mktemp -d); n=0
 lancer() { while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 0.3; done; ( timeout 280 "$L" run "tests/$1" $2 > "$D/$1_${2// /_}.txt" 2>&1; echo "code $?" >> "$D/$1_${2// /_}.txt" ) & }
-for p in mission defense assaillant feminin cuirasse colossal serums recompenses boutique; do lancer serveur $p; done
+for p in mission defense assaillant feminin cuirasse colossal serums recompenses boutique coffres; do lancer serveur $p; done
 for p in rempart foret quartiers villehaute chateau; do lancer ennemis $p; done
 for p in rempart foret quartiers villehaute chateau essai; do lancer vivant $p; done
 lancer vol

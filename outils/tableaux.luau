@@ -121,9 +121,16 @@ for _, l in string.split(fs.readFile("outils/sons/textes.txt"), "\n") do
 end
 local source = fs.readFile("src/partage/Config/Sons.luau")
 local ordre, role, cat = {}, {}, {}
-local dedans = false
+local dedans, afaire = false, {}
 for _, l in string.split(source, "\n") do
 	if string.find(l, "^Sons.Liste") then dedans = true end
+	if string.find(l, "^Sons.AFournir") then dedans = false end
+	-- Les sons à fournir : le nom du fichier est entre « », dans le commentaire de la ligne.
+	local x, quoi = string.match(l, '^\t([%w_]+) = {.-id = "" }, %-%- (.+)$')
+	if x then
+		local fichier, sert = string.match(quoi, "^« (.-) » : (.+)$")
+		if fichier then table.insert(afaire, string.format("| `%s` | %s | `%s` |", fichier, sert, x)) end
+	end
 	local n, c = string.match(l, '^\t([%w_]+) = { cat = "(%w+)"')
 	if dedans and n then
 		table.insert(ordre, n); cat[n] = c
@@ -155,7 +162,7 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 | 1 | `equipement.ogg` | lames, câbles, gaz, lances, menus : on les entend sans arrêt |
 | 2 | `titans.ogg` | pas, coups, cris, transformations |
 | 3 | `musique_combat.ogg` | missions, raids, victoire, défaite |
-| 4 | `decor.ogg` | ville, vent, forêt, pluie, animaux, cloches |
+| 4 | `decor.ogg` | ville, forêt, animaux, cloches |
 | 5 | `musique_lobby.ogg` | accueil, lobby, scène du sérum |
 
 ## Remplacer un seul son par le tien
@@ -163,6 +170,20 @@ Demande-moi les 5 fichiers `.ogg` : ils ne peuvent pas être rangés dans `VERTI
 Importe ton fichier, copie son numéro, puis, dans `Config > Sons`, ajoute `id = "123456789"` dans la ligne du son. Pour plusieurs variantes tirées au hasard : `id = { "123", "456" }`. N'utilise que des sons faits par toi, libres de droits ou fournis par Roblox, jamais un extrait d'un animé ou d'un autre jeu.
 
 Les colonnes « mots à chercher » servent pour la **Boîte à outils** de Roblox (onglet Audio). La dernière colonne se colle telle quelle dans un générateur de sons.
+]])
+p([[## Les sons que tu dois encore fournir
+
+Leur place est prête. Tant qu'un son n'est pas là, **le jeu se tait à cet endroit** : je n'en mets jamais un autre à la place, et je n'invente jamais de numéro.
+
+Pour en ajouter un : importe ton fichier dans Roblox, copie son numéro, puis colle-le entre les guillemets de `id = ""`, sur sa ligne, tout en bas de `Config > Sons` (partie `Sons.AFournir`).
+
+| Ton fichier | À quoi il sert | Ligne |
+|---|---|---|]])
+p(table.concat(afaire, "\n"))
+p([[| `cri-assaillant` | le cri de l'Assaillant (en attendant, il garde le cri qu'il avait) | `Config > Cris`, `assaillant` |
+| tes pas de titan | un pas par pied posé (en attendant, les pas du jeu) | `Config > TitanAnimConfig`, `SonsDePas` |
+
+Le cri du Bestial est ton fichier : il est déjà dans le jeu.
 ]])
 for _, t in TITRES do
 	p(string.format("## %s\n", t[2]))
@@ -188,13 +209,13 @@ p([[## D'où viennent les sons
 
 ## Le test à suivre, avec un casque
 
-1. **Accueil** : la musique arrive en douceur, le vent souffle, les boutons cliquent sans agacer.
+1. **Accueil** : la musique du menu arrive en douceur. La musique de l'arrivée et les clics restent muets tant que tu ne les as pas fournis.
 2. **Lancement d'une mission** : la musique change sans trou.
 3. **Câbles** : tire sur la pierre, le bois, les tuiles, puis un titan. Quatre bruits différents, et le câble gauche s'entend à gauche.
 4. **Gaz** : maintiens Espace. Le souffle est continu et monte avec la vitesse. Vide la bonbonne : il crachote, puis un clic.
 5. **Lames** : coup dans le vide, sur un corps, sur la nuque, sur un mur.
 6. **Lances** : tire au loin. L'explosion arrive un peu en retard, et plus sourde.
-7. **Transformations** : essaie chaque titan (salle de test ou sérum). Chacun a sa voix, et la musique baisse pendant le cri.
+7. **Transformations** : essaie chaque titan (salle de test ou sérum). Seuls l'Assaillant et le Bestial crient, et la musique baisse pendant leur cri.
 8. **À plusieurs** : quatre joueurs et vingt titans. On doit toujours entendre le titan le plus proche.
 9. **Téléphone** : même mission, sans casque. Les sons graves doivent rester lisibles.
 ]])

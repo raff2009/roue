@@ -1,6 +1,6 @@
 # Les modèles 3D : ce qui manque, et quoi coller dans Meshy
 
-**Il ne manque qu'un seul modèle : le Titan Mâchoire.** Tout le reste est dans le jeu. Les autres textes de cette page servent seulement si tu veux remplacer un modèle que j'ai fait par un plus beau.
+**Tous tes titans, tes sérums, tes skins et ton arme sont dans le jeu.** Il manque seulement ce que tu n'as pas encore envoyé : le **logo du gaz en 3D** et les **sacs à dos**. Les autres textes de cette page servent si tu veux remplacer un modèle que j'ai fait par un plus beau.
 
 ## Comment me donner un modèle
 
@@ -12,26 +12,23 @@ Pour un titan ou un ennemi, trois conditions :
 2. **Avec un squelette** : dans Meshy, après la génération, clique sur **Animate / Rig**, place les points, puis télécharge en **FBX**. Un modèle sans squelette peut quand même servir : je peux lui en mettre un, mais c'est moins propre.
 3. **Un personnage à toi.** N'écris jamais le nom d'un personnage, d'un animé ou d'un autre jeu dans Meshy.
 
-## 1. Le modèle qui manque
+## 1. Ce qui manque
 
-### Titan Mâchoire
-
-Aujourd'hui, il emprunte le corps du Marteau d'armes : plus petit, plus foncé, à quatre pattes. Ses capacités, ses griffes et ses sons marchent déjà.
-
-> Small agile humanoid giant, full body, T-pose, arms straight out to the sides, legs slightly apart. Lean fast body, long arms, short strong legs, no clothes details, smooth body with no genitals. Oversized hard bone jaw covering the lower face like an armored muzzle, thick interlocking teeth, sharp bone claws on hands and feet, light tan skin, visible tendons, short messy pale hair, small bright eyes. Original creature design, realistic style, game ready, clean topology, 4k textures, neutral light, no weapon, no base.
-
-Une fois reçu, je le range sous le nom `machoire` : il remplace le provisoire partout (jeu, accueil, inventaire, salle de test).
+| Modèle | Aujourd'hui | Comment me le donner |
+|---|---|---|
+| Logo du gaz | un logo dessiné par moi, à gauche de la barre violette | un `.glb` ou un `.fbx`, ou un PNG à fond transparent |
+| Sacs à dos | catégorie vide dans l'inventaire, avec « Bientôt » | un `.glb` ou un `.fbx` par sac, avec son nom et sa rareté |
 
 ## 2. Les squelettes : tout est vérifié
 
 | Modèle | Squelette | État |
 |---|---|---|
 | Assaillant, Féminin, Cuirassé, Colossal, Bestial, Marteau d'armes | oui (tes fichiers) | corps, doigts, mâchoire, yeux et cheveux bougent |
-| Mâchoire | — | modèle absent |
+| Skins : Titan de métal, Samouraï, Oni, les deux Séraphins | oui (tes fichiers) | pareil que les titans |
 | 8 corps de titans ennemis | oui | corps, doigts et ventre bougent |
 | 10 visages d'ennemis | oui | bouche, yeux, paupières et sourcils bougent |
 | Habitants | oui | marche, course, peur |
-| 7 sérums | pas besoin | ils ne se déforment pas |
+| 6 sérums, lames-pistolets, équipement d'acier clair | pas besoin | ils ne se déforment pas |
 
 Aucun modèle présent dans le jeu n'est sans squelette alors qu'il lui en faudrait un.
 
@@ -93,4 +90,4 @@ Le jeu a déjà tous ces modèles, dans tous leurs états.
 
 ## 5. Les images
 
-Aucune image ne manque. Le logo, les cartes des maps, les portraits des titans, les textures de cuir, de métal et de parchemin et les icônes sont faits. Pour mettre les tiens, envoie-moi des PNG : logo 1024 × 256 à fond transparent, maps 1024 × 576, portraits 512 × 512.
+Aucune image ne manque. Le logo, les cartes des maps, les portraits des titans, et les icônes sont faits. Pour mettre les tiens, envoie-moi des PNG : logo 1024 × 256 à fond transparent, maps 1024 × 576, portraits 512 × 512.
