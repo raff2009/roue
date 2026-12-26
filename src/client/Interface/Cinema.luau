@@ -19,7 +19,7 @@ function Cinema.demarrer()
 		local moi = tour
 		if nom then
 			page.Enabled = true
-			mot.TextTransparency = 1
+			Kit.effacer(mot, 1)
 			mot.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Touche l'écran pour passer" else "Clique pour passer"
 			for _, b in { haut, bas } do
 				Kit.anime(b, { Size = UDim2.fromScale(1, 0.1) }, 0.35, Enum.EasingStyle.Quint)
@@ -27,12 +27,12 @@ function Cinema.demarrer()
 			if passable then
 				task.wait(0.7)
 				if tour == moi then
-					Kit.anime(mot, { TextTransparency = 0.25 }, 0.4)
+					Kit.effacer(mot, 0.1, 0.4)
 				end
 			end
 			return
 		end
-		mot.TextTransparency = 1
+		Kit.effacer(mot, 1)
 		task.wait() -- une autre scène suit peut-être tout de suite
 		if tour ~= moi then
 			return

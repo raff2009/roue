@@ -9,6 +9,9 @@ local Mv = require(Vertige.Config.Mouvements)
 local Cris = require(Vertige.Config.Cris)
 local Scene = require(Vertige.Config.TransformationConfig)
 local Colossal = require(Vertige.Config.ColossalConfig)
+local H = require(Vertige.Config.HudConfig)
+-- Les touches d'essai de l'affichage en jeu (réglées dans Config/HudConfig).
+local HUD = { [H.ToucheGaz] = "gaz", [H.ToucheCarre] = "carre", [H.ToucheLame] = "lame", [H.TouchePlein] = "plein", [H.ToucheAtout] = "atout" } :: { [string]: string }
 local Capacites = require(Vertige.Config.CapacitesConfig)
 local CV = require(Vertige.Config.Vol)
 local CE = require(Vertige.Config.Ennemis)
@@ -469,6 +472,8 @@ function Essais.demarrer()
 				Reseau.Reglage:FireServer("Test", "explosion", Camera.lacet) -- la grande explosion du Colossal, devant soi
 			elseif Contexte.enJeu() and Contexte.forme and not Contexte.bloque and (touche == Capacites.ToucheLancer or touche == Capacites.ToucheRalenti) then
 				Reseau.Reglage:FireServer("Test", "capacite", if touche == Capacites.ToucheRalenti then Capacites.Ralenti else 1) -- les mains qui durcissent, l'arme qui se forme
+			elseif Contexte.enJeu() and not Contexte.forme and not Contexte.bloque and HUD[touche] then
+				Reseau.Reglage:FireServer("Test", HUD[touche], 0) -- les barres et les cases du bas de l'écran
 			elseif Contexte.enJeu() and not Contexte.bloque and touche == Colossal.ToucheNeuf then
 				Reseau.Reglage:FireServer("Test", "neuf", 0) -- maisons, arbres, sol et ciel comme au début
 			end

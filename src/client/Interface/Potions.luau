@@ -11,15 +11,15 @@ local recu = 0 -- quand le dernier profil est arrivé
 function Potions.creer(parent: Instance, pos: UDim2, ancre: Vector2, droite: boolean?): any
 	local z = Kit.cadre(parent, pos, D2(0, 34), { AnchorPoint = ancre, AutomaticSize = Enum.AutomaticSize.X, Name = "Potions" })
 	Kit.liste(z, "x", 8, if droite then { HorizontalAlignment = Enum.HorizontalAlignment.Right } else nil)
-	for i, x in { { "xp", "XP x2", Color3.fromRGB(96, 190, 236) }, { "or_", "OR x2", C.Or } } :: { { any } } do
-		local f = Kit.fond(z, nil, D2(0, 32), C.Noir, 0.25, { AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i, Visible = false, Name = x[1] })
-		Kit.coins(f, 7)
-		Kit.bord(f, x[3], 1.4, 0.2)
+	for i, x in { { "xp", "XP x2", C.Bleu, "potion_xp" }, { "or_", "PIÈCES x2", C.OrSombre, "potion_or" } } :: { { any } } do
+		local f = Kit.fond(z, nil, D2(0, 34), x[3], 0, { AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i, Visible = false, Name = x[1] })
+		Kit.coins(f, 10)
+		Kit.bord(f, C.Contour, 3, 0)
 		Kit.liste(f, "x", 6)
 		Kit.marges(f, 9, 0)
-		Kit.icone(f, "potion", 21, x[3], 1.8)
-		Kit.texte(f, x[2], 14, { titre = true, auto = true, ordre = 2, couleur = x[3] })
-		table.insert(vues, { quoi = x[1], f = f, t = Kit.texte(f, "", 15, { titre = true, auto = true, ordre = 3 }) })
+		Kit.icone(f, x[4], 36)
+		Kit.texte(f, x[2], 17, { auto = true, ordre = 2 })
+		table.insert(vues, { quoi = x[1], f = f, t = Kit.texte(f, "", 18, { titre = true, auto = true, ordre = 3 }) })
 	end
 	return z
 end

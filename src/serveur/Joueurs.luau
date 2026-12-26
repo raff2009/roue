@@ -178,6 +178,23 @@ function Joueurs.blesser(e: Etat.Joueur, degats: number, dir: Vector3, source: s
 end
 
 -- Changer de lames. Une seule à la fois ; un coup reçu ou une transformation n'en fait perdre aucune.
+-- Zone de test de l'affichage (dans Studio seulement) : vider le gaz, casser un carré, casser la lame, tout recharger, transformation en recharge.
+function Joueurs.essayer(e: Etat.Joueur, quoi: string)
+	if quoi == "gaz" then
+		e.gaz = math.max(0, e.gaz - e.gazMax * 0.25)
+		corrigerGaz(e)
+	elseif quoi == "carre" or quoi == "lame" then
+		e.lame = if quoi == "lame" then 0 else math.max(0, e.lame - C.SoliditeLame / 10)
+	elseif quoi == "plein" then
+		e.gaz, e.lame, e.paires, e.lances = e.gazMax, C.SoliditeLame, C.Paires, C.Lances - (if e.bras.G then 1 else 0) - (if e.bras.D then 1 else 0)
+		e.jauge = 1
+		corrigerGaz(e)
+	elseif quoi == "atout" then
+		e.jauge = if e.jauge >= 0.999 then 0.4 else 1
+	end
+	Joueurs.envoyerArmes(e)
+end
+
 function Joueurs.recharger(e: Etat.Joueur)
 	local t = os.clock()
 	if not e.vivant or e.forme or e.enScene or e.pris or e.recharge > t or e.paires <= 0 or e.lame >= C.SoliditeLame or e.arme ~= "lames" then

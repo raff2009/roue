@@ -44,9 +44,9 @@ end
 local function carte(ordre: number, lot: any): () -> ()
 	local place = Kit.cadre(vues.lots, nil, D2(138, 176), { LayoutOrder = ordre, Name = "Carte" })
 	local c = Kit.cadre(place, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), { AnchorPoint = V2(0.5, 0.5), ClipsDescendants = true })
-	local dos = Kit.fond(c, D2(2, 2), D(1, -4, 1, -4), C.Cuir, 0, { Name = "Dos" })
+	local dos = Kit.fond(c, D2(2, 2), D(1, -4, 1, -4), C.Violet, 0, { Name = "Dos" })
 	Kit.coins(dos, 8)
-	Kit.matiere(dos, "cuir", 0.3, nil, 8, 128)
+	Kit.motif(dos, 0.8, nil, 8)
 	Kit.bord(dos, C.OrSombre, 2, 0)
 	local losange = Kit.cadre(dos, UDim2.fromScale(0.5, 0.5), D2(48, 48), { AnchorPoint = V2(0.5, 0.5), Rotation = 45 })
 	Kit.bord(losange, C.Or, 2.4, 0.1)
@@ -147,9 +147,9 @@ local function reveler(d: any)
 
 	-- 1. Le titre frappe, puis les étoiles s'allument une par une.
 	vues.zoomTitre.Scale = 1.7
-	vues.titre.TextTransparency = 1
+	Kit.effacer(vues.titre, 1)
 	Kit.anime(vues.zoomTitre, { Scale = 1 }, 0.3, Enum.EasingStyle.Quint)
-	Kit.anime(vues.titre, { TextTransparency = 0 }, 0.18)
+	Kit.effacer(vues.titre, 0, 0.18)
 	for i, v in vues.etoiles do
 		v.pleine.Visible = false
 		v.o.Visible = g.etoiles ~= nil

@@ -38,9 +38,9 @@ Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en ét
 
 | Touche | En soldat | En titan |
 |---|---|---|
-| Z Q S D | se diriger | se diriger |
-| A (maintenir) | câble gauche | capacité 1 |
-| E (maintenir) | câble droit | capacité 2 |
+| Z Q S D | se diriger, au sol et en vol | se diriger |
+| A (maintenir) | câble gauche, droit vers le point visé | capacité 1 |
+| E (maintenir) | câble droit, droit vers le même point | capacité 2 |
 | Espace | saut, puis gaz si tu maintiens ; deux fois : double saut | saut lourd |
 | S deux fois vite | saut en arrière | |
 | Clic gauche | lames : maintenir pour charger, relâcher pour frapper ; lances : tirer | frapper (le coup change selon ta direction) |

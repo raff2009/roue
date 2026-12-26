@@ -285,6 +285,8 @@ if RunService:IsStudio() then
 				Serums.essayer(e, valeur) -- la capacité qui se forme, à vitesse normale ou au ralenti
 			elseif cle == "neuf" then
 				Partie.neuve()
+			elseif e and Etat.actif(e) and not e.forme then
+				Joueurs.essayer(e, cle) -- vider le gaz, casser un carré ou la lame, tout recharger
 			end
 			return
 		end

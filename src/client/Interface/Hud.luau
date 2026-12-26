@@ -1,5 +1,5 @@
 --!strict
--- L'affichage en jeu : vie, matériel (gaz, lames, lances), sérum, objectif, boss, alliés et viseur.
+-- L'affichage en jeu : gaz, atouts et lames au milieu en bas (voir Barres et Atouts), vie, objectif, boss, alliés et viseur.
 -- Le centre de l'écran reste libre : on ne regarde ici que des informations utiles tout de suite.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -13,15 +13,17 @@ local CE = require(Vertige.Config.Ennemis)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Sons = require(script.Parent.Parent.Sons)
-local Entrees = require(script.Parent.Parent.Entrees)
+local Images = require(script.Parent.Parent.Images)
 local Vol = require(script.Parent.Parent.Vol)
 local Combat = require(script.Parent.Parent.Combat)
 local Forme = require(script.Parent.Parent.Forme) :: any
 local RenduTitans = require(script.Parent.Parent.RenduTitans) :: any
 local MenuJeu = require(script.Parent.MenuJeu)
-local Materiel = require(script.Parent.Materiel)
+local Atouts = require(script.Parent.Atouts)
+local Barres = require(script.Parent.Barres)
 local Potions = require(script.Parent.Potions)
 local CV = require(Vertige.Config.Vol)
+local H = require(Vertige.Config.HudConfig)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Hud = {}
@@ -39,9 +41,8 @@ local function ecrire(l: any, texte: string)
 	end
 end
 local function plaque(pos: UDim2, taille: UDim2, ancre: Vector2, nom: string): any
-	local f = Kit.fond(racine, pos, taille, C.Noir, 0.42, { AnchorPoint = ancre, Name = nom })
-	Kit.coins(f, 8)
-	Kit.bord(f, C.Bord, 1, 0.6)
+	local f = Kit.fond(racine, pos, taille, H.Fond, H.FondTransparence, { AnchorPoint = ancre, Name = nom })
+	Kit.contour(f, H.Noir, H.Contour)
 	return f
 end
 
@@ -52,42 +53,85 @@ local texteVie: any
 local essais: { any } = {}
 local blocVie: any
 local blocPotions: any -- potions actives et temps qui reste
+local VIE = Color3.fromRGB(74, 230, 96)
 local function construireVie()
 	blocPotions = Potions.creer(racine, D(1, -16, 0, 64), V2(1, 0), true)
-	blocVie = plaque(D(0, 20, 1, -20), D2(262, 58), V2(0, 1), "Vie")
-	Kit.icone(blocVie, "embleme", 34, C.Texte, 1.8, D(0, 11, 0.5, 0), V2(0, 0.5))
-	vie = Kit.barre(blocVie, D2(56, 12), D(1, -70, 0, 14), Color3.fromRGB(226, 226, 226), { rayon = 4 })
-	texteVie = Kit.texte(blocVie, "100", 16, { titre = true, x = "d", pos = D(1, -14, 0, 30), ancre = V2(1, 0), dim = D2(70, 20) })
+	blocVie = Kit.cadre(racine, D(0, 34, 1, -20), D2(236, 58), { AnchorPoint = V2(0, 1), Name = "Vie" })
 	for i = 1, CC.Vies do
-		local p = Kit.fond(blocVie, D2(56 + (i - 1) * 22, 35), D2(16, 9), C.Rouge, 0)
-		Kit.coins(p, 2)
-		essais[i] = p
+		essais[i] = Kit.icone(blocVie, "coeur", 24, nil, nil, D2(38 + (i - 1) * 27, 0))
 	end
+	vie = Kit.barre(blocVie, D2(14, 32), D(1, -14, 0, 26), VIE, { rayon = 2, fond = H.Fond, voile = H.FondTransparence, contour = 0.01 })
+	Kit.contour(vie.o, H.Noir, H.Contour)
+	texteVie = Kit.texte(vie.o, "100", 18, { x = "c", dim = UDim2.fromScale(1, 1), z = 4 })
+	local ic = Kit.icone(blocVie, "coeur", 48, nil, nil, D(0, -16, 1, 4), V2(0, 1))
+	ic.ZIndex = 5
 end
 
--------------------------------------------------------------- Le matériel (gaz, lames, lances : voir Materiel) et le sérum
-local blocMateriel: any
-local echelle: any
-local blocSerum: any
-local jauge: Kit.Barre
-local bordSerum: UIStroke
-local iconeSerum: any
-local toucheF: any
-local texteSerum: any
-local function construireLames()
-	blocMateriel = Materiel.construire(soldat)
-	echelle = Kit.neuf("UIScale", blocMateriel, { Scale = 1 })
-	-- Le sérum : une fiole qui se remplit, puis pulse quand elle est prête.
-	blocSerum = plaque(D(1, -348, 1, -20), D2(76, 76), V2(1, 1), "Serum")
-	bordSerum = Kit.bord(blocSerum, C.Rouge, 2, 1)
-	jauge = Kit.barre(blocSerum, D(0.5, 0, 1, -6), D2(62, 62), C.Rouge, { debout = true, rayon = 6, ancre = V2(0.5, 1) })
-	jauge.o.BackgroundTransparency = 0.75
-	jauge.plein.BackgroundTransparency = 0.35
-	iconeSerum = Kit.icone(blocSerum, "serum", 40, C.Texte, 2, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
-	iconeSerum.ZIndex = 3
-	toucheF = Kit.touche(blocSerum, "F", { pos = D(0.5, 0, 0, -11), ancre = V2(0.5, 0), h = 21, taille = 13 })
-	toucheF.ZIndex = 4
-	texteSerum = Kit.texte(blocSerum, "", 13, { titre = true, x = "c", pos = D(0.5, 0, 1, 1), ancre = V2(0.5, 0), dim = D2(120, 17), contour = 0.5 })
+-------------------------------------------------------------- La ligne du bas : gaz, atouts, lames
+local ligne: any -- arrive depuis le bas au début de la mission
+local echelle: UIScale
+local blocGaz: any
+local blocLames: any
+local toile: any -- sert seulement au fondu
+local vitesse: any
+local ligneVisible = false
+local function construireLigne()
+	ligne = Kit.cadre(racine, D(0.5, 0, 1, -H.MargeBas), D2(640, 110), { AnchorPoint = V2(0.5, 1), Name = "Ligne", Visible = false })
+	echelle = Kit.neuf("UIScale", ligne, {})
+	Atouts.construire(ligne)
+	local large = Atouts.largeur()
+	blocGaz, blocLames = Barres.construire(ligne, racine)
+	blocGaz.AnchorPoint, blocGaz.Position = V2(1, 1), D(0.5, -large / 2 - H.Ecart, 1, 0)
+	blocLames.AnchorPoint, blocLames.Position = V2(0, 1), D(0.5, large / 2 + H.Ecart, 1, 0)
+	toile = Kit.neuf("CanvasGroup", racine, { Name = "Fondu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false })
+	vitesse = Kit.texte(racine, "", 20, { x = "d", riche = true, pos = D(1, -20, 1, -14), ancre = V2(1, 1), dim = D2(160, 30) })
+	vitesse.Name = "Vitesse"
+end
+local tourLigne = 0
+-- La ligne monte depuis le bas ; elle disparaît en fondu.
+local function montrerLigne(oui: boolean, neuf: boolean?)
+	if oui == ligneVisible and not neuf then
+		return
+	end
+	ligneVisible = oui
+	tourLigne += 1
+	local moi = tourLigne
+	ligne.Parent = racine
+	toile.Visible = false
+	if oui then
+		ligne.Visible = true
+		if neuf then
+			Barres.remplir()
+		end
+		if Kit.calme() then
+			ligne.Position = D(0.5, 0, 1, -H.MargeBas)
+		else
+			ligne.Position = D(0.5, 0, 1, 130)
+			Kit.anime(ligne, { Position = D(0.5, 0, 1, -H.MargeBas) }, H.Arrivee, Enum.EasingStyle.Back)
+		end
+	elseif ligne.Visible then
+		toile.GroupTransparency, toile.Visible = 0, true
+		ligne.Parent = toile
+		Kit.anime(toile, { GroupTransparency = 1 }, H.Fondu)
+		task.delay(H.Fondu, function()
+			if moi == tourLigne then
+				ligne.Visible, toile.Visible = false, false
+				ligne.Parent = racine
+			end
+		end)
+	end
+end
+local derniereVitesse = -1
+local function ecrireVitesse()
+	local r = Contexte.racine
+	if r then
+		local v = math.floor((if Vol.mode == "sol" then r.AssemblyLinearVelocity else Vol.moteur.vitesse).Magnitude + 0.5)
+		if v ~= derniereVitesse then
+			derniereVitesse = v
+			vitesse.Text = `{v} <font size="14">KM/H</font>`
+			vitesse.TextColor3 = BLANC:Lerp(C.Or, math.clamp((v - 110) / 90, 0, 1))
+		end
+	end
 end
 
 -------------------------------------------------------------- Objectif, temps, boss
@@ -110,23 +154,24 @@ local pips: { any } = {}
 local pauseFin = 0
 local dernierEtat: any = nil
 local function construireHaut()
-	objectif = plaque(D(0.5, 0, 0, 12), D2(372, 52), V2(0.5, 0), "Objectif")
+	objectif = plaque(D(0.5, 0, 0, 14), D2(396, 56), V2(0.5, 0), "Objectif")
 	eclair = Kit.fond(objectif, D2(0, 0), UDim2.fromScale(1, 1), C.OrClair, 1)
-	Kit.coins(eclair, 8)
-	iconeObjectif = Kit.icone(objectif, "crane", 30, C.Rouge, 1.9, D(0, 29, 0, 26), V2(0.5, 0.5))
+	iconeObjectif = Kit.icone(objectif, "crane", 58, nil, nil, D(0, 22, 0, 30), V2(0.5, 0.5))
 	zoomIcone = Kit.neuf("UIScale", iconeObjectif, {})
-	texteObjectif = Kit.texte(objectif, "", 21, { titre = true, pos = D2(56, 5), dim = D(1, -140, 0, 25), coupe = true })
-	compteur = Kit.texte(objectif, "", 24, { titre = true, x = "c", couleur = C.OrClair, pos = D2(218, 17), ancre = V2(0.5, 0.5), dim = D2(80, 30), contour = 0.6 })
+	texteObjectif = Kit.texte(objectif, "", 19, { pos = D2(56, 5), dim = D2(190, 25), coupe = true })
+	compteur = Kit.texte(objectif, "", 27, { x = "c", couleur = C.OrClair, pos = D2(276, 28), ancre = V2(0.5, 0.5), dim = D2(80, 34) })
 	zoomCompteur = Kit.neuf("UIScale", compteur, {})
-	sousObjectif = Kit.texte(objectif, "", 14, { couleur = Color3.fromRGB(190, 192, 198), pos = D2(56, 28), dim = D(1, -140, 0, 18), coupe = true })
-	temps = Kit.texte(objectif, "0:00", 22, { titre = true, x = "d", pos = D(1, -16, 0, 0), ancre = V2(1, 0), dim = D2(80, 52) })
-	porte = Kit.barre(objectif, D2(8, 56), D(1, -16, 0, 9), C.Or, { rayon = 3 })
+	sousObjectif = Kit.texte(objectif, "", 14, { couleur = C.TexteDoux, pos = D2(56, 30), dim = D2(200, 18), coupe = true })
+	temps = Kit.texte(objectif, "0:00", 23, { x = "d", pos = D(1, -14, 0, 0), ancre = V2(1, 0), dim = D2(80, 56) })
+	porte = Kit.barre(objectif, D2(8, 60), D(1, -16, 0, 14), C.Or, { rayon = 2 })
 	porte.o.Visible = false
 
 	blocBoss = Kit.cadre(racine, D(0.5, 0, 0, 12), D2(620, 62), { AnchorPoint = V2(0.5, 0), Name = "Boss", Visible = false })
-	texteBoss = Kit.texte(blocBoss, "", 24, { titre = true, dim = D(1, -200, 0, 30), contour = 0.45, coupe = true })
-	textePhase = Kit.texte(blocBoss, "PHASE 1", 16, { titre = true, x = "d", couleur = C.RougeClair, pos = UDim2.fromScale(1, 0), ancre = V2(1, 0), dim = D2(190, 30), contour = 0.45 })
-	vieBoss = Kit.barre(blocBoss, D2(0, 32), D(1, 0, 0, 16), C.Rouge, { rayon = 3 })
+	texteBoss = Kit.texte(blocBoss, "", 26, { pos = D2(58, 0), dim = D(1, -200, 0, 32), coupe = true })
+	textePhase = Kit.texte(blocBoss, "PHASE 1", 20, { x = "d", couleur = C.OrClair, pos = UDim2.fromScale(1, 0), ancre = V2(1, 0), dim = D2(190, 32) })
+	vieBoss = Kit.barre(blocBoss, D2(20, 34), D(1, -20, 0, 24), C.Rouge, { rayon = 2, fond = H.Fond, voile = H.FondTransparence, contour = 0.01 })
+	Kit.contour(vieBoss.o, H.Noir, H.Contour)
+	Kit.icone(blocBoss, "raids", 64, nil, nil, D2(-14, 0)).ZIndex = 5
 	for i, part in CR.Phases do
 		pips[i] = Kit.fond(vieBoss.o, D(part, 0, 0, -3), D(0, 2, 1, 6), BLANC, 0.1, { ZIndex = 4 })
 	end
@@ -134,7 +179,7 @@ end
 
 -- Un titan de moins : le compteur claque.
 local function claquer()
-	local calme = game:GetService("GuiService").ReducedMotionEnabled
+	local calme = Kit.calme()
 	zoomCompteur.Scale, zoomIcone.Scale = if calme then 1.15 else 2.1, if calme then 1.1 else 1.5
 	compteur.Rotation = if calme then 0 else -9
 	compteur.TextColor3 = BLANC
@@ -158,7 +203,7 @@ local function ecrireObjectif()
 	local e = dernierEtat
 	local defense = r.objectif == "defense"
 	porte.o.Visible = defense and r.mode == "mission"
-	objectif.Size = D2(372, if porte.o.Visible then 72 else 52)
+	objectif.Size = D2(396, if porte.o.Visible then 82 else 56)
 	if r.mode == "essai" then
 		ecrire(texteObjectif, "ENTRAÎNEMENT")
 		ecrire(sousObjectif, "Vole, tombe, recommence")
@@ -258,7 +303,7 @@ local blocAllies: any
 local allies: { [Player]: { o: any, barre: Kit.Barre } } = {}
 local function construireAllies()
 	blocAllies = Kit.cadre(racine, D(0, 20, 1, -92), D2(190, 220), { AnchorPoint = V2(0, 1), Name = "Allies" })
-	Kit.liste(blocAllies, "y", 4, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
+	Kit.liste(blocAllies, "y", 6, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
 end
 local function suivreAllies()
 	for j, a in allies do
@@ -271,16 +316,15 @@ local function suivreAllies()
 		if j ~= Contexte.joueur then
 			local a = allies[j]
 			if not a then
-				local o = Kit.fond(blocAllies, nil, D2(180, 32), C.Noir, 0.55, { Name = j.Name })
-				Kit.coins(o, 5)
-				Kit.texte(o, j.DisplayName, 14, { titre = true, pos = D2(9, 2), dim = D(1, -18, 0, 18), coupe = true })
-				a = { o = o, barre = Kit.barre(o, D2(9, 21), D(1, -18, 0, 6), Color3.fromRGB(214, 214, 214), { rayon = 2 }) }
+				local o = Kit.cadre(blocAllies, nil, D2(180, 40), { Name = j.Name })
+				Kit.texte(o, j.DisplayName, 16, { pos = D2(4, 0), dim = D(1, -8, 0, 21), coupe = true })
+				a = { o = o, barre = Kit.barre(o, D2(2, 23), D(1, -4, 0, 11), VIE, { rayon = 2 }) }
 				allies[j] = a
 			end
 			local h = j.Character and j.Character:FindFirstChildOfClass("Humanoid")
 			local f = Forme.actives[j.UserId]
 			a.barre.mettre(if f then f.vie elseif h then h.Health / math.max(1, h.MaxHealth) else 0)
-			a.barre.teinter(if f then C.Or else Color3.fromRGB(214, 214, 214))
+			a.barre.teinter(if f then C.Or else VIE)
 		end
 	end
 end
@@ -290,10 +334,10 @@ local reperes: { any } = {}
 local function repere(i: number): any
 	local r = reperes[i]
 	if not r then
-		r = Kit.cadre(racine, nil, D2(90, 46), { AnchorPoint = V2(0.5, 0.5), Name = "Repere", ZIndex = 0 })
+		r = Kit.cadre(racine, nil, D2(90, 56), { AnchorPoint = V2(0.5, 0.5), Name = "Repere", ZIndex = 0 })
 		r:SetAttribute("Sorte", "")
 		reperes[i] = r
-		local t = Kit.texte(r, "", 14, { titre = true, x = "c", pos = D2(0, 28), dim = D(1, 0, 0, 18), contour = 0.45 })
+		local t = Kit.texte(r, "", 16, { x = "c", pos = D2(0, 36), dim = D(1, 0, 0, 20) })
 		t.Name = "Distance"
 	end
 	return r
@@ -335,7 +379,7 @@ local function placerReperes()
 			if vieille then
 				vieille:Destroy()
 			end
-			Kit.icone(o, c.sorte, 26, if c.sorte == "crane" then C.RougeClair else C.Or, 2, D(0.5, 0, 0, 0), V2(0.5, 0))
+			Kit.icone(o, c.sorte, 36, nil, nil, D(0.5, 0, 0, 0), V2(0.5, 0))
 		end
 		-- Hors de l'écran, le repère glisse le long du bord.
 		local q = (cam :: Camera):WorldToViewportPoint(c.p)
@@ -365,39 +409,27 @@ local armureTitan: Kit.Barre
 local energieTitan: Kit.Barre
 local texteTitan: any
 local secondes: any
-type Case = { o: any, icone: any, voile: any, texte: any, nom: any, touche: any, cout: any, bord: UIStroke, etat: string?, secoue: number }
-local cases: { [string]: Case } = {}
-local LETTRES = { "A", "E", "R" }
-local ACTIONS = { A = "cableG", E = "cableD", R = "recharger" } :: { [string]: string }
-local BLEU = Color3.fromRGB(118, 190, 236)
+local tete: any
+local BLEU = H.Actif
 local rythme: any
 local cercle: any
 local texteRythme: any
 local function construireTitan()
 	titan = Kit.cadre(racine, nil, nil, { Name = "Titan", Visible = false })
-	local b = plaque(D(0.5, 0, 1, -20), D2(420, 76), V2(0.5, 1), "VieTitan")
-	b.Parent = titan
-	blocTitan = b
-	texteTitan = Kit.texte(b, "", 19, { titre = true, pos = D2(16, 5), dim = D(1, -100, 0, 24), coupe = true })
-	secondes = Kit.texte(b, "60", 22, { titre = true, x = "d", pos = D(1, -16, 0, 4), ancre = V2(1, 0), dim = D2(70, 26) })
-	vieTitan = Kit.barre(b, D2(16, 33), D(1, -32, 0, 14), C.Or, { rayon = 3 })
-	armureTitan = Kit.barre(b, D2(16, 33), D(1, -32, 0, 5), Color3.fromRGB(222, 226, 234), { rayon = 2 })
+	-- En bas à gauche : son portrait, sa vie, son énergie et le temps qui reste.
+	blocTitan = Kit.cadre(titan, D(0, 20, 1, -20), D2(330, 92), { AnchorPoint = V2(0, 1), Name = "VieTitan" })
+	local cadre = Kit.fond(blocTitan, UDim2.fromScale(0, 1), D2(84, 84), H.Fond, H.FondTransparence, { AnchorPoint = V2(0, 1), Name = "Portrait" })
+	Kit.contour(cadre, H.Noir, H.Contour + 2)
+	tete = Kit.neuf("ImageLabel", cadre, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	texteTitan = Kit.texte(blocTitan, "", 20, { pos = D2(96, 2), dim = D(1, -160, 0, 26), coupe = true })
+	secondes = Kit.texte(blocTitan, "60", 26, { x = "d", couleur = C.OrClair, pos = D(1, -2, 0, 0), ancre = V2(1, 0), dim = D2(70, 28) })
+	local o = { rayon = 2, fond = H.Fond, voile = H.FondTransparence, contour = 0.01 }
+	vieTitan = Kit.barre(blocTitan, D2(96, 34), D(1, -98, 0, 26), C.Or, o)
+	Kit.contour(vieTitan.o, H.Noir, H.Contour)
+	armureTitan = Kit.barre(blocTitan, D2(96, 34), D(1, -98, 0, 9), Color3.fromRGB(222, 226, 234), o)
 	armureTitan.o.ZIndex = 3
-	energieTitan = Kit.barre(b, D2(16, 54), D(1, -32, 0, 9), BLEU, { rayon = 3 })
-	-- Les trois capacités : icône, touche, coût en énergie, recharge.
-	for i, l in LETTRES do
-		local p = plaque(D(0.5, (i - 2) * 112, 1, -106), D2(104, 82), V2(0.5, 1), "Capacite" .. l)
-		p.Parent = titan
-		p.ClipsDescendants = true
-		local bord = Kit.bord(p, C.Rouge, 1.8, 0)
-		local nom = Kit.texte(p, "", 13, { x = "c", pos = D(0, 4, 1, -22), dim = D(1, -8, 0, 18), coupe = true })
-		local voile = Kit.fond(p, UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), Kit.NOIR, 0.35, { AnchorPoint = V2(0, 1), ZIndex = 3 })
-		local texte = Kit.texte(p, "", 30, { titre = true, x = "c", pos = D2(0, 14), dim = D(1, 0, 0, 40), contour = 0.4 })
-		texte.ZIndex = 4
-		local touche = Kit.touche(p, l, { pos = D2(6, 6), h = 22, taille = 14 })
-		local cout = Kit.texte(p, "", 14, { titre = true, x = "d", couleur = BLEU, pos = D(1, -8, 0, 6), ancre = V2(1, 0), dim = D2(30, 18) })
-		cases[l] = { o = p, icone = nil, voile = voile, texte = texte, nom = nom, touche = touche, cout = cout, bord = bord, secoue = 0 }
-	end
+	energieTitan = Kit.barre(blocTitan, D2(96, 72), D(1, -98, 0, 16), BLEU, o)
+	Kit.contour(energieTitan.o, H.Noir, H.Contour)
 	rythme = Kit.cadre(titan, UDim2.fromScale(0.5, 0.58), D2(120, 120), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Rythme" })
 	local but = Kit.cadre(rythme, UDim2.fromScale(0.5, 0.5), D2(52, 52), { AnchorPoint = V2(0.5, 0.5) })
 	Kit.coins(but, 26)
@@ -405,21 +437,13 @@ local function construireTitan()
 	cercle = Kit.cadre(rythme, UDim2.fromScale(0.5, 0.5), D2(120, 120), { AnchorPoint = V2(0.5, 0.5) })
 	Kit.neuf("UICorner", cercle, { CornerRadius = UDim.new(0.5, 0) })
 	Kit.bord(cercle, C.RougeClair, 3, 0)
-	texteRythme = Kit.texte(rythme, "", 18, { titre = true, x = "c", pos = D(0.5, 0, 1, 4), ancre = V2(0.5, 0), dim = D2(200, 24), contour = 0.45 })
+	texteRythme = Kit.texte(rythme, "", 24, { titre = true, x = "c", pos = D(0.5, 0, 1, 4), ancre = V2(0.5, 0), dim = D2(260, 30) })
 end
--- Les cases prennent les icônes et les noms du titan qu'on vient de devenir.
+-- Le portrait, le nom et les cases prennent la forme du titan qu'on vient de devenir.
 local function habillerTitan(f: any)
 	ecrire(texteTitan, Kit.maj(Noms.Titans[f.id].nom))
-	for l, p in cases do
-		local k = CF.Capacites[f.id][l]
-		if p.icone then
-			p.icone:Destroy()
-		end
-		p.icone = Kit.icone(p.o, k.icone, 36, BLANC, 2, D(0.5, 0, 0, 17), V2(0.5, 0))
-		ecrire(p.nom, Noms.Titans[f.id][l])
-		ecrire(p.cout, tostring(k.cout))
-		p.etat = nil
-	end
+	Images.mettre(tete, "portrait_" .. Atouts.style(f.id))
+	Atouts.habiller(f.id)
 	local a = f.armure ~= nil
 	armureTitan.o.Visible = a
 	if a then
@@ -449,26 +473,6 @@ local function avancerTitan()
 	end
 	ecrire(secondes, tostring(math.ceil(reste)))
 	secondes.TextColor3 = if reste < 10 then C.RougeClair else BLANC
-	for l, p in cases do
-		local k = CF.Capacites[f.id][l]
-		local attente = f.attentes[l] - t
-		p.voile.Size = UDim2.fromScale(1, math.clamp(attente / k.attente, 0, 1))
-		ecrire(p.texte, if attente <= 0.5 then "" else tostring(math.ceil(attente)))
-		local etat = if attente > 0.5 then "attente" elseif f.energie < k.cout then "energie" else "pret"
-		if p.etat ~= etat then
-			p.etat = etat
-			p.bord.Color = if etat == "pret" then C.Rouge else C.Bord
-			p.nom.TextTransparency = if etat == "pret" then 0 else 0.4
-			p.cout.TextColor3 = if etat == "energie" then C.RougeClair else BLEU
-			if p.icone then
-				Kit.colorer(p.icone, if etat == "pret" then BLANC else C.TexteDoux)
-			end
-		end
-		if p.secoue > 0 then
-			p.secoue = math.max(0, p.secoue - 0.06)
-			p.o.Rotation = math.sin(t * 60) * 4 * p.secoue
-		end
-	end
 	local s = Forme.serie
 	rythme.Visible = s ~= nil
 	if s then
@@ -480,7 +484,7 @@ end
 
 -------------------------------------------------------------- Mise à jour
 local lent, moyen = 0, 0
-local pulsation = 0
+local enTitanAvant = false
 local function avancer(dt: number)
 	if Contexte.ecran ~= "jeu" then
 		return
@@ -492,17 +496,19 @@ local function avancer(dt: number)
 	blocVie.Visible, blocAllies.Visible = not enTitan and not cache, not cache
 	titan.Visible = enTitan and not cache
 	viseur.Visible = Contexte.pris == nil
+	if enTitan ~= enTitanAvant then
+		enTitanAvant = enTitan
+		blocGaz.Visible, blocLames.Visible = not enTitan, not enTitan
+		Atouts.montrer(enTitan)
+	end
+	montrerLigne(not cache and (en or enTitan))
+	vitesse.Visible = soldat.Visible and not Hud.tactile
+	Barres.avancer(dt)
+	Atouts.avancer(dt)
 	if en and not enTitan then
 		peindreCarre()
 		peindreCharge()
-		Materiel.avancer(dt, Hud.tactile)
-		-- Le sérum prêt pulse.
-		if Contexte.armes.jauge >= 0.999 and Contexte.profil and Contexte.profil.serum then
-			pulsation += dt
-			local k = 0.5 + 0.5 * math.sin(pulsation * 4.4)
-			bordSerum.Transparency = 0.1 + 0.6 * k
-			jauge.plein.BackgroundTransparency = 0.1 + 0.35 * k
-		end
+		ecrireVitesse()
 	end
 	avancerTitan()
 	placerReperes()
@@ -513,7 +519,7 @@ local function avancer(dt: number)
 		if h then
 			local p = h.Health / math.max(1, h.MaxHealth)
 			vie.mettre(p)
-			vie.teinter(if p < 0.35 then C.RougeClair else Color3.fromRGB(226, 226, 226))
+			vie.teinter(if p < 0.35 then C.Rouge else VIE)
 			ecrire(texteVie, tostring(math.max(0, math.ceil(h.Health))))
 		end
 	end
@@ -534,94 +540,63 @@ local function avancer(dt: number)
 end
 
 local function peindreArmes()
-	local a = Contexte.armes
-	Materiel.peindre()
-	local serum = Contexte.profil and Contexte.profil.serum
-	blocSerum.Visible = serum ~= nil
-	if serum then
-		jauge.mettre(a.jauge)
-		local pret = a.jauge >= 0.999
-		jauge.teinter(CF.Formes[serum].couleur:Lerp(C.Rouge, 0.35))
-		Kit.colorer(iconeSerum, if pret then BLANC else C.TexteDoux)
-		toucheF.Visible = pret and not Hud.tactile
-		ecrire(texteSerum, if pret then "PRÊT" else `{math.floor(a.jauge * CF.JaugeNuques + 0.01)}/{CF.JaugeNuques} nuques`)
-		if not pret then
-			bordSerum.Transparency = 1
-			jauge.plein.BackgroundTransparency = 0.35
-		end
-	end
-end
-
-local function disposer()
-	Hud.tactile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	if Hud.tactile then
-		-- Sur téléphone, les coins du bas sont pour les pouces : on monte la vie et les lames.
-		blocVie.AnchorPoint, blocVie.Position = V2(0, 0), D2(16, 82)
-		blocPotions.AnchorPoint, blocPotions.Position = V2(0, 0), D2(290, 94)
-		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 0), D2(16, 146)
-		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 0), D(1, -66, 0, 44)
-		echelle.Scale = 0.8
-		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 0), D(1, -332, 0, 44)
-		blocBoss.Size = D2(460, 62)
-		-- En titan : les capacités sont sur les boutons ronds, sous le pouce (voir Tactile).
-		blocTitan.Size = D2(300, 76)
-	else
-		blocVie.AnchorPoint, blocVie.Position = V2(0, 1), D(0, 20, 1, -20)
-		blocPotions.AnchorPoint, blocPotions.Position = V2(1, 0), D(1, -16, 0, 64)
-		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 1), D(0, 20, 1, -92)
-		blocMateriel.AnchorPoint, blocMateriel.Position = V2(1, 1), D(1, -20, 1, -20)
-		echelle.Scale = if Kit.compact then 0.86 else 1
-		blocSerum.AnchorPoint, blocSerum.Position = V2(1, 1), D(1, -348, 1, -20)
-		blocBoss.Size = D2(math.min(620, Kit.large - 420), 62)
-		blocTitan.Size = D2(420, 76)
-	end
-	for _, p in cases do
-		p.o.Visible = not Hud.tactile
-	end
-	Materiel.lettres(Hud.tactile)
+	Barres.peindre()
+	Atouts.peindre()
 end
 
 local function lettres()
-	for l, p in cases do
-		p.touche.Lettre.Text = Entrees.lettre(ACTIONS[l])
+	Barres.lettres(Hud.tactile)
+	Atouts.lettres(Hud.tactile)
+end
+local function disposer()
+	Hud.tactile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	if Hud.tactile then
+		-- Sur téléphone, les coins du bas sont pour les pouces : la vie monte en haut à gauche.
+		blocVie.AnchorPoint, blocVie.Position = V2(0, 0), D2(30, 76)
+		blocPotions.AnchorPoint, blocPotions.Position = V2(1, 0), D(1, -16, 0, 64)
+		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 0), D2(16, 146)
+		blocTitan.AnchorPoint, blocTitan.Position = V2(0, 0), D2(16, 70)
+		blocBoss.Size = D2(460, 62)
+		echelle.Scale = H.EchelleTactile
+	else
+		blocVie.AnchorPoint, blocVie.Position = V2(0, 1), D(0, 34, 1, -20)
+		blocPotions.AnchorPoint, blocPotions.Position = V2(1, 0), D(1, -16, 0, 64)
+		blocAllies.AnchorPoint, blocAllies.Position = V2(0, 1), D(0, 20, 1, -92)
+		blocTitan.AnchorPoint, blocTitan.Position = V2(0, 1), D(0, 20, 1, -20)
+		blocBoss.Size = D2(math.min(620, Kit.large - 420), 62)
+		echelle.Scale = 1
 	end
-	toucheF.Lettre.Text = Entrees.lettre("serum")
-	Materiel.lettres(Hud.tactile)
+	lettres()
 end
 
 function Hud.demarrer()
 	page, racine = Kit.page("Hud", 5, false)
 	soldat = Kit.cadre(racine, nil, nil, { Name = "Soldat" })
 	construireVie()
-	construireLames()
-	blocSerum.Parent = soldat
+	construireLigne()
 	construireHaut()
 	construireViseur()
 	construireCharge()
 	construireAllies()
 	construireTitan()
 	Kit.selonEcran(disposer)
-	lettres()
 	-- Bouton du menu, en haut à droite.
-	Kit.bouton(racine, { nom = "Menu", icone = "menu", tailleIcone = 22, marge = 2, pos = D(1, -16, 0, 12), ancre = V2(1, 0), dim = D2(42, 42), action = MenuJeu.basculer })
+	Kit.bouton(racine, { nom = "Menu", icone = "menu", style = "sombre", tailleIcone = 26, marge = 2, pos = D(1, -18, 0, 12), ancre = V2(1, 0), dim = D2(48, 48), action = MenuJeu.basculer })
 
 	Contexte.sur("image", avancer)
 	Contexte.sur("armes", peindreArmes)
-	Contexte.sur("boost", function()
-		Materiel.secouer(4)
-	end)
-	Contexte.sur("plein", Materiel.dorer)
+	Contexte.sur("plein", Barres.dorer)
 	Contexte.sur("profil", peindreArmes)
 	Contexte.sur("vivant", function()
 		for i, p in essais do
-			p.BackgroundTransparency = if i <= Contexte.vies then 0 else 0.8
+			Kit.eteindre(p, i > Contexte.vies)
 		end
 		lettres()
 		peindreArmes()
 	end)
 	Contexte.sur("mort", function(vies: number)
 		for i, p in essais do
-			p.BackgroundTransparency = if i <= vies then 0 else 0.8
+			Kit.eteindre(p, i > vies)
 		end
 	end)
 	Contexte.sur("ecran", function(nom: string)
@@ -630,6 +605,11 @@ function Hud.demarrer()
 			return
 		end
 		dernierEtat, pauseFin, tues = nil, 0, -1
+		enTitanAvant = false
+		blocGaz.Visible, blocLames.Visible = true, true
+		Atouts.montrer(false)
+		Atouts.peindre()
+		montrerLigne(true, true)
 		if Contexte.boss then
 			ecrire(texteBoss, Kit.maj(Noms.Titans[Contexte.reglages.id].nom))
 			ecrire(textePhase, "PHASE 1")
@@ -668,12 +648,7 @@ function Hud.demarrer()
 			Kit.entrer(titan, 0, 40)
 		end
 	end)
-	-- Capacité demandée trop tôt, ou sans assez d'énergie : la case tremble.
-	Contexte.sur("refus", function(l: string, raison: string)
-		local p = cases[l]
-		if p then
-			p.secoue = 1
-		end
+	Contexte.sur("refus", function(_: string, raison: string)
 		if raison == "energie" then
 			Contexte.dire("avis", "PAS ASSEZ D'ÉNERGIE")
 		end

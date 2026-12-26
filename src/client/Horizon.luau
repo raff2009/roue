@@ -251,7 +251,7 @@ local function construire(id: string, carte: any, moi: number)
 	end
 	local grossier = Contexte.options.qualite == "basse" or not Atelier.fige
 	local function peinture(bi: buffer): Content?
-		local ok, contenu, garde = pcall(Images.contenu, bi)
+		local ok, contenu, garde: any = pcall(Images.contenu :: any, bi)
 		if ok and garde then
 			table.insert(images, garde)
 		end

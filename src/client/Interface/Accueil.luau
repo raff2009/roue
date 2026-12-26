@@ -194,7 +194,7 @@ local function profil()
 	local p = Kit.panneau(racine, D2(16, 36), D2(318, 78), { Name = "Petit" })
 	p.Name = "Profil"
 	vues.profil = p
-	local rond = Kit.fond(p, D2(12, 9), D2(60, 60), C.Cuir, 0, { Name = "Portrait" })
+	local rond = Kit.fond(p, D2(12, 9), D2(60, 60), C.Creux, 0, { Name = "Portrait" })
 	Kit.coins(rond, 30)
 	Kit.bord(rond, C.Or, 2.4, 0)
 	Kit.icone(rond, "blason", 38, C.OrSombre, 2, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
@@ -409,7 +409,7 @@ local function introduire()
 		passer = true
 	end)
 	local mot = Kit.texte(r, "Clique pour passer", 15, { x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -28), ancre = V2(0.5, 1), dim = D2(300, 22) })
-	mot.TextTransparency = 1
+	Kit.effacer(mot, 1)
 	local function attendre(s: number)
 		local fin = os.clock() + s
 		while os.clock() < fin and not passer do
@@ -437,7 +437,7 @@ local function introduire()
 	vues.echelleLogo.Scale = echelle * 1.5
 	vues.logo.Visible = false
 	Kit.anime(noir, { BackgroundTransparency = 1 }, T * 0.34, Enum.EasingStyle.Sine)
-	Kit.anime(mot, { TextTransparency = 0.2 }, 0.9)
+	Kit.effacer(mot, 0, 0.9)
 	jusque(T * 0.14)
 	vues.logo.Visible = true
 	Sons.jouer("ui_annonce", nil, 0.9)

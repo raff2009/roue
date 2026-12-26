@@ -89,15 +89,16 @@ end
 -- L'image prête à afficher, figée : elle ne prend plus de place dans la réserve de Roblox (voir Atelier).
 -- Sans place, elle est refaite en plus petit plutôt que de manquer.
 -- Renvoie aussi l'image modifiable quand Roblox n'a pas voulu la figer.
-function Images.contenu(b: buffer): (Content, any)
+function Images.contenu(b: buffer): (Content, any, number)
 	local img: any = nil
+	local fois = 1
 	local raison: any = nil
 	local grande = math.max(buffer.readu16(b, 0) % 32768, buffer.readu16(b, 2)) > 600
 	local tailles: { number } = if Atelier.fige or not grande then { 1, 2, 4 } else { 2, 4 }
 	for _, reduit in tailles do
 		local ok, r = pcall(Images.construire, b, reduit)
 		if ok then
-			img = r
+			img, fois = r, reduit
 			break
 		end
 		raison = r
@@ -108,10 +109,10 @@ function Images.contenu(b: buffer): (Content, any)
 	local fige = Atelier.figer(img)
 	if fige then
 		Atelier.jeter(img)
-		return fige, nil
+		return fige, nil, fois
 	end
 	Atelier.garder(img)
-	return Content.fromObject(img), img
+	return Content.fromObject(img), img, fois
 end
 
 -- Sans l'autorisation « Allow Mesh / Image APIs », un ciel aux couleurs du lieu remplace l'image.
@@ -148,8 +149,13 @@ end
 
 -- Met une image des menus dans un ImageLabel.
 local pretes: { [string]: any } = {}
--- « prete » est appelé quand l'image est vraiment affichée.
-function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
+local echelles: { [string]: number } = {}
+-- 1, ou 0,5 / 0,25 quand l'image a été refaite plus petite faute de place.
+function Images.echelle(nom: string): number
+	return echelles[nom] or 1
+end
+-- « prete » est appelé quand l'image est vraiment affichée, « ratee » si elle ne peut pas l'être.
+function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?, ratee: (() -> ())?)
 	label:SetAttribute("Image", nom)
 	-- Image enregistrée sur ton compte par l'installation : rien à reconstruire.
 	local menus = dossier:FindFirstChild("Menus")
@@ -174,7 +180,12 @@ function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 			pretes[nom] = false
 			local ok, img = pcall(function(): any
 				local b = Images.lire("image_" .. nom)
-				return b and (Images.contenu(b))
+				if not b then
+					return nil
+				end
+				local contenu, _, fois = Images.contenu(b)
+				echelles[nom] = 1 / fois
+				return contenu
 			end)
 			pretes[nom] = if ok and img then img else nil
 		end
@@ -190,6 +201,8 @@ function Images.mettre(label: ImageLabel, nom: string, prete: (() -> ())?)
 			if prete then
 				prete()
 			end
+		elseif not pretes[nom] and ratee then
+			ratee()
 		end
 	end)
 end

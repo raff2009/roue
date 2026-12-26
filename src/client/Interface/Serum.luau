@@ -70,15 +70,15 @@ function Serum.jouer(id: string, quantite: number)
 			vues.zoom.Scale = 1.5
 			Kit.anime(vues.zoom, { Scale = 1 }, 0.3, Enum.EasingStyle.Quint)
 			for _, o in { vues.nom, vues.rare, vues.combien } do
-				o.TextTransparency = 1
-				Kit.anime(o, { TextTransparency = 0 }, 0.25)
+				Kit.effacer(o, 1)
+				Kit.effacer(o, 0, 0.25)
 			end
 			Sons.jouer("serum_trouve")
 			Camera.secouer(1.1)
 		end
 		if nomme and t > T.nom + 1.2 then
 			vues.suite.Visible = true
-			vues.suite.TextTransparency = 0.25 + 0.25 * math.sin(t * 3)
+			Kit.effacer(vues.suite, 0.25 + 0.25 * math.sin(t * 3))
 		end
 		if fin and t > fin then
 			break

@@ -65,10 +65,35 @@ return function(o)
 	Vol.moteur.gaz = 14; Vol.cables.G.etat = "accroche"; e.humanoide.Health = 30
 	o.cote(function() Contexte.dire("degats", 40, o.V3.new(1, 0, 0)); Contexte.dire("bonus"); Contexte.dire("avis", "GAZ FAIBLE : trouve une caisse") end)
 	Faux.image(1 / 60); Vol.cables.G.etat = "accroche"; Faux.image(1 / 60); Vol.cables.G.etat = "accroche"; Faux.image(1 / 60)
-	ok("sérum prêt affiché", voit("Serum", "Hud"))
+	ok("sérum prêt affiché", voit("Atout_titan", "Hud") and trouver("Atout_titan", "Hud"):FindFirstChild("Eclair", true) ~= nil)
 	Vol.cables.G.etat = "accroche"
 	dessiner("tendu"); Vol.cables.G.etat = "range"
 	Faux.avancer(1.5)
+	-- Les barres : un carré casse, la lame casse, plus de gaz, puis tout se recharge.
+	do
+		local lames = trouver("Lames", "Hud")
+		local function carres() local n = 0; for _, c in lames:GetDescendants() do if c.Name == "Plein" and c.Visible and c.Parent.Visible then n += 1 end end return n end
+		local function morceaux() local n = 0; for _, c in lames:GetDescendants() do if c.Name == "Morceau" and c.Visible then n += 1 end end return n end
+		local function test(quoi) o.cote(function() Faux.jeu:GetService("ReplicatedStorage").Messages.Reglage:FireServer("Test", quoi, 0) end) end
+		ok("deux carrés pour 18 % de lame", carres() == 2, carres())
+		e.humanoide.Health = 100
+		test("plein"); Faux.avancer(1.6)
+		ok("tout rechargé : 10 carrés, gaz plein", carres() == 10 and trouver("Gaz", "Hud"):FindFirstChild("Valeur", true).Text == "100 %", carres())
+		partout("plein")
+		test("carre"); for _ = 1, 40 do Faux.image(1 / 60) if carres() == 9 then break end end Faux.avancer(0.1); dessiner("carre")
+		ok("un carré casse, en morceaux", carres() == 9 and morceaux() >= 3, carres() .. " / " .. morceaux())
+		test("lame"); for _ = 1, 90 do Faux.image(1 / 60) if carres() == 0 then break end end Faux.avancer(0.08); dessiner("casse")
+		ok("la lame casse : plus un seul carré, et le message", carres() == 0 and lames:FindFirstChild("Mot", true).Visible and morceaux() >= 8, carres() .. " / " .. morceaux())
+		ok("la vraie lame est cassée aussi", o.joueur.Character:GetAttribute("Lame") == 3)
+		for _ = 1, 3 do test("gaz"); Faux.avancer(0.4) end
+		Faux.avancer(0.8); dessiner("faible")
+		ok("gaz faible écrit en rouge", trouver("Gaz", "Hud"):FindFirstChild("Valeur", true).Text == "25 %")
+		test("gaz"); Faux.avancer(1); dessiner("vide")
+		ok("plus de gaz", trouver("Gaz", "Hud"):FindFirstChild("Mot", true).Visible)
+		test("atout"); Faux.avancer(0.3); dessiner("recharge")
+		ok("la transformation se recharge", trouver("Atout_titan", "Hud"):FindFirstChild("Voile", true).Visible)
+		test("plein"); Faux.avancer(1.2)
+	end
 	-- Menu en jeu
 	if o.tactile then cliquer("Menu", "Hud") else presser("Tab") end Faux.avancer(0.4)
 	ok("menu en jeu ouvert", pg.MenuJeu.Enabled and Contexte.bloque)
@@ -135,7 +160,7 @@ return function(o)
 	presser("F", 0.1)
 	for _ = 1, 400 do Faux.image(1 / 30) if Contexte.forme then break end end
 	Faux.avancer(1.5)
-	ok("affichage en titan", voit("Titan", "Hud") and not voit("Soldat", "Hud"))
+	ok("affichage en titan", voit("Titan", "Hud") and not voit("Soldat", "Hud") and (o.tactile or voit("CapaciteA", "Hud")) and not trouver("Gaz", "Hud").Visible)
 	presser("Q"); Faux.avancer(0.12)
 	partout("titan")
 	Faux.avancer(1)

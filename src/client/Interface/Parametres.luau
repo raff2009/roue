@@ -90,8 +90,8 @@ local function interrupteur(parent: Instance, nom: string, aide: string, ordre: 
 end
 
 local TOUCHES: { { any } } = {
-	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Câble gauche (maintenir)", { "cableG" } }, { "Câble droit (maintenir)", { "cableD" } },
-	{ "Les deux câbles : tout droit", { "cableG", "cableD" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
+	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Câble gauche, vers le viseur (maintenir)", { "cableG" } }, { "Câble droit, vers le viseur (maintenir)", { "cableD" } },
+	{ "Se diriger en vol", { "avant", "gauche", "arriere", "droite" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
 	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
 	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Se transformer en titan", { "serum" } }, { "Menu", { "menu" } },
 	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : capacités", { "cableG", "cableD", "recharger" } },

@@ -12,6 +12,7 @@ local Sons = require(script.Parent.Parent.Sons)
 local Vol = require(script.Parent.Parent.Vol)
 local CC = require(Vertige.Config.Combat)
 local CV = require(Vertige.Config.Vol)
+local H = require(Vertige.Config.HudConfig)
 local C = Kit.C
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Alertes = {}
@@ -110,8 +111,8 @@ local function construirePrise(racine: Frame)
 	prise = Kit.cadre(racine, UDim2.fromScale(0.5, 0.7), D2(420, 124), { AnchorPoint = V2(0.5, 0.5), Visible = false, Name = "Prise" })
 	consigne = Kit.texte(prise, "DÉBATS-TOI !", 40, { titre = true, x = "c", dim = D(1, 0, 0, 48), contour = 0.4 })
 	Kit.texte(prise, "Appuie vite, ou attends qu'un allié tranche son bras", 16, { x = "c", pos = D2(0, 48), dim = D(1, 0, 0, 22), contour = 0.5 })
-	effort = Kit.barre(prise, D(0.5, 0, 0, 78), D2(320, 18), C.Texte, { ancre = V2(0.5, 0), rayon = 4 })
-	tempsPrise = Kit.barre(prise, D(0.5, 0, 0, 102), D2(320, 8), C.Rouge, { ancre = V2(0.5, 0), rayon = 3 })
+	effort = Kit.barre(prise, D(0.5, 0, 0, 78), D2(340, 24), C.Or, { ancre = V2(0.5, 0), rayon = 2, contour = 4 })
+	tempsPrise = Kit.barre(prise, D(0.5, 0, 0, 110), D2(340, 10), C.Rouge, { ancre = V2(0.5, 0), rayon = 2, contour = 3 })
 end
 
 -------------------------------------------------------------- Mort
@@ -122,8 +123,8 @@ local finMort = 0
 local function construireMort(racine: Frame)
 	mort = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Kit.NOIR, 1, { Visible = false, Name = "Mort" })
 	local c = Kit.cadre(mort, UDim2.fromScale(0.5, 0.5), D2(620, 130), { AnchorPoint = V2(0.5, 0.5) })
-	titreMort = Kit.texte(c, "TU ES TOMBÉ", 58, { titre = true, x = "c", dim = D(1, 0, 0, 70), contour = 0.3 })
-	local t = Kit.fond(c, D(0.5, 0, 0, 76), D2(300, 2), C.Rouge, 0, { AnchorPoint = V2(0.5, 0) })
+	titreMort = Kit.texte(c, "TU ES TOMBÉ", 62, { titre = true, x = "c", dim = D(1, 0, 0, 70), contour = 0.3 })
+	local t = Kit.fond(c, D(0.5, 0, 0, 78), D2(340, 5), C.Rouge, 0, { AnchorPoint = V2(0.5, 0) })
 	Kit.degrade(t, 0, nil, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }))
 	texteMort = Kit.texte(c, "", 20, { x = "c", couleur = Color3.fromRGB(206, 206, 210), pos = D2(0, 88), dim = D(1, 0, 0, 28), contour = 0.5 })
 end
@@ -134,8 +135,8 @@ local finNoir = 0 -- écran noir après une saisie dont on ne s'est pas libéré
 local guide: any
 local etapes: { { o: any, texte: any, coche: any, fait: boolean } } = {}
 local ETAPES = {
-	{ "Maintiens {A} : le câble gauche s'accroche où tu regardes", "cableG" },
-	{ "Maintiens {A} aussi : avec les deux câbles, tu files tout droit", "cableD" },
+	{ "Vise, puis maintiens {A} : le câble part droit vers ce point", "cableG" },
+	{ "Maintiens {A} aussi : le deuxième câble va au même endroit", "cableD" },
 	{ "Relâche en plein élan pour partir comme une fronde", "bonus" },
 	{ "Maintiens {A} en l'air pour pousser au gaz", "boost" },
 	{ "Maintiens le clic gauche, puis relâche sur la nuque d'un titan", "nuque" },
@@ -145,18 +146,16 @@ local ETAPES = {
 }
 local TOUCHE: { [string]: string } = { boost = "espace", recharge = "recharger", plein = "ravitailler" }
 local function construireGuide(racine: Frame)
-	guide = Kit.fond(racine, D(1, -20, 0.5, -40), D2(300, 48 + #ETAPES * 46), C.Noir, 0.35, { AnchorPoint = V2(1, 0.5), Visible = false, Name = "Guide" })
-	Kit.coins(guide, 8)
-	Kit.bord(guide, C.Bord, 1, 0.55)
-	Kit.texte(guide, "PREMIERS PAS", 18, { titre = true, pos = D2(16, 10), dim = D(1, -32, 0, 24) })
+	guide = Kit.fond(racine, D(1, -20, 0.5, -40), D2(312, 54 + #ETAPES * 46), H.Fond, H.FondTransparence, { AnchorPoint = V2(1, 0.5), Visible = false, Name = "Guide" })
+	Kit.contour(guide, H.Noir, H.Contour)
+	Kit.texte(guide, "PREMIERS PAS", 22, { couleur = C.OrClair, pos = D2(16, 10), dim = D(1, -32, 0, 28) })
 	for i, e in ETAPES do
-		local l = Kit.cadre(guide, D2(14, 40 + (i - 1) * 46), D(1, -28, 0, 42))
-		local rond = Kit.fond(l, D(0, 0, 0.5, 0), D2(22, 22), C.FondClair, 0, { AnchorPoint = V2(0, 0.5) })
-		Kit.coins(rond, 5)
-		Kit.bord(rond, C.Bord, 1.2, 0)
-		local coche = Kit.icone(rond, "valide", 18, C.Bon, 2.4, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
+		local l = Kit.cadre(guide, D2(14, 44 + (i - 1) * 46), D(1, -28, 0, 42))
+		local rond = Kit.fond(l, D(0, 0, 0.5, 0), D2(24, 24), H.Vide, 0, { AnchorPoint = V2(0, 0.5) })
+		Kit.contour(rond, H.Noir, 2.4)
+		local coche = Kit.icone(rond, "valide", 30, nil, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
 		coche.Visible = false
-		local t = Kit.texte(l, e[1], 15, { plis = true, pos = D2(32, 0), dim = D(1, -32, 1, 0) })
+		local t = Kit.texte(l, e[1], 16, { plis = true, pos = D2(36, 0), dim = D(1, -36, 1, 0) })
 		etapes[i] = { o = l, texte = t, coche = coche, fait = false }
 	end
 end
@@ -198,7 +197,7 @@ local function suivante()
 	end
 	annonce.Text = t
 	finAnnonce = os.clock() + (if #attenteAnnonces > 0 then 1.1 else 2.4)
-	annonce.TextTransparency, annonce.TextStrokeTransparency = 0, 0.45
+	Kit.effacer(annonce, 0)
 	traitAnnonce.BackgroundTransparency = 0
 	traitAnnonce.Size = D2(0, 2)
 	Kit.anime(traitAnnonce, { Size = D2(340, 2) }, 0.35)
@@ -226,17 +225,16 @@ local function avancer(dt: number)
 	end
 	for _, x in { { avis, finAvis }, { bonus, finBonus } } :: { { any } } do
 		local k = math.clamp((x[2] - t) / 0.4, 0, 1)
-		x[1].TextTransparency = 1 - k
-		x[1].TextStrokeTransparency = 1 - 0.5 * k
+		Kit.effacer(x[1], 1 - k)
 	end
 	suivreVitesse(dt, t)
 	for _, s in series do
 		local q = math.clamp((s.fin - t) / 0.3, 0, 1)
-		s.o.TextTransparency, s.o.TextStrokeTransparency = 1 - q, 1 - 0.55 * q
+		Kit.effacer(s.o, 1 - q)
 		s.trait.BackgroundTransparency = 1 - q
 	end
 	local k = math.clamp((finAnnonce - t) / 0.45, 0, 1)
-	annonce.TextTransparency, annonce.TextStrokeTransparency = 1 - k, 1 - 0.55 * k
+	Kit.effacer(annonce, 1 - k)
 	traitAnnonce.BackgroundTransparency = 1 - k
 	if k <= 0 and #attenteAnnonces > 0 then
 		suivante()

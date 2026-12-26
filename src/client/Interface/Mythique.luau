@@ -122,7 +122,7 @@ function Mythique.jouer(id: string)
 		end
 		if t > 3.6 then
 			suite.Visible = true
-			suite.TextTransparency = 0.25 + 0.25 * math.sin(t * 3)
+			Kit.effacer(suite, 0.25 + 0.25 * math.sin(t * 3))
 		end
 		if t > 14 then
 			break

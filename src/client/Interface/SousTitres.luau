@@ -31,7 +31,7 @@ function SousTitres.demarrer()
 			if i then
 				table.remove(lignes, i)
 				Kit.anime(f, { BackgroundTransparency = 1 }, 0.3)
-				Kit.anime(t, { TextTransparency = 1 }, 0.3)
+				Kit.effacer(t, 1, 0.3)
 				task.delay(0.35, f.Destroy, f)
 			end
 		end)

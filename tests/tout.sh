@@ -10,9 +10,9 @@ for p in Rempart Foret Quartiers VilleHaute Chateau Essai; do lancer sol_alentou
 lancer client bord
 for p in normal copie fige petit "normal mission" "petit mission" "copie mission"; do lancer memoire "$p"; done
 lancer fluidite
-for p in "hud - clavier mission" "hud - clavier raid"; do lancer client "$p"; done
+for p in "hud - clavier mission" "hud - clavier raid" "hud - tactile mission" "hud - tactile raid"; do lancer client "$p"; done
 for p in complet ancien sansos; do lancer installeur $p; done
-for p in vol equip mission raid menus titan transfo explosion neuf coups decor refus morceaux ennemis sons scenes essais; do [ -f tests/client.luau ] && lancer client $p; done
+for p in viseur "capacites - assaillant" "capacites - marteau" "capacites - bestial" vol equip mission raid menus titan transfo explosion neuf coups decor refus morceaux ennemis sons scenes essais; do lancer client "$p"; done
 wait
 for f in "$D"/*.txt; do if grep -q "RATÉ\|ERREUR\|Stack\|code [^0]" "$f"; then echo "== $(basename "$f")"; grep -v "  ok " "$f" | cut -c1-400 | head -${2:-40}; n=1; else echo "== $(basename "$f") : $(grep -ciE '^ +ok ' "$f") réussis"; fi; done
 exit $n

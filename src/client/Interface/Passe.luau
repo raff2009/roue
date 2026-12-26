@@ -122,8 +122,7 @@ function Passe.construire(parent: Frame): any
 	Kit.coins(cadre, 8)
 	Kit.bord(cadre, C.Bord, 1.4, 0.2)
 	for i, t in { "GRATUIT", "PREMIUM" } do -- étiquettes à gauche
-		local e = Kit.fond(cadre, D(0, 0, (i - 1) * 0.5, if i == 1 then 0 else 18), D(0, 34, 0.5, -18), if i == 1 then C.Cuir else C.OrSombre, 0, { Name = t })
-		Kit.matiere(e, "cuir", 0.55, nil, nil, 128)
+		local e = Kit.fond(cadre, D(0, 0, (i - 1) * 0.5, if i == 1 then 0 else 18), D(0, 34, 0.5, -18), if i == 1 then C.FondClair else C.OrSombre, 0, { Name = t })
 		local l = Kit.texte(e, t, 16, { titre = true, x = "c", pos = UDim2.fromScale(0.5, 0.5), ancre = V2(0.5, 0.5), dim = D2(130, 24) })
 		l.Rotation = -90
 	end
