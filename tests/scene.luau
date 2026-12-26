@@ -8,7 +8,7 @@ local V3, CF, V2, E = roblox.Vector3, Faux.env.CFrame, roblox.Vector2, roblox.En
 local mots = string.split(process.args[1], ":")
 local sortie = process.args[2]
 local carte = process.args[3] or "Essai"
-Monde.monter({ carte })
+Monde.monter({ if mots[1] == "camouflages" then "Essai" else carte })
 local a = Faux.arriver("Alba", 1)
 local dos = Monde.client(a, true)
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos[string.split(n, "/")[1]][string.split(n, "/")[2]] else dos[n], "joueur1") end
@@ -95,7 +95,7 @@ local function piece(d, liste, cam)
 	elseif d.ClassName == "CornerWedgePart" then f = "cornier"
 	elseif d.ClassName == "Part" and d.Shape == E.PartType.Cylinder then f = "cyl"; cf = cf * CF.Angles(0, 0, math.rad(-90)); t = V3.new(t.Y, t.X, t.Z)
 	elseif d.ClassName == "Part" and (d.Shape == E.PartType.Ball or d:FindFirstChildOfClass("SpecialMesh")) then f = "boule" end
-	table.insert(liste, { f = f, t = vec(t), c = { cf:GetComponents() }, k = rvb(d.Color), m = d.Material.Name, a = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier), r = d.Reflectance })
+	table.insert(liste, { f = f, t = vec(t), c = { cf:GetComponents() }, k = rvb(d.Color), m = d.Material.Name, a = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier), r = d.Reflectance, q = d:GetAttribute("Camouflage") })
 end
 local images, decor = {}, nil
 local ecrire

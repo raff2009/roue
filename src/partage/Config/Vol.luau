@@ -4,15 +4,15 @@
 -- Trop flottant ? monte Gravite. Trop raide dans les virages ? monte ControleAir et Virage.
 return {
 	-- Câbles
-	Portee = 380, -- longueur maximale d'un câble, en studs
-	VitesseGrappin = 1300, -- vitesse du grappin (380 studs en 0,3 seconde), en studs par seconde
+	Portee = 640, -- longueur maximale d'un câble, en studs (un peu plus de 200 mètres)
+	VitesseGrappin = 1900, -- vitesse du grappin (640 studs en un tiers de seconde), en studs par seconde
 	DistanceMini = 16, -- plus près que ça, le câble ne s'accroche pas
 	RayonAide = 9, -- largeur de l'aide à la visée sur les titans, en studs
 	Aide = { 2.5, 6 }, -- le viseur pile dans le vide ? Le grappin cherche tout autour, à ces écarts en degrés
-	Traction = 260, -- force avec laquelle un câble tire, dès qu'il est accroché
-	Montee = 0.22, -- secondes pour que la traction arrive à pleine force
-	VitesseTraction = 135, -- vitesse que donne un câble tout seul
-	VitesseDouble = 172, -- vitesse que donnent deux câbles ensemble
+	Traction = 215, -- force avec laquelle un câble tire, dès qu'il est accroché
+	Montee = 0.3, -- secondes pour que la traction arrive à pleine force
+	VitesseTraction = 120, -- vitesse que donne un câble tout seul
+	VitesseDouble = 152, -- vitesse que donnent deux câbles ensemble
 	ForceDouble = 1.45, -- force en plus avec deux câbles
 	Guidage = 1.6, -- vitesse à laquelle le câble tourne l'élan vers un titan (plus grand = plus direct)
 	GuidageDirect = 3.4, -- pareil vers un mur, un arbre ou un toit : on file droit sur le point visé
@@ -27,8 +27,9 @@ return {
 	LongueurMin = 9, -- longueur minimale d'un câble
 
 	-- Vitesses
-	VitesseMax = 215, -- vitesse maximale normale
-	VitesseMaxBonus = 260, -- vitesse maximale avec le gaz ou après un bon décrochage
+	VitesseMax = 190, -- vitesse maximale normale
+	VitesseMaxBonus = 230, -- vitesse maximale avec le gaz ou après un bon décrochage
+	ElanSol = 24, -- petit élan vers le haut quand un câble s'accroche alors qu'on a les pieds au sol
 	DureeBonus = 3, -- secondes pendant lesquelles le bonus de vitesse tient
 	Gravite = 112, -- gravité en vol, en studs par seconde au carré
 	ControleAir = 82, -- en l'air : force de Q (gauche) et D (droite)
@@ -60,11 +61,14 @@ return {
 	EcartGaz = 3, -- écart en % accepté entre le joueur et le serveur avant correction
 
 	-- Sauts
-	Saut = 62, -- vitesse vers le haut d'un saut
-	DoubleSaut = 78, -- vitesse vers le haut d'un double saut
+	Saut = 41, -- vitesse vers le haut d'un saut normal : 7 studs de haut, un peu plus que sa propre taille
+	DoubleSaut = 122, -- vitesse vers le haut du double saut (deux fois Espace) : environ 65 studs, un immeuble
 	DoubleSautAvant = 30, -- vitesse ajoutée dans la direction voulue
-	BondArriere = 96, -- vitesse du saut arrière
-	BondHaut = 50, -- vitesse vers le haut du saut arrière
+	BondHaut = 142, -- vitesse vers le haut du grand saut (deux fois S), le plus haut de tous : environ 110 studs
+	BondArriere = 48, -- vitesse vers l'arrière de ce grand saut
+	PlaneDuree = 2.8, -- secondes pendant lesquelles le grand saut fait flotter, une fois en haut
+	PlaneVitesse = 42, -- on commence à flotter quand la montée tombe sous cette vitesse
+	PlaneGravite = 0.3, -- part de la gravité qui reste pendant qu'on flotte (0 = immobile en l'air)
 	MaintienBoost = 0.16, -- secondes d'appui sur Espace, depuis le sol, avant que le boost parte
 
 	BonusDecrochage = 0.10, -- part de vitesse gagnée en lâchant dans la montée
@@ -72,7 +76,7 @@ return {
 
 	MemoireTouche = 0.15, -- un appui trop tôt est gardé ce temps-là, en secondes
 	Coyote = 0.12, -- temps pour sauter après avoir quitté un bord
-	DoubleAppui = 0.27, -- temps maximal entre deux appuis sur S ou sur Espace
+	DoubleAppui = 0.34, -- temps maximal entre deux appuis sur S ou sur Espace
 
 	-- Sol
 	GardeReception = 0.85, -- part de vitesse gardée en glissade

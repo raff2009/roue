@@ -92,27 +92,10 @@ function Soldat.equipe(equipe: { [string]: string }?): Model?
 	local m = Soldat.brut()
 	if m then
 		local e: any = equipe or (Contexte.profil and Contexte.profil.equipe) or {}
-		Tenues.equiper(m, e.skin_sac ~= nil)
+		Tenues.equiper(m)
 		Parures.poser(m, e)
 	end
 	return m
-end
-
--- Les pans de la cape.
-function Soldat.pans(perso: Model): { Motor6D }
-	local r = {}
-	for _, j in perso:GetDescendants() do
-		if j:IsA("Motor6D") and j.Name == "Pan" then
-			table.insert(r, j)
-		end
-	end
-	return r
-end
--- Elle pend, et bouge à peine quand il respire.
-function Soldat.cape(pans: { Motor6D }, t: number, force: number, phase: number?)
-	for i, j in pans do
-		j.Transform = A(force * (0.3 + 0.05 * math.sin(t * 1.6 - i * 0.5 + (phase or 0))) * (if i == 1 then 1 else 0.3), 0, 0)
-	end
 end
 
 return Soldat

@@ -66,7 +66,8 @@ function Lances.voler(id: number, origine: Vector3, v: Vector3)
 	x.base.CFrame = CFrame.lookAt(origine, origine + v)
 	vues[id] = x
 	Effets.souffle("gaz", origine, 14, 1.5, -v)
-	Effets.souffle("flamme", origine, 6, 0.8, -v)
+	Effets.souffle("flamme", origine, 10, 1, -v)
+	Effets.tir(origine, v.Unit, 2) -- une grande flamme sort du tube
 	Sons.jouer("lance_part", origine, 1)
 	Sons.jouer("lance_vol", x.base, 1)
 end

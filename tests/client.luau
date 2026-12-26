@@ -64,6 +64,9 @@ if partie == "vol" then
 	Etat.joueurs[a].protege = 1e12
 	Titans.vider(); Partie.active.prochain = 1e12
 	Faux.avancer(1)
+	ok("la souris est libre en arrivant", M("Camera").visee and not M("Camera").verrou)
+	presser("LeftControl")
+	ok("Ctrl la bloque au centre", M("Camera").verrou and Faux.jeu:GetService("UserInputService").MouseBehavior == Faux.env.Enum.MouseBehavior.LockCenter)
 	ok("posé au sol", Vol.etat == "Sol", Vol.etat .. " " .. tostring(Contexte.racine.Position))
 	local p0 = Contexte.racine.Position
 	Faux.touche("S", true); Faux.avancer(1); Faux.touche("S", false) -- en arrière : devant, c'est le vide
@@ -77,7 +80,7 @@ if partie == "vol" then
 	local v2 = vit().Y
 	presser("Space")
 	ok("pas de triple saut", vit().Y < v2, `{v2} -> {vit().Y}`)
-	Faux.avancer(3)
+	Faux.avancer(4.5)
 	ok("retombé", Vol.etat == "Sol", Vol.etat)
 	presser("S"); Faux.avancer(0.05); presser("S"); Faux.avancer(0.05)
 	ok("bond arrière", Vol.etat == "Bond arrière", Vol.etat .. " " .. vit().Magnitude)
@@ -305,7 +308,7 @@ if partie == "viseur" then
 	local y1 = Vol.moteur.vitesse.Y
 	ok("un petit appui sur S ne fait pas plonger", y1 > y0 - 0.16 * 112 - 6, string.format("%.0f puis %.0f", y0, y1))
 	Faux.touche("S", true); Faux.avancer(0.05)
-	ok("double S : saut arrière", Vol.etat == "Bond arrière" and Vol.moteur.vitesse.Z > 10, `{Vol.etat} {math.round(Vol.moteur.vitesse.Z)}`)
+	ok("double S : grand saut", Vol.etat == "Bond arrière" and Vol.moteur.vitesse.Y > 100, `{Vol.etat} {math.round(Vol.moteur.vitesse.Y)}`)
 	local y2 = Vol.moteur.vitesse.Y
 	Faux.avancer(0.35)
 	ok("S resté appuyé ne casse pas le saut arrière", Vol.moteur.vitesse.Y > y2 - 0.35 * 112 - 8, string.format("%.0f puis %.0f", y2, Vol.moteur.vitesse.Y))

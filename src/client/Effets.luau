@@ -41,6 +41,7 @@ local SORTES: { [string]: Sorte } = {
 	cristal = { texture = ETINCELLE, taille = suite(0, 0.9, 1, 0), transparence = suite(0, 0, 1, 1), couleur = degrade(rgb(210, 246, 255), rgb(110, 200, 240)), vie = NumberRange.new(0.3, 0.8), vitesse = NumberRange.new(14, 46), angle = 180, accel = V(0, -60, 0), lumiere = 0.9, eclat = 3 },
 	braise = { texture = ETINCELLE, taille = suite(0, 0.35, 0.8, 0.25, 1, 0), transparence = suite(0, 0.1, 1, 1), couleur = degrade(rgb(255, 150, 70), rgb(220, 50, 30)), vie = NumberRange.new(1.6, 3.6), vitesse = NumberRange.new(3, 9), angle = 60, accel = V(2, 5, 0), lumiere = 1, eclat = 3 },
 	flamme = { texture = FEU, taille = suite(0, 1.4, 0.5, 2.2, 1, 0.2), transparence = suite(0, 0.4, 0.3, 0.2, 1, 1), couleur = degrade(rgb(255, 206, 120), rgb(230, 90, 40)), vie = NumberRange.new(0.4, 0.8), vitesse = NumberRange.new(3, 7), angle = 14, accel = V(0, 7, 0), lumiere = 1, eclat = 3 },
+	tir = { texture = FEU, taille = suite(0, 0.5, 0.35, 1.5, 1, 0.2), transparence = suite(0, 0.05, 0.6, 0.25, 1, 1), couleur = degrade(rgb(255, 244, 196), rgb(255, 128, 40)), vie = NumberRange.new(0.07, 0.16), vitesse = NumberRange.new(14, 30), angle = 9, lumiere = 1, eclat = 3 },
 	fumeeNoire = { texture = FUMEE, taille = suite(0, 3, 1, 14), transparence = suite(0, 0.7, 0.3, 0.6, 1, 1), couleur = degrade(rgb(70, 66, 64), rgb(110, 106, 104)), vie = NumberRange.new(3, 6), vitesse = NumberRange.new(6, 11), angle = 10, accel = V(1, 3, 0.4), frein = 0.35 },
 	goutte = { texture = ETINCELLE, taille = suite(0, 0.12, 0.4, 0.5, 1, 0.75), transparence = suite(0, 0.35, 1, 1), couleur = degrade(rgb(222, 232, 242), rgb(200, 214, 228)), vie = NumberRange.new(0.14, 0.24), vitesse = NumberRange.new(3, 7), angle = 35, accel = V(0, -40, 0) },
 	eau = { texture = FUMEE, taille = suite(0, 1.4, 1, 4), transparence = suite(0, 0.5, 1, 1), couleur = degrade(rgb(236, 246, 250), rgb(210, 230, 238)), vie = NumberRange.new(0.6, 1.2), vitesse = NumberRange.new(4, 10), angle = 50, accel = V(0, -8, 0) },
@@ -117,6 +118,31 @@ function Effets.souffle(sorte: string, position: Vector3, nombre: number, k: num
 	local cote = d:Cross(if math.abs(d.X) > 0.9 then V(0, 0, 1) else V(1, 0, 0)).Unit
 	x.a.WorldCFrame = CFrame.fromMatrix(position, cote, d)
 	x.e:Emit(math.max(1, math.round(nombre * qualite())))
+end
+
+-- Un tir : la flamme sort du canon, avec sa lumière, ses étincelles et un peu de fumée.
+local lueurs: { PointLight } = {}
+local iLueur = 0
+function Effets.tir(canon: Vector3, dir: Vector3, k: number)
+	Effets.souffle("tir", canon, 7, k, dir)
+	Effets.souffle("etincelle", canon, 5, k, dir)
+	Effets.souffle("gaz", canon, 3, 0.5 * k, dir)
+	iLueur = iLueur % 6 + 1
+	if not lueurs[iLueur] then
+		local a = Instance.new("Attachment")
+		a.Name = "Tir"
+		a.Parent = workspace.Terrain
+		local n = Instance.new("PointLight")
+		n.Color, n.Shadows = rgb(255, 176, 92), false
+		n.Parent = a
+		lueurs[iLueur] = n
+	end
+	local l = lueurs[iLueur]
+	local point = l.Parent :: Attachment
+	point.WorldPosition = canon + dir * 0.5
+	l.Range = 9 * k
+	l.Brightness = if Contexte.options.flashs == true then 1 else 4 -- « réduire les flashs » : plus doux
+	TweenService:Create(l, TweenInfo.new(0.16), { Brightness = 0 }):Play()
 end
 
 local function piece(t: Vector3, cf: CFrame, c: Color3, m: Enum.Material, a: number?): Part

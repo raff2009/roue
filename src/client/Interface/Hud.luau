@@ -12,6 +12,8 @@ local CR = require(Vertige.Config.Raids)
 local CE = require(Vertige.Config.Ennemis)
 local Kit = require(script.Parent.Kit)
 local Contexte = require(script.Parent.Parent.Contexte)
+local Camera = require(script.Parent.Parent.Camera)
+local Entrees = require(script.Parent.Parent.Entrees)
 local Sons = require(script.Parent.Parent.Sons)
 local Images = require(script.Parent.Parent.Images)
 local Vol = require(script.Parent.Parent.Vol)
@@ -226,21 +228,33 @@ local function ecrireObjectif()
 	end
 end
 
--------------------------------------------------------------- Viseur : un seul petit carré, pour les deux câbles
+-------------------------------------------------------------- Viseur : un tout petit carré, pour les deux câbles
 local viseur: any
 local carre: any
 local etatCarre = -1
 local function construireViseur()
 	viseur = Kit.cadre(soldat, UDim2.fromScale(0.5, 0.5), D2(60, 60), { AnchorPoint = V2(0.5, 0.5), Name = "Viseur" })
-	carre = Kit.fond(viseur, UDim2.fromScale(0.5, 0.5), D2(12, 12), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Carre" })
-	Kit.coins(carre, 3)
+	carre = Kit.fond(viseur, UDim2.fromScale(0.5, 0.5), D2(6, 6), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Carre" })
+	Kit.coins(carre, 2)
 	-- Un trait blanc cerné de noir : il se voit sur le ciel comme sur l'herbe.
-	local ombre = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 4, 1, 4), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Ombre" })
-	Kit.coins(ombre, 4)
-	Kit.bord(ombre, Kit.NOIR, 1.5, 0.55)
-	Kit.bord(carre, BLANC, 2, 0.45)
-	local point = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), D2(3, 3), BLANC, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Point" })
-	Kit.coins(point, 2)
+	local ombre = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 3, 1, 3), Kit.NOIR, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Ombre" })
+	Kit.coins(ombre, 3)
+	Kit.bord(ombre, Kit.NOIR, 1, 0.55)
+	Kit.bord(carre, BLANC, 1.4, 0.45)
+	local point = Kit.fond(carre, UDim2.fromScale(0.5, 0.5), D2(2, 2), BLANC, 1, { AnchorPoint = V2(0.5, 0.5), Name = "Point" })
+	Kit.coins(point, 1)
+end
+-- Souris libre : un petit rappel sous le viseur dit comment la bloquer au centre.
+local rappel: any
+local texteRappel: any
+local function peindreSouris(bloquee: boolean)
+	if not rappel then
+		rappel = Kit.fond(racine, UDim2.new(0.5, 0, 0.5, 64), D2(340, 34), H.Fond, H.FondTransparence, { AnchorPoint = V2(0.5, 0.5), Name = "Souris", Visible = false })
+		Kit.coins(rappel, 8)
+		texteRappel = Kit.texte(rappel, "", 17, { x = "c", dim = UDim2.fromScale(1, 1) })
+	end
+	rappel.Visible = not bloquee
+	ecrire(texteRappel, `<b>{Entrees.lettre("souris")}</b> : bloquer la souris au centre`)
 end
 -- Coup qui se prépare : un anneau se referme autour du point ; la nuque visée est encadrée.
 local anneau: any
@@ -290,7 +304,7 @@ local function peindreCarre()
 	end
 	etatCarre = etat
 	local couleur = if etat >= 2 then TENDU else PRET
-	local cote = if etat == 0 then 12 elseif etat == 1 then 17 else 13
+	local cote = if etat == 0 then 6 elseif etat == 1 then 9 else 7
 	Kit.anime(carre, { Size = D2(cote, cote) }, 0.08)
 	carre.UIStroke.Color = couleur
 	carre.UIStroke.Transparency = if etat == 0 then 0.45 else 0
@@ -496,6 +510,9 @@ local function avancer(dt: number)
 	blocVie.Visible, blocAllies.Visible = not enTitan and not cache, not cache
 	titan.Visible = enTitan and not cache
 	viseur.Visible = Contexte.pris == nil
+	if rappel then
+		rappel.Visible = Camera.visee and not Camera.verrou and not cache and not Contexte.bloque and Contexte.vivant
+	end
 	if enTitan ~= enTitanAvant then
 		enTitanAvant = enTitan
 		blocGaz.Visible, blocLames.Visible = not enTitan, not enTitan
@@ -584,6 +601,7 @@ function Hud.demarrer()
 	Kit.bouton(racine, { nom = "Menu", icone = "menu", style = "sombre", tailleIcone = 26, marge = 2, pos = D(1, -18, 0, 12), ancre = V2(1, 0), dim = D2(48, 48), action = MenuJeu.basculer })
 
 	Contexte.sur("image", avancer)
+	Contexte.sur("souris", peindreSouris)
 	Contexte.sur("armes", peindreArmes)
 	Contexte.sur("plein", Barres.dorer)
 	Contexte.sur("profil", peindreArmes)

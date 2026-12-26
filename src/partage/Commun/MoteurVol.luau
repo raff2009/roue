@@ -16,6 +16,7 @@ export type Etat = {
 	normaleMur: Vector3?,
 	economie: number, -- multiplicateur du gaz dépensé (moins de 1 quand la mission a beaucoup de titans)
 	libre: number, -- secondes passées en l'air sans câble ni gaz
+	plane: number, -- secondes restantes à flotter après le grand saut
 	limite: number?, -- distance du centre où se trouve le mur invisible
 	tension: number, -- 0 à 1 : à quel point les câbles tirent, pour les poses et la caméra
 }
@@ -29,7 +30,7 @@ function MoteurVol.nouvelEtat(position: Vector3, gaz: number): Etat
 		position = position, vitesse = ZERO, gaz = gaz,
 		gauche = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = -1, fini = false },
 		droite = { accroche = false, point = ZERO, longueur = 0, age = 0, cote = 1, fini = false },
-		bonus = 0, mur = 0, normaleMur = nil, economie = 1, tension = 0, libre = 0,
+		bonus = 0, mur = 0, normaleMur = nil, economie = 1, tension = 0, libre = 0, plane = 0,
 	}
 end
 
@@ -262,6 +263,15 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 			etat.normaleMur = nil
 		end
 	end
+	if etat.plane > 0 then
+		-- Après le grand saut : arrivé en haut, on flotte un moment avant de retomber.
+		if accroche or pousse then
+			etat.plane = 0
+		elseif etat.vitesse.Y < C.PlaneVitesse then
+			etat.plane -= h
+			gravite *= C.PlaneGravite + (1 - C.PlaneGravite) * math.clamp(1 - etat.plane / 0.5, 0, 1)
+		end
+	end
 	acc -= HAUT * gravite
 
 	-- Z et S en l'air : monter et descendre. Sans câble ni gaz, on ne monte que le temps de l'élan.
@@ -360,11 +370,13 @@ function MoteurVol.bond(etat: Etat, regard: Vector3, C: any)
 	local v = etat.vitesse
 	local deja = v:Dot(arriere)
 	etat.vitesse = v + arriere * math.max(20, C.BondArriere - math.max(deja, 0)) + HAUT * math.max(0, C.BondHaut - math.max(v.Y, 0))
+	etat.plane = C.PlaneDuree
 end
 
 function MoteurVol.doubleSaut(etat: Etat, direction: Vector3, C: any)
 	local v = etat.vitesse
-	etat.vitesse = Vector3.new(v.X, math.max(v.Y, 0) * 0.35 + C.DoubleSaut, v.Z) + direction * C.DoubleSautAvant
+	etat.vitesse = Vector3.new(v.X, math.max(v.Y, 0) * 0.15 + C.DoubleSaut, v.Z) + direction * C.DoubleSautAvant
+	etat.plane = 0
 end
 
 -- Arrivée sur un mur à faible angle : on garde sa vitesse le long de la paroi.

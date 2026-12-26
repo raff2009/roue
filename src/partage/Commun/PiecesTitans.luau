@@ -11,10 +11,10 @@ return {
 		al_massif = { "feuilles", "clair" }, al_massif_b = { "feuilles", "clair" },
 	} :: { [string]: { string } },
 	Formes = { "os_long", "os_double", "os_crane", "os_cage", "os_bassin", "os_main", "os_pied", "arme_manche", "arme_pommeau", "arme_tete", "arme_pic", "arme_poignee", "arme_garde", "arme_lame", "plaque_1", "plaque_2", "plaque_3", "plaque_4", "plaque_5", "croc", "main_mordue", "boule_vive1", "boule_vive2", "boule_filets", "nuage_1", "nuage_2", "nuage_3", "nuage_4", "champignon_tete", "champignon_pied", "collerette", "ciel_1", "ciel_2", "ciel_3", "ciel_4", "ciel_5" },
-	-- Les skins fournis avec le jeu (voir Config/Skins) : leurs morceaux et la couleur de chacun.
+	-- Les lames et l'équipement de tous les soldats : leurs morceaux et la couleur de chacun. Le motif des lames vient de Config/Camouflages.
 	Parures = {
-		lame_gunblade = { poignee = rgb(52, 53, 56), bas = rgb(178, 181, 186), haut = rgb(178, 181, 186), reflet = 0.12 },
-		equipement_odm = { dos = rgb(196, 198, 202), caisseG = rgb(186, 188, 193), caisseD = rgb(186, 188, 193), bonbonneG = rgb(208, 210, 214), bonbonneD = rgb(208, 210, 214), reflet = 0.1 },
+		lame_soldat = { monture = rgb(142, 146, 154), crosse = rgb(96, 58, 34), bas = rgb(196, 202, 210), haut = rgb(196, 202, 210), reflet = 0.1 },
+		equipement_odm = { dos = rgb(136, 140, 148), caisseG = rgb(152, 156, 164), caisseD = rgb(152, 156, 164), bonbonneG = rgb(172, 128, 70), bonbonneD = rgb(172, 128, 70), reflet = 0.08 },
 	} :: { [string]: { [string]: any } },
 	Peaux = { "assaillant_muscle", "feminin_muscle", "cuirasse_muscle", "colossal_muscle", "bestial_muscle", "marteau_muscle", "cuirasse_fissure", "cuirasse_brise", "assaillant_rage" },
 	Lueurs = { assaillant_rage = "assaillant_lueur" } :: { [string]: string }, -- ce qui brille tout seul sur une peau

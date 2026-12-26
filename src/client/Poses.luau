@@ -1,6 +1,6 @@
 --!strict
 -- Les mouvements du corps des soldats : vol, accroche, poussée, glissade, roulade, coups de lame,
--- cape qui suit la vitesse, tête qui regarde le point visé, marche et course dont les pieds ne glissent jamais.
+-- poignets souples qui laissent les lames traîner puis revenir, tête qui regarde le point visé, marche et course dont les pieds ne glissent jamais.
 -- Chaque articulation suit un ressort : le buste part d'abord, puis les bras, puis les mains.
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
@@ -74,7 +74,7 @@ function Poses.nouveau(perso: Model): Poseur
 	local self: any = {
 		perso = perso, racine = perso:FindFirstChild("HumanoidRootPart"), joints = {} :: { [string]: Joint }, ressorts = {} :: { [string]: any },
 		poids = 0, poidsHaut = 0, lisse = Vector3.zero, decalage = Maths.ressort(Vector3.zero, 4), regard = Vector2.new(), geste = nil :: any, demande = nil :: any, importee = nil :: any, repos = os.clock() + 6 + math.random() * 5, dernierRepos = 0,
-		cape = {} :: { any }, phase = math.random() * 9, etat = "", depuis = 0, scene = nil :: any, poidsScene = 0, monde = {} :: { [string]: CFrame }, traine = {} :: { Trail }, rapide = 0,
+		poignets = {} :: { [string]: any }, phase = math.random() * 9, etat = "", depuis = 0, scene = nil :: any, poidsScene = 0, monde = {} :: { [string]: CFrame }, traine = {} :: { Trail }, rapide = 0,
 	}
 	for _, l in PIECES do
 		local q = perso:FindFirstChild(l[1])
@@ -124,11 +124,10 @@ function Poses.nouveau(perso: Model): Poseur
 	end
 	local eq = perso:FindFirstChild("Equipement")
 	if eq then
-		for i = 1, 4 do
-			local q = eq:FindFirstChild("Cape" .. i)
-			local m = q and q:FindFirstChild("Pan")
-			if m then
-				table.insert(self.cape, { m = m, r = Maths.ressort(0, 2.6 - i * 0.25) })
+		for _, c in { "G", "D" } do
+			local avant = perso:FindFirstChild(if c == "G" then "LeftLowerArm" else "RightLowerArm")
+			if avant then
+				self.poignets[c] = { avant = avant, r = Maths.ressort(Vector3.zero, 4.2), rot = nil }
 			end
 		end
 		for _, n in { "LameG", "LameD" } do
@@ -138,13 +137,18 @@ function Poses.nouveau(perso: Model): Poseur
 			if a0 and a1 then
 				local t = Instance.new("Trail")
 				t.Attachment0, t.Attachment1 = a0, a1
-				t.Lifetime = 0.16
-				t.MinLength = 0.05
+				t.Lifetime = 0.24
+				t.MinLength = 0.02
 				t.LightEmission = 0.8
 				t.LightInfluence = 0
 				t.FaceCamera = false
-				t.Color = ColorSequence.new(eq:GetAttribute("Lueur") :: Color3? or Color3.fromRGB(240, 246, 255)) -- la couleur du skin de lames
-				t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+				local function teindre() -- la couleur du camouflage : blanche au fil de la lame, puis de plus en plus colorée
+					local l = eq:GetAttribute("Lueur") :: Color3? or Color3.fromRGB(240, 246, 255)
+					t.Color = ColorSequence.new(l:Lerp(Color3.new(1, 1, 1), 0.55), l)
+				end
+				teindre()
+				eq:GetAttributeChangedSignal("Lueur"):Connect(teindre)
+				t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.35, 0.55), NumberSequenceKeypoint.new(1, 1) })
 				t.Enabled = false
 				t.Parent = a0.Parent
 				table.insert(self.traine, t)
@@ -426,7 +430,37 @@ local MEMBRES: { [string]: { string } } = {
 	piedG = { "bas", "cuisseG", "tibiaG", "piedG" }, piedD = { "bas", "cuisseD", "tibiaD", "piedD" },
 }
 
+-- Les poignets : la lame a du poids. Elle traîne derrière la main, puis la dépasse un peu avant de se poser.
+local TRAINE, PLUS = 0.034, 0.55 -- retard par radian par seconde, et retard le plus grand (en radians)
+local function poignets(self: any, dt: number)
+	local racine = self.racine :: BasePart
+	local pas = math.clamp(dt, 1 / 240, 1 / 20)
+	for _, x in self.poignets do
+		local rot = (racine.CFrame:Inverse() * (x.avant :: BasePart).CFrame).Rotation
+		local cible = Vector3.zero
+		if x.rot then
+			local axe, angle = (x.rot:Inverse() * rot):ToAxisAngle()
+			local w = axe * (angle / pas)
+			cible = -w * TRAINE
+			if cible.Magnitude > PLUS then
+				cible = cible.Unit * PLUS
+			end
+		end
+		x.rot = rot
+		Maths.avancerSouple(x.r, cible, pas, 0.42)
+	end
+end
+-- Le recul d'un tir : le poignet saute, puis revient.
+function Poses.recul(perso: Model?, cote: string)
+	local p = Poses.de(perso)
+	local x = p and p.poignets[cote]
+	if x then
+		x.r.vitesse += V(9, 0, 0)
+	end
+end
+
 local function appliquer(self: any, pose_: Pose, dt: number, poids: number, poidsHaut: number, ik: any?, poidsIk: number)
+	poignets(self, dt)
 	local monde = self.monde
 	local racine = self.racine :: BasePart
 	monde.racine = racine.CFrame
@@ -456,6 +490,11 @@ local function appliquer(self: any, pose_: Pose, dt: number, poids: number, poid
 		local w = if HAUT_DU_CORPS[nom] then poidsHaut else poids
 		if nom == "mainG" or nom == "mainD" then
 			w = 1
+			local x = self.poignets[string.sub(nom, 5)]
+			if x then
+				local q: Vector3 = x.r.valeur
+				t = t * CFrame.Angles(q.X, q.Y * 0.5, q.Z)
+			end
 		end
 		if w < 0.999 then
 			t = (jt.j.Transform :: CFrame):Lerp(t, w)
@@ -519,21 +558,6 @@ local function melanger(a: Pose, b: Pose, u: number): Pose
 		end
 	end
 	return r
-end
-
--- La cape : elle pend à l'arrêt ; en vol, elle suit l'air pan par pan et claque avec la vitesse.
-local function cape(self: any, dt: number, v: Vector3)
-	local haut = self.monde.haut or (self.perso:FindFirstChild("UpperTorso") :: BasePart).CFrame
-	local vite = v.Magnitude
-	local d = haut:VectorToObjectSpace(BAS * 34 - v)
-	local angle = math.clamp(math.atan2(d.Z, -d.Y), 0.06, 2.5)
-	self.phase += dt * (3 + vite * 0.09)
-	local agite = 0.25 * Maths.plage(vite, 14, 150)
-	for i, c in self.cape do
-		local part = if i == 1 then 0.62 else 0.16
-		local a = Maths.avancerSouple(c.r, angle * part, dt, 0.4) + math.sin(self.phase - i * 1.05) * agite * (0.35 + i * 0.22)
-		c.m.Transform = CFrame.Angles(-math.max(a, if i == 1 then 0.04 else -0.6), 0, math.sin(self.phase * 0.6 - i) * agite * 0.35)
-	end
 end
 
 type Entree = { mode: string, vitesse: Vector3, etat: string, pousse: boolean, debutGaz: number, forcee: string?, finForcee: number, regard: Vector3?, gauche: boolean, droite: boolean, mur: boolean, arme: number?, coup: string?, sens: number?, fige: boolean?, virage: number? }
@@ -923,8 +947,9 @@ local function avancerUn(self: any, dt: number, e: Entree)
 	else
 		appliquer(self, p, dt, self.poids, pH, pieds, if pieds then self.tient else 0)
 	end
-	cape(self, dt, e.vitesse)
 end
+
+Contexte.sur("tir", Poses.recul)
 
 -- Joueurs tenus par un titan, d'après les messages du serveur.
 local pris: { [number]: number } = {}

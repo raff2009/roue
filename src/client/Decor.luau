@@ -55,7 +55,7 @@ end
 local monde: any = nil
 local kit: any = nil
 local toits: { Vector3 } = {} -- où les câbles s'accrochent
-local heros: any = nil -- le joueur : { m, pans, corps, cle }
+local heros: any = nil -- le joueur : { m, joints, cle }
 local coureurs: { any } = {}
 local oiseaux: { any } = {}
 local titan: any = nil
@@ -287,7 +287,7 @@ local function vetir()
 		end
 		local h = m:FindFirstChildOfClass("Humanoid")
 		local r = m:FindFirstChild("HumanoidRootPart") :: BasePart
-		heros = { m = m, pans = Soldat.pans(m), joints = joints, cle = cle, haut = (if h then h.HipHeight else 2) + r.Size.Y / 2, tour = if heros then heros.tour else 0.5 }
+		heros = { m = m, joints = joints, cle = cle, haut = (if h then h.HipHeight else 2) + r.Size.Y / 2, tour = if heros then heros.tour else 0.5 }
 		m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
 		m.Parent = kit.racine
 		if change and Contexte.ecran == "menu" then
@@ -340,7 +340,7 @@ local function recruter(moi: any)
 		end
 		m:PivotTo(ORIGINE * CF(0, -400, 0))
 		m.Parent = kit.racine
-		table.insert(coureurs, { m = m, pans = Soldat.pans(m), cables = cables, gaz = gaz, depart = os.clock() + 3 + i * 5, phase = i * 2.1, route = nil, u = 0 })
+		table.insert(coureurs, { m = m, cables = cables, gaz = gaz, depart = os.clock() + 3 + i * 5, phase = i * 2.1, route = nil, u = 0 })
 		task.wait()
 	end
 end
@@ -373,7 +373,6 @@ local function courir(s: any, dt: number, t: number)
 	local dir = Maths.unite(q - p, V(0, 0, -1))
 	local virage = dir:Cross(Maths.unite(suite - p, dir)).Y
 	s.m:PivotTo(ORIGINE * CFrame.lookAt(p, p + dir) * A(0, 0, math.clamp(virage * 3, -0.9, 0.9)))
-	Soldat.cape(s.pans, t, 0.62, s.phase)
 	-- Un nouveau point d'accroche à chaque balancé : le toit le mieux placé devant lui.
 	local i = math.floor(s.u + 0.35)
 	if i ~= s.accroche then
@@ -636,7 +635,6 @@ function Decor.avancer(dt: number)
 		local tourne = (VUES[vue] or VUES.accueil).tourne
 		heros.tour = melange(heros.tour, tourne, Maths.lissage(3.5, dt))
 		heros.m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
-		Soldat.cape(heros.pans, t, 0) -- aucun vent : la cape tombe droit
 		-- Il respire, bouge un peu les épaules et tourne la tête.
 		local j = heros.joints
 		local souffle = sin(t * 1.5)

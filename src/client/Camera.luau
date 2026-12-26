@@ -18,7 +18,9 @@ Camera.virage = 0 -- inclinaison voulue, de -1 à 1
 Camera.recul = 0 -- coup de recul bref du champ de vision
 Camera.ajout = 0 -- champ de vision ajouté (gaz)
 Camera.libre = nil :: ((number, CFrame, number) -> (CFrame?, number?))? -- prise en main par une scène
-Camera.visee = false -- souris bloquée au centre
+Camera.visee = false -- en jeu : la souris a le droit de se bloquer au centre
+Camera.verrou = false -- la souris est bloquée au centre. Touche Ctrl : bloquer ou libérer
+local clicDroit = false -- souris libre : le clic droit maintenu tourne la caméra
 Camera.charge = 0 -- position d'attaque : la caméra se rapproche (0 à 1)
 Camera.approche = 0 -- en titan : 0,1 = un dixième plus près, pendant qu'une capacité se forme
 Camera.tension = 0 -- câble qui tire : léger recul
@@ -167,9 +169,13 @@ local function avancer(dt: number)
 		return
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
-	if Camera.visee and not Contexte.bloque then
+	if Camera.visee and Camera.verrou and not Contexte.bloque then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 		UserInputService.MouseIconEnabled = false
+		Camera.tourner(UserInputService:GetMouseDelta(), C.Sensibilite)
+	elseif Camera.visee and clicDroit and not Contexte.bloque then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+		UserInputService.MouseIconEnabled = true
 		Camera.tourner(UserInputService:GetMouseDelta(), C.Sensibilite)
 	else
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -211,7 +217,36 @@ local function avancer(dt: number)
 	Contexte.dire("image", dt)
 end
 
+-- La souris se bloque au centre ou se libère (touche Ctrl).
+function Camera.verrouiller(oui: boolean)
+	if Camera.verrou ~= oui then
+		Camera.verrou = oui
+		Contexte.dire("souris", oui)
+	end
+end
+-- En arrivant sur la map, la souris est libre. Sans clavier (téléphone, manette), il n'y a rien à bloquer : la visée est prête tout de suite.
+function Camera.arriver()
+	Camera.visee = true
+	Camera.verrou = not UserInputService.KeyboardEnabled
+	Contexte.dire("souris", Camera.verrou)
+end
+
 function Camera.demarrer()
+	Contexte.sur("appui", function(action: string)
+		if action == "souris" and Camera.visee and not Contexte.bloque and not Contexte.enScene then
+			Camera.verrouiller(not Camera.verrou)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(i: InputObject, pris: boolean)
+		if i.UserInputType == Enum.UserInputType.MouseButton2 and not pris then
+			clicDroit = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(i: InputObject)
+		if i.UserInputType == Enum.UserInputType.MouseButton2 then
+			clicDroit = false
+		end
+	end)
 	RunService:BindToRenderStep("VertigeCamera", Enum.RenderPriority.Camera.Value + 1, avancer)
 end
 

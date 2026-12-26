@@ -1,5 +1,5 @@
 --!strict
--- L'équipement d'un soldat : son harnais, ses lames et sa cape. Le joueur garde toujours ses propres vêtements Roblox.
+-- L'équipement d'un soldat : son harnais et ses lames, sans cape. Le joueur garde toujours ses propres vêtements Roblox.
 -- Les skins (lames, équipement, sac à dos) se posent par-dessus, chez chaque joueur : voir client/Parures.
 -- « habiller » ne sert qu'aux soldats du décor, qui portent un uniforme.
 local Harnais = require(script.Parent.Harnais)
@@ -7,7 +7,6 @@ local Tenues = {}
 local M, rgb, V, CF, A = Enum.Material, Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
 local rad = math.rad
 local COTES: { [string]: number } = { Left = -1, Right = 1 }
-Tenues.CapeSimple = rgb(62, 62, 70) -- couleur de la cape de tous les soldats
 
 local function poser(m: Instance, sur: BasePart, cf: CFrame, t: Vector3, mat: Enum.Material, c: Color3, coin: boolean?): BasePart
 	local p: BasePart = if coin then Instance.new("WedgePart") else Instance.new("Part")
@@ -133,9 +132,9 @@ function Tenues.habiller(perso: Model, l: any)
 	m.Parent = perso
 end
 
--- Le harnais, les lames et la cape. `sac` : il porte un sac à dos, donc pas de cape (elle passerait au travers).
-function Tenues.equiper(perso: Model, sac: boolean?): Model?
-	return Harnais.equiper(perso, if sac then nil else Tenues.CapeSimple)
+-- Le harnais et les lames.
+function Tenues.equiper(perso: Model): Model?
+	return Harnais.equiper(perso)
 end
 
 return Tenues

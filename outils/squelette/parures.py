@@ -1,4 +1,4 @@
-# Découpe les modèles « lames-pistolets », « équipement d'acier clair » et « marteau » en pièces que le jeu peut casser, jeter, tordre ou faire pousser.
+# Découpe les modèles « équipement d'acier clair » et « marteau » en pièces que le jeu peut casser, jeter, tordre ou faire pousser.
 # Usage : python3 parures.py dossier_npz    (npz : P sommets, T triangles ; écrits par fbx.py)
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../decor'))
 import numpy as np, bpy, bmesh
@@ -17,12 +17,7 @@ def couper(P, T, plans, cible):
 from parures_outils import vif
 def ranger(nom, P, T, k=1.0):
     P, T = vif(P, T); f = Forme(); f.brut(P * k, T); print(nom, *ecrire(nom, f), 'taille', np.ptp(P, 0).round(3), 'centre', ((P.min(0) + P.max(0)) / 2).round(3))
-# ---------------------------------------------------------------- lames-pistolets : longueur 1, origine au milieu de la crosse, lame vers +Y, gâchette vers -Z
-P, T = lire('gunblade'); tour = lambda P: np.stack([P[:, 2], P[:, 1] - .11, -(P[:, 0] + .047)], 1)
-biais = lambda y: ((-.066, y, 0), V([-.04, .056, 0]) / np.hypot(.04, .056))
-A = biais(.557); B = (A[0], -A[1]); g = .288
-for nom, plans, cible in (('poignee', [((0, g, 0), (0, -1, 0))], 2600), ('bas', [((0, g - .012, 0), (0, 1, 0)), B], 420), ('haut', [A], 620)):
-    p, t = couper(P, T, plans, cible); ranger('lame_gunblade_' + nom, tour(p), t)
+# ---------------------------------------------------------------- lames : voir lames.py (crosse du modèle fourni, sans son levier, et longue lame à pointe)
 # ---------------------------------------------------------------- équipement d'acier clair : tambours, caissons et bonbonnes
 P, T = lire('odm')
 p, t = couper(P, T, [((0, .70, 0), (0, 1, 0)), ((0, 0, -.275), (0, 0, 1)), ((0, 0, .012), (0, 0, -1))], 3400); ranger('equipement_odm_dos', p - V([0, .84, -.12]), t)

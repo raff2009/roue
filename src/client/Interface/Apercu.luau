@@ -32,7 +32,6 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 	v.Active = true
 	local objet: PVInstance? = nil
 	local corps: any = nil
-	local pans: { Motor6D } = {}
 	local tour, elan, depart, repos = 0, 0, 0, 0
 	local numero = 0
 	local actuel: string? = nil
@@ -41,7 +40,7 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 		if corps then
 			corps:detruire()
 		end
-		corps, objet, pans = nil, nil, {}
+		corps, objet = nil, nil
 		monde:ClearAllChildren()
 	end
 	local glisse: InputObject? = nil
@@ -108,7 +107,6 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				end
 				Soldat.poser(m, Soldat.POSE)
 				m.Parent = monde
-				pans = Soldat.pans(m)
 				cam.FieldOfView, cam.CFrame = s[3], CFrame.lookAt(s[1], s[2])
 				objet, depart = m, s[4]
 			elseif o.type == "skin_titan" then
@@ -169,7 +167,6 @@ function Apercu.creer(parent: Instance, pos: UDim2, dim: UDim2): Vue
 				corps:avancer(dt, cf, Vector3.zero, { rythme = 0.7 })
 			elseif objet then
 				objet:PivotTo(if objet:IsA("BasePart") then cf * A(0, 0, rad(-14)) else cf)
-				Soldat.cape(pans, os.clock(), 0.22)
 			end
 		end,
 	}

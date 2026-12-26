@@ -44,6 +44,7 @@ local Ennemis = require(script.Parent.Ennemis)
 local Scenes = require(script.Parent.Scenes)
 local Interface = require(script.Parent.Interface)
 local Skins = require(script.Parent.Skins)
+local Camouflages = require(script.Parent.Camouflages)
 local Parures = require(script.Parent.Parures)
 
 -- Interface de Roblox : on garde la discussion et la liste des joueurs, on cache le reste.
@@ -182,7 +183,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Contexte.debut = t0
 		Contexte.boss = boss
 		Contexte.fini = false
-		Camera.visee = true
+		Camera.arriver() -- la souris est libre ; Ctrl la bloque au centre
 		Ambiance.voiler(0.8)
 		ecran("jeu")
 		if boss then
@@ -252,6 +253,9 @@ Details.demarrer()
 Ambiance.demarrer()
 Ciel.demarrer()
 Brulure.demarrer()
+Entrees.souris = function(): boolean
+	return Camera.verrou
+end
 Entrees.demarrer(Camera.tourner)
 RenduTitans.demarrer()
 Cables.demarrer()
@@ -260,6 +264,7 @@ Vol.demarrer()
 Combat.demarrer()
 Lances.demarrer()
 Skins.demarrer()
+Camouflages.demarrer()
 Parures.demarrer()
 Transformation.demarrer()
 Forme.demarrer()

@@ -437,13 +437,13 @@ if partie == "boutique" then
 	ok("objets hors vente refusés", not pa.objets.lames_vertige and not pa.objets.oni and pa.or_ == 100)
 	-- Skins : un seul par catégorie, connu de tous
 	de(a, "Demande", "equiper", "oni"); Faux.avancer(0.3)
-	ok("skin non possédé refusé", pa.equipe.skin_titan == nil)
-	pa.objets.oni, pa.objets.metal, pa.objets.gunblade, pa.objets.odm = true, true, true, true
-	for _, id in { "oni", "gunblade", "odm", "metal" } do de(a, "Demande", "equiper", id); Faux.avancer(0.3) end
-	ok("skins équipés", pa.equipe.skin_titan == "metal" and pa.equipe.skin_lames == "gunblade" and pa.equipe.skin_equipement == "odm")
-	ok("skins connus de tous", a:GetAttribute("Skin_colossal") == "metal" and a:GetAttribute("Skin_marteau") == "metal" and a:GetAttribute("Skin_lames") == "gunblade" and a:GetAttribute("Skin_equipement") == "odm" and a:GetAttribute("Skin_sac") == nil)
+	ok("skin non possédé refusé", pa.equipe.skin_assaillant == nil)
+	pa.objets.oni, pa.objets.metal, pa.objets.camo_feu, pa.objets.odm_or = true, true, true, true
+	for _, id in { "oni", "camo_feu", "odm_or", "metal" } do de(a, "Demande", "equiper", id); Faux.avancer(0.3) end
+	ok("skins équipés", pa.equipe.skin_assaillant == "metal" and pa.equipe.skin_titan == nil and pa.equipe.skin_lames == "camo_feu" and pa.equipe.skin_equipement == "odm_or")
+	ok("skins connus de tous", a:GetAttribute("Skin_assaillant") == "metal" and a:GetAttribute("Skin_bestial") == nil and a:GetAttribute("Skin_colossal") == nil and a:GetAttribute("Skin_lames") == "camo_feu" and a:GetAttribute("Skin_equipement") == "odm_or" and a:GetAttribute("Skin_sac") == nil)
 	de(a, "Demande", "equiper", "metal"); Faux.avancer(0.3)
-	ok("skin retiré", pa.equipe.skin_titan == nil and a:GetAttribute("Skin_colossal") == nil)
+	ok("skin retiré", pa.equipe.skin_assaillant == nil and a:GetAttribute("Skin_assaillant") == nil)
 	-- Potions
 	pa.potions = { potion_or_15 = 2 }
 	de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2); de(a, "Demande", "utiliser", "potion_or_15"); Faux.avancer(0.2)

@@ -149,13 +149,19 @@ local function peindreLames(e: any, etat: number, visibles: boolean)
 				local la = visibles and (etat < 3 or i <= Harnais.Casse)
 				if s then
 					s.Transparency = if la then 0 else 1
-					s.Reflectance = if etat == 0 then 0.12 else 0
+					for _, d in s:GetChildren() do
+						if d.Name == "Camouflage" then
+							(d :: any).Enabled = la -- les particules et la lumière du camouflage
+						end
+					end
 				end
-				if s and f and r then
+				if s and f then
 					-- Ébréchée : le fil a sauté par endroits.
 					local breche = etat == 2 and (i * 3 + (if c == "D" then 1 else 0)) % 5 < 2
 					f.Transparency = if la and not breche then 0 else 1
 					f.Reflectance = if etat == 0 then 0.2 else 0.05
+				end
+				if r then
 					r.Transparency = if la and etat >= 1 and (etat >= 2 or i % 2 == 0) then (if etat >= 2 then 0 else 0.35) else 1
 				end
 			end
@@ -252,6 +258,15 @@ function Equipement.reflet(perso: Model?)
 	end
 	for _, c in { "G", "D" } do
 		local l = e.eq:FindFirstChild("Lame" .. c)
+		local a0, a1 = l and l:FindFirstChild("Base", true), l and l:FindFirstChild("Pointe", true)
+		if l and not l:FindFirstChild("Fil1") and a0 and a1 then
+			for i = 0, 5 do
+				task.delay(i * 0.018, function()
+					Effets.souffle("eclat", a0.WorldPosition:Lerp(a1.WorldPosition, i / 5), 1, 0.25)
+				end)
+			end
+			continue
+		end
 		for i = 1, Harnais.Segments do
 			local f = l and l:FindFirstChild("Fil" .. i) :: BasePart?
 			if f then
@@ -340,8 +355,6 @@ local function avancerUn(e: any, dt: number, camera: Vector3)
 		e.lances = cle
 		montrer(e.eq:FindFirstChild("LanceG"), arme == "lances" and g)
 		montrer(e.eq:FindFirstChild("LanceD"), arme == "lances" and d)
-		montrer(e.eq:FindFirstChild("RangeeG"), arme ~= "lances" and g)
-		montrer(e.eq:FindFirstChild("RangeeD"), arme ~= "lances" and d)
 	end
 	if (racine.Position - camera).Magnitude > 160 then
 		return -- trop loin pour voir les petites pièces bouger

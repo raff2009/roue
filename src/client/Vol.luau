@@ -48,6 +48,7 @@ Vol.cables = { G = { etat = "range", prise = nil, arrivee = 0, avant = nil, dang
 
 local anti: VectorForce, redresse: AlignOrientation
 local double = true -- double saut disponible
+local grandSaut = true -- grand saut (deux fois S) disponible
 local appuiEspace, quitteSol, finBond = -9, -9, 0
 local debutEspace = -9 -- heure du dernier appui sur Espace
 local espaceSol = false -- cet appui a commencé au sol : il faut le garder un instant avant le boost
@@ -55,7 +56,7 @@ local attendue: Vector3? = nil -- vitesse demandée à l'image d'avant
 local hauteur = 3
 local corpsHaut, corpsAvant = HAUT, V(0, 0, -1)
 local lacetAvant = 0
-local boucleGaz: any, boucleFaible: any, boucleCape: any, boucleMoteur: any = nil, nil, nil, nil
+local boucleGaz: any, boucleFaible: any, boucleMoteur: any = nil, nil, nil
 local poussait = false -- le gaz soufflait à l'image d'avant
 
 local filtre = RaycastParams.new()
@@ -119,13 +120,12 @@ function Vol.preparer(perso: Model, racine: BasePart, humanoide: Humanoid, gazMa
 	corpsAvant = CFrame.Angles(0, lacet, 0).LookVector
 	corpsHaut = HAUT
 	if boucleGaz then
-		for _, b in { boucleGaz, boucleFaible, boucleCape, boucleMoteur } do
+		for _, b in { boucleGaz, boucleFaible, boucleMoteur } do
 			b.fermer()
 		end
 	end
 	boucleGaz = Sons.boucle("gaz", racine)
 	boucleFaible = Sons.boucle("gaz_faible", racine)
-	boucleCape = Sons.boucle("cape", racine)
 	boucleMoteur = Sons.boucle("cable_moteur", racine)
 	local eq = perso:WaitForChild("Equipement", 5)
 	for _, n in { "GazG", "GazD" } do
@@ -201,7 +201,7 @@ function Vol.arreter()
 	Vol.pousse = false
 	jets(false)
 	if boucleGaz then
-		for _, b in { boucleGaz, boucleFaible, boucleCape, boucleMoteur } do
+		for _, b in { boucleGaz, boucleFaible, boucleMoteur } do
 			b.regler(0)
 		end
 	end
@@ -216,7 +216,7 @@ function Vol.reprendre(vitesse: Vector3)
 	Vol.moteur.position = r.Position
 	Vol.moteur.vitesse = vitesse
 	r.AssemblyLinearVelocity = vitesse
-	double = true
+	double, grandSaut = true, true
 	attendue = nil
 end
 function Vol.pousser(v: Vector3)
@@ -379,11 +379,11 @@ local function suivreCables(dt: number)
 			c.etat = "accroche"
 			local p = Vol.pointPrise(c)
 			MoteurVol.accrocher(Vol.moteur, m, p, C, if prise.titan then nil else prise.normale or HAUT)
-			double = true
+			double, grandSaut = true, true
 			-- Au sol, les câbles arrachent le corps tout de suite.
 			if Vol.mode == "sol" or Vol.mode == "glisse" then
 				passer("air")
-				Vol.moteur.vitesse += HAUT * 34
+				Vol.moteur.vitesse += HAUT * C.ElanSol
 				Vol.pose, Vol.finPose = "depart", os.clock() + 0.28
 				Effets.souffle("poussiere", (Contexte.racine :: BasePart).Position - HAUT * hauteur, 5, 0.7)
 			end
@@ -416,10 +416,11 @@ end
 
 local function atterrir(r: BasePart, x: RaycastResult)
 	local m = Vol.moteur
+	m.plane = 0
 	local v = m.vitesse
 	local chute = -v.Y
 	local plat = Maths.plat(v)
-	double = true
+	double, grandSaut = true, true
 	Vol.finBond = 0
 	m.mur, m.normaleMur = 0, nil
 	Sons.jouer("reception", x.Position, math.clamp(chute / 90, 0.25, 1))
@@ -668,7 +669,7 @@ function Vol.avancer(dt: number)
 		Vol.sol = x ~= nil
 		if x then
 			quitteSol = t
-			double = true
+			double, grandSaut = true, true
 		end
 		Vol.etat = "Sol"
 		if gazVeut then
@@ -784,7 +785,6 @@ function Vol.avancer(dt: number)
 		Sons.jouer("gaz_arret", r, 1)
 	end
 	poussait = Vol.pousse
-	boucleCape.regler(Maths.plage(allure, 50, 190) * (0.75 + 0.25 * math.noise(t * 2.3, 8)), 0.85 + allure / 420)
 	-- Le moteur du câble force d'autant plus qu'il nous tire vite.
 	boucleMoteur.regler(if Vol.mode ~= "sol" and Vol.accroche() then 0.35 + 0.65 * Maths.plage(allure, 20, 160) else 0, 0.85 + math.min(0.6, allure / 300))
 end
@@ -875,7 +875,10 @@ function Vol.demarrer()
 				Vol.lancerBoost(enLair(Entrees.direction(), 1))
 			end
 		elseif action == "bond" then
-			if m.gaz > 0 then
+			if m.gaz > 0 and not grandSaut then
+				return -- un seul grand saut par envol : il revient en touchant le sol ou en accrochant un câble
+			elseif m.gaz > 0 then
+				grandSaut = false
 				MoteurVol.depenser(m, C.GazBond)
 				Reseau.Action:FireServer("gaz", "bond")
 				passer("air")
@@ -884,7 +887,7 @@ function Vol.demarrer()
 				finBond = os.clock() + 0.4
 				Vol.figurer("bond", true)
 				Vol.etat = "Bond arrière"
-				Effets.souffle("gaz", r.Position, 16, 1.5, Camera.regard())
+				Effets.souffle("gaz", r.Position - HAUT * 2, 22, 1.8, -HAUT)
 				Sons.jouer("double_saut", r, 1, 0.85)
 			else
 				Contexte.dire("gazVide")

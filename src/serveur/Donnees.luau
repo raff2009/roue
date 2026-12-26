@@ -90,9 +90,14 @@ local function reparer(p: any): Profil
 			p.potions[id] = nil
 		end
 	end
-	for type_, id in p.equipe do
-		if not p.objets[id] or Butin.place(id) ~= type_ then
+	local portes: { [string]: string } = table.clone(p.equipe)
+	for type_, id in portes do
+		if not p.objets[id] then
 			p.equipe[type_] = nil
+		elseif Butin.place(id) ~= type_ then
+			-- Ce skin se range ailleurs maintenant (par exemple réservé à un seul titan) : il reste équipé.
+			p.equipe[type_] = nil
+			p.equipe[Butin.place(id)] = p.equipe[Butin.place(id)] or id
 		end
 	end
 	-- Un titan retiré du jeu : son sérum disparaît de la sauvegarde, sans erreur.

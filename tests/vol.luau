@@ -129,4 +129,16 @@ local w = M.nouvelEtat(V3.new(0, 400, 0), 100); w.vitesse = V3.new(0, 0, -150)
 avance(w, 0.8, entree(false, V3.new(1, 0, 0)))
 local hz = math.sqrt(w.vitesse.X ^ 2 + w.vitesse.Z ^ 2)
 verifie("virer avec les touches garde l'élan", hz > 145 and w.vitesse.X > 60, string.format("%.0f studs/s, dont %.0f de côté", hz, w.vitesse.X))
+-- 9. Trois sauts : le normal reste bas, le double monte très haut, le grand saut monte encore plus et fait flotter.
+local function saut(f)
+	local z = M.nouvelEtat(V3.new(0, 0, 0), 100)
+	f(z)
+	local haut, t = 0, 0
+	avance(z, 20, entree(), 60, function(x) t = x; haut = math.max(haut, z.position.Y); return z.position.Y <= 0 end)
+	return haut, t
+end
+local h1 = saut(function(z) z.vitesse = V3.new(0, C.Saut, 0) end)
+local h2, t2 = saut(function(z) z.vitesse = V3.new(0, C.Saut, 0); avance(z, 0.2, entree()); M.doubleSaut(z, RIEN, C) end)
+local h3, t3 = saut(function(z) M.bond(z, AVANT, C) end)
+verifie("saut normal, double saut, grand saut", h1 < 9 and h2 > 50 and h3 > h2 * 1.3 and t3 > t2 + 1, string.format("%.0f, %.0f et %.0f studs de haut ; en l'air %.1f s et %.1f s", h1, h2, h3, t2, t3))
 if echecs > 0 then error(echecs .. " test(s) raté(s)") end

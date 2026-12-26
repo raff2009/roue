@@ -100,7 +100,7 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	humanoide.Health = humanoide.MaxHealth
 	humanoide.BreakJointsOnDeath = false
 	humanoide.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-	Tenues.equiper(perso, profil ~= nil and profil.equipe.skin_sac ~= nil)
+	Tenues.equiper(perso)
 	Gardien.libere(j, 3)
 	perso:PivotTo(ici)
 	e.perso, e.racine, e.humanoide = perso, racine, humanoide

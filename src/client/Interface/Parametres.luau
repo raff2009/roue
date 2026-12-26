@@ -104,8 +104,8 @@ local function interrupteur(parent: Instance, icone: string, nom: string, aide: 
 end
 
 local TOUCHES: { { any } } = {
-	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Câble gauche, vers le viseur (maintenir)", { "cableG" } }, { "Câble droit, vers le viseur (maintenir)", { "cableD" } },
-	{ "Se diriger en vol", { "avant", "gauche", "arriere", "droite" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut", { "espace", "espace" } }, { "Saut arrière", { "bond", "bond" } },
+	{ "Se déplacer", { "avant", "gauche", "arriere", "droite" } }, { "Courir", { "course" } }, { "Bloquer ou libérer la souris", { "souris" } }, { "Câble gauche, vers le viseur (maintenir)", { "cableG" } }, { "Câble droit, vers le viseur (maintenir)", { "cableD" } },
+	{ "Se diriger en vol", { "avant", "gauche", "arriere", "droite" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut, très haut", { "espace", "espace" } }, { "Grand saut : le plus haut, on flotte", { "bond", "bond" } },
 	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
 	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Se transformer en titan", { "serum" } }, { "Menu", { "menu" } },
 	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : capacités", { "cableG", "cableD", "recharger" } },

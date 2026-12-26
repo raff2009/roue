@@ -113,7 +113,7 @@ function Maths.avancerRessort(r: Ressort, cible: any, dt: number): any
 	return r.valeur
 end
 
--- Ressort qui rebondit un peu (cape, chaînes, tête).
+-- Ressort qui rebondit un peu (chaînes, poignets, tête).
 function Maths.avancerSouple(r: Ressort, cible: any, dt: number, amorti: number): any
 	local w = r.frequence * 2 * math.pi
 	local z = math.clamp(amorti, 0.05, 0.98)

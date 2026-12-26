@@ -10,16 +10,21 @@ local Contexte = require(script.Parent.Contexte)
 local Entrees = {}
 local K = Enum.KeyCode
 
-Entrees.touches = { cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, lames = K.One, lances = K.Two, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
+Entrees.touches = { souris = K.LeftControl, cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, lames = K.One, lances = K.Two, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
 local ACTIONS: { [string]: string } = {
 	One = "lames", Two = "lances", KeypadOne = "lames", KeypadTwo = "lances", DPadLeft = "lames", DPadRight = "lances", DPadUp = "ravitailler",
-	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", P = "reglages", O = "essais", Tab = "menu",
+	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", LeftControl = "souris", RightControl = "souris", P = "reglages", O = "essais", Tab = "menu",
 	ButtonL1 = "cableG", ButtonR1 = "cableD", ButtonA = "espace", ButtonX = "recharger", ButtonY = "serum",
 	ButtonB = "bond", ButtonStart = "menu", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
 }
 Entrees.tenues = {} :: { [string]: boolean }
 Entrees.tactile = Vector3.zero -- direction du joystick à l'écran
 Entrees.sprint = false -- manche poussé à fond : on court
+
+-- Vrai quand la souris est bloquée au centre (donné par la caméra au lancement).
+Entrees.souris = function(): boolean
+	return true
+end
 
 -- Nom de la touche sur le clavier du joueur.
 function Entrees.lettre(action: string): string
@@ -33,6 +38,8 @@ function Entrees.lettre(action: string): string
 		return "Espace"
 	elseif code == K.LeftShift then
 		return "Maj"
+	elseif code == K.LeftControl then
+		return "Ctrl"
 	elseif code == K.Tab then
 		return "Tab"
 	elseif code.Value >= K.One.Value and code.Value <= K.Nine.Value then
@@ -107,7 +114,8 @@ function Entrees.demarrer(tourner: (Vector2, number) -> ())
 			end
 			return
 		elseif i.UserInputType == Enum.UserInputType.MouseButton2 then
-			if not pris then
+			-- Souris libre : le clic droit tourne la caméra, il ne sert donc pas à se protéger.
+			if not pris and Entrees.souris() then
 				Entrees.appuyer("saisir")
 			end
 			return

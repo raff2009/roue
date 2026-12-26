@@ -9,6 +9,7 @@ local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Effets = require(script.Parent.Effets)
 local Sons = require(script.Parent.Sons)
+local Contexte = require(script.Parent.Contexte)
 local RenduTitans = require(script.Parent.RenduTitans)
 local Cables = {}
 local V = Vector3.new
@@ -44,7 +45,7 @@ local function neuf(): Trait
 		b.Color = if i % 2 == 0 then ColorSequence.new(C.Couleur, C.Reflet) else ColorSequence.new(C.Reflet, C.Couleur)
 		b.Transparency = NumberSequence.new(0)
 		b.FaceCamera = true
-		b.Segments = 1
+		b.Segments = C.Courbe
 		b.LightInfluence = 0.7
 		b.LightEmission = 0.18
 		b.Enabled = false
@@ -76,6 +77,24 @@ local function ranger(c: Cable)
 	end
 end
 
+-- Le coup part : une flamme sort du lanceur, et une autre du canon de la poignée.
+local function tirer(cle: string, h: Vector3, dir: Vector3)
+	Effets.tir(h, dir, 1)
+	local j = Players:GetPlayerByUserId(tonumber(string.sub(cle, 1, -2)) or 0)
+	local perso = j and j.Character
+	local eq = perso and perso:FindFirstChild("Equipement")
+	if perso and eq and perso:GetAttribute("Arme") ~= "lances" then
+		local cote = string.sub(cle, -1)
+		local lame = eq:FindFirstChild("Lame" .. cote)
+		local a, b = lame and lame:FindFirstChild("Base", true), lame and lame:FindFirstChild("Pointe", true)
+		if a and b then
+			local vers = Maths.unite((b :: Attachment).WorldPosition - (a :: Attachment).WorldPosition, dir)
+			Effets.tir((a :: Attachment).WorldPosition, vers, 1)
+		end
+		Contexte.dire("tir", perso, cote)
+	end
+end
+
 -- Le grappin part vers `but`. `rate` : il ne trouvera rien.
 function Cables.lancer(cle: string, hanche: () -> Vector3, but: () -> Vector3, rate: boolean)
 	local ancien = liste[cle]
@@ -88,8 +107,8 @@ function Cables.lancer(cle: string, hanche: () -> Vector3, but: () -> Vector3, r
 	local d = (but() - hanche()).Magnitude
 	liste[cle] = { etat = if rate then "rate" else "vole", hanche = hanche, but = but, bout = hanche(), t0 = os.clock(), duree = math.max(0.03, d / CV.VitesseGrappin), tension = 0, trait = neuf(), graine = math.random() * 6, chute = 0, sens = if string.sub(cle, -1) == "G" then 1 else -1 }
 	local h = hanche()
-	Effets.souffle("gaz", h, 5, 0.5, but() - h)
 	local c = liste[cle]
+	tirer(cle, h, Maths.unite(but() - h, V(0, 0, -1)))
 	c.moi = if string.sub(cle, 1, -2) == tostring(Players.LocalPlayer.UserId) then (if string.sub(cle, -1) == "G" then -1 else 1) else nil
 	if c.moi then
 		-- Les nôtres : la gauche s'entend à gauche, la droite à droite.
@@ -186,6 +205,7 @@ function Cables.vider()
 end
 
 local GRAV = V(0, -1, 0)
+local places: { Vector3 } = {} -- les points du câble en cours de dessin
 function Cables.avancer(_dt: number)
 	local cam = workspace.CurrentCamera
 	local oeil = if cam then cam.CFrame.Position else Vector3.zero
@@ -227,7 +247,7 @@ function Cables.avancer(_dt: number)
 		local droite = dir:Cross(V(0, 1, 0))
 		droite = if droite.Magnitude > 0.05 then droite.Unit else V(1, 0, 0)
 		local haut = droite:Cross(dir)
-		local loin = (h:Lerp(bout, 0.5) - oeil).Magnitude > C.DistanceLoin
+		local loin = (h - oeil).Magnitude > C.DistanceLoin -- nos câbles restent ronds même très longs
 		local n = if loin then C.SegmentsLoin else C.SegmentsPres
 		local temps = t + c.graine
 		-- Les boucles restent proportionnées sur un câble court.
@@ -238,21 +258,36 @@ function Cables.avancer(_dt: number)
 		elseif c.etat == "tendu" then
 			rayon *= C.Resserre
 		end
+		-- Des boucles vraiment rondes, serrées près de nous : chaque morceau est une courbe, jamais un trait droit.
+		local lache = (1 - tension) * rayon
+		local tours = math.min(C.Tours, long / 11, n / 4.2)
 		for i = 0, n do
 			local k = i / n
-			local ampleur = math.sin(math.pi * k) * (1 - tension) * rayon
-			local angle = (2 * math.pi * C.Tours * k - C.VitesseSpirale * temps) * c.sens
-			local decalage = (droite * math.cos(angle) + haut * math.sin(angle)) * ampleur
-			if vibre ~= 0 then
-				decalage += haut * (math.sin(math.pi * k * 3) * vibre)
+			local angle = 2 * math.pi * tours * k - C.VitesseSpirale * temps
+			local s = if lache > 0.01 then k ^ C.Serre else k
+			local ampleur = math.min(1, k * 7) * math.min(1, (1 - k) * 5) * lache
+			local q = h + axe * s
+			if ampleur > 0.001 then
+				q += (droite * (math.cos(angle) * c.sens) + haut * math.sin(angle) - dir * (math.cos(angle) * C.Avance)) * ampleur
 			end
-			trait.points[i + 1].WorldPosition = h + axe * k + decalage
+			if vibre ~= 0 then
+				q += haut * (math.sin(math.pi * k * 3) * vibre)
+			end
+			places[i + 1] = q
+		end
+		for i = 1, n + 1 do
+			local a, b = places[math.max(1, i - 1)], places[math.min(n + 1, i + 1)]
+			local x = Maths.unite(b - a, dir)
+			local y = x:Cross(if math.abs(x.Y) > 0.95 then V(1, 0, 0) else V(0, 1, 0)).Unit
+			trait.points[i].WorldCFrame = CFrame.fromMatrix(places[i], x, y)
 		end
 		local large = math.max(C.Epaisseur, (bout - oeil).Magnitude * 0.0011)
 		local pres = math.max(C.Epaisseur, (h - oeil).Magnitude * 0.0011)
 		for i, b in trait.traits do
 			b.Enabled = i <= n
 			if i <= n then
+				local courbe = (places[i + 1] - places[i]).Magnitude * 0.36
+				b.CurveSize0, b.CurveSize1 = courbe, courbe
 				b.Width0 = pres + (large - pres) * ((i - 1) / n)
 				b.Width1 = pres + (large - pres) * (i / n)
 			end

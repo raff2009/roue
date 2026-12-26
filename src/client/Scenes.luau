@@ -330,7 +330,6 @@ function Scenes.lancement(finie: (() -> ())?): Scene?
 				Vol.reprendre(base.LookVector * 52 + V(0, 46, 0))
 				Vol.figurer("depart", true)
 				Effets.souffle("poussiere", racine.Position - V(0, 2.6, 0), 8, 1)
-				Sons.jouer("cape", racine, 0.8)
 			end
 		end
 	end
