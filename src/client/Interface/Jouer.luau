@@ -177,7 +177,7 @@ local function selection(parent: Frame, raid: boolean): any
 	local objectifs: { [string]: any } = {}
 	if raid then
 		local cadre = Kit.carte(droite, nil, nil, C.Creux, { rayon = 20, contour = 4, plat = true, props = { Name = "Cadre", ClipsDescendants = true } })
-		local fond = Kit.image(cadre, "boss_assaillant", nil, nil, { ImageColor3 = Color3.fromRGB(150, 150, 190) })
+		local fond = Kit.image(cadre, "quartiers", nil, nil, { ImageColor3 = Color3.fromRGB(190, 190, 215) })
 		Kit.coins(fond, 20)
 		Kit.rayons(cadre, 420, C.RougeClair, 0.6, UDim2.fromScale(0.5, 0.45)).ZIndex = 2
 		titan3d = Titan.creer(cadre, D2(0, 0), UDim2.fromScale(1, 1))
@@ -377,7 +377,7 @@ local function selection(parent: Frame, raid: boolean): any
 			local b = Raids.Boss[id]
 			titre.Text = Noms.Titans[id].nom
 			sous.Text = `{math.floor(b.taille / 3.6 + 0.5)} m de haut. {Noms.Raids[id]}`
-			Images.mettre(vues.fond, "boss_" .. id)
+			Images.mettre(vues.fond, b.map)
 			titan3d.montrer(if actuel == "raids" then id else nil)
 			aide.Text = `Sérum garanti dans {math.max(1, Raids.Garantie - (p and p.pitie or 0))} victoires`
 		else
