@@ -1,6 +1,6 @@
 --!strict
--- La scène 3D de l'accueil : du haut du mur, la ville au coucher du soleil, et le joueur debout sur le bord avec sa tenue.
--- Un titan marche parfois au loin, des soldats passent avec leurs câbles, les oiseaux tournent, les cheminées fument.
+-- La scène 3D de l'accueil : du haut du mur, la ville en plein jour sous un ciel bleu, et le joueur debout sur le bord avec sa tenue.
+-- Un titan marche toujours au loin, des soldats passent avec leurs câbles, les oiseaux tournent, les cheminées fument.
 -- Construite chez le joueur, loin des maps, et enlevée dès que la partie commence.
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
@@ -22,7 +22,7 @@ Decor.pret = false -- vrai quand toute la ville est construite
 local V, CF, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local M = Enum.Material
 local rad, sin, cos = math.rad, math.sin, math.cos
--- La scène regarde vers l'ouest : le soleil se couche derrière la ville, un peu à gauche.
+-- La scène regarde vers la ville.
 local ORIGINE = CF(9000, 260, 9000) * A(0, rad(79), 0)
 Decor.origine = ORIGINE
 
@@ -30,7 +30,7 @@ local SOL = -124 -- la rue, en bas du mur
 -- Le mur fait le tour de la ville ; au fond, une brèche s'ouvre sur la plaine.
 local GAUCHE = { V(-9, 0, 2), V(-60, 0, -6), V(-150, 0, -62), V(-236, 0, -160), V(-286, 0, -290), V(-280, 0, -430), V(-214, 0, -545), V(-128, 0, -612) }
 local DROITE = { V(9, 0, 2), V(70, 0, -10), V(170, 0, -76), V(256, 0, -180), V(304, 0, -310), V(296, 0, -446), V(236, 0, -556), V(168, 0, -616) }
-local PIERRE, PIERRE2, OMBRE = rgb(176, 160, 138), rgb(152, 136, 118), rgb(112, 100, 90)
+local PIERRE, PIERRE2, OMBRE = rgb(206, 196, 178), rgb(180, 168, 150), rgb(138, 128, 118)
 local PLACE = V(2.95, -5.2, -14.6) -- où se tient le joueur
 -- Les maisons utilisées et les toits, choisis au hasard.
 local MAISONS = { "grand_pignon", "longue", "encorbellement", "boutique", "bourgeoise", "etroite", "deux_pignons", "tourelle", "hotel" }
@@ -165,17 +165,17 @@ local function ville(k: any, pause: () -> boolean): boolean
 		return Maths.tirer(h)
 	end
 	local g = k:dossier("Ville", nil, true)
-	k:bloc(g, ORIGINE * CF(0, SOL - 4, -300), V(660, 8, 660), M.Cobblestone, rgb(150, 130, 108))
+	k:bloc(g, ORIGINE * CF(0, SOL - 4, -300), V(660, 8, 660), M.Cobblestone, rgb(186, 170, 146))
 	-- Dehors : la plaine et les collines.
 	for i = -1, 1, 2 do -- en deux morceaux : une pièce Roblox ne dépasse pas 2048 studs
-		k:bloc(g, ORIGINE * CF(i * 900, SOL - 8, -1800), V(1800, 8, 2000), M.LeafyGrass, rgb(112, 118, 62))
+		k:bloc(g, ORIGINE * CF(i * 900, SOL - 8, -1800), V(1800, 8, 2000), M.LeafyGrass, rgb(108, 166, 74))
 	end
 	for i = 0, 15 do
 		local x = (i - 7.5) * 210 + sin(i * 7.7) * 60
-		k:boule(g, ORIGINE * CF(x, SOL - 12, -1130 - (i * 137) % 620), V(460 + (i * 61) % 260, 90 + (i * 47) % 130, 300), M.LeafyGrass, if i % 2 == 0 then rgb(104, 106, 62) else rgb(122, 116, 70), { coll = false, ombre = false })
+		k:boule(g, ORIGINE * CF(x, SOL - 12, -1130 - (i * 137) % 620), V(460 + (i * 61) % 260, 90 + (i * 47) % 130, 300), M.LeafyGrass, if i % 2 == 0 then rgb(92, 150, 74) else rgb(116, 170, 86), { coll = false, ombre = false })
 	end
 	for i = 0, 8 do -- les montagnes, noyées dans la brume
-		k:coin(g, ORIGINE * CF((i - 4) * 420, SOL + 90 + (i * 53) % 90, -2300) * A(0, i * 1.3, 0), V(520, 330 + (i * 91) % 170, 420), M.Slate, rgb(120, 104, 108), { coll = false, ombre = false })
+		k:coin(g, ORIGINE * CF((i - 4) * 420, SOL + 90 + (i * 53) % 90, -2300) * A(0, i * 1.3, 0), V(520, 330 + (i * 91) % 170, 420), M.Slate, rgb(128, 158, 196), { coll = false, ombre = false })
 	end
 	-- L'eau, ses quais et ses ponts.
 	for i = -8, 7 do
@@ -183,7 +183,7 @@ local function ville(k: any, pause: () -> boolean): boolean
 		local a, b = V(x1, SOL, riviere(x1)), V(x2, SOL, riviere(x2))
 		local d = b - a
 		local base = ORIGINE * CFrame.fromMatrix((a + b) / 2, d.Unit, V(0, 1, 0))
-		k:bloc(g, base * CF(0, 0.5, 0), V(d.Magnitude + 3, 1, 30), M.SmoothPlastic, rgb(196, 142, 104), { coll = false, ombre = false, reflet = 0.35 })
+		k:bloc(g, base * CF(0, 0.5, 0), V(d.Magnitude + 3, 1, 30), M.SmoothPlastic, rgb(74, 170, 232), { coll = false, ombre = false, reflet = 0.2 })
 		for _, z in { -16, 16 } do
 			k:bloc(g, base * CF(0, 1.2, z), V(d.Magnitude + 4, 3.4, 2.6), M.Limestone, PIERRE2)
 		end
@@ -228,7 +228,7 @@ local function ville(k: any, pause: () -> boolean): boolean
 					fumees += 1
 					local p = k:bloc(g, ORIGINE * CF(x + 4, SOL + 50, z), V(2, 1, 2), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
 					local e = Effets.emetteur("fumeeNoire", 1.5, p)
-					e.Color = ColorSequence.new(rgb(204, 184, 170), rgb(236, 214, 196))
+					e.Color = ColorSequence.new(rgb(226, 230, 238), rgb(255, 255, 255))
 					e.Rate, e.Enabled, e.Lifetime = 1.8, true, NumberRange.new(9, 14)
 					e:Emit(4)
 				end
@@ -407,11 +407,11 @@ local function lacher(moi: any)
 	end
 	local sens = if math.random() < 0.5 then 1 else -1
 	local taille = if nom == "bestial" then 118 else 108
-	local depart = V(-250 * sens, SOL - 4, -705)
+	local depart = V(-150 * sens, SOL - 4, -705)
 	local racine = ORIGINE * CF(depart) * A(0, -sens * rad(90), 0)
 	local c = Corps.nouveau(nom, taille, 5, racine)
-	c:teinter(rgb(226, 188, 160))
-	titan = { c = c, p = depart, sens = sens, vitesse = 17 }
+	c:teinter(rgb(214, 226, 244))
+	titan = { c = c, p = depart, sens = sens, vitesse = 15, tour = -sens * rad(90) }
 	c.surPas = function()
 		if titan and math.abs(titan.p.X) < 190 then
 			-- Le sol tremble jusqu'ici, un tout petit peu.
@@ -430,17 +430,20 @@ local function marcher(dt: number, t: number)
 		end
 		return
 	end
-	titan.p += V(titan.sens * titan.vitesse * dt, 0, 0)
+	titan.p += V(titan.sens * titan.vitesse * (titan.pas or 0) * dt, 0, 0)
 	if titan.choc then
 		choc, titan.choc = 1, nil
 	end
-	if titan.p.X * titan.sens > 260 then
-		titan.c:detruire()
-		titan, prochainTitan = nil, t + 22 + math.random() * 20
-		return
+	-- Au bout de sa ronde, il se retourne vers la ville puis repart : on le voit toujours.
+	if titan.p.X * titan.sens > 175 then
+		titan.sens = -titan.sens
 	end
-	local racine = ORIGINE * CF(titan.p) * A(0, -titan.sens * rad(90), 0)
-	titan.c:avancer(dt, racine, ORIGINE:VectorToWorldSpace(V(titan.sens * titan.vitesse, 0, 0)), { rythme = 0.5, cible = ORIGINE * V(0, 0, 0) })
+	local but = -titan.sens * rad(90)
+	titan.tour += math.clamp(but - titan.tour, -0.5 * dt, 0.5 * dt)
+	local droit = math.abs(but - titan.tour) < 0.4
+	titan.pas = melange(titan.pas or 0, if droit then 1 else 0.25, Maths.lissage(2, dt))
+	local racine = ORIGINE * CF(titan.p) * A(0, titan.tour, 0)
+	titan.c:avancer(dt, racine, racine.LookVector * titan.vitesse * titan.pas, { rythme = 0.5, cible = ORIGINE * V(0, 0, 0) })
 end
 
 -------------------------------------------------------------- Monter et démonter
@@ -473,19 +476,13 @@ function Decor.montrer()
 	end
 	k.racine.Parent = workspace
 	Decor.pret = false
-	-- Une lumière douce de face : le joueur ne reste pas dans l'ombre du soleil couchant.
+	-- Une lumière douce de face : le joueur se voit bien, même dos au soleil.
 	local l1 = k:bloc(nil, ORIGINE * CF(PLACE + V(-4, 6, 8)), V(1, 1, 1), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
 	local lampe = Instance.new("PointLight")
-	lampe.Color, lampe.Range, lampe.Brightness, lampe.Shadows = rgb(255, 214, 176), 17, 1.5, false
+	lampe.Color, lampe.Range, lampe.Brightness, lampe.Shadows = rgb(255, 244, 226), 17, 1.3, false
 	lampe.Parent = l1
-	-- De la poussière dorée passe dans la lumière.
-	local vent = k:bloc(nil, ORIGINE * CF(4, -2, -26), V(46, 16, 30), M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
-	local grains = Effets.emetteur("braise", 0.55, vent)
-	grains.Color = ColorSequence.new(rgb(255, 222, 164))
-	grains.Rate, grains.Enabled, grains.Lifetime = if Contexte.options.qualite == "basse" then 5 else 14, true, NumberRange.new(4, 8)
-	grains.Speed, grains.Acceleration = NumberRange.new(0.6, 2), ORIGINE:VectorToWorldSpace(V(0.9, 0.1, 0.2))
 	vetir()
-	prochainTitan = os.clock() + 5
+	prochainTitan = os.clock() + 1
 	task.spawn(function()
 		local fait = ville(k, function(): boolean
 			task.wait()
@@ -528,7 +525,7 @@ end
 -------------------------------------------------------------- Caméra : elle respire, suit un peu la souris, et laisse la place aux fenêtres
 -- oeil : place de la caméra par rapport au joueur. x : où il apparaît, de -1 (à gauche) à 1 (à droite). tourne : vers où il regarde.
 local VUES: { [string]: any } = {
-	accueil = { oeil = V(-2.95, 5.2, 14.6), x = 0.25, bas = rad(-8.5), champ = 50, tourne = 0.62 },
+	accueil = { oeil = V(-2.95, 5.2, 14.6), x = 0, bas = rad(-8.5), champ = 50, tourne = 0.62 },
 	inventaire = { oeil = V(-1.6, 4.1, 14.6), x = 0.7, bas = rad(-8), champ = 40, tourne = 0.16 },
 	fenetre = { oeil = V(-6, 6.6, 15.6), x = 0.62, bas = rad(-9), champ = 50, tourne = 0.62 },
 }
@@ -557,7 +554,7 @@ function Decor.arriver()
 	for i, n in bancs do
 		local b = kit:bloc(nil, ORIGINE * CF(n[1]), n[2], M.SmoothPlastic, OMBRE, { a = 1, coll = false, ombre = false })
 		local e = Effets.emetteur("vapeur", 5, b)
-		e.Color, e.LightEmission = ColorSequence.new(rgb(255, 236, 214), rgb(248, 214, 190)), 0.1
+		e.Color, e.LightEmission = ColorSequence.new(rgb(255, 255, 255), rgb(222, 240, 255)), 0.1
 		e.Speed, e.Acceleration, e.Lifetime = NumberRange.new(0.5, 2), V(1, 0.2, 0), NumberRange.new(5, 9)
 		e:Emit(if Contexte.options.qualite == "basse" then n[3] // 2 else n[3])
 		e.Rate, e.Enabled = if i == 1 then 5 else 2, true
@@ -639,7 +636,7 @@ function Decor.avancer(dt: number)
 		local tourne = (VUES[vue] or VUES.accueil).tourne
 		heros.tour = melange(heros.tour, tourne, Maths.lissage(3.5, dt))
 		heros.m:PivotTo(ORIGINE * CF(PLACE + V(0, heros.haut, 0)) * A(0, math.pi + heros.tour, 0))
-		Soldat.cape(heros.pans, t, 0.5)
+		Soldat.cape(heros.pans, t, 0) -- aucun vent : la cape tombe droit
 		-- Il respire, bouge un peu les épaules et tourne la tête.
 		local j = heros.joints
 		local souffle = sin(t * 1.5)

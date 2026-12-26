@@ -1,234 +1,211 @@
 --!strict
--- Le panneau « Jouer » : trois grandes cartes (Missions, Raids, Rejoindre), puis la page choisie et le salon du groupe.
-local Players = game:GetService("Players")
+-- Le bouton JOUER : trois grandes cartes (Missions, Raids, Rejoindre), puis la page choisie, et le salon de l'escouade.
+-- Missions et raids montrent TOUTES les récompenses avec leur chance : elles viennent de Commun/Chances, la liste utilisée par le serveur.
 local RunService = game:GetService("RunService")
-local SocialService = game:GetService("SocialService")
-local TeleportService = game:GetService("TeleportService")
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
-local Noms = require(Vertige.Config.Noms)
+local Ennemis = require(Vertige.Config.Ennemis) :: any
 local Missions = require(Vertige.Config.Missions)
+local Noms = require(Vertige.Config.Noms)
 local Raids = require(Vertige.Config.Raids)
-local Butin = require(Vertige.Config.Boutique)
 local Recompenses = require(Vertige.Config.Recompenses)
-local General = require(Vertige.Config.General)
+local Chances = require(Vertige.Commun.Chances)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
-local Contexte = require(script.Parent.Parent.Contexte)
-local Images = require(script.Parent.Parent.Images)
+local Confirmer = require(script.Parent.Confirmer)
+local Lots = require(script.Parent.Lots)
+local Rejoindre = require(script.Parent.Rejoindre)
 local Salon = require(script.Parent.Salon)
 local Titan = require(script.Parent.Titan)
-local C = Kit.C
+local Contexte = require(script.Parent.Parent.Contexte)
+local Images = require(script.Parent.Parent.Images)
+local C, T = Kit.C, Kit.T
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Jouer = {}
-local BLEU, SERUM = Color3.fromRGB(120, 196, 236), Color3.fromHex("E2574C")
 
 local choix = { mode = "mission", mission = "rempart", raid = "assaillant", objectif = "elimination", rang = "C" }
-local onglets: any = nil
 local actuel = "choix" -- "choix", "missions", "raids" ou "rejoindre"
 local pages: { [string]: any } = {}
-local entete: any, retour: any = nil, nil
 local groupe: any = nil
-local change = false -- le chef est en train de changer les réglages du groupe
-local rafraichirs: { () -> () } = {}
+local change = false -- le chef est en train de changer les réglages de l'escouade
 local titan3d: any = nil
 
--- Les réglages envoyés au serveur.
+local DIFFICULTES = { C = "FACILE", B = "MOYEN", A = "DIFFICILE" } :: { [string]: string }
+-- Les types de titans d'une mission : un seul, plusieurs.
+local TYPES = { normal = { "normal", "normaux" }, rapide = { "rapide", "rapides" }, quatre = { "à 4 pattes", "à 4 pattes" }, deviant = { "déviant", "déviants" } } :: { [string]: { string } }
+
+-- Les réglages envoyés au serveur : seulement ce qu'on veut jouer. Il vérifie tout.
 local function reglages(): any
 	return if choix.mode == "raid" then { mode = "raid", id = choix.raid, rang = choix.rang } else { mode = "mission", objectif = choix.objectif, id = choix.mission, rang = choix.rang }
 end
--- « Épique » devient « épique ».
-local function petit(t: string): string
-	return (string.gsub(string.lower(t), "É", "é"))
+local function rangOuvert(rang: string, raid: boolean): boolean
+	return raid or rang ~= "A" or (Contexte.profil ~= nil and Contexte.profil.rangA == true)
 end
-local function appliquer()
-	for _, f in rafraichirs do
-		f()
-	end
-end
-local function rangOuvert(rang: string): boolean
-	return choix.mode == "raid" or rang ~= "A" or (Contexte.profil ~= nil and Contexte.profil.rangA == true)
-end
-
--- Titre de section discret, en petites capitales.
-local function section(parent: Instance, texte: string, y: number): any
-	return Kit.texte(parent, texte, 13, { titre = true, couleur = C.TexteDoux, pos = D2(0, y), dim = D(1, 0, 0, 18) })
-end
-
--- Une carte de la liste de gauche : petite image, nom, et un filet d'or si elle est choisie.
-local function vignette(liste: Instance, ordre: number, image: string, nom: string, texte: string, haut: number, action: () -> ()): (boolean) -> ()
-	local b = Kit.bouton(liste, { nom = image, ordre = ordre, dim = D(1, -8, 0, haut), action = action, rayon = 6, grossir = 1.02 })
-	local im = Kit.neuf("ImageLabel", b.o, { Position = D2(4, 4), Size = D2((haut - 8) * 1.45, haut - 8), BackgroundColor3 = C.Noir, ScaleType = Enum.ScaleType.Crop })
-	Kit.coins(im, 4)
-	Images.mettre(im, image)
-	local x = (haut - 8) * 1.45 + 14
-	Kit.texte(b.o, nom, 15, { titre = true, plis = true, y = "c", pos = D2(x, 0), dim = D(1, -x - 4, 1, if texte ~= "" then -16 else 0) }).Name = "Nom"
-	if texte ~= "" then
-		Kit.texte(b.o, texte, 12, { couleur = C.TexteDoux, pos = D(0, x, 1, -21), dim = D(1, -x - 4, 0, 16), coupe = true })
-	end
-	return b.choisir
+-- Le niveau qui manque pour jouer sur cette map, ou nil si elle est ouverte.
+local function niveauDemande(id: string): number?
+	local n = Missions.Deblocage[id]
+	local p = Contexte.profil
+	return if n and p and not p.mapsLibres and p.niveau < n then n else nil
 end
 
 -------------------------------------------------------------- Les trois grandes cartes
 local function cartes(parent: Frame): any
 	local premiere: any
 	for i, x in {
-		{ "missions", "MISSIONS", "porte", "rempart", "Choisis une map et un rang, de C à A.", "Or, XP, cartes… et 0,1 à 0,3 % de sérum aux rangs B et A" },
-		{ "raids", "RAIDS", "crane", "boss_colossal", "Un titan géant, trois phases, une seule nuque.", `Le sérum du boss, offert au bout de {Raids.Garantie} victoires sans l'avoir` },
-		{ "rejoindre", "REJOINDRE", "amis", "essai", "Un ami, un code, ou un groupe ouvert.", "Jusqu'à 8 soldats dans la même escouade" },
-	} :: { { any } } do
-		local b = Kit.bouton(parent, { nom = "Carte_" .. x[1], style = "metal", rayon = 10, grossir = 1.025, pos = D((i - 1) / 3, 8, 0, 6), dim = D(1 / 3, -16, 1, -12), action = function()
+		{ "missions", "MISSIONS", "missions", "quartiers", "Chasse les titans et gagne des récompenses" },
+		{ "raids", "RAIDS", "raids", "boss_colossal", "Affronte un titan géant pour son sérum" },
+		{ "rejoindre", "REJOINDRE", "rejoindre", "foret", "Joue avec tes amis" },
+	} do
+		local t = T.Onglets[x[1]]
+		local b = Kit.bouton(parent, { nom = "Carte_" .. x[1], couleurs = { t.cadre, t.cadre:Lerp(Kit.BLANC, 0.2), t.creux }, rayon = 24, contour = 5, relief = 12, grossir = 1.03, pos = D((i - 1) / 3, if i > 1 then 8 else 4, 0, 14), dim = D(1 / 3, -12, 1, -22), action = function()
 			Jouer.onglet(x[1])
 		end })
-		local p = b.o:FindFirstChild("Plaque") :: Frame
-		local cadre = Kit.cadre(p, D2(9, 9), D(1, -18, 1, -148), { ClipsDescendants = true })
-		local im = Kit.neuf("ImageLabel", cadre, { Size = UDim2.fromScale(1, 1), AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.Noir, ScaleType = Enum.ScaleType.Crop })
-		Kit.coins(im, 7)
-		Images.mettre(im, x[4])
-		b.o.MouseEnter:Connect(function()
-			Kit.anime(im, { Size = UDim2.fromScale(1.08, 1.08) }, 0.4)
-		end)
-		b.o.MouseLeave:Connect(function()
-			Kit.anime(im, { Size = UDim2.fromScale(1, 1) }, 0.4)
-		end)
-		local ombre = Kit.fond(p, D(0, 9, 1, -139), D(1, -18, 0, 120), Kit.NOIR, 0, { AnchorPoint = V2(0, 1) })
-		Kit.fondu(ombre, 90, 1, 0.05)
-		local rond = Kit.fond(p, D(0.5, 0, 1, -142), D2(64, 64), C.RougeSombre, 0, { AnchorPoint = V2(0.5, 0.5) })
-		Kit.coins(rond, 32)
-		Kit.bord(rond, C.Or, 2.4, 0)
-		Kit.icone(rond, x[3], 38, C.OrClair, 2.4, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
-		Kit.texte(p, x[2], 32, { titre = true, x = "c", couleur = C.OrClair, pos = D(0, 8, 1, -108), dim = D(1, -16, 0, 38), contour = 0.6 })
-		Kit.texte(p, x[5], 15, { x = "c", pos = D(0, 10, 1, -70), dim = D(1, -20, 0, 20), coupe = true })
-		Kit.texte(p, x[6], 13, { x = "c", plis = true, y = "h", couleur = C.TexteDoux, pos = D(0, 14, 1, -48), dim = D(1, -28, 0, 36) })
+		local p = b.plaque
+		local im = Kit.image(p, x[4], D2(10, 10), D(1, -20, 1, -112), { Name = "Image" })
+		Kit.coins(im, 16)
+		Kit.bord(im, C.Contour, 4, 0)
+		Kit.motif(p, 0.86, nil, 24)
+		local ic = Kit.icone(b.corps, x[3], 120, nil, nil, D(0.5, 0, 0, -22), V2(0.5, 0))
+		ic.ZIndex = 5
+		Kit.flotter(ic, 6, i * 0.2)
+		Kit.texte(p, x[2], 42, { x = "c", pos = D(0, 6, 1, -98), dim = D(1, -12, 0, 50), z = 3 }).Name = "Titre"
+		Kit.texte(p, x[5], 18, { x = "c", plis = true, pos = D(0, 14, 1, -52), dim = D(1, -28, 0, 44), z = 3 }).Name = "Texte"
 		premiere = premiere or b.o
 	end
-	return { premier = premiere }
+	return {
+		premier = premiere,
+		ouvrir = function()
+			Kit.cascade(parent)
+		end,
+	}
 end
 
 -------------------------------------------------------------- Page commune aux missions et aux raids
 local function selection(parent: Frame, raid: boolean): any
-	local W3 = 322
-	local liste = Kit.defile(parent, D2(0, 0), D(0, 218, 1, 0))
-	Kit.liste(liste, "y", 6)
-	Kit.marges(liste, 3, 3)
-	local choisirs: { [string]: (boolean) -> () } = {}
+	local vues: { [string]: any } = {}
+	local peindre: () -> ()
+
+	-- 1. Les cartes des maps (ou des titans), à gauche. Sur un téléphone : en haut.
+	local liste = Kit.defile(parent, D2(0, 0), D(0, 236, 1, 0))
+	liste.Name = "Liste"
+	local ligne = Kit.liste(liste, "y", 12)
+	Kit.marges(liste, 6, 6)
+	local maps: { [string]: any } = {}
 	local ordre: { string } = if raid then Raids.Ordre else Noms.OrdreMaps
+	local function vignette(id: string, i: number, action: () -> ())
+		local b = Kit.bouton(liste, { nom = "Map_" .. id, style = "sombre", rayon = 16, contour = 4, relief = 5, grossir = 1.03, ordre = i, dim = D2(212, 100), action = action })
+		local p = b.plaque
+		local im = Kit.image(p, (if raid then "boss_" else "") .. id, nil, nil, { Name = "Image" })
+		Kit.coins(im, 16)
+		local ombre = Kit.fond(p, UDim2.fromScale(0, 0.4), UDim2.fromScale(1, 0.6), C.Contour, 0, { Name = "Ombre" })
+		Kit.coins(ombre, 16)
+		Kit.fondu(ombre, 90, 1, 0.1)
+		local nom = Kit.texte(p, if raid then Noms.Titans[id].nom else Noms.Maps[id].nom, 19, { pos = D(0, 10, 1, -28), dim = D(1, -16, 0, 24), coupe = true, z = 3 })
+		-- Le meilleur rang déjà réussi, dans un médaillon.
+		local rang = Kit.fond(b.corps, D(1, 6, 0, -5), D2(38, 38), C.Vert, 0, { Name = "Meilleur", AnchorPoint = V2(1, 0), ZIndex = 5, Visible = false })
+		Kit.coins(rang, 19)
+		Kit.bord(rang, C.Contour, 3, 0)
+		local lettre = Kit.texte(rang, "", 23, { x = "c", dim = UDim2.fromScale(1, 1) })
+		-- Bloquée : sombre, un cadenas et la condition.
+		local voile = Kit.fond(p, nil, UDim2.fromScale(1, 1), C.Contour, 0.3, { Name = "Bloque", Visible = false, ZIndex = 4 })
+		Kit.coins(voile, 16)
+		Kit.icone(voile, "cadenas", 46, nil, nil, D(0.5, 0, 0, 4), V2(0.5, 0))
+		local condition = Kit.texte(voile, "", 18, { x = "c", couleur = C.OrClair, pos = D(0, 0, 1, -30), dim = D(1, 0, 0, 24) })
+		maps[id] = { b = b, nom = nom, rang = rang, lettre = lettre, voile = voile, condition = condition }
+	end
 	for i, id in ordre do
-		local nom = if raid then Noms.Titans[id].nom else Noms.Maps[id].nom
-		choisirs[id] = vignette(liste, i, (if raid then "boss_" else "") .. id, nom, if raid then Noms.Maps[Raids.Boss[id].map].nom else "", if raid then 72 else 58, function()
+		vignette(id, i, function()
 			if raid then
 				choix.raid = id
 			else
 				choix.mission = id
 			end
-			appliquer()
+			peindre()
 		end)
 	end
 	if not raid then
-		vignette(liste, 9, "essai", Noms.Maps.essai.nom, "", 58, function()
+		vignette("essai", 9, function()
 			if Contexte.titansPrets() then
 				Reseau.Demande:FireServer("essai")
 			end
 		end)
+		maps.essai.nom.Text = "S'ENTRAÎNER"
+		Kit.etiquette(maps.essai.b.corps, "SANS DANGER", C.Vert, D(0.5, 0, 0, 2), nil, 14, -2)
 	end
 
-	local centre = Kit.cadre(parent, D2(230, 0), D(1, -230 - W3 - 16, 1, 0), { Name = "Centre" })
-	local im = Kit.neuf("ImageLabel", centre, { Size = D(1, 0, 1, -122), BackgroundColor3 = C.Noir, ScaleType = Enum.ScaleType.Crop, Name = "Grande", ClipsDescendants = true })
-	Kit.coins(im, 8)
-	Kit.bord(im, C.Bord, 1.4, 0.1)
-	if raid then
-		-- Le vrai titan en 3D, devant sa ville assombrie.
-		im.ImageColor3 = Color3.fromRGB(112, 104, 104)
-		titan3d = Titan.creer(im, D2(0, 0), UDim2.fromScale(1, 1))
-	end
-	local ombre = Kit.fond(im, D(0, 0, 1, 0), D(1, 0, 0, 130), Kit.NOIR, 0, { AnchorPoint = V2(0, 1) })
-	Kit.coins(ombre, 8)
-	Kit.fondu(ombre, 90, 1, 0.08)
-	local titre = Kit.texte(im, "", 34, { titre = true, couleur = C.OrClair, pos = D(0, 18, 1, -66), dim = D(1, -36, 0, 42), contour = 0.6 })
-	local sous = Kit.texte(im, "", 16, { pos = D(0, 18, 1, -28), dim = D(1, -36, 0, 20), contour = 0.6, coupe = true })
-	local dessous = Kit.cadre(centre, D(0, 0, 1, -112), D(1, 0, 0, 112))
-	local objectifs: { [string]: Kit.Bouton } = {}
-	local conseil: any
-	if raid then
-		section(dessous, "CONSEIL DE TERRAIN", 0)
-		local f = Kit.parchemin(dessous, D2(0, 22), D(1, 0, 0, 88))
-		conseil = Kit.texte(f, "", 17, { plis = true, couleur = C.Encre, pos = D2(18, 6), dim = D(1, -36, 1, -12) })
-	else
-		section(dessous, "OBJECTIF", 0)
-		for i, id in { "elimination", "defense" } do
-			local o = Noms.Objectifs[id]
-			local b = Kit.bouton(dessous, { nom = id, grossir = 1.02, pos = D((i - 1) * 0.5, (i - 1) * 5, 0, 22), dim = D(0.5, -5, 0, 88), action = function()
-				choix.objectif = id
-				appliquer()
-			end })
-			Kit.icone(b.o, if id == "defense" then "porte" else "crane", 40, C.Or, 2.2, D(0, 14, 0.5, 0), V2(0, 0.5))
-			Kit.texte(b.o, o.nom, 20, { titre = true, pos = D2(66, 14), dim = D(1, -74, 0, 26) })
-			Kit.texte(b.o, o.texte, 14, { plis = true, y = "h", couleur = C.TexteDoux, pos = D2(66, 40), dim = D(1, -74, 0, 38) })
-			objectifs[id] = b
-		end
-	end
-
-	local droite = Kit.cadre(parent, D(1, 0, 0, 0), D(0, W3, 1, 0), { AnchorPoint = V2(1, 0), Name = "Droite" })
-	section(droite, "DIFFICULTÉ", 0)
-	-- Chaque rang montre tout de suite s'il peut donner un sérum.
+	-- 2. Le bandeau : grande image, nom, titans, et les trois difficultés.
+	local bande = Kit.carte(parent, nil, nil, C.Creux, { rayon = 20, contour = 4, plat = true, props = { Name = "Bande" } })
+	local im = Kit.image(bande, "rempart", nil, nil, { Name = "Grande" })
+	Kit.coins(im, 20)
+	local ombre = Kit.fond(bande, nil, UDim2.fromScale(1, 1), C.Contour, 0, { Name = "Ombre", ZIndex = 2 })
+	Kit.coins(ombre, 20)
+	local pente = Kit.fondu(ombre, 0, 0.15, 0.95)
+	local titre = Kit.texte(bande, "", 42, { pos = D2(20, 8), dim = D(1, -40, 0, 50), z = 3 })
+	titre.Name = "Titre"
+	local sous = Kit.texte(bande, "", 18, { couleur = C.OrClair, plis = true, y = "h", pos = D2(22, 58), dim = D(1, -40, 0, 24), z = 3 })
+	local compte = Kit.cadre(bande, D(0, 16, 1, -12), D2(430, 58), { Name = "Titans", AnchorPoint = V2(0, 1), ZIndex = 3 })
+	Kit.icone(compte, if raid then "coeur" else "crane", 58)
+	local nombre = Kit.texte(compte, "", 27, { pos = D2(66, 0), dim = D(1, -66, 0, 32) })
+	local types = Kit.texte(compte, "", 16, { couleur = C.TexteDoux, plis = true, y = "h", pos = D2(66, 32), dim = D(1, -66, 0, 26) })
+	local zoneRangs = Kit.cadre(parent, nil, nil, { Name = "Difficultes", ZIndex = 3 })
+	Kit.liste(zoneRangs, "x", 12, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
 	local rangs: { [string]: any } = {}
 	for i, r in Missions.Ordre do
-		local b = Kit.bouton(droite, { nom = "Rang" .. r, style = "metal", pos = D((i - 1) / 3, 0, 0, 20), dim = D(1 / 3, if i < 3 then -6 else 0, 0, 62), action = function()
+		local b = Kit.bouton(zoneRangs, { nom = "Rang" .. r, style = "rang" .. r, rayon = 20, contour = 4, relief = 9, grossir = 1.06, ordre = i, dim = D2(112, 122), action = function()
 			choix.rang = r
-			appliquer()
+			peindre()
 		end })
-		Kit.texte(b.o, Kit.maj(Noms.Rangs[r]), 19, { titre = true, x = "c", pos = D2(0, 7), dim = D(1, 0, 0, 24) })
-		local bas = Kit.cadre(b.o, D2(0, 33), D(1, 0, 0, 22))
-		Kit.liste(bas, "x", 4, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-		rangs[r] = { b = b, cadenas = Kit.icone(bas, "cadenas", 17, C.TexteDoux, 1.8), fiole = Kit.icone(bas, "serum", 18, SERUM, 1.8), texte = Kit.texte(bas, "", 14, { titre = true, auto = true, ordre = 2 }) }
+		Kit.motif(b.plaque, 0.86, nil, 20)
+		local l = Kit.texte(b.plaque, r, 74, { x = "c", pos = D2(0, -2), dim = D(1, 0, 1, -24), couleur = if r == "A" then C.OrClair else nil, z = 3 })
+		local mot = Kit.texte(b.plaque, DIFFICULTES[r], 18, { x = "c", pos = D(0, 0, 1, -32), dim = D(1, 0, 0, 24), z = 3 })
+		local cadenas = Kit.icone(b.corps, "cadenas", 44, nil, nil, D(1, 10, 0, -10), V2(1, 0))
+		cadenas.ZIndex = 5
+		rangs[r] = { b = b, lettre = l, mot = mot, cadenas = cadenas }
 	end
-	local z = Kit.defile(droite, D2(0, 90), D(1, 0, 1, -90 - 58))
-	local detail = Kit.texte(z, "", 14, { couleur = C.TexteDoux, dim = D(1, -8, 0, 20), coupe = true })
-	local titreGains = section(z, "À CHAQUE VICTOIRE", 26)
-	local gains = Kit.fond(z, D2(0, 46), D(1, -8, 0, 40), C.Noir, 0.45)
-	Kit.coins(gains, 7)
-	Kit.bord(gains, C.Bord, 1, 0.4)
-	local textes: { [string]: any } = {}
-	local colonnes: { { any } } = if raid then { { "or_", "or_", C.Or }, { "xp", "xp", C.Texte }, { "cristaux", "cristal", C.Cristal } } else { { "or_", "or_", C.Or }, { "xp", "xp", C.Texte } }
-	for i, g in colonnes do
-		local f = Kit.cadre(gains, D((i - 1) / #colonnes, 0, 0, 0), D(1 / #colonnes, 0, 1, 0))
-		Kit.icone(f, g[2], 23, g[3], 1.8, D(0, 12, 0.5, 0), V2(0, 0.5))
-		textes[g[1]] = Kit.texte(f, "", 19, { titre = true, pos = D2(43, 0), dim = D(1, -43, 1, 0) })
-	end
-	section(z, "CHANCES DE CARTES", 98)
-	-- Une ligne par récompense possible : icône, nom, chance.
-	local lignes: { any } = {}
-	for i = 1, 8 do
-		local f = Kit.fond(z, D2(0, 118 + (i - 1) * 29), D(1, -8, 0, 26), C.Noir, 0.6, { Visible = false, Name = "Chance" .. i })
-		Kit.coins(f, 5)
-		lignes[i] = { f = f, bord = Kit.bord(f, SERUM, 1.4, 1), nom = Kit.texte(f, "", 15, { pos = D2(36, 0), dim = D(1, -100, 1, 0), coupe = true }), chance = Kit.texte(f, "", 16, { titre = true, x = "d", pos = D(1, -9, 0, 0), ancre = V2(1, 0), dim = D(0, 64, 1, 0) }) }
-	end
-	local function ligne(i: number, icone: string, nom: string, couleur: Color3, chance: number, brille: boolean?)
-		local l = lignes[i]
-		l.f.Visible = true
-		if l.quoi ~= icone .. tostring(couleur) then
-			l.quoi = icone .. tostring(couleur)
-			if l.icone then
-				l.icone:Destroy()
-			end
-			l.icone = Kit.icone(l.f, icone, 19, couleur, 1.8, D(0, 9, 0.5, 0), V2(0, 0.5))
+
+	-- 3. Les récompenses, en grand.
+	local entete = Kit.cadre(parent, nil, nil, { Name = "Entete" })
+	Kit.icone(entete, "cadeau", 44, nil, nil, D(0, 0, 0.5, 0), V2(0, 0.5))
+	Kit.texte(entete, "RÉCOMPENSES", 32, { pos = D2(52, 0), dim = D(0, 260, 1, 0) })
+	local aide = Kit.texte(entete, "Touche une carte pour savoir à quoi elle sert.", 16, { x = "d", couleur = C.TexteDoux, pos = D(1, -10, 0, 0), ancre = V2(1, 0), dim = D(1, -330, 1, 0), coupe = true })
+	local zone = Kit.defile(parent, D2(0, 0), D2(0, 0))
+	zone.Name = "Recompenses"
+	local grille = Kit.neuf("UIGridLayout", zone, { CellSize = D2(156, 160), CellPadding = D2(12, 12), SortOrder = Enum.SortOrder.LayoutOrder })
+	Kit.marges(zone, 6, 6)
+
+	-- 4. À droite : l'objectif (ou le titan en 3D), puis les boutons de départ.
+	local droite = Kit.cadre(parent, nil, nil, { Name = "Droite" })
+	local objectifs: { [string]: any } = {}
+	if raid then
+		local cadre = Kit.carte(droite, nil, nil, C.Creux, { rayon = 20, contour = 4, plat = true, props = { Name = "Cadre", ClipsDescendants = true } })
+		local fond = Kit.image(cadre, "boss_assaillant", nil, nil, { ImageColor3 = Color3.fromRGB(150, 150, 190) })
+		Kit.coins(fond, 20)
+		Kit.rayons(cadre, 420, C.RougeClair, 0.6, UDim2.fromScale(0.5, 0.45)).ZIndex = 2
+		titan3d = Titan.creer(cadre, D2(0, 0), UDim2.fromScale(1, 1))
+		titan3d.o.ZIndex = 3
+		vues.cadre, vues.fond = cadre, fond
+	else
+		for i, id in { "elimination", "defense" } do
+			local o = Noms.Objectifs[id]
+			local b = Kit.bouton(droite, { nom = id, style = "sombre", rayon = 16, relief = 5, grossir = 1.03, action = function()
+				choix.objectif = id
+				peindre()
+			end })
+			local ic = Kit.icone(b.plaque, if id == "defense" then "porte" else "crane", 48, nil, nil, D(0, 6, 0.5, 0), V2(0, 0.5))
+			ic.ZIndex = 3
+			local nom = Kit.texte(b.plaque, o.nom, 21, { pos = D2(60, 4), dim = D(1, -66, 0, 28), z = 3 })
+			local texte = Kit.texte(b.plaque, o.texte, 14, { plis = true, y = "h", couleur = C.TexteDoux, pos = D2(60, 30), dim = D(1, -66, 0, 34), z = 3 })
+			objectifs[id] = { b = b, i = i, icone = ic, nom = nom, texte = texte }
 		end
-		l.nom.Text, l.nom.TextColor3 = nom, couleur:Lerp(Color3.new(1, 1, 1), 0.3)
-		l.chance.Text = if chance > 0 then Kit.pourcent(chance) else "–"
-		l.chance.TextColor3 = if chance > 0 then C.Texte else C.TexteDoux
-		l.f.BackgroundColor3, l.bord.Transparency = if brille then C.RougeSombre else C.Noir, if brille then 0.25 else 1
 	end
-	local note = Kit.texte(z, "", 13, { plis = true, y = "h", couleur = C.TexteDoux, pos = D2(0, 296), dim = D(1, -8, 0, 36) })
-	-- Rang A fermé : on explique comment l'ouvrir.
-	local ferme = Kit.fond(z, D2(0, 0), D(1, -8, 0, 84), C.RougeSombre, 0.2, { Visible = false, Name = "Ferme", ZIndex = 3 })
-	Kit.coins(ferme, 7)
-	Kit.bord(ferme, C.Or, 1.4, 0.2)
-	Kit.icone(ferme, "cadenas", 30, C.OrClair, 2.2, D2(12, 12))
-	Kit.texte(ferme, "RANG A VERROUILLÉ", 17, { titre = true, couleur = C.OrClair, pos = D2(52, 7), dim = D(1, -60, 0, 22) })
-	Kit.texte(ferme, `Réussis {Recompenses.RangA} missions de rang B.`, 14, { pos = D2(52, 29), dim = D(1, -60, 0, 18) })
-	local avance = Kit.barre(ferme, D2(12, 58), D(1, -76, 0, 12), C.Or, { rayon = 4 })
-	local compte = Kit.texte(ferme, "", 15, { titre = true, x = "d", pos = D(1, -10, 0, 53), ancre = V2(1, 0), dim = D2(50, 22) })
-	-- Boutons de départ, toujours en bas.
-	local solo = Kit.bouton(droite, { nom = "Solo", texte = "JOUER SEUL", style = "rouge", taille = 18, marge = 4, pos = D(0, 0, 1, 0), ancre = V2(0, 1), dim = D(0.5, -5, 0, 50), action = function()
+	local amis = Kit.bouton(droite, { nom = "Creer", texte = "AVEC MES AMIS", icone = "amis", style = "orange", taille = 19, tailleIcone = 36, marge = 6, rayon = 16, action = function()
+		if groupe and change then
+			change = false
+			Jouer.rafraichir()
+			return
+		end
+		Reseau.Demande:FireServer("creer", reglages(), true)
+	end })
+	local lancer = Kit.bouton(droite, { nom = "Solo", texte = "LANCER", icone = "jouer", style = "vert", taille = 40, tailleIcone = 48, marge = 4, ecart = 4, rayon = 24, contour = 5, relief = 11, action = function()
 		if groupe and change then
 			change = false
 			Reseau.Demande:FireServer("regler", reglages())
@@ -241,248 +218,251 @@ local function selection(parent: Frame, raid: boolean): any
 		Reseau.Demande:FireServer("creer", reglages(), false)
 		Reseau.Demande:FireServer("lancer")
 	end })
-	local creer = Kit.bouton(droite, { nom = "Creer", texte = "CRÉER UN GROUPE", taille = 15, marge = 4, pos = D(1, 0, 1, 0), ancre = V2(1, 1), dim = D(0.5, -5, 0, 50), action = function()
-		if groupe and change then
-			change = false
-			Jouer.rafraichir()
+	Kit.reflet(lancer.plaque, 3, 24)
+
+	-- 5. Bloqué : on dit comment ouvrir.
+	local ferme = Kit.carte(parent, nil, nil, T.Boutons.sombre[3], { rayon = 20, contour = 5, motif = true, props = { Name = "Ferme", Visible = false, ZIndex = 6 } })
+	Kit.icone(ferme, "cadenas", 92, nil, nil, D(0.5, 0, 0, 12), V2(0.5, 0))
+	local pourquoi = Kit.texte(ferme, "", 28, { x = "c", couleur = C.OrClair, pos = D2(10, 106), dim = D(1, -20, 0, 36) })
+	local comment = Kit.texte(ferme, "", 20, { x = "c", plis = true, pos = D2(20, 142), dim = D(1, -40, 0, 30) })
+	local avance = Kit.barre(ferme, D(0.5, 0, 0, 180), D2(300, 30), C.Or, { rayon = 14, contour = 3.4, ancre = V2(0.5, 0) })
+	local fait = Kit.texte(avance.o, "", 19, { x = "c", dim = UDim2.fromScale(1, 1), z = 3 })
+
+	-- La place de chaque morceau, selon l'écran.
+	local function disposer()
+		local compact = Kit.compact
+		ligne.FillDirection = if compact then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+		liste.ScrollingDirection = if compact then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y
+		liste.AutomaticCanvasSize = if compact then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
+		liste.Size = if compact then D(1, 0, 0, 86) else D(0, 236, 1, 0)
+		liste.ScrollBarThickness = if compact then 4 else 8
+		for _, x in maps do
+			x.b.o.Size = if compact then D2(if raid then 238 else 156, 68) else D(1, -12, 0, if raid then 112 else 94)
+			x.nom.TextSize = if compact then 15 else 19
+		end
+		local haut = if compact then 92 else 0
+		local cote = if raid then (if compact then 210 else 300) else (if compact then 200 else 242)
+		local gauche = if compact then 0 else 250
+		if compact then
+			-- Trois colonnes : la map et la difficulté, les récompenses, puis LANCER.
+			bande.Position, bande.Size = D2(4, haut), D(0, 230, 1, -haut - 92)
+			zoneRangs.Position, zoneRangs.Size = D(0, 4, 1, -84), D2(230, 80)
+			gauche = 246
+			entete.Position, entete.Size = D2(gauche, haut - 4), D(1, -gauche - cote - 12, 0, 30)
+			zone.Position, zone.Size = D2(gauche - 4, haut + 26), D(1, -gauche - cote - 4, 1, -haut - 26)
+			droite.Position, droite.Size = D(1, -cote, 0, haut), D(0, cote - 4, 1, -haut - 4)
+		else
+			local h = 150
+			bande.Position, bande.Size = D2(gauche, 4), D(1, -gauche - 4 - (if raid then cote + 12 else 0), 0, h)
+			zoneRangs.Position, zoneRangs.Size = D(1, -gauche - 372 - 16 - (if raid then cote + 12 else 0) + gauche, 0, 16), D2(372, 122)
+			entete.Position, entete.Size = D2(gauche, h + 14), D(1, -gauche - cote - 16, 0, 40)
+			zone.Position, zone.Size = D2(gauche - 6, h + 56), D(1, -gauche - cote - 8, 1, -h - 56)
+			droite.Position, droite.Size = if raid then D(1, -cote, 0, 4) else D(1, -cote, 0, h + 16), D(0, cote - 4, 1, if raid then -8 else -h - 20)
+		end
+		for r, x in rangs do
+			x.b.o.Size = if compact then D2(68, 80) else D2(if raid then 98 else 112, 122)
+			x.lettre.TextSize = if compact then 42 else 74
+			x.mot.TextSize = (if compact then 14 elseif raid then 17 else 20) - (if r == "A" then 2 else 0)
+			x.mot.Position = D(0, 0, 1, if compact then -26 else -32)
+			x.cadenas.Size = if compact then D2(30, 30) else D2(44, 44)
+		end
+		titre.TextSize = if compact then 23 else (if raid then 27 else 42)
+		titre.Position, titre.Size = if compact then D2(12, 4) else D2(20, 8), D(1, -24, 0, if compact then 30 else 50)
+		sous.TextSize = if compact then 14 else 18
+		sous.Position, sous.Size = if compact then D2(12, 34) else D2(22, 56), if compact then D(1, -20, 0, 34) else D(1, -412, 0, if raid then 84 else 26)
+		compte.Position, compte.Size = if compact then D(0, 8, 1, -6) else D(0, 16, 1, -10), if compact then D(1, -12, 0, 50) else D2(480, 58)
+		compte.Visible = not raid or not compact
+		if raid and not compact then
+			compte.Visible = false
+		end
+		nombre.TextSize, types.TextSize = if compact then 18 else 27, if compact then 13 else 17
+		nombre.Position, types.Position = if compact then D2(62, -2) else D2(66, 0), if compact then D2(62, 18) else D2(66, 32)
+		pente.Rotation = if compact then 90 else 0
+		pente.Transparency = NumberSequence.new(if compact then 0.45 else 0.12, if compact then 0.2 else 0.9)
+		aide.Visible = not compact or not raid
+		aide.TextSize = if compact then 13 else 16
+		grille.CellSize = if compact then D2(126, 138) else (if raid then D2(138, 146) else D2(121, 146)) -- on aperçoit le haut de la troisième rangée : on comprend que ça défile
+		grille.CellPadding = if compact then D2(10, 10) else D2(11, 11)
+		-- La colonne de droite.
+		local hl = if compact then 92 else 112
+		lancer.o.Position, lancer.o.Size, lancer.o.AnchorPoint = D(0, 0, 1, 0), D(1, 0, 0, hl), V2(0, 1);
+		(lancer.label :: TextLabel).TextSize = if compact then 34 else 42
+		amis.o.Position, amis.o.Size, amis.o.AnchorPoint = D(0, 0, 1, -hl - 10), D(1, 0, 0, if compact then 48 else 58), V2(0, 1);
+		(amis.label :: TextLabel).TextSize = if compact then 16 else 19
+		for _, x in objectifs do
+			x.b.o.Position = if compact then D2(0, (x.i - 1) * 54) else D2(0, (x.i - 1) * 80)
+			x.b.o.Size = D(1, 0, 0, if compact then 48 else 72)
+			x.texte.Visible = not compact
+			x.nom.Position, x.nom.Size, x.nom.TextSize = if compact then D2(52, 0) else D2(60, 4), if compact then D(1, -56, 1, 0) else D(1, -66, 0, 28), if compact then 18 else 21
+			x.icone.Size = if compact then D2(38, 38) else D2(50, 50)
+		end
+		if vues.cadre then
+			vues.cadre.Position, vues.cadre.Size = D2(4, 0), D(1, -8, 1, -hl - (if compact then 48 else 58) - 24)
+		end
+		ferme.Position, ferme.Size = zone.Position + D2(6, 6), zone.Size - D2(12, 12)
+	end
+
+	-- Les cartes de récompenses. Elles changent avec la map, la difficulté et l'écran.
+	local signature = ""
+	local function remplir(id: string)
+		local serums = Chances.serums()
+		local s = `{id}/{choix.rang}/{#serums}/{Kit.compact}`
+		if s == signature then
 			return
 		end
-		Reseau.Demande:FireServer("creer", reglages(), true)
-	end })
+		signature = s
+		Kit.vider(zone)
+		local lignes: { Chances.Ligne } = table.clone(if raid then Chances.raid(id, choix.rang) else Chances.mission(choix.rang))
+		local serum = if raid then nil else Chances.serumMission(choix.rang)
+		if serum then
+			table.insert(lignes, serum)
+		end
+		-- Du plus sûr au plus rare.
+		local place: { [Chances.Ligne]: number } = {}
+		for i, l in lignes do
+			place[l] = i
+		end
+		table.sort(lignes, function(a, b)
+			return if a.chance ~= b.chance then a.chance > b.chance else place[a] < place[b]
+		end)
+		for i, l in lignes do
+			Lots.carte(zone, l :: any, { ordre = i, chance = l.chance, petit = Kit.compact, action = function()
+				Confirmer.expliquer(l)
+			end })
+		end
+		if not raid then
+			for i, b in Recompenses.Bientot do
+				if b.rangs[choix.rang] then
+					local c = Kit.carte(zone, nil, nil, T.Boutons.metal[3], { rayon = 16, motif = true, props = { Name = "Bientot", LayoutOrder = 100 + i } })
+					local ic = Kit.icone(c, b.icone, if Kit.compact then 62 else 84, nil, nil, D(0.5, 0, 0, if Kit.compact then 12 else 14), V2(0.5, 0))
+					Kit.eteindre(ic, true)
+					Kit.texte(c, b.nom, if Kit.compact then 15 else 18, { x = "c", couleur = C.TexteDoux, pos = D(0, 4, 1, if Kit.compact then -56 else -68), dim = D(1, -8, 0, 24) })
+					Kit.texte(c, "BIENTÔT", if Kit.compact then 18 else 22, { x = "c", couleur = C.OrClair, pos = D(0, 4, 1, if Kit.compact then -32 else -40), dim = D(1, -8, 0, 28) })
+				end
+			end
+		end
+		zone.CanvasPosition = Vector2.zero
+		Kit.cascade(zone)
+	end
 
-	table.insert(rafraichirs, function()
+	peindre = function()
 		if (choix.mode == "raid") ~= raid then
 			return
 		end
+		local p = Contexte.profil
 		local id = if raid then choix.raid else choix.mission
-		for n, f in choisirs do
-			f(n == id)
+		for n, x in maps do
+			x.b.choisir(n == id)
+			local meilleur = p and p.rangs and p.rangs[n]
+			x.rang.Visible = meilleur ~= nil
+			if meilleur then
+				x.lettre.Text = meilleur
+				x.rang.BackgroundColor3 = T.Boutons["rang" .. meilleur][1]
+			end
+			local bloque = if raid then nil else niveauDemande(n)
+			x.voile.Visible = bloque ~= nil
+			x.condition.Text = if bloque then `Niveau {bloque}` else ""
 		end
-		for n, b in objectifs do
-			b.choisir(n == choix.objectif)
+		for n, x in objectifs do
+			x.b.choisir(n == choix.objectif)
+			x.b.teindre(if n == choix.objectif then "bleu" else "metal")
 		end
-		local ouvert = rangOuvert(choix.rang)
 		for n, x in rangs do
-			local chance = if raid then Raids.Boss[id].serum[n] else Recompenses.Rangs[n].serum * 100
-			x.b.choisir(n == choix.rang)
-			x.cadenas.Visible = not rangOuvert(n)
-			x.fiole.Visible = chance > 0
-			x.texte.Text = if chance > 0 then Kit.pourcent(chance) else "Sans sérum"
-			x.texte.TextColor3 = if chance > 0 then C.Texte else C.TexteDoux
+			local oui = n == choix.rang
+			x.b.choisir(oui)
+			x.cadenas.Visible = not rangOuvert(n, raid)
 		end
 		Images.mettre(im, if raid then Raids.Boss[id].map else id)
-		for _, l in lignes do
-			l.f.Visible = false
-		end
 		if raid then
-			local b, regle = Raids.Boss[id], Raids.Rangs[choix.rang]
-			titan3d.montrer(if actuel == "raids" then id else nil)
+			local b = Raids.Boss[id]
 			titre.Text = Noms.Titans[id].nom
-			sous.Text = `{Noms.Maps[b.map].nom} • {math.floor(b.taille / 3.6 + 0.5)} m de haut • 3 phases`
-			conseil.Text = Noms.Raids[id]
-			detail.Text = `Jusqu'à {General.JoueursRaid} joueurs • {if choix.rang == "C" then "boss affaibli" elseif choix.rang == "B" then "boss en pleine force" else "boss enragé"}`
-			for cle, t in textes do
-				t.Text = Kit.nombre(regle[cle])
-			end
-			ligne(1, "serum", `Sérum : {Noms.Titans[id].nom}`, SERUM, b.serum[choix.rang], true)
-			for i, r in Butin.Raretes do
-				ligne(i + 1, "titan", `Skin {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], regle.chances[r])
-			end
-			local p = Contexte.profil and Contexte.profil.pitie or 0
-			note.Text = `Sérum offert au bout de {Raids.Garantie} victoires sans l'avoir ({p}/{Raids.Garantie}).`
+			sous.Text = `{math.floor(b.taille / 3.6 + 0.5)} m de haut. {Noms.Raids[id]}`
+			Images.mettre(vues.fond, "boss_" .. id)
+			titan3d.montrer(if actuel == "raids" then id else nil)
+			aide.Text = `Sérum garanti dans {math.max(1, Raids.Garantie - (p and p.pitie or 0))} victoires`
 		else
-			local regle, g = Missions.Rangs[choix.rang], Recompenses.Rangs[choix.rang]
 			titre.Text = Noms.Maps[id].nom
 			sous.Text = Noms.Maps[id].texte
-			detail.Text = if choix.objectif == "defense" then `{regle.titans} titans en {#Missions.Defense.assauts} assauts • jusqu'à {General.JoueursMission} joueurs` else `{regle.titans} titans, tous là dès le début • jusqu'à {General.JoueursMission} joueurs`
-			for cle, t in textes do
-				t.Text = Kit.nombre(g[cle])
-			end
-			ligne(1, "cristal", `{g.cristaux.nombre} cristaux`, C.Cristal, g.cristaux.chance * 100)
-			ligne(2, "potion", "Potion de 15 minutes", BLEU, g.potion * 100)
-			ligne(3, "bobine", `Matériel {petit(Noms.Raretes[g.materiel.rarete])}`, Butin.Couleurs[g.materiel.rarete], g.materiel.chance * 100)
-			local n = 3
-			for _, r in Butin.Raretes do
-				local chance = g.skins[r] or 0
-				if chance > 0 then
-					n += 1
-					ligne(n, "titan", `Skin {petit(Noms.Raretes[r])}`, Butin.Couleurs[r], chance * 100)
+			nombre.Text = `{Missions.Rangs[choix.rang].titans} TITANS`
+			local l = {}
+			for _, x in Ennemis.OrdreTypes do
+				local k = Ennemis.Rangs[choix.rang].types[x] or 0
+				if k > 0 then
+					table.insert(l, `{k} {TYPES[x][if k > 1 then 2 else 1]}`)
 				end
 			end
-			if g.serum > 0 then
-				n += 1
-				ligne(n, "serum", "SÉRUM DE TITAN", SERUM, g.serum * 100, true)
-			end
-			note.Text = "2 étoiles : +25 %. 3 étoiles : +50 % d'or et d'XP. La première victoire du jour compte double."
-			note.Position = D2(0, 120 + n * 29)
+			types.Text = table.concat(l, ", ")
 		end
-		-- Rang A : verrouillé tant que les missions B ne sont pas faites.
-		ferme.Visible = not ouvert
-		if not ouvert then
-			local fait = Contexte.profil and Contexte.profil.stats.missionsB or 0
-			avance.mettre(fait / Recompenses.RangA)
-			compte.Text = `{fait}/{Recompenses.RangA}`
+		remplir(id)
+		-- Map ou rang bloqué : une explication à la place des récompenses.
+		local niveau = if raid then nil else niveauDemande(id)
+		local ouvert = niveau == nil and rangOuvert(choix.rang, raid)
+		ferme.Visible, zone.Visible = not ouvert, ouvert
+		if niveau then
+			pourquoi.Text, comment.Text = "MAP BLOQUÉE", `Atteins le niveau {niveau} pour l'ouvrir.`
+			local n = p and p.niveau or 1
+			avance.mettre(n / niveau)
+			fait.Text = `Niveau {n} / {niveau}`
+		elseif not ouvert then
+			local n = p and p.stats.missionsB or 0
+			pourquoi.Text, comment.Text = "RANG A BLOQUÉ", `Réussis {Recompenses.RangA} missions de rang B pour l'ouvrir.`
+			avance.mettre(n / Recompenses.RangA)
+			fait.Text = `{n} / {Recompenses.RangA}`
 		end
-		for _, x in { detail, titreGains, gains } do
-			x.Visible = ouvert
+		local reglage = groupe ~= nil and change
+		lancer.activer(ouvert)
+		amis.activer(ouvert or reglage)
+		lancer.nommer(if reglage then "VALIDER" else "LANCER")
+		amis.nommer(if reglage then "ANNULER" else "AVEC MES AMIS")
+	end
+	Kit.selonEcran(function()
+		disposer()
+		if parent.Visible then
+			peindre()
 		end
-		solo.activer(ouvert)
-		creer.activer(ouvert or (groupe ~= nil and change))
-		solo.nommer(if groupe and change then "VALIDER" else "JOUER SEUL")
-		creer.nommer(if groupe and change then "ANNULER" else "CRÉER UN GROUPE")
 	end)
-	return { premier = solo.o }
+	return {
+		premier = lancer.o, peindre = function()
+			peindre()
+		end,
+		ouvrir = function()
+			signature = "" -- les cartes refont leur entrée
+			peindre()
+		end,
+	}
 end
 
--------------------------------------------------------------- Rejoindre : un code, un ami, un groupe ouvert
-local function rejoindre(parent: Frame): any
-	local g = Kit.cadre(parent, nil, D(0, 330, 1, 0))
-	section(g, "CODE D'INVITATION", 0)
-	local boite = Kit.fond(g, D2(0, 22), D(0, 196, 0, 54), C.Noir, 0.1)
-	Kit.coins(boite, 7)
-	local bord = Kit.bord(boite, C.Bord, 1.6, 0)
-	local saisie = Kit.neuf("TextBox", boite, {
-		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = Kit.TITRE, TextSize = 30, TextColor3 = C.OrClair, PlaceholderText = "CODE", PlaceholderColor3 = Color3.fromRGB(108, 100, 92), Text = "", ClearTextOnFocus = false,
-	})
-	saisie.Focused:Connect(function()
-		bord.Color = C.Or
-	end)
-	saisie:GetPropertyChangedSignal("Text"):Connect(function()
-		local t = string.sub(string.gsub(string.upper(saisie.Text), "[^%w]", "") :: any, 1, 5)
-		if saisie.Text ~= t then
-			saisie.Text = t
-		end
-	end)
-	local function envoyer()
-		if #saisie.Text >= 4 then
-			Reseau.Demande:FireServer("rejoindre", saisie.Text)
-		else
-			Contexte.dire("avis", "Un code fait 5 caractères.")
-		end
-	end
-	saisie.FocusLost:Connect(function(entree: boolean)
-		bord.Color = C.Bord
-		if entree then
-			envoyer()
-		end
-	end)
-	local b = Kit.bouton(g, { nom = "Rejoindre", texte = "REJOINDRE", style = "rouge", taille = 18, marge = 4, pos = D2(206, 22), dim = D(1, -206, 0, 54), action = envoyer })
-	Kit.texte(g, "Le code est affiché en grand dans le salon du chef.", 14, { couleur = C.TexteDoux, pos = D2(0, 80), dim = D(1, 0, 0, 20), coupe = true })
-	-- Les amis qui jouent en ce moment.
-	section(g, "TES AMIS EN JEU", 112)
-	local za = Kit.defile(g, D2(0, 134), D(1, 0, 1, -134 - 60))
-	Kit.liste(za, "y", 6)
-	Kit.marges(za, 2, 2)
-	local personne = Kit.texte(g, "Aucun ami dans le jeu pour l'instant.", 15, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(0, 150), dim = D(1, 0, 0, 40) })
-	Kit.bouton(g, { nom = "Inviter", texte = "INVITER UN AMI", icone = "amis", taille = 17, tailleIcone = 24, pos = D(0, 0, 1, 0), ancre = V2(0, 1), dim = D(1, 0, 0, 50), action = function()
-		Jouer.inviter()
-	end })
-	local function amis()
-		task.spawn(function()
-			local moi = Players.LocalPlayer :: Player
-			local ok, l = pcall(function(): { any }
-				return (moi :: any):GetFriendsOnlineAsync(50)
-			end)
-			Kit.vider(za)
-			local n = 0
-			for _, a in (if ok and type(l) == "table" then l else {}) :: { any } do
-				if a.PlaceId == game.PlaceId and a.GameId and a.GameId ~= game.JobId and game.PlaceId ~= 0 then
-					n += 1
-					local c = Kit.bouton(za, { nom = "Ami", ordre = n, grossir = 1.02, dim = D(1, -8, 0, 46), action = function()
-						Contexte.dire("avis", `Tu rejoins {a.DisplayName or a.UserName}…`)
-						local parti = pcall(function()
-							TeleportService:TeleportToPlaceInstance(game.PlaceId, a.GameId, moi)
-						end)
-						if not parti then
-							Contexte.dire("avis", "Impossible de le rejoindre : demande-lui son code.")
-						end
-					end })
-					local point = Kit.fond(c.o, D(0, 14, 0.5, 0), D2(10, 10), C.Bon, 0, { AnchorPoint = V2(0, 0.5) })
-					Kit.coins(point, 5)
-					Kit.texte(c.o, a.DisplayName or a.UserName, 17, { titre = true, pos = D2(34, 0), dim = D(1, -140, 1, 0), coupe = true })
-					Kit.texte(c.o, "REJOINDRE", 14, { titre = true, x = "d", couleur = C.Or, pos = D(1, -12, 0, 0), ancre = V2(1, 0), dim = D(0, 100, 1, 0) })
-				end
-			end
-			personne.Visible = n == 0
-		end)
-	end
-
-	local d = Kit.cadre(parent, D2(352, 0), D(1, -352, 1, 0))
-	section(d, "GROUPES OUVERTS", 4)
-	local z = Kit.defile(d, D2(0, 36), D(1, 0, 1, -36))
-	Kit.liste(z, "y", 6)
-	Kit.marges(z, 2, 2)
-	local vide = Kit.cadre(d, D(0.5, 0, 0.5, 0), D2(360, 90), { AnchorPoint = V2(0.5, 0.5) })
-	Kit.icone(vide, "amis", 48, C.Bord, 2.4, D(0.5, 0, 0, 0), V2(0.5, 0))
-	Kit.texte(vide, "Aucun groupe ouvert pour l'instant. Crée le tien depuis Missions ou Raids.", 16, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(0, 52), dim = D(1, 0, 0, 40) })
-	local function demander()
-		Reseau.Demande:FireServer("liste")
-		amis()
-	end
-	Kit.bouton(d, { nom = "Actualiser", texte = "ACTUALISER", icone = "actualiser", taille = 14, tailleIcone = 17, marge = 8, pos = D(1, -6, 0, 0), ancre = V2(1, 0), dim = D2(134, 30), action = demander })
-	Contexte.sur("groupe_liste", function(l: { any })
-		Kit.vider(z)
-		vide.Visible = #l == 0
-		for i, x in l do
-			local r = x.reglages
-			local raid = r.mode == "raid"
-			local c = Kit.bouton(z, { nom = "Groupe", ordre = i, grossir = 1.015, dim = D(1, -8, 0, 64), action = function()
-				Reseau.Demande:FireServer("rejoindre", x.code)
-			end })
-			local im = Kit.neuf("ImageLabel", c.o, { Position = D2(6, 6), Size = D2(92, 52), BackgroundColor3 = C.Noir, ScaleType = Enum.ScaleType.Crop })
-			Kit.coins(im, 4)
-			Images.mettre(im, (if raid then "boss_" else "") .. r.id)
-			Kit.texte(c.o, if raid then Noms.Titans[r.id].nom else Noms.Maps[r.id].nom, 18, { titre = true, pos = D2(112, 9), dim = D(1, -232, 0, 24), coupe = true })
-			Kit.texte(c.o, `{if raid then "Raid" else Noms.Objectifs[r.objectif].nom} • {Noms.Rangs[r.rang]} • groupe de {x.nom}`, 14, { couleur = C.TexteDoux, pos = D2(112, 34), dim = D(1, -232, 0, 20), coupe = true })
-			Kit.icone(c.o, "amis", 26, C.TexteDoux, nil, D(1, -92, 0.5, 0), V2(0, 0.5))
-			Kit.texte(c.o, `{x.n}/{x.max}`, 20, { titre = true, pos = D(1, -58, 0, 0), dim = D(0, 50, 1, 0) })
-		end
-	end)
-	return { premier = b.o, ouvrir = demander }
-end
--- La fenêtre d'invitation de Roblox.
-function Jouer.inviter()
-	local ok = pcall(function()
-		SocialService:PromptGameInvite(Players.LocalPlayer :: Player)
-	end)
-	if not ok then
-		Contexte.dire("avis", "Les invitations marchent une fois le jeu publié.")
-	end
-end
+Jouer.inviter = Rejoindre.inviter
 
 -------------------------------------------------------------- Navigation
+-- La page affichée en ce moment.
+local function voulue(): string
+	return if groupe ~= nil and not change then "salon" else actuel
+end
 local function montrer()
-	local salon = groupe ~= nil and not change
-	local voulue = if salon then "salon" else actuel
+	local nom = voulue()
+	choix.mode = if actuel == "raids" then "raid" else "mission"
+	-- La fenêtre change de titre et de couleur avec la page (voir Accueil).
+	Kit.teindre(if nom == "choix" then "jouer" elseif nom == "salon" then "rejoindre" else nom)
+	Contexte.dire("fenetre", if nom == "choix" then "jouer" else nom, nom ~= "choix" and nom ~= "salon")
 	for n, p in pages do
-		local oui = n == voulue
-		if oui and not p.zone.Visible then
-			Kit.entrer(p.zone, 0, 14)
-		end
+		local oui = n == nom
+		local avant = p.zone.Visible
 		p.zone.Visible = oui
+		if oui then
+			if not avant and p.vue.ouvrir then
+				p.vue.ouvrir()
+			elseif p.vue.peindre then
+				p.vue.peindre()
+			end
+		end
 	end
-	entete.Visible = voulue ~= "choix"
-	retour.o.Visible = not salon and not change
-	onglets.o.Visible = not salon
-	onglets.boutons.rejoindre.o.Visible = not change
-	if voulue ~= "choix" and not salon then
-		onglets.choisir(actuel)
-	end
-	if not salon and (actuel == "missions" or actuel == "raids") then
-		choix.mode = if actuel == "raids" then "raid" else "mission"
-		appliquer()
-	end
-	if titan3d and (salon or actuel ~= "raids") then
+	if titan3d and nom ~= "raids" then
 		titan3d.montrer(nil)
 	end
-	if not salon and actuel == "rejoindre" then
-		pages.rejoindre.vue.ouvrir()
-	end
-	Contexte.dire("jouer_titre", if salon then "TON ESCOUADE" elseif actuel == "choix" then "JOUER" else "")
 end
 local function viser()
-	local p = pages[if groupe ~= nil and not change then "salon" else actuel]
-	Kit.viser(p and p.vue.premier)
+	Kit.viser(pages[voulue()].vue.premier)
 end
 function Jouer.onglet(nom: string)
 	actuel = nom
@@ -508,34 +488,33 @@ function Jouer.reculer(): boolean
 end
 
 function Jouer.construire(parent: Frame): any
-	-- La barre du haut prend la place du titre de la fenêtre.
-	entete = Kit.cadre(parent, D2(0, -46), D(1, -56, 0, 42), { Name = "Entete" })
-	retour = Kit.bouton(entete, { nom = "Retour", icone = "retour", tailleIcone = 20, marge = 2, dim = D2(42, 38), action = function()
-		Jouer.onglet("choix")
-	end })
-	onglets = Kit.onglets(entete, D2(52, 0), D(1, -52, 0, 42), { { "missions", "MISSIONS", "porte" }, { "raids", "RAIDS", "crane" }, { "rejoindre", "REJOINDRE", "amis" } }, Jouer.onglet)
-	for n, f in { choix = cartes, missions = function(z: Frame)
-		return selection(z, false)
-	end, raids = function(z: Frame)
-		return selection(z, true)
-	end, rejoindre = rejoindre, salon = function(z: Frame)
-		return Salon.construire(z, function()
-			-- Le chef veut changer de map ou de rang.
-			change = true
-			local r = groupe.reglages
-			choix.mode, choix.rang = r.mode, r.rang
-			if r.mode == "raid" then
-				choix.raid = r.id
-			else
-				choix.mission, choix.objectif = r.id, r.objectif
-			end
-			actuel = if r.mode == "raid" then "raids" else "missions"
-			montrer()
-			viser()
-		end)
-	end } :: { [string]: (Frame) -> any } do
-		local zone = Kit.cadre(parent, D2(0, 6), D(1, 0, 1, -6), { Name = n, Visible = false })
-		pages[n] = { zone = zone, vue = f(zone) }
+	for _, x in {
+		{ "choix", "jouer", cartes },
+		{ "missions", "missions", function(z: Frame)
+			return selection(z, false)
+		end },
+		{ "raids", "raids", function(z: Frame)
+			return selection(z, true)
+		end },
+		{ "rejoindre", "rejoindre", Rejoindre.construire },
+		{ "salon", "rejoindre", function(z: Frame)
+			return Salon.construire(z, function()
+				-- Le chef veut changer de map ou de rang.
+				change = true
+				local r = groupe.reglages
+				choix.rang = r.rang
+				if r.mode == "raid" then
+					choix.raid = r.id
+				else
+					choix.mission, choix.objectif = r.id, r.objectif
+				end
+				Jouer.onglet(if r.mode == "raid" then "raids" else "missions")
+			end)
+		end },
+	} :: { { any } } do
+		Kit.teindre(x[2])
+		local zone = Kit.cadre(parent, nil, nil, { Name = x[1], Visible = false })
+		pages[x[1]] = { zone = zone, vue = x[3](zone) }
 	end
 	Contexte.sur("groupe_groupe", function(g: any)
 		groupe = g
@@ -543,21 +522,28 @@ function Jouer.construire(parent: Frame): any
 		if g.chef ~= Contexte.joueur.UserId then
 			change = false
 		end
-		montrer()
+		if Contexte.pageOuverte == "jouer" then
+			montrer()
+		end
 	end)
 	Contexte.sur("groupe_aucun", function()
 		groupe, change = nil, false
-		montrer()
+		if Contexte.pageOuverte == "jouer" then
+			montrer()
+		end
 	end)
 	Contexte.sur("profil", function()
-		if actuel ~= "choix" then
-			appliquer()
+		local p = pages[voulue()].vue
+		if Contexte.pageOuverte == "jouer" and p.peindre then
+			p.peindre()
 		end
 	end)
 	local fil: RBXScriptConnection? = nil
-	montrer()
 	return {
 		ouvrir = function()
+			for _, p in pages do
+				p.zone.Visible = false
+			end
 			montrer()
 			if not fil then
 				fil = RunService.RenderStepped:Connect(function(dt: number)
@@ -578,7 +564,7 @@ function Jouer.construire(parent: Frame): any
 			end
 		end,
 		premier = function(): GuiObject?
-			return pages[if groupe ~= nil and not change then "salon" else actuel].vue.premier
+			return pages[voulue()].vue.premier
 		end,
 	}
 end

@@ -39,24 +39,24 @@ return function(o)
 		cliquer("Carte_missions"); dessiner("missions" .. s)
 		local zm, zr = trouver("missions", trouver("Fenetre")), trouver("raids", trouver("Fenetre"))
 		cliquer("RangB", zm); dessiner("missionsB" .. s)
-		ok("le sérum du rang B est annoncé " .. t[1], texte("0,1 %") ~= nil and texte("SÉRUM DE TITAN") ~= nil)
+		ok("le sérum du rang B est annoncé " .. t[1], texte("0,1 %") ~= nil and texte("Sérum de titan", zm) ~= nil)
 		cliquer("RangA", zm); dessiner("missionsA" .. s)
 		if t[1] == 1280 then
 			ok("rang A : 0,3 % de sérum", texte("0,3 %") ~= nil)
 			o.cote(function() Contexte.profil.rangA = false; Contexte.profil.stats.missionsB = 4; Contexte.dire("profil") end); Faux.avancer(0.3)
-			ok("rang A verrouillé et expliqué", visible(trouver("Ferme", zm)) and texte("Réussis 10 missions de rang B") ~= nil and texte("4/10") ~= nil)
+			ok("rang A verrouillé et expliqué", visible(trouver("Ferme", zm)) and texte("Réussis 10 missions de rang B") ~= nil and texte("4 / 10") ~= nil)
 			dessiner("ferme" .. s)
 			o.cote(function() Contexte.profil.rangA = true; Contexte.dire("profil") end); Faux.avancer(0.3)
 		end
 		cliquer("RangC", zm)
-		ok("rang C sans sérum " .. t[1], texte("SÉRUM DE TITAN") == nil)
-		cliquer("Onglet_raids"); cliquer("RangB", zr); Faux.avancer(2); dessiner("raids" .. s)
+		ok("rang C sans sérum " .. t[1], texte("Sérum de titan", zm) == nil)
+		cliquer("Retour", trouver("Fenetre")); cliquer("Carte_raids"); cliquer("RangB", zr); Faux.avancer(2); dessiner("raids" .. s)
 		ok("titan de raid en 3D " .. t[1], #trouver("Titan"):FindFirstChildWhichIsA("WorldModel"):GetChildren() > 0)
-		cliquer("Onglet_rejoindre"); Faux.avancer(0.5); dessiner("rejoindre" .. s)
+		cliquer("Retour", trouver("Fenetre")); cliquer("Carte_rejoindre"); Faux.avancer(0.5); dessiner("rejoindre" .. s)
 		cliquer("Retour")
 		ok("retour aux trois cartes " .. t[1], visible(trouver("Carte_raids")))
-		for _, n in { "inventaire", "boutique", "passe", "quetes", "parametres", "messages" } do
-			if n == "parametres" or n == "messages" then ouvrir(n) else cliquer(n, trouver("Colonne")) end
+		for _, n in { "inventaire", "boutique", "passe", "quetes", "famille", "code", "parametres", "aide" } do
+			if n == "parametres" or n == "aide" then ouvrir(n) else cliquer(n, trouver("Colonne")) end
 			Faux.avancer(1)
 			local zone = trouver(n, trouver("Fenetre"))
 			ok("page " .. n .. " " .. t[1], visible(zone) and #zone:GetDescendants() > 10)
@@ -72,8 +72,48 @@ return function(o)
 
 	-- Le « + » des cristaux ouvre la boutique au bon endroit.
 	cliquer("PlusCristaux"); Faux.avancer(0.6)
-	ok("+ ouvre les packs de monnaie", visible(trouver("boutique", trouver("Fenetre"))) and texte("Petit sac d'or") ~= nil or texte("or", trouver("boutique", trouver("Fenetre"))) ~= nil)
-	ouvrir(nil)
+	ok("+ ouvre les packs de monnaie", visible(trouver("boutique", trouver("Fenetre"))) and texte("10 000", trouver("boutique", trouver("Fenetre"))) ~= nil)
+
+	-- Les coffres : toutes les chances avant l'achat, un total de 100 %, puis l'ouverture.
+	do
+		local zone = trouver("boutique", trouver("Fenetre"))
+		local D = o.Monde.module("Donnees")
+		local p = D.de(o.joueur)
+		p.cristaux = 20000; D.envoyer(o.joueur); Faux.avancer(0.3)
+		cliquer("Chances", trouver("coffre1", zone)); dessiner("chances_1280")
+		local n = 0
+		for _, d in trouver("Boite"):GetDescendants() do if d.Name == "Chance" then n += 1 end end
+		ok("toutes les chances du coffre sont écrites", n >= 7 and texte("Total : 100 %", trouver("Boite")) ~= nil, n)
+		cliquer("Fermer", trouver("Boite"))
+		cliquer("Ouvrir", trouver("coffre2", zone)); dessiner("coffre_confirmer_1280")
+		ok("le doublon est expliqué avant l'achat", texte("Skin déjà à toi", trouver("Boite")) ~= nil)
+		local avant = p.cristaux
+		Faux.cliquer(trouver("Confirmer", trouver("Boite")), "joueur1"); Faux.avancer(1.1)
+		dessiner("coffre_tremble_1280")
+		ok("le coffre coûte son prix, une seule fois", p.cristaux <= avant - 5000 and p.cristaux > avant - 10000, avant - p.cristaux)
+		local fin = 0
+		while not (chercher("Ouverture") and chercher("Super", trouver("Ouverture"))) and fin < 40 do
+			local z = chercher("Mythique"); if z then Faux.cliquer(trouver("Zone", z), "joueur1") end
+			Faux.avancer(0.5); fin += 1
+		end
+		Faux.avancer(0.6); dessiner("coffre_ouvert_1280")
+		ok("le lot sort du coffre", chercher("Lot", trouver("Ouverture")) ~= nil, fin * 0.5)
+		cliquer("Super", trouver("Ouverture"))
+		ok("SUPER ! referme la scène", chercher("Ouverture") == nil)
+		o.cote(function() M("Interface/Confirmer").acheter("potion_xp_15") end); Faux.avancer(0.6); dessiner("acheter_1280")
+		if chercher("Boite") then cliquer("Fermer", trouver("Boite")) end
+		o.cote(function() M("Interface/Confirmer").manque("cristaux", 800) end); Faux.avancer(0.6); dessiner("manque_1280"); cliquer("Fermer", trouver("Boite"))
+		-- Un pays sans coffre : achat direct, à prix fixe.
+		o.cote(function() Contexte.profil.sansCoffre = true; Contexte.dire("profil") end); Faux.avancer(1); ouvrir("boutique"); dessiner("boutique_direct_1280")
+		ok("sans coffre : skins en vente directe", texte("SKINS EN VENTE DIRECTE", zone) ~= nil and not visible(trouver("coffre1", zone)))
+		o.cote(function() Contexte.profil.sansCoffre = false; Contexte.dire("profil") end); Faux.avancer(0.3)
+		ouvrir(nil)
+	end
+	-- Une récompense s'explique quand on la touche.
+	cliquer("jouer"); cliquer("Carte_missions"); cliquer("RangA", trouver("missions", trouver("Fenetre")))
+	cliquer("famille_rare", trouver("missions", trouver("Fenetre"))); dessiner("expliquer_1280")
+	ok("une récompense s'explique", texte("5 % DE CHANCE", trouver("Boite")) ~= nil and texte("1,7 %", trouver("Boite")) ~= nil)
+	cliquer("Fermer", trouver("Boite")); ouvrir(nil)
 
 	-- Pastilles rouges.
 	local function pastille(n) return visible(trouver("Pastille", trouver(n, trouver("Colonne")))) end

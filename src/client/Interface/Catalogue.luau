@@ -1,6 +1,5 @@
 --!strict
--- Une grille d'objets avec filtres et recherche, et la fiche de l'objet choisi à droite, en 3D.
--- Sert à l'inventaire et à la boutique.
+-- Une grille de cartes à gauche, et à droite l'objet choisi en grand, en 3D, avec son gros bouton. Sert à l'inventaire.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
 local Noms = require(Vertige.Config.Noms)
@@ -13,13 +12,13 @@ local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Catalogue = {}
 
 export type Entree = { id: string, serum: boolean?, nom: string, rarete: string }
-export type Action = { nom: string, texte: string, style: string?, icone: string?, couleurIcone: Color3?, actif: boolean, action: () -> () }
-export type Detail = { texte: string, lignes: { { any } }, actions: { Action } }
+export type Action = { nom: string, texte: string, style: string?, icone: string?, actif: boolean, action: () -> () }
+export type Detail = { texte: string, lignes: { { any } }, action: Action }
 export type Reglages = {
 	entrees: (string) -> { Entree }, -- les objets d'une catégorie
-	peindre: (Vignettes.Tuile, Entree, any) -> number, -- habille la case ; renvoie sa place : 0 devant, 1 derrière
+	peindre: (Vignettes.Tuile, Entree, any) -> number, -- habille la carte ; renvoie sa place : 0 devant, 1 derrière
 	detail: (Entree, any) -> Detail,
-	vide: string, -- phrase quand rien ne correspond
+	vide: { [string]: { string } }, -- par catégorie : icône, titre et phrase quand il n'y a rien
 }
 export type Vue = { montrer: (string) -> (), peindre: () -> (), choisir: (string) -> (), avancer: (number) -> (), premier: () -> GuiObject?, choix: () -> string? }
 
@@ -27,87 +26,48 @@ local RANG: { [string]: number } = {}
 for i, r in Butin.Raretes do
 	RANG[r] = i
 end
-local SANS_ACCENT: { [string]: string } = { ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["É"] = "e", ["à"] = "a", ["â"] = "a", ["î"] = "i", ["ô"] = "o", ["û"] = "u", ["ç"] = "c" }
--- Enlève majuscules et accents, pour que la recherche trouve « epee » dans « Épée ».
-local function simple(t: string): string
-	local r = string.lower(t)
-	for a, b in SANS_ACCENT do
-		r = string.gsub(r, a, b)
-	end
-	return r
-end
 
 function Catalogue.creer(parent: Frame, o: Reglages): Vue
-	local LF = 300 -- largeur de la fiche
-	local gauche = Kit.cadre(parent, nil, D(1, -LF - 14, 1, 0), { Name = "Gauche" })
-	-- Filtres
-	local barre = Kit.cadre(gauche, nil, D(1, 0, 0, 34), { Name = "Filtres" })
-	Kit.liste(barre, "x", 5)
-	local rarete: string? = nil
-	local texte, categorie = "", ""
-	local filtres: { [string]: Kit.Bouton } = {}
-	local peindre: () -> ()
-	for i, r in { "tout", table.unpack(Butin.Raretes) } do
-		local b = Kit.bouton(barre, { nom = "Filtre_" .. r, texte = if r == "tout" then "TOUT" else nil, style = "metal", taille = 14, marge = 4, ordre = i, dim = D2(if r == "tout" then 54 else 32, 32), action = function()
-			rarete = if r == "tout" or rarete == r then nil else r
-			peindre()
-		end })
-		if r ~= "tout" then
-			local p = Kit.fond(b.o, UDim2.fromScale(0.5, 0.5), D2(16, 16), Butin.Couleurs[r], 0, { AnchorPoint = V2(0.5, 0.5), Rotation = 45, Name = "Pierre" })
-			Kit.coins(p, 3)
-			Kit.bord(p, Kit.NOIR, 1.4, 0.3)
-			Kit.degrade(p, 0, ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.55)))
-		end
-		filtres[r] = b
-	end
-	local boite = Kit.fond(barre, nil, D2(178, 32), C.Noir, 0.25, { LayoutOrder = 9, Name = "Recherche" })
-	Kit.coins(boite, 6)
-	local bord = Kit.bord(boite, C.Bord, 1.3, 0.2)
-	Kit.icone(boite, "loupe", 17, C.TexteDoux, 1.8, D(0, 9, 0.5, 0), V2(0, 0.5))
-	local saisie = Kit.neuf("TextBox", boite, {
-		Position = D2(34, 0), Size = D(1, -40, 1, 0), BackgroundTransparency = 1, FontFace = Kit.CORPS, TextSize = 16, TextColor3 = C.Texte, PlaceholderText = "Chercher…", PlaceholderColor3 = C.TexteDoux, Text = "", ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true,
-	})
-	saisie.Focused:Connect(function()
-		bord.Color = C.Or
-	end)
-	saisie.FocusLost:Connect(function()
-		bord.Color = C.Bord
-	end)
+	local categorie = ""
+	local z = Kit.defile(parent, D2(0, 0), D(1, -430, 1, 0))
+	z.Name = "Cartes"
+	Kit.marges(z, 6, 8)
+	local grille = Kit.neuf("UIGridLayout", z, { CellSize = D2(150, 176), CellPadding = D2(12, 14), SortOrder = Enum.SortOrder.LayoutOrder })
 
-	local z = Kit.defile(gauche, D2(0, 42), D(1, 0, 1, -42))
-	Kit.marges(z, 5, 7)
-	local grille = Kit.neuf("UIGridLayout", z, { CellSize = D2(132, 152), CellPadding = D2(10, 10), SortOrder = Enum.SortOrder.LayoutOrder })
-	local rien = Kit.texte(gauche, o.vide, 16, { x = "c", plis = true, couleur = C.TexteDoux, pos = D(0.5, 0, 0.5, 0), ancre = V2(0.5, 0.5), dim = D2(320, 60) })
-	rien.Visible = false
-
-	-- La fiche
-	local fiche = Kit.cadre(parent, D(1, 0, 0, 0), D(0, LF, 1, 0), { AnchorPoint = V2(1, 0), Name = "Fiche" })
-	local socle = Kit.fond(fiche, nil, D(1, 0, 1, -206), C.Noir, 0.35, { Name = "Socle", ClipsDescendants = true })
-	Kit.coins(socle, 7)
-	Kit.bord(socle, C.Bord, 1.4, 0.2)
-	local lueur = Kit.fond(socle, D(0, 0, 0.2, 0), D(1, 0, 0.8, 0), C.Or, 0, { Name = "Lueur" })
-	Kit.fondu(lueur, 90, 1, 0.55)
-	local vue = Apercu.creer(socle, D2(0, 0), UDim2.fromScale(1, 1))
+	-- L'objet choisi, en très grand, sur une carte de sa couleur.
+	local fiche = Kit.carte(parent, D(1, -4, 0, 4), D(0, 410, 1, -8), C.Fond, { rayon = 24, contour = 5, props = { AnchorPoint = V2(1, 0), Name = "Fiche", ClipsDescendants = true } })
+	local rayons = Kit.rayons(fiche, 620, Kit.BLANC, 0.72, UDim2.fromScale(0.5, 0.3))
+	Kit.motif(fiche, 0.92, nil, 24)
+	local vue = Apercu.creer(fiche, D2(4, 4), D(1, -8, 1, -210))
 	vue.o.ZIndex = 2
-	local titre = Kit.texte(fiche, "", 20, { titre = true, pos = D(0, 2, 1, -200), dim = D(1, -4, 0, 26), coupe = true })
+	local bas = Kit.fond(fiche, D(0, 0, 1, 0), D(1, 0, 0, 206), C.Contour, 0.35, { AnchorPoint = V2(0, 1), Name = "Bas", ZIndex = 3 })
+	Kit.coins(bas, 24)
+	local titre = Kit.texte(bas, "", 29, { x = "c", pos = D2(10, 8), dim = D(1, -20, 0, 36), coupe = true })
 	titre.Name = "Titre"
-	local rare = Kit.texte(fiche, "", 15, { pos = D(0, 2, 1, -175), dim = D(1, -4, 0, 20) })
-	local papier = Kit.parchemin(fiche, D(0, 0, 1, -150), D(1, 0, 0, 92), { Name = "Papier" })
-	local note = Kit.texte(papier, "", 15, { plis = true, y = "h", couleur = C.Encre, pos = D2(10, 7), dim = D(1, -20, 0, 38) })
-	local lignes = Kit.cadre(papier, D(0, 10, 1, -6), D(1, -20, 0, 42), { AnchorPoint = V2(0, 1), Name = "Lignes" })
-	Kit.liste(lignes, "y", 1, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
-	local bas = Kit.cadre(fiche, D(0, 0, 1, 0), D(1, 0, 0, 48), { AnchorPoint = V2(0, 1), Name = "Actions" })
-	Kit.liste(bas, "x", 8)
-	-- Sur un téléphone, la fiche se serre un peu.
+	local rare = Kit.texte(bas, "", 19, { x = "c", pos = D2(10, 42), dim = D(1, -20, 0, 24) })
+	local note = Kit.texte(bas, "", 17, { x = "c", plis = true, pos = D2(14, 66), dim = D(1, -28, 0, 42) })
+	local effet = Kit.texte(bas, "", 17, { x = "c", couleur = C.OrClair, pos = D2(10, 106), dim = D(1, -20, 0, 24), coupe = true })
+	local zoneBouton = Kit.cadre(bas, D(0, 12, 1, -12), D(1, -24, 0, 62), { AnchorPoint = V2(0, 1), Name = "Action" })
+	local rien: any = nil
 	Kit.selonEcran(function()
-		LF = if Kit.compact then 268 else 300
-		gauche.Size, fiche.Size = D(1, -LF - 14, 1, 0), D(0, LF, 1, 0)
-		grille.CellSize = if Kit.compact then D2(116, 134) else D2(132, 152)
+		local compact = Kit.compact
+		local l, h = if compact then 330 else 410, if compact then 150 else 206
+		z.Size, fiche.Size = D(1, -l - 20, 1, 0), D(0, l, 1, -8)
+		vue.o.Size = D(1, -8, 1, -h - 4)
+		bas.Size = D(1, 0, 0, h)
+		titre.TextSize, rare.TextSize = if compact then 21 else 29, if compact then 15 else 19
+		titre.Position, titre.Size = D2(10, if compact then 3 else 8), D(1, -20, 0, if compact then 28 else 36)
+		rare.Position = D2(10, if compact then 27 else 42)
+		note.Position, note.Size, note.TextSize = D2(12, if compact then 48 else 66), D(1, -24, 0, if compact then 34 else 42), if compact then 14 else 17
+		effet.Visible = not compact
+		zoneBouton.Size, zoneBouton.Position = D(1, -24, 0, if compact then 54 else 62), D(0, 12, 1, if compact then -8 else -12)
+		grille.CellSize = if compact then D2(126, 146) else D2(150, 176)
 	end)
 
 	local tuiles: { [string]: { t: Vignettes.Tuile, e: Entree } } = {}
 	local choisi: { [string]: string } = {} -- l'objet choisi dans chaque catégorie
 	local signature = ""
+	local peindre: () -> ()
 	local function montrerFiche(p: any)
 		local x = tuiles[choisi[categorie] or ""]
 		fiche.Visible = x ~= nil
@@ -118,41 +78,31 @@ function Catalogue.creer(parent: Frame, o: Reglages): Vue
 		local e = x.e
 		vue.montrer(e.id, e.serum)
 		local couleur = Butin.Couleurs[e.rarete]
-		titre.Text, rare.Text, rare.TextColor3, lueur.BackgroundColor3 = e.nom, Noms.Raretes[e.rarete], couleur, couleur
+		fiche.BackgroundColor3 = couleur:Lerp(C.Contour, 0.12)
+		rayons.ImageColor3 = couleur:Lerp(Kit.BLANC, 0.55)
+		titre.Text, rare.Text, rare.TextColor3 = e.nom, Noms.Raretes[e.rarete], couleur:Lerp(Kit.BLANC, 0.45)
 		local d = o.detail(e, p)
 		note.Text = d.texte
-		-- On ne refait les boutons que si quelque chose a changé : le bouton visé à la manette ne saute pas.
-		local s = e.id
-		for _, a in d.actions do
-			s ..= "|" .. a.nom .. a.texte .. tostring(a.actif)
+		local l = {}
+		for _, k in d.lignes do
+			table.insert(l, k[2])
 		end
-		for _, l in d.lignes do
-			s ..= "|" .. l[2]
-		end
+		effet.Text = table.concat(l, ". ")
+		-- On ne refait le bouton que si quelque chose a changé : le bouton visé à la manette ne saute pas.
+		local a = d.action
+		local s = `{e.id}|{a.nom}|{a.texte}|{a.actif}`
 		if s == signature then
 			return
 		end
 		signature = s
-		Kit.vider(lignes)
-		for i, l in d.lignes do
-			local r = Kit.cadre(lignes, nil, D(1, 0, 0, 20), { LayoutOrder = i })
-			Kit.icone(r, l[1], 16, C.RougeSombre, 1.6, D(0, 0, 0.5, 0), V2(0, 0.5))
-			Kit.texte(r, l[2], 14, { titre = true, couleur = C.Encre, pos = D2(23, 0), dim = D(1, -23, 1, 0), coupe = true })
-		end
-		Kit.vider(bas)
-		for i, a in d.actions do
-			local n = #d.actions
-			local b = Kit.bouton(bas, { nom = a.nom, texte = a.texte, icone = a.icone, couleurIcone = a.couleurIcone, tailleIcone = 22, style = a.style, taille = if n > 1 then 16 else 19, marge = 4, ordre = i, dim = D(1 / n, if n > 1 then -4 else 0, 1, 0), action = a.action })
-			b.activer(a.actif)
-		end
+		Kit.vider(zoneBouton)
+		local b = Kit.bouton(zoneBouton, { nom = a.nom, texte = a.texte, icone = a.icone, tailleIcone = 40, style = a.style or "vert", taille = if #a.texte > 14 then (if Kit.compact then 17 else 21) else (if Kit.compact then 26 else 31), marge = 6, rayon = 18, relief = 8, contour = 4.6, dim = UDim2.fromScale(1, 1), action = a.action })
+		b.activer(a.actif)
 	end
 	function peindre()
 		local p = Contexte.profil
 		if not p or categorie == "" then
 			return
-		end
-		for r, b in filtres do
-			b.choisir(if r == "tout" then rarete == nil else rarete == r)
 		end
 		local ici: { [string]: boolean } = {}
 		local premier: string?, placePremier = nil, 1e9
@@ -170,10 +120,9 @@ function Catalogue.creer(parent: Frame, o: Reglages): Vue
 				tuiles[cle] = x
 			end
 			local place = o.peindre(x.t, e, p) * 10000 + (6 - RANG[e.rarete]) * 1000 + i
-			local va = (rarete == nil or rarete == e.rarete) and (texte == "" or string.find(simple(e.nom), texte, 1, true) ~= nil)
 			x.t.o.LayoutOrder = place
-			ici[cle] = va
-			if va and place < placePremier then
+			ici[cle] = true
+			if place < placePremier then
 				premier, placePremier = cle, place
 			end
 		end
@@ -186,21 +135,27 @@ function Catalogue.creer(parent: Frame, o: Reglages): Vue
 		for cle, x in tuiles do
 			x.t.choisir(cle == choisi[categorie])
 		end
-		rien.Visible = premier == nil
+		if rien then
+			rien:Destroy()
+			rien = nil
+		end
+		if not premier then
+			local v = o.vide[categorie] or { "vide", "RIEN POUR L'INSTANT", "" }
+			rien = Kit.rien(parent, v[1], v[2], v[3])
+		end
 		montrerFiche(p)
 	end
-	saisie:GetPropertyChangedSignal("Text"):Connect(function()
-		texte = simple(saisie.Text)
-		peindre()
-	end)
 	return {
 		montrer = function(nom: string)
-			if categorie ~= nom then
-				categorie, rarete = nom, nil
-				saisie.Text = ""
+			local change = categorie ~= nom
+			if change then
+				categorie = nom
 				z.CanvasPosition = V2()
 			end
 			peindre()
+			if change then
+				Kit.cascade(z)
+			end
 		end,
 		peindre = peindre, avancer = vue.avancer,
 		choisir = function(cle: string)
@@ -212,7 +167,7 @@ function Catalogue.creer(parent: Frame, o: Reglages): Vue
 		end,
 		premier = function(): GuiObject?
 			local x = tuiles[choisi[categorie] or ""]
-			return if x then x.t.o else saisie
+			return if x then x.t.o else nil
 		end,
 	}
 end

@@ -193,79 +193,54 @@ function Vignettes.objet(parent: Instance, id: string, pos: UDim2, dim: UDim2): 
 	return v
 end
 
--- Un tas de pièces ou de cristaux, plus gros pour un pack plus gros.
+-- Un pack de pièces ou de cristaux : une pile de plus en plus grosse (icônes pack1 à pack4 et packc1 à packc4 de Config/ThemeMenu).
 local RANGPACK: { [string]: number } = {}
-for _, p in Butin.Packs do
-	RANGPACK[p.id] = tonumber(string.match(p.id, "%d+$")) or 1
+do
+	local n = { or_ = 0, cristaux = 0 }
+	for _, p in Butin.Packs do
+		local m = if p.or_ then "or_" else "cristaux"
+		n[m] += 1
+		RANGPACK[p.id] = n[m]
+	end
 end
-function Vignettes.pack(parent: Instance, pack: any, pos: UDim2, dim: UDim2): ViewportFrame
-	local v, monde, cam = vue(parent, pos, dim, "pack_" .. pack.id)
-	local n = RANGPACK[pack.id]
-	plusTard(function()
-		local m = Instance.new("Model")
-		local h = Random.new(n * 7 + 1)
-		local large = 0.9 + n * 0.32
-		if pack.or_ then
-			local piles = 1 + n * 3
-			for i = 1, piles do
-				local a, r = i * 2.4, large * math.sqrt((i - 1) / piles)
-				local haut = math.max(1, math.floor((2 + n * 1.6) * (1 - r / (large * 1.5)) + h:NextNumber() * 2))
-				for j = 1, haut do
-					part(m, CF(math.cos(a) * r + h:NextNumber(-0.04, 0.04), j * 0.13, math.sin(a) * r + h:NextNumber(-0.04, 0.04)) * COUCHE, V(0.11, 0.62, 0.62), M.Metal, rgb(236, 184, 78):Lerp(rgb(170, 116, 40), (j % 2) * 0.4), "cyl")
-				end
-			end
-			for i = 1, n * 2 do -- pièces tombées
-				local a = h:NextNumber() * 6.28
-				part(m, CF(math.cos(a) * large * 1.25, 0.12, math.sin(a) * large * 1.25) * A(h:NextNumber(-0.3, 0.3), 0, 0) * COUCHE, V(0.11, 0.62, 0.62), M.Metal, rgb(236, 184, 78), "cyl")
-			end
-		else
-			for i = 1, 3 + n * 4 do
-				local a, r = i * 2.4, large * math.sqrt((i - 1) / (3 + n * 4))
-				local haut = (0.9 + n * 0.34) * (1.15 - r / (large * 1.4)) * h:NextNumber(0.8, 1.2)
-				local cf = CF(math.cos(a) * r, 0, math.sin(a) * r) * A(math.sin(a) * r * 0.42, a, -math.cos(a) * r * 0.42)
-				local c = rgb(150, 112, 255):Lerp(rgb(214, 190, 255), h:NextNumber() * 0.6)
-				part(m, cf * CF(0, haut / 2, 0), V(0.34, haut, 0.34), M.Glass, c, nil, 0.12)
-				part(m, cf * CF(0, haut / 2, 0) * A(0, rad(45), 0), V(0.34, haut * 0.96, 0.34), M.Neon, c, nil, 0.45)
-				for k = 0, 1 do
-					part(m, cf * CF(0, haut + 0.14, if k == 0 then -0.085 else 0.085) * A(0, k * math.pi, 0), V(0.34, 0.28, 0.17), M.Glass, c:Lerp(rgb(255, 255, 255), 0.3), "coin", 0.1)
-				end
-			end
-		end
-		local d = 5.4 + n * 1.25
-		cam.FieldOfView, cam.CFrame = 30, CFrame.lookAt(V(0, d * 0.42 + 0.4, -d), V(0, 0.42 + n * 0.1, 0))
-		m.Parent = monde
-	end)
-	return v
+function Vignettes.pack(parent: Instance, pack: any, pos: UDim2, dim: UDim2): Frame
+	local n = RANGPACK[pack.id] or 1
+	local f = Kit.cadre(parent, pos, dim, { Name = "Vue" })
+	local im = Kit.icone(f, (if pack.or_ then "pack" else "packc") .. math.clamp(math.ceil((n + 1) / 2), 1, 4), 40, nil, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
+	local part_ = 0.62 + math.min(n, 7) * 0.055 -- un plus gros pack, une plus grosse image
+	im.Size = UDim2.fromScale(part_, part_)
+	return f
 end
 
--- Une case du catalogue : image, nom, rareté, puis nombre, prix ou état.
+-- Une case de l'inventaire : image, nom, rareté, puis nombre, prix ou état.
 export type Tuile = { o: TextButton, choisir: (boolean) -> (), etat: (string?, string?, Color3?) -> (), nombre: (number?) -> (), nouveau: (boolean) -> (), voiler: (boolean) -> () }
 function Vignettes.tuile(parent: Instance, id: string, o: { ordre: number?, serum: boolean?, nom: string?, rarete: string?, action: () -> () }): Tuile
 	local objet = if o.serum then nil else Butin.Objets[id]
 	local rarete: string = o.rarete or objet.rarete
 	local couleur = Butin.Couleurs[rarete]
-	local b = Kit.bouton(parent, { nom = id, style = "metal", rayon = 7, ordre = o.ordre or 0, dim = UDim2.fromScale(1, 1), grossir = 1.03, action = o.action })
-	local f = Kit.fond(b.o, D2(4, 4), D(1, -8, 1, -8), couleur, 0, { Name = "Fond", ZIndex = 1 })
-	Kit.coins(f, 5)
-	Kit.degrade(f, 90, ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(0.2, 0.2, 0.21)), ColorSequenceKeypoint.new(0.55, Color3.new(0.3, 0.3, 0.32)), ColorSequenceKeypoint.new(1, Color3.new(0.62, 0.62, 0.64)) }))
-	Kit.bord(f, couleur, 1.3, 0.25)
-	local image: GuiObject = if o.serum then Vignettes.serum(b.o, id, D2(8, 6), D(1, -16, 1, -56)) else Vignettes.objet(b.o, id, D2(8, 6), D(1, -16, 1, -56))
+	local b = Kit.bouton(parent, { nom = id, couleurs = { couleur, couleur:Lerp(Kit.BLANC, 0.2), couleur:Lerp(C.Contour, 0.45) }, rayon = 16, relief = 5, ordre = o.ordre or 0, dim = UDim2.fromScale(1, 1), grossir = 1.04, action = o.action })
+	local p = b.plaque
+	Kit.motif(p, 0.88, nil, 16)
+	if rarete == "mythique" then
+		p.ClipsDescendants = true
+		Kit.rayons(p, 230, C.OrClair, 0.45, UDim2.fromScale(0.5, 0.4))
+	end
+	local image: GuiObject = if o.serum then Vignettes.serum(p, id, D2(6, 4), D(1, -12, 1, -54)) else Vignettes.objet(p, id, D2(6, 4), D(1, -12, 1, -54))
 	image.ZIndex = 2
-	local bas = Kit.fond(b.o, D(0, 4, 1, -4), D(1, -8, 0, 48), C.Noir, 0.22, { AnchorPoint = V2(0, 1), Name = "Bas", ZIndex = 3 })
-	Kit.coins(bas, 5)
-	Kit.fond(bas, D2(0, 0), D(1, 0, 0, 2), couleur, 0)
-	Kit.texte(bas, o.nom or objet.nom, 14, { titre = true, x = "c", pos = D2(4, 4), dim = D(1, -8, 0, 20), coupe = true }).Name = "Nom"
-	local rang = Kit.cadre(bas, D2(4, 24), D(1, -8, 0, 20), { Name = "Rang" })
-	Kit.liste(rang, "x", 5, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	local compte = Kit.fond(b.o, D(1, -9, 0, 9), D2(0, 22), C.Noir, 0.2, { AnchorPoint = V2(1, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Compte", ZIndex = 4, Visible = false })
-	Kit.coins(compte, 5)
-	Kit.marges(compte, 7, 0)
-	local n = Kit.texte(compte, "", 15, { titre = true, auto = true, dim = D2(0, 22) })
-	n.Size = D2(0, 22)
-	local pastille = Kit.pastille(b.o, D(0, 24, 0, -5))
-	local voile = Kit.fond(b.o, D2(4, 4), D(1, -8, 1, -8), C.Noir, 0.45, { Name = "Voile", ZIndex = 3, Visible = false })
-	Kit.coins(voile, 5)
-	Kit.icone(voile, "cadenas", 34, C.TexteDoux, 2.2, D(0.5, 0, 0.36, 0), V2(0.5, 0.5))
+	Kit.texte(p, o.nom or objet.nom, 17, { x = "c", pos = D(0, 4, 1, -28), ancre = V2(0, 1), dim = D(1, -8, 0, 22), coupe = true, z = 3 }).Name = "Nom"
+	local rang = Kit.fond(p, D(0, 5, 1, -5), D(1, -10, 0, 24), C.Contour, 0.35, { Name = "Rang", AnchorPoint = V2(0, 1), ZIndex = 3 })
+	Kit.coins(rang, 9)
+	Kit.liste(rang, "x", 4, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local compte = Kit.fond(b.corps, D(1, -7, 0, 7), D2(0, 26), C.Contour, 0.1, { AnchorPoint = V2(1, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Compte", ZIndex = 4, Visible = false })
+	Kit.coins(compte, 9)
+	Kit.marges(compte, 8, 0)
+	local n = Kit.texte(compte, "", 19, { auto = true, dim = D2(0, 26) })
+	n.Size = D2(0, 26)
+	local pastille = Kit.pastille(b.corps, D(0, 10, 0, 6))
+	local voile = Kit.fond(p, nil, UDim2.fromScale(1, 1), C.Contour, 0.45, { Name = "Voile", ZIndex = 2, Visible = false })
+	Kit.coins(voile, 16)
+	local cadenas = Kit.icone(b.corps, "cadenas", 40, nil, nil, D(1, -2, 0, -2), V2(1, 0))
+	cadenas.ZIndex, cadenas.Visible = 5, false
 	local function etat(texte: string?, icone: string?, c: Color3?)
 		for _, e in rang:GetChildren() do
 			if e:IsA("GuiObject") then
@@ -273,9 +248,9 @@ function Vignettes.tuile(parent: Instance, id: string, o: { ordre: number?, seru
 			end
 		end
 		if icone then
-			Kit.icone(rang, icone, 16, c or C.TexteDoux, 1.6)
+			Kit.icone(rang, icone, 22, c or C.TexteDoux, 2.4)
 		end
-		Kit.texte(rang, texte or Noms.Raretes[rarete], 14, { titre = icone ~= nil, auto = true, couleur = c or couleur, ordre = 2 })
+		Kit.texte(rang, texte or Noms.Raretes[rarete], 15, { auto = true, couleur = c or couleur:Lerp(Kit.BLANC, 0.6), ordre = 2 })
 	end
 	etat()
 	return {
@@ -288,7 +263,7 @@ function Vignettes.tuile(parent: Instance, id: string, o: { ordre: number?, seru
 			pastille.mettre(oui)
 		end,
 		voiler = function(oui: boolean)
-			voile.Visible = oui
+			voile.Visible, cadenas.Visible = oui, oui
 		end,
 	}
 end

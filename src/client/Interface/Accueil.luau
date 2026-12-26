@@ -1,6 +1,6 @@
 --!strict
--- L'accueil, posé sur la scène 3D : profil en haut à gauche, logo au centre, réglages à droite, les pages à gauche,
--- l'or et les cristaux en bas, et JOUER en grand en bas à droite. Chaque page a son propre fichier.
+-- L'écran principal, posé sur la scène 3D : le logo en haut, les six gros boutons à gauche, les pièces et les cristaux en bas,
+-- et l'énorme bouton JOUER en bas à droite. Chaque page s'ouvre dans la même fenêtre et a son propre fichier.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
@@ -12,31 +12,44 @@ local Contexte = require(script.Parent.Parent.Contexte)
 local Decor = require(script.Parent.Parent.Decor)
 local Images = require(script.Parent.Parent.Images)
 local Sons = require(script.Parent.Parent.Sons)
+local Aide = require(script.Parent.Aide)
 local Boutique = require(script.Parent.Boutique)
+local Code = require(script.Parent.Code)
 local Confirmer = require(script.Parent.Confirmer)
+local Ouverture = require(script.Parent.Ouverture)
+local Famille = require(script.Parent.Famille)
 local Inventaire = require(script.Parent.Inventaire)
 local Jouer = require(script.Parent.Jouer)
 local Parametres = require(script.Parent.Parametres)
 local Passe = require(script.Parent.Passe)
 local Potions = require(script.Parent.Potions)
 local Quetes = require(script.Parent.Quetes)
-local C = Kit.C
+local C, T = Kit.C, Kit.T
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Accueil = {}
 
 local page: ScreenGui
 local racine: Frame
 local ouvert: string? = nil
-local fenetre: any
-local titreFenetre: any
+local fenetre: Kit.Fenetre
+local habit = "jouer" -- l'habillage actuel de la fenêtre (voir FENETRES)
 local contenus: { [string]: any } = {}
 local boutons: { [string]: Kit.Bouton } = {}
 local pastilles: { [string]: Kit.Pastille } = {}
 local vues: { [string]: any } = {}
-local NOMS = { jouer = "JOUER", inventaire = "INVENTAIRE", boutique = "BOUTIQUE", passe = "PASS DE COMBAT", quetes = "QUÊTES", parametres = "PARAMÈTRES", messages = "MESSAGES" }
-local COLONNE = { "inventaire", "boutique", "passe", "quetes" }
--- Largeur de chaque page (sinon, tout l'écran). L'inventaire laisse la place au personnage.
-local LARGEURS: { [string]: number } = { inventaire = 800, parametres = 1010, messages = 780 }
+
+-- Les six boutons de gauche, dans l'ordre : nom, texte.
+local COLONNE = { { "boutique", "BOUTIQUE" }, { "inventaire", "INVENTAIRE" }, { "quetes", "QUÊTES" }, { "passe", "PASS DE COMBAT" }, { "famille", "FAMILLE" }, { "code", "CODE" } }
+-- L'habillage de la fenêtre pour chaque page : titre, icône, largeur et hauteur au plus (0 = toute la place). La couleur est dans Config/ThemeMenu (Onglets).
+local FENETRES: { [string]: { any } } = {
+	boutique = { "BOUTIQUE", "boutique", 0, 0 }, inventaire = { "INVENTAIRE", "inventaire", 0, 0 }, quetes = { "QUÊTES", "quetes", 1060, 640 }, passe = { "PASS DE COMBAT", "passe", 0, 640 },
+	famille = { "FAMILLE", "famille", 0, 0 }, code = { "CODE", "code", 720, 480 }, parametres = { "RÉGLAGES", "parametres", 1060, 640 }, aide = { "AIDE", "livre", 860, 560 },
+	jouer = { "JOUER", "jouer", 1120, 560 }, missions = { "MISSIONS", "missions", 0, 0 }, raids = { "RAIDS", "raids", 0, 0 }, rejoindre = { "REJOINDRE", "rejoindre", 1080, 600 }, salon = { "TON ESCOUADE", "rejoindre", 1080, 600 },
+}
+local PAGES: { [string]: (Frame) -> any } = {
+	jouer = Jouer.construire, inventaire = Inventaire.construire, boutique = Boutique.construire, passe = Passe.construire, quetes = Quetes.construire,
+	famille = Famille.construire, code = Code.construire, parametres = Parametres.construire, aide = Aide.construire,
+}
 
 -- La hauteur prise en haut par les boutons de Roblox, dans nos mesures.
 local function bandeau(): number
@@ -57,88 +70,71 @@ local function discussion(oui: boolean, droite: boolean)
 	end)
 end
 
--------------------------------------------------------------- Messages
-local MESSAGES = {
-	{ "Bienvenue, soldat", "Commence par le terrain d'entraînement : maintiens un câble, relâche-le au bon moment, et enchaîne avec l'autre côté." },
-	{ "La nuque, rien d'autre", "Un titan ne tombe que si tu tranches sa nuque. Plus tu arrives vite, plus la lame entre." },
-	{ "Tes premiers sérums", "Les raids donnent le sérum de leur boss, et une mission de rang B ou A peut toujours surprendre. Un sérum ne s'achète jamais : il se mérite." },
-	{ "Des récompenses chaque jour", "Les quêtes changent tous les jours et font avancer ton pass de combat. La première victoire du jour compte double." },
-}
-local lus = false
-local function messages(parent: Frame): any
-	local z = Kit.defile(parent, D2(0, 0), UDim2.fromScale(1, 1))
-	Kit.liste(z, "y", 12)
-	Kit.marges(z, 4, 4)
-	for i, m in MESSAGES do
-		local c = Kit.parchemin(z, D2(0, 0), D(1, -10, 0, 88), { LayoutOrder = i })
-		Kit.icone(c, "messages", 32, C.RougeSombre, 2, D(0, 18, 0.5, 0), V2(0, 0.5))
-		Kit.texte(c, m[1], 20, { titre = true, couleur = C.RougeSombre, pos = D2(68, 9), dim = D(1, -84, 0, 26) })
-		Kit.texte(c, m[2], 16, { plis = true, y = "h", couleur = C.Encre, pos = D2(68, 36), dim = D(1, -84, 0, 46) })
-	end
-	return {}
-end
-local PAGES: { [string]: (Frame) -> any } = {
-	jouer = Jouer.construire, inventaire = Inventaire.construire, boutique = Boutique.construire, passe = Passe.construire, quetes = Quetes.construire, parametres = Parametres.construire, messages = messages,
-}
-
 -------------------------------------------------------------- Mise en place selon l'écran et la page ouverte
-local function glisser(o: GuiObject, pos: UDim2, dim: UDim2?, sec: boolean)
-	o:SetAttribute("Place", pos) -- là où il doit finir, même si une entrée en scène commence
-	if sec then
-		o.Position = pos
-		if dim then
-			o.Size = dim
-		end
-	else
-		Kit.anime(o, if dim then { Position = pos, Size = dim } else { Position = pos }, 0.28, Enum.EasingStyle.Quint)
-	end
-end
--- La place du logo, entre le profil et les boutons de droite.
+-- La place du logo, entre le profil et les réglages.
 local function placeLogo(): (UDim2, number)
-	return D(0.5, if Kit.compact then 13 else 34, 0, if Kit.compact then 10 else 8), if Kit.compact then 0.62 else math.min(0.88, (Kit.large - 645) / 700)
+	return D(0.5, if Kit.compact then 6 else 20, 0, if Kit.compact then 2 else 6), if Kit.compact then 0.72 else math.min(1.12, (Kit.large - 560) / 700)
 end
-local function disposer(sec: boolean?)
-	local tout = sec ~= false
+local function disposer()
 	local compact, W, H, haut = Kit.compact, Kit.large, Kit.haut, bandeau()
 	local ouverte = ouvert ~= nil
-	local plein = compact and ouverte -- sur un petit écran, une page prend toute la place
-	vues.profil.Visible, vues.colonne.Visible, vues.droite.Visible = not plein, not plein, not plein
-	vues.logo.Visible = not ouverte
-	vues.serveur.Visible = not ouverte and not compact
-	vues.bourse.Visible = not plein and ouvert ~= "boutique"
-	vues.jouer.o.Visible = not ouverte or (ouvert == "inventaire" and not compact)
+	for _, n in { "profil", "colonne", "droite", "logo", "potions" } do
+		vues[n].Visible = not ouverte
+	end
+	vues.jouer.o.Visible, vues.halo.Visible = not ouverte, not ouverte
 	vues.escouade.o.Visible = vues.groupe ~= nil and not ouverte
-	vues.potions.Visible = not ouverte
-	glisser(vues.profil, D2(16, haut), D2(if compact then 270 else 318, 78), tout)
+	Kit.placer(vues.profil, D2(16, haut))
+	vues.profil.Size = D2(if compact then 262 else 312, if compact then 70 else 80)
 	if not Accueil.intro then
 		vues.logo.Position, vues.echelleLogo.Scale = placeLogo()
 	end
 	Kit.placer(vues.droite, D(1, -16, 0, haut))
-	vues.potions.Position = D(1, -16, 0, haut + 66)
-	-- La colonne de gauche : boutons larges à l'accueil, icônes seules quand une page est ouverte.
-	local hb = if compact then 50 else 62
-	local lb = if ouverte then 62 elseif compact then 200 else 248
-	local yb = haut + (if compact then 88 else 104)
-	glisser(vues.colonne, D2(16, yb), D2(lb, 4 * hb + 3 * 10), tout)
-	for i, n in COLONNE do
-		glisser(boutons[n].o, D2(0, (i - 1) * (hb + 10)), D2(lb, hb), tout)
-		if boutons[n].label then
-			(boutons[n].label :: TextLabel).Visible = not ouverte
-		end
+	vues.potions.Position = D(1, -16, 0, haut + 84)
+	-- La colonne de gauche : deux boutons par ligne, trois lignes.
+	local debut = haut + (if compact then 88 else 104)
+	local fin = H - (if compact then 72 else 86)
+	local cote = math.clamp((fin - debut - 2 * 16) / 3, 84, 132)
+	Kit.placer(vues.colonne, D2(18, debut))
+	vues.colonne.Size = D2(cote * 2 + 14, cote * 3 + 32)
+	for i, x in COLONNE do
+		local b = boutons[x[1]]
+		Kit.placer(b.o, D2(((i - 1) % 2) * (cote + 14), ((i - 1) // 2) * (cote + 16)))
+		b.o.Size = D2(cote, cote)
+		b.icone.Size = D2(cote * 0.8, cote * 0.8)
+		local label = b.label :: TextLabel
+		label.TextSize = if compact then 17 else 19
 	end
-	glisser(vues.bourse, if ouverte then D(0, 350, 0, haut + 14) else D(0, 16, 1, -16), nil, tout)
-	vues.bourse.AnchorPoint = if ouverte then V2(0, 0) else V2(0, 1)
-	vues.jouer.o.Size = if compact then D2(250, 80) else D2(336, 108)
-	Kit.placer(vues.jouer.o, D(1, -18, 1, -18))
-	Kit.placer(vues.escouade.o, D(1, -18, 1, if compact then -106 else -138))
-	-- La fenêtre
-	local y = if compact then haut + 4 else haut + 92
-	local x = if compact then 12 else 92
-	local l = if compact then W - 24 else math.min(W - x - 16, LARGEURS[ouvert or ""] or math.huge, if ouvert == "inventaire" then W - x - 388 else math.huge)
-	Kit.placer(fenetre, D2(x, y))
-	fenetre.Size = D2(l, H - y - (if compact then 10 else 16))
-	Kit.anime(vues.voile, { BackgroundTransparency = if not ouverte then 1 elseif ouvert == "inventaire" and not compact then 0.8 else 0.35 }, 0.25)
-	Decor.regarder(if compact or not ouverte then "accueil" elseif ouvert == "inventaire" then "inventaire" else "fenetre")
+	-- La fenêtre : centrée, sous les boutons de Roblox sur un grand écran, presque plein écran sur un téléphone.
+	local f = FENETRES[habit]
+	local x0, y = if compact then 12 else 24, if compact then 38 else haut + 34
+	local place = H - y - (if compact then 10 else 18)
+	local l = math.min(W - 2 * x0 - 12, if f[3] > 0 and not compact then f[3] else 1500)
+	local h = math.min(place, if f[4] > 0 and not compact then f[4] else 860)
+	local x = (W - l) / 2
+	Kit.placer(fenetre.o, D2(x, y + (place - h) * 0.4))
+	fenetre.o.Size = D2(l, h)
+	fenetre.decaler(math.max(0, GuiService.TopbarInset.Min.X / Kit.e - x - 20))
+	-- Les pièces et les cristaux : en bas à gauche, ou au-dessus de la fenêtre.
+	vues.bourse.AnchorPoint = if ouverte then V2(1, 0) else V2(0, 1)
+	local droite = x + l - (if fenetre.retour.o.Visible then 134 else 62)
+	Kit.placer(vues.bourse, if ouverte then D2(droite, y + (place - h) * 0.4 - (if compact then 32 else 42)) else D(0, 26, 1, -16))
+	vues.bourse.Visible = not (ouverte and compact and l < 900)
+	-- JOUER
+	vues.jouer.o.Size = if compact then D2(306, 104) else D2(392, 136)
+	Kit.placer(vues.jouer.o, D(1, -26, 1, -24))
+	vues.halo.Position = if compact then D(1, -179, 1, -76) else D(1, -222, 1, -92)
+	Kit.placer(vues.escouade.o, D(1, -26, 1, if compact then -142 else -178))
+	Kit.anime(vues.voile, { BackgroundTransparency = if ouverte then 0.42 else 1 }, 0.2)
+	Decor.regarder(if ouverte then "fenetre" else "accueil")
+end
+
+-- Change le titre, l'icône et la couleur de la fenêtre.
+local function habiller(nom: string, retour: boolean?)
+	habit = nom
+	local f = FENETRES[nom]
+	fenetre.habiller(if nom == "salon" then "rejoindre" elseif nom == "aide" then "parametres" else nom, f[1], f[2])
+	fenetre.retour.o.Visible = retour == true
+	disposer()
 end
 
 function Accueil.ouvrir(nom: string?)
@@ -155,34 +151,29 @@ function Accueil.ouvrir(nom: string?)
 			avant.vue.fermer()
 		end
 	end
-	for n, b in boutons do
-		b.choisir(n == nom)
-	end
-	fenetre.Visible = nom ~= nil
-	disposer(false)
+	fenetre.o.Visible = nom ~= nil
 	if not nom then
+		disposer()
 		Sons.jouer("ui_ferme")
 		Kit.viser(vues.jouer.o)
 		return
 	end
+	-- Les cartes de la page prennent la couleur de son onglet.
+	Kit.teindre(if nom == "aide" then "parametres" else nom)
+	habiller(nom)
 	local c = contenus[nom]
 	if not c then
-		local zone = Kit.cadre(fenetre, D2(18, 58), D(1, -36, 1, -74), { Name = nom })
+		local zone = Kit.cadre(fenetre.zone, nil, nil, { Name = nom })
 		c = { zone = zone, vue = PAGES[nom](zone) }
 		contenus[nom] = c
 	end
 	c.zone.Visible = true
-	titreFenetre.Text = NOMS[nom]
-	if nom == "messages" then
-		lus = true
-		pastilles.messages.mettre(0)
-	end
 	if c.vue.ouvrir then
 		c.vue.ouvrir()
 	end
 	Sons.jouer("ui_onglet")
-	Kit.entrer(fenetre, 0, 22)
-	Kit.viser(c.vue.premier and c.vue.premier() or vues.fermer.o)
+	fenetre.ouvrir()
+	Kit.viser(c.vue.premier and c.vue.premier() or fenetre.fermer.o)
 end
 function Accueil.basculer(nom: string)
 	Accueil.ouvrir(if ouvert == nom then nil else nom)
@@ -191,15 +182,13 @@ end
 -------------------------------------------------------------- Profil : portrait, pseudo, niveau, XP
 local function profil()
 	local moi = Players.LocalPlayer :: Player
-	local p = Kit.panneau(racine, D2(16, 36), D2(318, 78), { Name = "Petit" })
-	p.Name = "Profil"
+	local p = Kit.carte(racine, D2(16, 40), D2(312, 80), T.Boutons.sombre[1], { rayon = 20, contour = 4, motif = true, props = { Name = "Profil" } })
 	vues.profil = p
-	local rond = Kit.fond(p, D2(12, 9), D2(60, 60), C.Creux, 0, { Name = "Portrait" })
-	Kit.coins(rond, 30)
-	Kit.bord(rond, C.Or, 2.4, 0)
-	Kit.icone(rond, "blason", 38, C.OrSombre, 2, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
+	local rond = Kit.fond(p, D(0, 8, 0.5, 0), D2(62, 62), C.Creux, 0, { Name = "Portrait", AnchorPoint = V2(0, 0.5) })
+	Kit.coins(rond, 31)
+	Kit.bord(rond, C.Or, 4, 0)
 	local tete = Kit.neuf("ImageLabel", rond, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	Kit.coins(tete, 30)
+	Kit.coins(tete, 31)
 	task.spawn(function()
 		local ok, url = pcall(function()
 			return (Players:GetUserThumbnailAsync(math.max(1, moi.UserId), Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150))
@@ -208,32 +197,35 @@ local function profil()
 			tete.Image = url
 		end
 	end)
-	Kit.texte(p, moi.DisplayName, 21, { titre = true, coupe = true, pos = D2(84, 7), dim = D(1, -98, 0, 26) })
-	local niveau = Kit.texte(p, "NIVEAU 1", 15, { titre = true, couleur = C.Or, pos = D2(84, 32), dim = D(0.5, -40, 0, 20) })
-	local xp = Kit.texte(p, "", 13, { x = "d", couleur = C.TexteDoux, pos = D(1, -14, 0, 32), ancre = V2(1, 0), dim = D2(150, 20) })
-	local barre = Kit.barre(p, D2(84, 55), D(1, -98, 0, 11), C.Or, { rayon = 4 })
+	Kit.texte(p, moi.DisplayName, 22, { coupe = true, pos = D2(82, 8), dim = D(1, -96, 0, 28) })
+	local barre = Kit.barre(p, D(0, 104, 1, -14), D(1, -120, 0, 22), C.Or, { rayon = 11, contour = 3, ancre = V2(0, 1) })
+	local xp = Kit.texte(barre.o, "", 14, { x = "c", dim = UDim2.fromScale(1, 1), z = 3 })
+	local rang = Kit.fond(p, D(0, 78, 1, -9), D2(38, 32), C.Or, 0, { Name = "Niveau", AnchorPoint = V2(0, 1), ZIndex = 4 })
+	Kit.coins(rang, 12)
+	Kit.bord(rang, C.Contour, 3, 0)
+	local niveau = Kit.texte(rang, "1", 20, { x = "c", dim = UDim2.fromScale(1, 1) })
 	Contexte.sur("profil", function()
 		local d = Contexte.profil
-		niveau.Text = "NIVEAU " .. d.niveau
+		niveau.Text = tostring(d.niveau)
 		barre.mettre(d.xp / math.max(1, d.demande))
 		xp.Text = `{Kit.nombre(d.xp)} / {Kit.nombre(d.demande)}`
 	end)
 end
 
--------------------------------------------------------------- L'or et les cristaux
+-------------------------------------------------------------- Les pièces et les cristaux
 local function bourse()
-	local b = Kit.cadre(racine, D(0, 16, 1, -16), D2(396, 50), { Name = "Bourse", AnchorPoint = V2(0, 1) })
+	local b = Kit.cadre(racine, D(0, 26, 1, -16), D2(410, 50), { Name = "Bourse", AnchorPoint = V2(0, 1), ZIndex = 12 })
 	vues.bourse = b
-	Kit.liste(b, "x", 10)
+	Kit.liste(b, "x", 30, { HorizontalAlignment = Enum.HorizontalAlignment.Left })
 	local montants: { [string]: any } = {}
-	for i, m in { { "or_", "or_", C.Or, "PlusOr" }, { "cristaux", "cristal", C.Cristal, "PlusCristaux" } } :: { { any } } do
-		local f = Kit.panneau(b, D2(0, 0), D2(193, 50), { Name = "Petit", LayoutOrder = i })
-		Kit.icone(f, m[2], 30, m[3], 2.1, D(0, 12, 0.5, 0), V2(0, 0.5))
-		local t = Kit.texte(f, "0", 22, { titre = true, pos = D2(52, 0), dim = D(1, -96, 1, 0) })
-		Kit.bouton(f, { nom = m[4], icone = "plus", style = "vert", tailleIcone = 17, marge = 2, rayon = 5, pos = D(1, -9, 0.5, 0), ancre = V2(1, 0.5), dim = D2(32, 32), action = function()
-			-- Directement sur les packs de monnaie.
+	for i, m in { { "or_", "or_", C.OrSombre, "PlusOr" }, { "cristaux", "cristal", C.Bleu, "PlusCristaux" } } :: { { any } } do
+		local f = Kit.carte(b, nil, D2(190, 48), m[3], { rayon = 24, contour = 4, props = { Name = if i == 1 then "Pieces" else "Cristaux", LayoutOrder = i } })
+		Kit.icone(f, m[2], 62, nil, nil, D(0, -16, 0.5, 0), V2(0, 0.5)).ZIndex = 3
+		local t = Kit.texte(f, "0", 25, { pos = D2(50, 0), dim = D(1, -98, 1, 0) })
+		Kit.bouton(f, { nom = m[4], icone = "plus", style = "vert", tailleIcone = 26, marge = 0, rayon = 12, relief = 4, pos = D(1, -4, 0.5, 0), ancre = V2(1, 0.5), dim = D2(42, 40), action = function()
+			-- Directement sur les packs de cette monnaie.
 			Accueil.ouvrir("boutique")
-			contenus.boutique.vue.montrer("monnaie")
+			contenus.boutique.vue.montrer(if i == 1 then "or_" else "cristaux")
 		end })
 		montants[m[1]] = t
 	end
@@ -241,8 +233,11 @@ local function bourse()
 	Contexte.sur("profil", function()
 		for cle, t in montants do
 			local n = Contexte.profil[cle]
-			if vu[cle] and vu[cle] ~= n and Contexte.ecran == "menu" then
+			if vu[cle] and vu[cle] ~= n and Contexte.ecran == "menu" and not Kit.calme() then
 				Kit.compter(t, vu[cle], n, 0.6)
+				if n > vu[cle] then
+					Kit.surgir(t)
+				end
 			else
 				t.Text = Kit.nombre(n)
 			end
@@ -253,110 +248,73 @@ end
 
 -------------------------------------------------------------- Logo
 local function logo()
-	local g = Kit.cadre(racine, D(0.5, 0, 0, 8), D2(700, 164), { Name = "Logo", AnchorPoint = V2(0.5, 0) })
+	local g = Kit.cadre(racine, D(0.5, 0, 0, 8), D2(480, 196), { Name = "Logo", AnchorPoint = V2(0.5, 0) })
 	vues.logo = g
 	vues.echelleLogo = Kit.neuf("UIScale", g, {})
 	-- Le nom en texte reste derrière tant que l'image n'est pas prête.
-	local secours = Kit.texte(g, Noms.Jeu, 92, { titre = true, x = "c", pos = D2(0, 2), dim = D(1, 0, 0, 104), contour = 0.2 })
-	secours.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
-	Kit.degrade(secours, 90, ColorSequence.new(Color3.fromRGB(255, 240, 210), Color3.fromRGB(196, 146, 84)))
-	local im = Kit.neuf("ImageLabel", g, { Position = D(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = D2(640, 132), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit })
+	local secours = Kit.texte(g, Noms.Jeu, 92, { x = "c", couleur = C.Or, pos = D2(0, 16), dim = D(1, 0, 0, 110) })
+	local im = Kit.neuf("ImageLabel", g, { Position = D(0.5, 0, 0, 0), AnchorPoint = V2(0.5, 0), Size = D2(480, 150), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit })
 	Images.mettre(im, "logo", function()
 		secours.Visible = false
 	end)
-	-- Sous-titre entre deux traits, puis l'emblème.
-	local s = Kit.texte(g, string.gsub(Noms.SousTitre, "(.)([\128-\191]*)", "%1%2 ") :: any, 18, { fin = true, x = "c", auto = true, pos = D(0.5, 0, 0, 111), ancre = V2(0.5, 0), contour = 0.35 })
-	s.Name = "SousTitre"
-	for _, k in { -1, 1 } do
-		local t = Kit.fond(g, D(0.5, k * 172, 0, 123), D2(76, 1), C.OrClair, 0.35, { AnchorPoint = V2(if k == 1 then 0 else 1, 0) })
-		Kit.fondu(t, 0, if k == 1 then 0 else 1, if k == 1 then 1 else 0)
-		local b = Kit.fond(g, D(0.5, k * 36, 0, 149), D2(96, 1), C.Or, 0.3, { AnchorPoint = V2(if k == 1 then 0 else 1, 0) })
-		Kit.fondu(b, 0, if k == 1 then 0 else 1, if k == 1 then 1 else 0)
-	end
-	Kit.icone(g, "embleme", 30, C.OrClair, 1.6, D(0.5, 0, 0, 134), V2(0.5, 0))
+	Kit.etiquette(g, Noms.SousTitre, C.Rouge, D(0.5, 0, 0, 158), V2(0.5, 0.5), 20, -1.5)
 end
 
 -------------------------------------------------------------- Boutons
 local function commandes()
-	-- À gauche : les pages.
-	local col = Kit.cadre(racine, D2(16, 140), D2(248, 280), { Name = "Colonne" })
+	-- À gauche : les pages, une couleur chacune.
+	local col = Kit.cadre(racine, D2(18, 140), D2(260, 400), { Name = "Colonne" })
 	vues.colonne = col
-	for _, n in COLONNE do
-		boutons[n] = Kit.bouton(col, { nom = n, texte = NOMS[n], icone = n, couleurIcone = C.Or, gauche = true, taille = 20, tailleIcone = 32, marge = 15, dim = D2(248, 62), action = function()
+	for _, x in COLONNE do
+		local n = x[1]
+		local t = T.Onglets[n]
+		boutons[n] = Kit.carre(col, { nom = n, texte = x[2], icone = n, couleurs = { t.cadre, t.cadre:Lerp(Kit.BLANC, 0.25), t.creux }, dim = D2(122, 122), action = function()
 			Accueil.basculer(n)
 		end })
 		pastilles[n] = Kit.pastille(boutons[n].o)
 	end
-	-- En haut à droite : amis, messages, discussion, paramètres.
-	local r = Kit.cadre(racine, D(1, -16, 0, 36), D2(250, 54), { Name = "Droite", AnchorPoint = V2(1, 0) })
-	Kit.liste(r, "x", 10, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+	-- En haut à droite : les réglages, et de petits boutons à côté.
+	local r = Kit.cadre(racine, D(1, -16, 0, 40), D2(300, 72), { Name = "Droite", AnchorPoint = V2(1, 0) })
+	Kit.liste(r, "x", 12, { HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Top })
 	vues.droite = r
-	local function carre(n: string, ordre: number, action: () -> ()): Kit.Bouton
-		return Kit.bouton(r, { nom = n, icone = n, style = "metal", tailleIcone = 32, marge = 2, rayon = 9, ordre = ordre, dim = D2(54, 54), action = action })
+	local function petit(n: string, icone: string, ordre: number, style: string, cote: number, action: () -> ()): Kit.Bouton
+		return Kit.bouton(r, { nom = n, icone = icone, style = style, tailleIcone = cote * 0.72, marge = 0, rayon = 16, ordre = ordre, dim = D2(cote, cote), action = action })
 	end
-	carre("amis", 1, Jouer.inviter)
-	boutons.messages = carre("messages", 2, function()
-		Accueil.basculer("messages")
-	end)
-	pastilles.messages = Kit.pastille(boutons.messages.o)
-	carre("discussion", 3, function()
+	petit("discussion", "discussion", 1, "metal", 54, function()
 		discussion(not discute, true)
 	end)
-	boutons.parametres = carre("parametres", 4, function()
+	petit("inviter", "amis", 2, "vert", 54, Jouer.inviter)
+	boutons.aide = petit("aide", "livre", 3, "violet", 54, function()
+		Accueil.basculer("aide")
+	end)
+	boutons.parametres = petit("parametres", "parametres", 4, "bleu", 72, function()
 		Accueil.basculer("parametres")
 	end)
-	-- En bas à droite : JOUER, le plus gros. Un reflet passe dessus de temps en temps.
-	local j = Kit.bouton(racine, { nom = "jouer", texte = "JOUER", icone = "lames", couleurIcone = C.OrClair, style = "rouge", taille = 54, tailleIcone = 62, marge = 10, rayon = 10, grossir = 1.05, ancre = V2(1, 1), pos = D(1, -18, 1, -18), dim = D2(336, 108), action = function()
+	-- En bas à droite : JOUER, le plus gros. Des rayons tournent derrière, et un reflet passe dessus.
+	vues.halo = Kit.rayons(racine, 540, C.OrClair, 0.62, D(1, -222, 1, -92))
+	local j = Kit.bouton(racine, { nom = "jouer", texte = "JOUER", icone = "jouer", style = "vert", taille = 72, tailleIcone = 92, marge = 10, rayon = 34, contour = 6, relief = 14, grossir = 1.04, ancre = V2(1, 1), pos = D(1, -26, 1, -24), dim = D2(392, 136), action = function()
 		Accueil.basculer("jouer")
 	end })
-	vues.jouer = j
-	boutons.jouer = j
-	local plaque = j.o:FindFirstChild("Plaque") :: Frame
-	Kit.biseau(plaque, C.Or, 1.4, 12, 7)
-	local coupe = Kit.cadre(plaque, D2(6, 6), D(1, -12, 1, -12), { ClipsDescendants = true, Name = "Reflet" })
-	local reflet = Kit.fond(coupe, D(-0.4, 0, 0.5, 0), D(0, 46, 2, 0), Color3.new(1, 1, 1), 0, { AnchorPoint = V2(0.5, 0.5), Rotation = 22 })
-	Kit.degrade(reflet, 0, nil, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.76), NumberSequenceKeypoint.new(1, 1) }))
-	task.spawn(function()
-		while true do
-			task.wait(4.5)
-			if Contexte.ecran == "menu" and j.o.Visible then
-				reflet.Position = D(-0.2, 0, 0.5, 0)
-				Kit.anime(reflet, { Position = D(1.2, 0, 0.5, 0) }, 0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			end
-		end
+	Kit.motif(j.plaque, 0.84, nil, 32)
+	Kit.reflet(j.plaque, 2.6, 34)
+	vues.jouer, boutons.jouer = j, j
+	Kit.selonEcran(function()
+		local compact = Kit.compact;
+		(j.label :: TextLabel).TextSize = if compact then 54 else 72
+		j.icone.Size = if compact then D2(70, 70) else D2(92, 92)
 	end)
 	-- Dans un groupe : un rappel au-dessus de JOUER.
-	vues.escouade = Kit.bouton(racine, { nom = "Escouade", texte = "", icone = "amis", style = "vert", taille = 17, tailleIcone = 24, ancre = V2(1, 1), pos = D(1, -18, 1, -138), dim = D2(250, 44), action = function()
+	vues.escouade = Kit.bouton(racine, { nom = "Escouade", texte = "", icone = "rejoindre", style = "orange", taille = 20, tailleIcone = 34, ancre = V2(1, 1), pos = D(1, -26, 1, -178), dim = D2(290, 50), action = function()
 		Accueil.ouvrir("jouer")
 	end })
 	vues.escouade.o.Visible = false
-	vues.potions = Potions.creer(racine, D(1, -16, 0, 100), V2(1, 0), true)
-	-- Au centre en bas : l'état du serveur, discret.
-	local s = Kit.cadre(racine, D(0.5, 0, 1, -14), D2(330, 24), { Name = "Serveur", AnchorPoint = V2(0.5, 1) })
-	vues.serveur = s
-	Kit.liste(s, "x", 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	local point = Kit.fond(s, nil, D2(9, 9), C.Bon, 0, { LayoutOrder = 1 })
-	Kit.coins(point, 5)
-	local etat = Kit.texte(s, "", 13, { titre = true, auto = true, ordre = 2, contour = 0.5 })
-	task.spawn(function()
-		while true do
-			if Contexte.ecran == "menu" then
-				local ping = 0
-				pcall(function()
-					ping = math.floor((Players.LocalPlayer :: Player):GetNetworkPing() * 1000 + 0.5)
-				end)
-				etat.Text = `{Noms.Region} • SERVEUR EN LIGNE • {ping} MS`
-				point.BackgroundColor3 = if ping > 250 then C.Or else C.Bon
-			end
-			task.wait(2)
-		end
-	end)
+	vues.potions = Potions.creer(racine, D(1, -16, 0, 120), V2(1, 0), true)
 end
 
 -------------------------------------------------------------- Petits avis de l'accueil
 local function avis()
-	local b = Kit.panneau(racine, D(0.5, 0, 0, 150), D2(0, 46), { Name = "Petit", AnchorPoint = V2(0.5, 0), ZIndex = 20, Visible = false })
-	local t = Kit.texte(b, "", 18, { titre = true, x = "c", dim = UDim2.fromScale(1, 1) })
+	local b = Kit.carte(racine, D(0.5, 0, 0, 150), D2(0, 54), T.Boutons.sombre[1], { rayon = 20, contour = 4, props = { Name = "Petit", AnchorPoint = V2(0.5, 0), ZIndex = 20, Visible = false } })
+	local t = Kit.texte(b, "", 21, { x = "c", dim = UDim2.fromScale(1, 1) })
 	local tour = 0
 	Contexte.sur("avis", function(texte: string)
 		if Contexte.ecran ~= "menu" then
@@ -365,14 +323,14 @@ local function avis()
 		tour += 1
 		local moi = tour
 		t.Text = texte
-		Kit.largeur(texte, 18, Kit.TITRE, function(n: number)
+		Kit.largeur(texte, 21, Kit.TITRE, function(n: number)
 			if moi == tour then
-				b.Size = D2(n + 44, 46)
+				b.Size = D2(n + 52, 54)
 			end
 		end)
 		b.Visible = true
-		Kit.placer(b, D(0.5, 0, 0, if ouvert then bandeau() + 18 else 176))
-		Kit.entrer(b, 0, -16)
+		Kit.placer(b, D(0.5, 0, 0, if ouvert then bandeau() + 34 else (if Kit.compact then 150 else 214)))
+		Kit.surgir(b)
 		task.wait(3.2)
 		if moi == tour then
 			b.Visible = false
@@ -386,29 +344,29 @@ local function avis()
 	end)
 end
 
--------------------------------------------------------------- L'arrivée : du noir au logo, puis les boutons un par un. Un clic la passe.
+-------------------------------------------------------------- L'arrivée : du ciel au logo, puis les boutons un par un. Un clic la passe.
 local vue = false -- l'intro ne se joue qu'une fois
 Accueil.intro = false
 local function entree(lent: boolean)
-	local e = if lent then 0.11 else 0.04
+	local e = if lent then 0.07 else 0.025
 	Kit.entrer(vues.profil, -60, 0, e)
-	for i, n in COLONNE do
-		Kit.entrer(boutons[n].o, -70, 0, e * (1 + i))
+	for i, x in COLONNE do
+		Kit.surgir(boutons[x[1]].corps, e * (1 + i))
 	end
-	Kit.entrer(vues.bourse, 0, 50, e * 6)
-	Kit.entrer(vues.droite, 60, 0, e * 7)
-	Kit.entrer(vues.jouer.o, 80, 0, e * 8)
+	Kit.entrer(vues.bourse, 0, 60, e * 5)
+	Kit.entrer(vues.droite, 60, 0, e * 6)
+	Kit.surgir(vues.jouer.corps, e * 8)
 end
 local function introduire()
 	vue, Accueil.intro = true, true
 	local g, r = Kit.page("Intro", 85, true)
-	local noir = Kit.fond(r, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Color3.fromRGB(246, 228, 208), 0) -- le blanc des nuages
+	local blanc = Kit.fond(r, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Color3.fromRGB(206, 234, 255), 0) -- le blanc des nuages
 	local passer = false
 	local zone = Kit.neuf("TextButton", r, { Name = "Passer", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = D(-0.5, 0, -0.5, 0), Size = UDim2.fromScale(2, 2), ZIndex = 5 })
 	zone.Activated:Connect(function()
 		passer = true
 	end)
-	local mot = Kit.texte(r, "Clique pour passer", 15, { x = "c", couleur = C.TexteDoux, pos = D(0.5, 0, 1, -28), ancre = V2(0.5, 1), dim = D2(300, 22) })
+	local mot = Kit.texte(r, "Clique pour passer", 20, { x = "c", pos = D(0.5, 0, 1, -28), ancre = V2(0.5, 1), dim = D2(340, 28) })
 	Kit.effacer(mot, 1)
 	local function attendre(s: number)
 		local fin = os.clock() + s
@@ -416,7 +374,7 @@ local function introduire()
 			task.wait()
 		end
 	end
-	for _, n in { "profil", "colonne", "bourse", "droite", "serveur" } do
+	for _, n in { "profil", "colonne", "bourse", "droite", "halo" } do
 		vues[n].Visible = false
 	end
 	vues.jouer.o.Visible = false
@@ -427,7 +385,7 @@ local function introduire()
 	end
 	Decor.arriver()
 	local depart = os.clock()
-	local T = Mv.Scenes.arrivee
+	local duree = Mv.Scenes.arrivee
 	local function jusque(s: number)
 		attendre(depart + s - os.clock())
 	end
@@ -436,32 +394,33 @@ local function introduire()
 	vues.logo.Position = D(0.5, 0, 0.5, -90)
 	vues.echelleLogo.Scale = echelle * 1.5
 	vues.logo.Visible = false
-	Kit.anime(noir, { BackgroundTransparency = 1 }, T * 0.34, Enum.EasingStyle.Sine)
+	Kit.anime(blanc, { BackgroundTransparency = 1 }, duree * 0.34, Enum.EasingStyle.Sine)
 	Kit.effacer(mot, 0, 0.9)
-	jusque(T * 0.14)
+	jusque(duree * 0.14)
 	vues.logo.Visible = true
 	Sons.jouer("ui_annonce", nil, 0.9)
 	local grandit = Kit.anime(vues.echelleLogo, { Scale = echelle * 1.32 }, 2.4, Enum.EasingStyle.Quint)
-	jusque(T * 0.66)
+	jusque(duree * 0.66)
 	grandit:Cancel()
 	local place: UDim2
 	place, echelle = placeLogo() -- la fenêtre a pu changer de taille entre-temps
 	mot.Visible = false
 	if passer then
 		Decor.passer()
-		Kit.anime(noir, { BackgroundTransparency = 1 }, 0.3)
+		Kit.anime(blanc, { BackgroundTransparency = 1 }, 0.3)
 	end
 	Kit.anime(vues.logo, { Position = place }, 0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
 	Kit.anime(vues.echelleLogo, { Scale = echelle }, 0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
-	jusque(T * 0.9)
+	jusque(duree * 0.9)
 	Decor.saluer() -- il t'accueille, le poing sur le cœur
-	jusque(T)
+	jusque(duree)
 	if passer then
 		Decor.passer()
 	end
 	Accueil.intro = false
 	if Contexte.ecran == "menu" then
-		disposer(false)
+		disposer()
+		vues.logo.Position, vues.echelleLogo.Scale = placeLogo()
 		entree(not passer)
 		Kit.viser(vues.jouer.o)
 	end
@@ -472,48 +431,58 @@ end
 function Accueil.demarrer()
 	local g, r = Kit.page("Accueil", 10, false)
 	page, racine = g, r
-	vues.voile = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), Kit.NOIR, 1, { Name = "Voile" })
-	-- Ombres douces sur les bords : les textes restent lisibles sur le décor.
-	Kit.fondu(Kit.fond(racine, D(-0.5, 0, 0, -40), D(2, 0, 0, 210), Kit.NOIR, 0, { Name = "OmbreHaut" }), 90, 0.4, 1)
-	Kit.fondu(Kit.fond(racine, D(-0.5, 0, 1, 40), D(2, 0, 0, 200), Kit.NOIR, 0, { AnchorPoint = V2(0, 1), Name = "OmbreBas" }), 90, 1, 0.35)
-	Kit.fondu(Kit.fond(racine, D(0, -40, -0.5, 0), D(0, 400, 2, 0), Kit.NOIR, 0, { Name = "OmbreGauche" }), 0, 0.45, 1)
+	-- Ombres douces en haut et en bas : le décor reste vif, les textes restent lisibles.
+	Kit.fondu(Kit.fond(racine, D(-0.5, 0, 1, 40), D(2, 0, 0, 190), C.Contour, 0, { AnchorPoint = V2(0, 1), Name = "OmbreBas" }), 90, 1, 0.55)
 	Confirmer.demarrer()
+	Ouverture.demarrer()
 	Potions.demarrer()
 	logo()
 	profil()
-	bourse()
 	commandes()
-	fenetre = Kit.panneau(racine, D2(92, 130), D2(800, 560), { Name = "Fenetre", Visible = false, Active = true, ZIndex = 4 })
-	titreFenetre = Kit.texte(fenetre, "", 26, { titre = true, couleur = C.OrClair, pos = D2(26, 13), dim = D2(420, 36) })
-	vues.fermer = Kit.bouton(fenetre, { nom = "Fermer", icone = "croix", style = "metal", tailleIcone = 20, marge = 2, pos = D(1, -17, 0, 13), ancre = V2(1, 0), dim = D2(38, 38), action = function()
+	vues.voile = Kit.fond(racine, D(-0.5, 0, -0.5, 0), UDim2.fromScale(2, 2), C.Contour, 1, { Name = "Voile", ZIndex = 9 })
+	bourse()
+	fenetre = Kit.fenetre(racine, "Fenetre", D2(92, 130), D2(800, 560), function()
 		Accueil.ouvrir(nil)
-	end })
-	avis()
-	Kit.selonEcran(function()
-		disposer(true)
 	end)
-	Contexte.sur("jouer_titre", function(t: string)
+	fenetre.o.Visible, fenetre.o.ZIndex = false, 10
+	fenetre.retour.o.Activated:Connect(function()
 		if ouvert == "jouer" then
-			titreFenetre.Text = t
+			Jouer.reculer()
+		end
+	end)
+	avis()
+	Kit.selonEcran(disposer)
+	-- La page JOUER change d'habit : choix, missions, raids, rejoindre, salon.
+	Contexte.sur("fenetre", function(nom: string, retour: boolean)
+		if ouvert == "jouer" then
+			local change = habit ~= nom
+			habiller(nom, retour)
+			if change then
+				fenetre.ouvrir()
+			end
 		end
 	end)
 	-- Une pastille rouge dès qu'une récompense attend.
 	Contexte.sur("profil", function()
 		local p = Contexte.profil
-		local n = 0
-		for _ in p.nouveaux do
-			n += 1
+		local objets, familles = 0, 0
+		for id in p.nouveaux do
+			if string.find(id, "^famille_") then
+				familles += 1
+			else
+				objets += 1
+			end
 		end
-		pastilles.inventaire.mettre(n)
+		pastilles.inventaire.mettre(objets)
+		pastilles.famille.mettre(familles)
 		pastilles.passe.mettre(Passe.aPrendre(p))
 		pastilles.quetes.mettre(Quetes.aPrendre(p))
-		pastilles.messages.mettre(if not lus and p.niveau <= 1 and p.stats.missions + p.stats.raids == 0 then #MESSAGES else 0)
 	end)
 	-- Depuis une autre page : « voir en boutique », « voir le pass ».
-	Contexte.sur("boutique", function(id: string?)
+	Contexte.sur("boutique", function(quoi: string?)
 		Accueil.ouvrir("boutique")
-		if id then
-			contenus.boutique.vue.aller(id)
+		if quoi then
+			contenus.boutique.vue.montrer(quoi)
 		end
 	end)
 	Contexte.sur("page", function(nom: string)
@@ -521,9 +490,10 @@ function Accueil.demarrer()
 	end)
 	Contexte.sur("ecran", function(nom: string)
 		page.Enabled = nom == "menu"
+		task.defer(Kit.reposer) -- en mission, plus rien ne bouge dans le menu caché
 		if nom == "menu" then
 			discussion(false, true)
-			disposer(true)
+			disposer()
 			if not vue then
 				introduire()
 			elseif not Accueil.intro then
@@ -541,9 +511,9 @@ function Accueil.demarrer()
 			end
 		end
 	end)
-	-- Bouton « retour » de la manette ou touche Menu : d'abord les cartes, puis la page.
+	-- Bouton « retour » de la manette ou touche Menu : d'abord les choix, puis la page.
 	Contexte.sur("appui", function(action: string)
-		if Contexte.ecran == "menu" and action == "retour" and ouvert and not Confirmer.ouvert then
+		if Contexte.ecran == "menu" and action == "retour" and ouvert and not Confirmer.ouvert and not Ouverture.enCours then
 			if ouvert == "jouer" and Jouer.reculer() then
 				return
 			end

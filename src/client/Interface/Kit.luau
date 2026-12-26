@@ -49,9 +49,8 @@ end
 function Kit.calme(): boolean
 	return GuiService.ReducedMotionEnabled or Contexte.options.flashs == true
 end
--- Un mouvement qui recommence sans fin. Il s'arrête tout seul quand le menu disparaît.
+-- Un mouvement qui recommence sans fin. Il s'arrête tout seul quand sa page disparaît (voir Kit.reposer).
 local boucles: { { any } } = {}
-local arretees = false
 function Kit.boucle(o: Instance, buts: Options, duree: number, style: Enum.EasingStyle?, retour: boolean?, attente: number?): Tween
 	local t = TweenService:Create(o, TweenInfo.new(duree, style or Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, retour == true, attente or 0), buts)
 	for i = #boucles, 1, -1 do
@@ -61,18 +60,19 @@ function Kit.boucle(o: Instance, buts: Options, duree: number, style: Enum.Easin
 		end
 	end
 	table.insert(boucles, { o, t })
-	if not arretees and not Kit.calme() then
+	if not Kit.calme() then
 		t:Play()
 	end
 	return t
 end
-function Kit.arreter(oui: boolean)
-	arretees = oui
+-- Met en pause les mouvements des pages cachées, et relance ceux des pages visibles. En mission, le menu ne coûte plus rien.
+function Kit.reposer()
 	for _, b in boucles do
-		if oui then
-			b[2]:Pause()
-		elseif not Kit.calme() then
+		local g = (b[1] :: Instance):FindFirstAncestorOfClass("ScreenGui")
+		if g and g.Enabled and not Kit.calme() then
 			b[2]:Play()
+		else
+			b[2]:Pause()
 		end
 	end
 end
@@ -601,6 +601,20 @@ function Kit.bouton(parent: Instance?, o: Options): Bouton
 	return moi
 end
 
+-- Gros bouton carré : une icône qui dépasse en haut, et son nom en bas.
+-- o : nom, texte, icone, tailleIcone, couleurs, pos, dim, ordre, taille (texte), action.
+function Kit.carre(parent: Instance?, o: Options): Bouton
+	local b = Kit.bouton(parent, { nom = o.nom, couleurs = o.couleurs, style = o.style, pos = o.pos, dim = o.dim, ancre = o.ancre, ordre = o.ordre, rayon = o.rayon or 20, contour = 4, relief = 8, grossir = 1.07, action = o.action })
+	Kit.motif(b.plaque, 0.86, nil, 18)
+	local t = o.tailleIcone or 88
+	local ic = Kit.icone(b.plaque, o.icone, t, nil, nil, D(0.5, 0, 0, -12), V2(0.5, 0))
+	ic.ZIndex = 3
+	local l = Kit.texte(b.plaque, o.texte, o.taille or 19, { x = "c", y = "b", plis = true, pos = D(0.5, 0, 1, -6), ancre = V2(0.5, 1), dim = D(1, -2, 0, 48), z = 4 })
+	l.LineHeight = 0.86
+	b.icone, b.label = ic, l
+	return b
+end
+
 -- Pastille rouge en haut à droite : quelque chose à récupérer. mettre(0) la cache, mettre(true) sans nombre.
 export type Pastille = { o: Frame, mettre: (number | boolean) -> () }
 function Kit.pastille(parent: Instance, pos: UDim2?): Pastille
@@ -641,8 +655,9 @@ function Kit.onglets(parent: Instance, pos: UDim2, dim: UDim2, liste: { { any } 
 end
 
 -------------------------------------------------------------- Fenêtres
-export type Fenetre = { o: Frame, zone: Frame, titre: TextLabel, fermer: Bouton, habiller: (string, string, string) -> (), ouvrir: () -> () }
+export type Fenetre = { o: Frame, zone: Frame, titre: TextLabel, fermer: Bouton, retour: Bouton, habiller: (string, string, string) -> (), decaler: (number) -> (), ouvrir: () -> () }
 -- Une fenêtre : le titre et l'icône dépassent en haut, un gros X rouge dépasse à droite. Elle s'ouvre avec un petit rebond.
+-- « retour » est un bouton bleu à côté du X, caché au départ. « decaler » pousse le titre vers la droite (les boutons de Roblox sont en haut à gauche).
 function Kit.fenetre(parent: Instance?, nom: string, pos: UDim2, dim: UDim2, fermer: () -> (), ancre: Vector2?): Fenetre
 	local o = Kit.fond(parent, pos, dim, Kit.teinte.cadre, 0, { Name = nom, AnchorPoint = ancre or V2(0, 0), Active = true })
 	Kit.coins(o, T.RayonFenetre)
@@ -668,9 +683,14 @@ function Kit.fenetre(parent: Instance?, nom: string, pos: UDim2, dim: UDim2, fer
 	local place = Kit.cadre(o, D2(22, -46), D2(90, 90), { Name = "Embleme", ZIndex = 5 })
 	local x = Kit.bouton(o, { nom = "Fermer", icone = "croix", style = "rouge", tailleIcone = 30, marge = 0, rayon = 16, contour = 4, pos = D(1, 18, 0, -20), ancre = V2(1, 0), dim = D2(62, 60), action = fermer })
 	x.o.ZIndex = 6
+	local retour = Kit.bouton(o, { nom = "Retour", icone = "retour", style = "bleu", tailleIcone = 28, marge = 0, rayon = 16, contour = 4, pos = D(1, -54, 0, -20), ancre = V2(1, 0), dim = D2(62, 60) })
+	retour.o.ZIndex, retour.o.Visible = 6, false
 	local moi: Fenetre
 	moi = {
-		o = o, zone = zone, titre = titre, fermer = x,
+		o = o, zone = zone, titre = titre, fermer = x, retour = retour,
+		decaler = function(points: number)
+			bandeau.Position, place.Position = D2(58 + points, -26), D2(22 + points, -46)
+		end,
 		habiller = function(onglet: string, texte: string, icone: string)
 			local t = T.Onglets[onglet] or T.Onglets.missions
 			o.BackgroundColor3, bandeau.BackgroundColor3, fond.BackgroundColor3 = t.cadre, t.cadre, t.creux

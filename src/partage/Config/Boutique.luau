@@ -8,11 +8,11 @@ local C = {}
 
 C.Raretes = { "commun", "rare", "epique", "legendaire", "mythique" } -- de la plus simple à la plus rare
 C.Couleurs = {
-	commun = rgb(168, 172, 180), -- gris acier
-	rare = rgb(92, 154, 214), -- bleu
-	epique = rgb(168, 112, 214), -- violet
-	legendaire = rgb(232, 168, 72), -- or
-	mythique = rgb(230, 88, 76), -- rouge braise
+	commun = rgb(150, 166, 196), -- gris clair
+	rare = rgb(46, 155, 255), -- bleu vif
+	epique = rgb(168, 85, 255), -- violet vif
+	legendaire = rgb(255, 176, 28), -- or
+	mythique = rgb(255, 51, 85), -- rouge vif
 } :: { [string]: Color3 }
 
 -- OBJETS. type : lames, reservoir, bobine (matériel : petit bonus, à gagner en jouant, jamais en vente) et potion.
@@ -73,11 +73,11 @@ C.Packs = {
 } :: { any }
 C.AchatsTestDansStudio = true -- dans Studio, un produit qui n'existe pas encore est offert, pour essayer
 
--- À LA UNE : les offres mises en avant. remise : 0.2 = 20 % moins cher (seulement ici, et seulement pour les pièces et les cristaux).
+-- À LA UNE : une étiquette rouge sur la carte. pack = un pack, objet = une potion.
+-- remise : 0.2 = 20 % moins cher (pour les objets payés en pièces ou en cristaux). Exemple : { objet = "potion_xp_30", remise = 0.2 }
 C.ALaUne = {
-	{ pass = true },
-	{ pack = "cristaux_1000" },
-	{ pack = "or_5000" },
+	{ pack = "cristaux_1000" }, -- étiquette « POPULAIRE » sur ce pack
+	{ pack = "or_5000" }, -- et sur celui-ci
 } :: { any }
 
 -- PASS DE COMBAT. Une saison = une ligne. Le Premium s'achète pour UNE saison : crée un nouveau produit à chaque saison.

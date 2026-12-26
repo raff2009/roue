@@ -37,6 +37,12 @@ return {
 		-- Un rang plus dur un jour ? Copie la ligne A, donne-lui une chance de sérum plus haute, et ajoute le rang
 		-- dans Config/Ennemis (ses titans), Config/Noms (son nom) et Config/Missions (Ordre).
 	} :: { [string]: any },
+	-- BIENTÔT : des récompenses annoncées en silhouette, sans aucune chance écrite, tant que leur modèle n'est pas dans le jeu.
+	-- Efface une ligne le jour où tes skins sont prêts (et donne leur chance plus haut, dans « skins »).
+	Bientot = {
+		{ nom = "Skins rares", icone = "equipement", rangs = { C = true } }, -- skins communs et rares : aucun modèle pour l'instant
+		{ nom = "Sacs à dos", icone = "sac", rangs = { B = true, A = true } }, -- sacs à dos : aucun modèle pour l'instant
+	} :: { any },
 	Potions = { "potion_xp_15", "potion_or_15" }, -- potions que l'on peut gagner en mission (une au hasard)
 
 	-- GARANTIE : un sérum offert après trop de missions B ou A sans en gagner. Éteinte. Mets active = true pour l'allumer.

@@ -1,22 +1,25 @@
 --!strict
--- Les petites fenêtres au centre : confirmer un achat, proposer un pack, et « Tu as gagné ».
+-- Les petites fenêtres au centre : confirmer un achat, proposer un pack, expliquer une récompense, montrer les chances d'un coffre, et « Tu as gagné ».
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Butin = require(Vertige.Config.Boutique)
+local Coffres = require(Vertige.Config.Coffres)
 local Noms = require(Vertige.Config.Noms)
+local Chances = require(Vertige.Commun.Chances)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
+local Lots = require(script.Parent.Lots)
 local Vignettes = require(script.Parent.Vignettes)
 local Achats = require(script.Parent.Parent.Achats)
 local Contexte = require(script.Parent.Parent.Contexte)
 local Sons = require(script.Parent.Parent.Sons)
-local C = Kit.C
+local C, T = Kit.C, Kit.T
 local D2, D, V2 = UDim2.fromOffset, UDim2.new, Vector2.new
 local Confirmer = {}
 
 local page: ScreenGui
 local racine: Frame
 local voile: TextButton
-local boite: any
+local boite: Kit.Fenetre? = nil
 local avant: GuiObject? = nil
 Confirmer.ouvert = false
 
@@ -24,15 +27,16 @@ local function fermer()
 	Confirmer.ouvert = false
 	page.Enabled = false
 	if boite then
-		boite:Destroy()
+		boite.o:Destroy()
 		boite = nil
 	end
 	Kit.viser(avant)
 end
 Confirmer.fermer = fermer
-local function ouvrir(l: number, h: number, titre: string): any
+-- Ouvre une petite fenêtre : largeur, hauteur, titre, icône, et la couleur d'un onglet (Config/ThemeMenu). Renvoie la zone à remplir.
+local function ouvrir(l: number, h: number, titre: string, icone: string, onglet: string): Frame
 	if boite then
-		boite:Destroy()
+		boite.o:Destroy()
 	end
 	if not Confirmer.ouvert then
 		avant = game:GetService("GuiService").SelectedObject
@@ -41,20 +45,28 @@ local function ouvrir(l: number, h: number, titre: string): any
 	page.Enabled = true
 	voile.BackgroundTransparency = 1
 	Kit.anime(voile, { BackgroundTransparency = 0.4 }, 0.2)
-	boite = Kit.panneau(racine, UDim2.fromScale(0.5, 0.5), D2(l, math.min(h, Kit.haut - 24)), { Name = "Boite", AnchorPoint = V2(0.5, 0.5), Active = true })
-	local zoom = Kit.neuf("UIScale", boite, { Scale = 0.86 })
-	Kit.anime(zoom, { Scale = 1 }, 0.28, Enum.EasingStyle.Back)
-	Kit.texte(boite, titre, 24, { titre = true, x = "c", pos = D2(20, 16), dim = D(1, -40, 0, 34), couleur = C.OrClair })
-	Kit.separation(boite, 56, { BackgroundColor3 = C.Or })
-	return boite
+	Kit.teindre(onglet)
+	local haut = math.min(h, Kit.haut - 70)
+	local b = Kit.fenetre(racine, "Boite", D(0.5, 0, 0.5, 18), D2(math.min(l, Kit.large - 40), haut), fermer, V2(0.5, 0.5))
+	b.habiller(onglet, titre, icone)
+	b.ouvrir()
+	boite = b
+	Kit.viser(b.fermer.o)
+	return b.zone
 end
-local MONNAIES = { or_ = { "or_", C.Or, "or" }, cristaux = { "cristal", C.Cristal, "cristaux" } } :: { [string]: { any } }
+-- Pour chaque monnaie : son icône, sa couleur, et son nom dans une phrase.
+local MONNAIES = { or_ = { "or_", C.Or, "pièces" }, cristaux = { "cristal", C.Cristal, "cristaux" } } :: { [string]: { any } }
 Confirmer.MONNAIES = MONNAIES
 
--- Confirme l'achat d'un objet contre de l'or ou des cristaux.
+-- Confirme l'achat d'un objet contre des pièces ou des cristaux.
 function Confirmer.acheter(id: string)
 	local o = Butin.Objets[id]
 	local prix, monnaie = Butin.prix(id)
+	local demande = "acheter"
+	if o.skin and Contexte.profil and Contexte.profil.sansCoffre then
+		-- Dans les pays sans coffre, un skin s'achète directement, à prix fixe.
+		prix, monnaie, demande = Coffres.PrixDirect[o.rarete], "cristaux", "direct"
+	end
 	if not prix or not monnaie then
 		return
 	end
@@ -63,20 +75,19 @@ function Confirmer.acheter(id: string)
 		Confirmer.manque(monnaie, prix - a)
 		return
 	end
-	local b = ouvrir(430, 384, "CONFIRMER L'ACHAT")
-	local couleur = Butin.Couleurs[o.rarete]
-	local cadre = Kit.fond(b, D(0.5, 0, 0, 70), D2(150, 150), couleur, 0.72, { AnchorPoint = V2(0.5, 0) })
-	Kit.coins(cadre, 8)
-	Kit.bord(cadre, couleur, 1.6, 0.1)
-	Vignettes.objet(cadre, id, D2(4, 4), D(1, -8, 1, -8))
-	Kit.texte(b, o.nom, 22, { titre = true, x = "c", pos = D2(20, 226), dim = D(1, -40, 0, 28), coupe = true })
-	Kit.texte(b, Noms.Raretes[o.rarete], 15, { x = "c", couleur = couleur, pos = D2(20, 253), dim = D(1, -40, 0, 20) })
+	local b = ouvrir(480, 430, "ACHETER ?", "boutique", "boutique")
+	local lot = { genre = "objet", id = id, rarete = o.rarete }
+	local c = Kit.carte(b, D(0.5, 0, 0, 6), D2(170, 150), Butin.Couleurs[o.rarete], { rayon = 18, motif = true, props = { AnchorPoint = V2(0.5, 0) } })
+	local im = Lots.image(c, lot, UDim2.fromScale(0.5, 0.5), D2(130, 130))
+	im.AnchorPoint = V2(0.5, 0.5)
+	Kit.texte(b, o.nom, 27, { x = "c", pos = D2(0, 164), dim = D(1, 0, 0, 34), coupe = true })
+	Kit.texte(b, o.texte, 18, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(10, 198), dim = D(1, -20, 0, 44) })
 	local m = MONNAIES[monnaie]
-	Kit.texte(b, `Il te restera {Kit.nombre(a - prix)} {m[3]}.`, 15, { x = "c", couleur = C.TexteDoux, pos = D2(20, 276), dim = D(1, -40, 0, 20) })
-	Kit.bouton(b, { nom = "Annuler", texte = "ANNULER", pos = D(0, 20, 1, -20), ancre = V2(0, 1), dim = D(0.5, -26, 0, 48), action = fermer })
-	local oui = Kit.bouton(b, { nom = "Confirmer", texte = Kit.nombre(prix), icone = m[1], couleurIcone = m[2], taille = 21, style = "or_", pos = D(1, -20, 1, -20), ancre = V2(1, 1), dim = D(0.5, -26, 0, 48), action = function()
+	Kit.texte(b, `Il te restera {Kit.nombre(a - prix)} {m[3]}.`, 17, { x = "c", pos = D2(0, 244), dim = D(1, 0, 0, 24) })
+	Kit.bouton(b, { nom = "Annuler", texte = "NON", style = "rouge", taille = 24, rayon = 18, pos = D(0, 4, 1, -4), ancre = V2(0, 1), dim = D(0.36, -8, 0, 64), action = fermer })
+	local oui = Kit.bouton(b, { nom = "Confirmer", texte = Kit.nombre(prix), icone = m[1], tailleIcone = 46, taille = 30, style = "vert", rayon = 18, pos = D(1, -4, 1, -4), ancre = V2(1, 1), dim = D(0.64, -8, 0, 64), action = function()
 		fermer()
-		Reseau.Demande:FireServer("acheter", id)
+		Reseau.Demande:FireServer(demande, id)
 	end })
 	Kit.viser(oui.o)
 end
@@ -85,16 +96,15 @@ end
 function Confirmer.manque(monnaie: string, manque: number)
 	local m = MONNAIES[monnaie]
 	local pack = Achats.pack(monnaie, manque)
-	local b = ouvrir(430, 352, if monnaie == "or_" then "IL TE MANQUE DE L'OR" else "IL TE MANQUE DES CRISTAUX")
-	Kit.texte(b, `Encore {Kit.nombre(manque)} {m[3]}. Tu en gagnes en mission, dans les quêtes et dans le pass. Ou prends ce pack :`, 16, { x = "c", y = "h", plis = true, couleur = C.TexteDoux, pos = D2(26, 68), dim = D(1, -52, 0, 62) })
-	local c = Kit.fond(b, D2(26, 138), D(1, -52, 0, 124), m[2], 0.82)
-	Kit.coins(c, 8)
-	Kit.bord(c, m[2], 1.4, 0.25)
-	Vignettes.pack(c, pack, D2(8, 6), D2(130, 112))
-	Kit.texte(c, pack.nom, 20, { titre = true, pos = D2(150, 26), dim = D(1, -160, 0, 28) })
-	Kit.texte(c, `+{Kit.nombre(pack[monnaie])}`, 26, { titre = true, couleur = m[2], pos = D2(150, 56), dim = D(1, -160, 0, 34) })
-	Kit.bouton(b, { nom = "Annuler", texte = "PLUS TARD", pos = D(0, 20, 1, -20), ancre = V2(0, 1), dim = D(0.5, -26, 0, 48), action = fermer })
-	local oui = Kit.bouton(b, { nom = "Pack", texte = "", icone = "robux", taille = 21, style = "rouge", pos = D(1, -20, 1, -20), ancre = V2(1, 1), dim = D(0.5, -26, 0, 48), action = function()
+	local b = ouvrir(520, 420, if monnaie == "or_" then "PAS ASSEZ DE PIÈCES" else "PAS ASSEZ DE CRISTAUX", m[1], "boutique")
+	Kit.texte(b, `Il te manque {Kit.nombre(manque)} {m[3]}. Tu en gagnes en mission, dans les quêtes et dans le pass. Ou prends ce pack :`, 19, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(10, 4), dim = D(1, -20, 0, 76) })
+	local c = Kit.carte(b, D2(6, 88), D(1, -12, 0, 150), if monnaie == "or_" then T.Boutons.or_[1] else C.Bleu, { rayon = 20, motif = true, props = { ClipsDescendants = true } })
+	Kit.rayons(c, 300, Kit.BLANC, 0.65, D(0, 82, 0.5, 0))
+	Vignettes.pack(c, pack, D2(6, -4), D2(156, 156))
+	Kit.texte(c, `+{Kit.nombre(pack[monnaie])}`, 50, { pos = D2(174, 28), dim = D(1, -180, 0, 60) })
+	Kit.texte(c, m[3], 24, { pos = D2(176, 84), dim = D(1, -180, 0, 32) })
+	Kit.bouton(b, { nom = "Annuler", texte = "PLUS TARD", style = "metal", taille = 21, rayon = 18, pos = D(0, 4, 1, -4), ancre = V2(0, 1), dim = D(0.42, -8, 0, 62), action = fermer })
+	local oui = Kit.bouton(b, { nom = "Pack", texte = "", icone = "robux", taille = 28, style = "vert", rayon = 18, pos = D(1, -4, 1, -4), ancre = V2(1, 1), dim = D(0.58, -8, 0, 62), action = function()
 		fermer()
 		Achats.robux(pack.id, pack.produit)
 	end })
@@ -106,30 +116,105 @@ end
 
 -- L'image, le nom et la couleur d'un lot gagné. Sert aussi aux cartes de fin de mission et au pass.
 function Confirmer.lot(parent: Instance, lot: any, pos: UDim2, dim: UDim2): (string, Color3)
-	local couleur = Butin.Couleurs[lot.rarete or "commun"]
-	local function icone(nom: string, c: Color3)
-		local t = math.min(dim.X.Offset, dim.Y.Offset)
-		t = if t > 0 then t * 0.62 else 60
-		Kit.icone(parent, nom, t, c, nil, pos + D(dim.X.Scale / 2, dim.X.Offset / 2, dim.Y.Scale / 2, dim.Y.Offset / 2), V2(0.5, 0.5))
+	Lots.image(parent, lot, pos, dim).ZIndex = 2
+	local g = lot.genre
+	local couleur = Lots.couleur(lot)
+	if g == "or_" then
+		return `{Kit.nombre(lot.nombre)} pièces`, couleur
+	elseif g == "cristaux" then
+		return `{Kit.nombre(lot.nombre)} cristaux`, couleur
+	elseif g == "xp" then
+		return `{Kit.nombre(lot.nombre)} XP`, couleur
 	end
-	if lot.genre == "objet" then
-		Vignettes.objet(parent, lot.id, pos, dim)
-		return Butin.Objets[lot.id].nom, couleur
-	elseif lot.genre == "serum" then
-		Vignettes.serum(parent, lot.id, pos, dim)
-		return "Sérum : " .. Noms.Titans[lot.id].nom, couleur
-	elseif lot.genre == "or_" then
-		icone("or_", C.Or)
-		return `{Kit.nombre(lot.nombre)} or`, C.Or
-	elseif lot.genre == "cristaux" then
-		icone("cristal", C.Cristal)
-		return `{Kit.nombre(lot.nombre)} cristaux`, C.Cristal
-	elseif lot.genre == "xp" then
-		icone("xp", C.OrClair)
-		return `{Kit.nombre(lot.nombre)} XP`, C.OrClair
+	return Lots.nom(lot), couleur
+end
+
+-- Une ligne d'un objet possible : image, nom, rareté et chance.
+local function ligne(z: Instance, i: number, lot: Lots.Lot, chance: number, deja: boolean)
+	local couleur = Lots.couleur(lot)
+	local c = Kit.carte(z, nil, D(1, -14, 0, 62), couleur, { rayon = 14, props = { LayoutOrder = i, Name = "Ligne" } })
+	local im = Lots.image(c, lot, D2(34, 28), D2(52, 52))
+	im.AnchorPoint = V2(0.5, 0.5)
+	local nom = if lot.genre == "or_" then `{Kit.nombre(lot.nombre or 0)} pièces` else Lots.nom(lot)
+	Kit.texte(c, nom, 20, { pos = D2(72, 5), dim = D(1, -196, 0, 28), coupe = true })
+	Kit.texte(c, Noms.Raretes[lot.rarete or "commun"] .. (if deja then ", déjà à toi" else ""), 16, { couleur = couleur:Lerp(Kit.BLANC, 0.65), pos = D2(72, 32), dim = D(1, -196, 0, 22) })
+	Kit.texte(c, Chances.ecrire(chance), 29, { x = "d", couleur = C.OrClair, pos = D(1, -14, 0, 0), ancre = V2(1, 0), dim = D(0, 130, 1, 0) }).Name = "Chance"
+end
+local function aDeja(lot: any): boolean
+	local p = Contexte.profil
+	local id = lot.id
+	return p ~= nil and id ~= nil and (if lot.genre == "famille" then p.familles[id] == true elseif lot.genre == "serum" then (p.serums[id] or 0) > 0 elseif lot.genre == "potion" then false else p.objets[id] ~= nil)
+end
+
+-- Explique une récompense : à quoi elle sert, et tout ce qu'elle peut contenir avec la chance de chaque objet.
+function Confirmer.expliquer(l: Chances.Ligne)
+	local possibles = Chances.detail({ l })
+	local plusieurs = l.ids ~= nil and #possibles > 0
+	local b = ouvrir(600, if plusieurs then 330 + math.min(#possibles, 3) * 72 else 310, Kit.maj(if l.genre == "or_" or l.genre == "xp" or l.genre == "cristaux" then Lots.nom(l :: any) else `{Lots.nom(l :: any)} {Noms.Raretes[l.rarete]}`), "cadeau", "missions")
+	local couleur = Lots.couleur(l :: any)
+	local c = Kit.carte(b, D2(4, 4), D2(134, 134), couleur, { rayon = 18, motif = true })
+	local im = Lots.image(c, l :: any, UDim2.fromScale(0.5, 0.5), D2(108, 108))
+	im.AnchorPoint = V2(0.5, 0.5)
+	Kit.texte(b, if l.chance >= 1 then "GARANTI À CHAQUE VICTOIRE" else `{Chances.ecrire(l.chance)} DE CHANCE À CHAQUE VICTOIRE`, 22, { couleur = if l.chance >= 1 then C.VertClair else C.OrClair, pos = D2(154, 2), dim = D(1, -160, 0, 32) })
+	Kit.texte(b, Lots.AIDES[l.genre] or "", 18, { plis = true, y = "h", couleur = C.TexteDoux, pos = D2(154, 38), dim = D(1, -160, 0, 100) })
+	if plusieurs then
+		Kit.texte(b, if #possibles > 1 then "UN DE CEUX-LÀ, AU HASARD" else "CE QUE TU GAGNES", 18, { pos = D2(8, 148), dim = D(1, -16, 0, 26) })
+		local z = Kit.defile(b, D2(0, 176), D(1, 0, 1, -176))
+		Kit.liste(z, "y", 10)
+		Kit.marges(z, 6, 4)
+		for i, x in possibles do
+			local lot = { genre = l.genre, rarete = l.rarete, id = x.id, nombre = l.nombre }
+			ligne(z, i, lot, x.chance, aDeja(lot))
+		end
 	end
-	icone("passe", C.Or)
-	return "Pass Premium débloqué", C.Or
+end
+
+-- Ce que rapporte un skin déjà possédé, écrit avant l'achat.
+local function doublons(): string
+	local l = {}
+	for _, r in Butin.Raretes do
+		if Coffres.Doublon[r] and #Chances.objets(r, "skin") > 0 then
+			table.insert(l, `{Noms.Raretes[r]} {Kit.nombre(Coffres.Doublon[r])}`)
+		end
+	end
+	return table.concat(l, ", ")
+end
+-- Avant d'ouvrir un coffre : le prix, et ce qui se passe si le skin est déjà à toi.
+function Confirmer.coffre(id: string)
+	local coffre = Coffres.Liste[id]
+	local a = Contexte.profil and Contexte.profil.cristaux or 0
+	if a < coffre.prix then
+		Confirmer.manque("cristaux", coffre.prix - a)
+		return
+	end
+	local b = ouvrir(540, 420, "OUVRIR LE COFFRE ?", id, "boutique")
+	Kit.rayons(b, 260, C.OrClair, 0.55, D(0.5, 0, 0, 76))
+	Kit.icone(b, id, 150, nil, nil, D(0.5, 0, 0, 0), V2(0.5, 0))
+	Kit.texte(b, coffre.nom, 27, { x = "c", pos = D2(0, 150), dim = D(1, 0, 0, 34) })
+	Kit.texte(b, `Skin déjà à toi ? Tu reçois des pièces à la place : {doublons()}.`, 17, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(10, 186), dim = D(1, -20, 0, 46) })
+	Kit.bouton(b, { nom = "Annuler", texte = "NON", style = "rouge", taille = 24, rayon = 18, pos = D(0, 4, 1, -4), ancre = V2(0, 1), dim = D(0.36, -8, 0, 66), action = fermer })
+	local oui = Kit.bouton(b, { nom = "Confirmer", texte = Kit.nombre(coffre.prix), icone = "cristal", tailleIcone = 46, taille = 32, style = "vert", rayon = 18, pos = D(1, -4, 1, -4), ancre = V2(1, 1), dim = D(0.64, -8, 0, 66), action = function()
+		fermer()
+		Reseau.Demande:FireServer("coffre", id)
+	end })
+	Kit.viser(oui.o)
+end
+
+-- « Voir les chances » : tout ce qu'un coffre peut donner, avec la chance de chaque objet. Le total fait 100 %.
+function Confirmer.chances(id: string)
+	local coffre = Coffres.Liste[id]
+	local b = ouvrir(660, 620, Kit.maj(coffre.nom), id, "boutique")
+	Kit.texte(b, "Un seul lot par coffre, tiré au sort par le serveur. Si tu as déjà le skin, tu reçois des pièces à la place.", 17, { x = "c", plis = true, couleur = C.TexteDoux, pos = D2(8, 0), dim = D(1, -16, 0, 44) })
+	local z = Kit.defile(b, D2(0, 50), D(1, 0, 1, -92))
+	Kit.liste(z, "y", 10)
+	Kit.marges(z, 6, 4)
+	local total = 0
+	for i, x in Chances.detail(Chances.coffre(id)) do
+		total += x.chance
+		local lot = { genre = x.ligne.genre, rarete = x.ligne.rarete, id = x.id, nombre = x.ligne.nombre }
+		ligne(z, i, lot, x.chance, aDeja(lot))
+	end
+	Kit.texte(b, `Total : {Chances.ecrire(total)}. Pièces pour un skin déjà à toi : {doublons()}.`, 15, { x = "c", plis = true, couleur = C.OrClair, pos = D(0, 4, 1, 0), ancre = V2(0, 1), dim = D(1, -8, 0, 40) })
 end
 
 -- « Tu as gagné » : les lots arrivent un par un.
@@ -156,22 +241,21 @@ function Confirmer.gains(lots: { any })
 	end
 	local colonnes = math.min(#liste, 5)
 	local rangs = math.min(2, math.ceil(#liste / 5))
-	local b = ouvrir(math.max(360, 60 + colonnes * 146), 150 + rangs * 176, "TU AS GAGNÉ")
-	local z = Kit.defile(b, D2(20, 70), D(1, -40, 1, -146))
-	Kit.neuf("UIGridLayout", z, { CellSize = D2(136, 166), CellPadding = D2(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local b = ouvrir(math.max(460, 84 + colonnes * 174), 176 + rangs * 204, "TU AS GAGNÉ !", "cadeau", "resultats")
+	Kit.rayons(b, 620, C.OrClair, 0.6, UDim2.fromScale(0.5, 0.4))
+	local z = Kit.defile(b, D2(0, 0), D(1, 0, 1, -76))
+	Kit.neuf("UIGridLayout", z, { CellSize = D2(160, 190), CellPadding = D2(12, 12), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	Kit.marges(z, 6, 6)
 	for i, l in liste do
 		local c = Kit.cadre(z, nil, nil, { LayoutOrder = i, Name = "Lot" })
-		local f = Kit.fond(c, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), C.FondClair, 0, { AnchorPoint = V2(0.5, 0.5) })
-		Kit.coins(f, 7)
-		local nom, couleur = Confirmer.lot(f, l, D2(10, 8), D2(116, 104))
-		Kit.bord(f, couleur, 2, 0.1)
-		Kit.degrade(f, 90, ColorSequence.new(Color3.new(0.7, 0.7, 0.7), couleur:Lerp(Color3.new(1, 1, 1), 0.2)))
-		Kit.texte(f, nom, 15, { titre = true, x = "c", plis = true, pos = D(0, 6, 1, -50), dim = D(1, -12, 0, 42) })
+		local couleur = Lots.couleur(l)
+		local f = Kit.carte(c, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), couleur, { rayon = 18, motif = true, props = { AnchorPoint = V2(0.5, 0.5), ClipsDescendants = true } })
+		local nom = Confirmer.lot(f, l, D2(25, 10), D2(110, 110))
+		Kit.texte(f, nom, 19, { x = "c", plis = true, pos = D(0, 6, 1, -64), dim = D(1, -12, 0, 58), z = 3 })
 		if l.doublon then
-			local d = Kit.fond(f, D2(6, 6), D2(0, 20), C.Noir, 0.2, { AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3 })
-			Kit.coins(d, 4)
-			Kit.marges(d, 6, 0)
-			Kit.texte(d, `Déjà à toi : +{l.doublon} or`, 12, { auto = true, couleur = C.Or }).Size = D2(0, 20)
+			Kit.etiquette(f, `DÉJÀ À TOI : +{l.doublon}`, C.Contour, D(0.5, 0, 0, 16), nil, 14)
+		elseif l.genre ~= "or_" and l.genre ~= "cristaux" and l.genre ~= "xp" then
+			Kit.etiquette(f, "NOUVEAU", C.Rouge, D(0, 46, 0, 18), nil, 15, -8)
 		end
 		local zoom = Kit.neuf("UIScale", f, { Scale = 0.01 })
 		task.delay(0.15 + i * 0.09, function()
@@ -181,15 +265,22 @@ function Confirmer.gains(lots: { any })
 			end
 		end)
 	end
-	local ok = Kit.bouton(b, { nom = "Super", texte = "SUPER !", style = "or_", taille = 20, pos = D(0.5, 0, 1, -18), ancre = V2(0.5, 1), dim = D2(200, 48), action = fermer })
+	Kit.confettis(b, 36)
+	local ok = Kit.bouton(b, { nom = "Super", texte = "SUPER !", style = "vert", taille = 28, rayon = 20, relief = 8, pos = D(0.5, 0, 1, -2), ancre = V2(0.5, 1), dim = D2(260, 64), action = fermer })
 	Kit.viser(ok.o)
 end
 
 function Confirmer.demarrer()
 	page, racine = Kit.page("Confirmer", 60, false)
-	voile = Kit.neuf("TextButton", racine, { Name = "Voile", Text = "", AutoButtonColor = false, Position = D(-0.5, 0, -0.5, 0), Size = UDim2.fromScale(2, 2), BackgroundColor3 = Kit.NOIR, BackgroundTransparency = 0.4, Selectable = false })
+	voile = Kit.neuf("TextButton", racine, { Name = "Voile", Text = "", AutoButtonColor = false, Position = D(-0.5, 0, -0.5, 0), Size = UDim2.fromScale(2, 2), BackgroundColor3 = C.Contour, BackgroundTransparency = 0.4, Selectable = false })
 	Contexte.sur("magasin_gain", function(lots: { any })
 		if Contexte.ecran == "menu" then
+			Confirmer.gains(lots)
+		end
+	end)
+	Contexte.sur("magasin_code", function(reponse: string, lots: any)
+		if reponse == "bon" and type(lots) == "table" then
+			task.wait(0.7) -- le temps de voir les confettis
 			Confirmer.gains(lots)
 		end
 	end)
@@ -204,7 +295,7 @@ function Confirmer.demarrer()
 		Contexte.dire("avis", `{Butin.Objets[id].nom} : c'est parti !`)
 	end)
 	Contexte.sur("magasin_potionFinie", function(quoi: string)
-		Contexte.dire("avis", if quoi == "xp" then "Ta potion d'expérience est finie." else "Ta potion d'or est finie.")
+		Contexte.dire("avis", if quoi == "xp" then "Ta potion d'expérience est finie." else "Ta potion de pièces est finie.")
 	end)
 	Contexte.sur("ecran", function(nom: string)
 		if nom ~= "menu" and Confirmer.ouvert then

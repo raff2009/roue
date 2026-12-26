@@ -13,9 +13,14 @@ local D2, D = UDim2.fromOffset, UDim2.new
 local Inventaire = {}
 
 Inventaire.EFFETS = { lames = "de solidité", reservoir = "de gaz", bobine = "de portée des câbles" }
+-- Ce qu'on lit quand une catégorie est vide : icône, titre, phrase.
+local VIDES: { [string]: { string } } = {
+	titans = { "titan", "BIENTÔT", "Les skins de titans arrivent." }, lames = { "lames", "BIENTÔT", "Les skins de lames arrivent." },
+	equipement = { "equipement", "BIENTÔT", "Les skins d'équipement arrivent." }, sacs = { "sac", "BIENTÔT", "Les sacs à dos arrivent. Ils se porteront par-dessus ton équipement." },
+}
 -- Les catégories et les types d'objets qu'elles rangent.
 Inventaire.CATEGORIES = {
-	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "lames", "LAMES", "lames", { "skin_lames" } }, { "equipement", "ÉQUIPEMENT", "bobine", { "skin_equipement" } }, { "sacs", "SACS À DOS", "cape", { "skin_sac" } },
+	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "lames", "LAMES", "lames", { "skin_lames" } }, { "equipement", "ÉQUIPEMENT", "equipement", { "skin_equipement" } }, { "sacs", "SACS À DOS", "sac", { "skin_sac" } },
 	{ "materiel", "MATÉRIEL", "bobine", { "lames", "reservoir", "bobine" } }, { "potions", "POTIONS", "potion", { "potion" } }, { "serums", "SÉRUMS", "serum", {} },
 } :: { { any } }
 
@@ -49,7 +54,7 @@ function Inventaire.effet(id: string): { any }
 	elseif o.type == "skin_titan" then
 		return { "titan", if o.titan then "Pour le " .. Noms.Titans[o.titan].nom else "Pour tous tes titans" }
 	end
-	return { "diamant", "Apparence seulement, aucun bonus" }
+	return { "etoile", "Apparence seulement, aucun bonus" }
 end
 
 local function serums(): { Catalogue.Entree }
@@ -77,13 +82,13 @@ function Inventaire.construire(parent: Frame): any
 		onglets.choisir(nom)
 		vue.montrer(nom)
 	end
-	onglets = Kit.onglets(parent, D2(0, 0), D(1, 0, 0, 42), liste, montrer, 15)
+	onglets = Kit.onglets(parent, D2(4, 0), D(1, -8, 0, 46), liste, montrer, 17)
 	for n, b in onglets.boutons do
-		pastilles[n] = Kit.pastille(b.o)
+		pastilles[n] = Kit.pastille(b.corps)
 	end
-	local zone = Kit.cadre(parent, D2(0, 52), D(1, 0, 1, -52), { Name = "Zone" })
+	local zone = Kit.cadre(parent, D2(0, 56), D(1, 0, 1, -56), { Name = "Zone" })
 	vue = Catalogue.creer(zone, {
-		vide = "Rien ici pour l'instant.",
+		vide = VIDES,
 		entrees = function(nom: string)
 			return if nom == "serums" then LISTESERUMS else Inventaire.entrees(types[nom])
 		end,
@@ -124,35 +129,40 @@ function Inventaire.construire(parent: Frame): any
 				local T = Noms.Titans[e.id]
 				return {
 					texte = `{T.fort}. {T.faible}.`,
-					lignes = { { "poings", `{T.A}, {T.E}` }, { "rage", T.R } },
-					actions = { { nom = "Equiper", texte = if porte then "ÉQUIPÉ" elseif a then "ÉQUIPER" else "À GAGNER EN MISSION OU EN RAID", style = if a and not porte then "vert" else "sombre", actif = a and not porte, action = function()
+					lignes = { { "eclair", `{T.A}, {T.E}, {T.R}` } },
+					action = { nom = "Equiper", texte = if porte then "ÉQUIPÉ" elseif a then "ÉQUIPER" else "À GAGNER EN MISSION OU EN RAID", icone = if porte then "valide" else nil, style = "vert", actif = a and not porte, action = function()
 						Reseau.Demande:FireServer("serum", e.id)
-					end } },
+					end },
 				}
 			end
 			local o = Butin.Objets[e.id]
 			local place = Butin.place(e.id)
 			local a, porte = p.objets[e.id] == true, p.equipe[place] == e.id
-			local actions: { Catalogue.Action }
+			local action: Catalogue.Action
 			if o.type == "potion" then
 				local n = p.potions[e.id] or 0
-				actions = { { nom = "Utiliser", texte = if n > 0 then "BOIRE" else "AUCUNE POTION", icone = if n > 0 then "potion" else nil, style = if n > 0 then "vert" else "sombre", actif = n > 0, action = function()
-					Reseau.Demande:FireServer("utiliser", e.id)
-				end } }
-			elseif not a then
-				local enVente = Butin.prix(e.id) ~= nil or o.produit ~= nil
-				actions = { if enVente
-					then { nom = "Voir", texte = "VOIR EN BOUTIQUE", icone = "boutique", style = "sombre", actif = true, action = function()
+				if n > 0 then
+					action = { nom = "Utiliser", texte = "BOIRE", icone = "potion", style = "vert", actif = true, action = function()
+						Reseau.Demande:FireServer("utiliser", e.id)
+					end }
+				else
+					action = { nom = "Voir", texte = "EN ACHETER", icone = "boutique", style = "or_", actif = true, action = function()
 						Contexte.dire("boutique", e.id)
 					end }
-					else { nom = "Voir", texte = if o.exclusif then "DANS LE PASS DE COMBAT" else "À GAGNER EN MISSION", style = "sombre", actif = false, action = function() end } }
-			else
+				end
+			elseif a then
 				local fixe = place == "lames" -- on en porte toujours une
-				actions = { { nom = "Equiper", texte = if not porte then "ÉQUIPER" elseif fixe then "ÉQUIPÉ" else "RETIRER", style = if porte then "sombre" else "vert", actif = not (porte and fixe), action = function()
+				action = { nom = "Equiper", texte = if not porte then "ÉQUIPER" elseif fixe then "ÉQUIPÉ" else "RETIRER", icone = if porte then "valide" else nil, style = if porte then "bleu" else "vert", actif = not (porte and fixe), action = function()
 					Reseau.Demande:FireServer("equiper", e.id)
-				end } }
+				end }
+			elseif o.skin and not o.exclusif then
+				action = { nom = "Voir", texte = "DANS LES COFFRES", icone = "coffre2", style = "or_", actif = true, action = function()
+					Contexte.dire("boutique", "coffres")
+				end }
+			else
+				action = { nom = "Voir", texte = if o.exclusif then "DANS LE PASS DE COMBAT" else "À GAGNER EN MISSION", style = "metal", actif = false, action = function() end }
 			end
-			return { texte = o.texte, lignes = { Inventaire.effet(e.id) }, actions = actions }
+			return { texte = o.texte, lignes = { Inventaire.effet(e.id) }, action = action }
 		end,
 	})
 	local function peindre()
