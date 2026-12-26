@@ -20,6 +20,8 @@ function Monde.monter(maps, client)
 		m.Parent = M
 	end
 	if Monde.apercu then Monde.ranger("assets/apercu/", dossier("SonsApercu", SS), 180000) end
+	-- Le sol des alentours est long à calculer : seuls les essais qui le regardent le demandent (Monde.solAutour).
+	Faux.requerir(Monde.serveur.Carte, "serveur").solAutour = Monde.solAutour == true
 	if not Faux.edition then Monde.demarrer() end
 end
 function Monde.demarrer()

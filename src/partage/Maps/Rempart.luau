@@ -17,7 +17,7 @@ return Cite.creer({
 	arrivees = { V(-560, 0, 250), V(560, 0, 250), V(-430, 0, 330), V(430, 0, 330), V(-640, 0, 60), V(640, 0, 60) },
 	boss = V(-215, 0, 30), reperes = { "Grande porte", "Vieille porte", "Église", "Caserne", "Port", "Forêt géante", "Grand marché" },
 	caisses = { V(-196, 0, 58), V(270, 0, -30), V(62, 0, 214), V(-62, 0, -60), V(-500, 0, 640), V(620, 0, 330), V(640, 0, -200), V(-640, 0, -60), V(-560, 0, -470), V(60, 0, 720), V(330, 0, -470) },
-	couleurs = { Grass = rgb(118, 126, 62), LeafyGrass = rgb(104, 118, 56), Ground = rgb(136, 108, 78), Mud = rgb(98, 76, 56), Cobblestone = rgb(158, 146, 128), Sand = rgb(188, 162, 120) },
+	couleurs = { Grass = rgb(112, 150, 62), LeafyGrass = rgb(92, 134, 54), Ground = rgb(136, 108, 78), Mud = rgb(98, 76, 56), Cobblestone = rgb(158, 146, 128), Sand = rgb(188, 162, 120) },
 	decor = function(k: any, _: any, o: any)
 		local h, H = o.h, o.H
 		-- Église, marché et taverne sur la place

@@ -108,7 +108,7 @@ def buisson(g):
 def roseau(g):
     b = N(g); brins(b.c['feuilles'],b.r,26,6,.26,.22,1.8); [(barre(b.c['feuilles'],(x,0,z),(x*1.2,h,z*1.2),.1,.1),tournage(b.c['bois'],(x*1.2,h,z*1.2),[(0,0),(.2,.1),(.2,1.3),(0,1.5)],6)) for x,z,h in [(*b.r.uniform(-1.4,1.4,2),b.r.uniform(4.6,6.4)) for _ in range(7)]]; return b
 def rocher(g):
-    b = N(g); r = b.r; f = Forme(); boule(f,(0,0,0),1,9,6,.24,r,lisse=False,k=(1.2,.8,1)); P, T = f.tout(); boule(b.c['pierre'],(0,1.6,0),3,9,6,.0,None,False,(1.2,.8,1)) if False else b.c['pierre'].ajouter(roc(r,3),None,V(0,1.4,0)); b.c['pierre'].ajouter(roc(r,1.5),None,V(3.2,.7,1.4)); b.c['pierre'].ajouter(roc(r,1.1),None,V(-2.6,.5,-2)); [b.c['feuilles'].face(*[V(math.cos(t)*s + x,y,math.sin(-t)*s + z) for t in np.arange(6)*1.047]) for x,y,z,s in ((.4,3.86,.2,1),(3.2,1.9,1.4,.5))]; b.masse('bloc',(0,1.2,0),(5.4,4,4.6),'roche','Loin',ay=.3); return b
+    b = N(g); r = b.r; f = Forme(); boule(f,(0,0,0),1,9,6,.24,r,lisse=False,k=(1.2,.8,1)); P, T = f.tout(); boule(b.c['pierre'],(0,1.6,0),3,9,6,.0,None,False,(1.2,.8,1)) if False else b.c['pierre'].ajouter(roc(r,3),None,V(0,1.4,0)); b.c['pierre'].ajouter(roc(r,1.5),None,V(3.2,.7,1.4)); b.c['pierre'].ajouter(roc(r,1.1),None,V(-2.6,.5,-2)); [b.c['feuilles'].face(*[V(math.cos(t)*s + x,y,math.sin(-t)*s + z) for t in np.arange(6)*1.047]) for x,y,z,s in ((.4,3.86,.2,1),(3.2,1.9,1.4,.5))]; b.masse('boule',(0,1.2,0),(7.2,5,5.6),'roche','Loin',ay=.3); return b
 def roc(r, k):
     """Caillou à facettes, taillé par des plans au hasard."""
     f = Forme(); boule(f,(0,0,0),1,10,8,0,None,True); P, T = f.tout()

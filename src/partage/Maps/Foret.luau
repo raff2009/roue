@@ -3,6 +3,8 @@
 -- un hameau de bûcherons dans sa clairière, un marais noyé, un vieux fort en ruine et un ravin.
 local Maths = require(script.Parent.Parent.Commun.Maths)
 local Cite = require(script.Parent.Cite)
+local Alentours = require(script.Parent.Alentours)
+local MapConfig = require(script.Parent.Parent.Config.MapConfig)
 local V = Vector3.new
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -15,7 +17,7 @@ local Map = {
 	objectif = V(-40, 0, 330), porte = V(-40, 0, 372),
 	boss = V(-40, 0, 120),
 	reperes = { "Promontoire", "Grand tronc", "Torrent", "Lac", "Hameau", "Marais", "Vieux fort", "Ravin" },
-	couleurs = { Grass = rgb(88, 124, 54), LeafyGrass = rgb(74, 108, 48), Ground = rgb(112, 86, 60), Mud = rgb(74, 62, 46), Sand = rgb(150, 138, 110), Rock = rgb(126, 124, 114) },
+	couleurs = { Grass = rgb(92, 140, 56), LeafyGrass = rgb(76, 122, 50), Ground = rgb(112, 86, 60), Mud = rgb(74, 62, 46), Sand = rgb(150, 138, 110), Rock = rgb(126, 124, 114) },
 	eau = {} :: { any }, terrain = true,
 }
 
@@ -93,7 +95,6 @@ function Map.hauteur(x: number, z: number): number
 	if f > -0.05 then
 		y += (92 - y) * Maths.doux((f + 0.05) / 0.16)
 	end
-	y += Cite.montagnes(x, z, 1170)
 	return y
 end
 
@@ -135,10 +136,22 @@ function Map.matiere(x: number, z: number, pente: number): Enum.Material
 	return if o > 0.3 then M.LeafyGrass elseif o < -0.45 and n < 0 then M.Ground else M.Grass
 end
 
-for z = -640, 1400, 20 do
+-- Autour : une forêt presque sans fin, le mur invisible, puis l'horizon. Le torrent finit dans un lac de chaque côté.
+local LOIN = MapConfig.Etendue.Riviere
+Alentours.etendre(Map, {
+	bord = 1170,
+	routes = { math.pi / 2, 0.2, math.pi * 1.02, -math.pi * 0.42 },
+	riviere = function(x: number, z: number): number
+		return math.max(math.abs(x - torrent(z)) - 18, math.abs(z) - LOIN)
+	end,
+	fond = -14,
+	lacs = { { torrent(LOIN), LOIN + 60, 240 }, { torrent(-LOIN), -LOIN - 60, 260 } },
+})
+
+for z = -640, LOIN, 20 do
 	table.insert(Map.eau, { cf = CFrame.new(torrent(z + 10), Map.hauteur(torrent(z + 10), z + 10) + 2.4, z + 10), t = V(52, 9, 28) })
 end
-for z = -1400, -1060, 20 do
+for z = -LOIN, -1060, 20 do
 	table.insert(Map.eau, { cf = CFrame.new(torrent(z + 10), Map.hauteur(torrent(z + 10), z + 10) + 2.4, z + 10), t = V(52, 9, 28) })
 end
 for i = -10, 10 do -- le lac, rempli bande par bande
@@ -415,6 +428,7 @@ function Map.construire(Kit: any): Model
 			k:noter("oiseau", x, H(x, z), z)
 		end
 	end
+	Alentours.construire(k, Map)
 	return k:ranger()
 end
 

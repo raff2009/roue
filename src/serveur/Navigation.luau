@@ -7,6 +7,8 @@ local CASE = 10
 local N = 0
 local origine = 0
 local murs: { [number]: { boolean } } = {} -- 1 = petits titans, 2 = grands titans
+local pleins: { boolean } = {} -- les vrais obstacles seulement, sans les endroits où l'on ne peut pas aller à pied
+local bord = 0 -- le mur invisible : au-delà de la grille et jusqu'à lui, la campagne est libre
 type Champ = { t: number, ne: number, i: number, j: number, d: buffer }
 local champs: { [string]: Champ } = {}
 local file: buffer = buffer.create(4) -- réutilisée à chaque calcul
@@ -42,6 +44,9 @@ local function poser(cf: CFrame, taille: Vector3, valeur: boolean)
 				local dz = origine + (j + 0.5) * CASE - p.Z
 				if math.abs(dx * r.X + dz * r.Z) <= hx and math.abs(dx * b.X + dz * b.Z) <= hz then
 					murs[couche][index(i, j)] = valeur
+					if couche == 1 then
+						pleins[index(i, j)] = valeur
+					end
 				end
 			end
 		end
@@ -61,9 +66,21 @@ end
 function Navigation.bouchee(x: number, z: number, couche: number): boolean
 	local i, j = numero(x, z)
 	if i < 0 or j < 0 or i >= N or j >= N then
-		return true
+		return x * x + z * z > bord * bord
 	end
 	return murs[couche][index(i, j)]
+end
+local function hors(x: number, z: number): boolean
+	local i, j = numero(x, z)
+	return i < 0 or j < 0 or i >= N or j >= N
+end
+-- Un vrai obstacle à cet endroit ? (dehors, derrière un mur de ville, la place est libre même si aucun titan ne peut y venir à pied)
+local function plein(x: number, z: number): boolean
+	local i, j = numero(x, z)
+	if i < 0 or j < 0 or i >= N or j >= N then
+		return x * x + z * z > bord * bord
+	end
+	return pleins[index(i, j)]
 end
 
 -- Case libre la plus proche d'un point.
@@ -118,13 +135,15 @@ local function isoler(centre: Vector3, couche: number)
 	end
 end
 
-function Navigation.preparer(rayon: number, h: (number, number) -> number, obstacles: { BasePart }, centre: Vector3)
+function Navigation.preparer(rayon: number, h: (number, number) -> number, obstacles: { BasePart }, centre: Vector3, limite: number?)
 	N = math.ceil(rayon * 2 / CASE)
+	bord = (limite or 0) - 25
 	origine = -N * CASE / 2
 	hauteur = h
 	champs = {}
 	file = buffer.create(N * N * 4)
 	murs = { table.create(N * N, false), table.create(N * N, false) }
+	pleins = table.create(N * N, false)
 	CALCULS = if N > 150 then 1 else 2
 	local debut = os.clock()
 	local function souffler()
@@ -179,6 +198,11 @@ function Navigation.pointLibre(p: Vector3, couche: number): Vector3
 	if not Navigation.bouchee(p.X, p.Z, couche) then
 		return Vector3.new(p.X, hauteur(p.X, p.Z), p.Z)
 	end
+	if hors(p.X, p.Z) and bord > 0 then
+		local r = math.sqrt(p.X * p.X + p.Z * p.Z)
+		local x, z = p.X / r * (bord - 5), p.Z / r * (bord - 5)
+		return Vector3.new(x, hauteur(x, z), z)
+	end
 	local i, j = Navigation.proche(p.X, p.Z, couche)
 	local x, z = origine + (i + 0.5) * CASE, origine + (j + 0.5) * CASE
 	return Vector3.new(x, hauteur(x, z), z)
@@ -214,11 +238,11 @@ end
 function Navigation.degage(p: Vector3, rayon: number): boolean
 	for k = 0, 11 do
 		local a = k / 12 * math.pi * 2
-		if Navigation.bouchee(p.X + math.cos(a) * rayon, p.Z + math.sin(a) * rayon, 1) or Navigation.bouchee(p.X + math.cos(a) * rayon * 0.5, p.Z + math.sin(a) * rayon * 0.5, 1) then
+		if plein(p.X + math.cos(a) * rayon, p.Z + math.sin(a) * rayon) or plein(p.X + math.cos(a) * rayon * 0.5, p.Z + math.sin(a) * rayon * 0.5) then
 			return false
 		end
 	end
-	return not Navigation.bouchee(p.X, p.Z, 1)
+	return not plein(p.X, p.Z)
 end
 
 -- Distance de chaque case jusqu'à un point. `cle` : une cible qui bouge garde son champ un instant au lieu d'en créer un par case.
@@ -289,6 +313,10 @@ function Navigation.direction(a: Vector3, b: Vector3, couche: number, cle: strin
 	local plat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 	if plat.Magnitude < CASE or Navigation.libre(a, b, couche) then
 		return if plat.Magnitude > 0.1 then plat.Unit else nil
+	end
+	-- Dans la campagne, il n'y a rien à contourner : tout droit, jusqu'à la grille ou jusqu'à la cible.
+	if hors(a.X, a.Z) then
+		return plat.Unit
 	end
 	local d = champ(b.X, b.Z, couche, cle)
 	if not d then

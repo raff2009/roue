@@ -79,6 +79,4 @@ return {
 
 	TauxCalcul = 240, -- pas de calcul par seconde, pour la même sensation à 30, 60 ou 144 images
 
-	LimiteBord = 640, -- distance du centre où le vent commence à repousser (chaque map peut la changer)
-	ForceBord = 1.6, -- force de ce retour en douceur
 }

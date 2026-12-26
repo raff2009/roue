@@ -46,7 +46,7 @@ for i = 1, total do
 	p = V3.new(p.X, Rendu.sol(V3.new(p.X, 900, p.Z)) + 22, p.Z)
 	regarder(p, V3.new(-math.sin(ang), -0.1, math.cos(ang)))
 	Faux.image(1 / 30)
-	plus = math.max(plus, Reserve.sorties); plusH = math.max(plusH, #Habitants.liste); plusA = math.max(plusA, #Animaux.liste); plusV = math.max(plusV, Vegetation.nombre())
+	plus = math.max(plus, Reserve.sorties - M("Arbres").massifs()); plusH = math.max(plusH, #Habitants.liste); plusA = math.max(plusA, #Animaux.liste); plusV = math.max(plusV, Vegetation.nombre())
 end
 ok("décor posé autour du joueur, jamais trop", plus > 60 and plus < 5200, plus .. " pièces au plus")
 ok("herbe et plantes", plusV > 20, plusV .. " au plus")

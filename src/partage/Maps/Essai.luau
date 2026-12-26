@@ -4,6 +4,7 @@
 local Maths = require(script.Parent.Parent.Commun.Maths)
 local Palettes = require(script.Parent.Parent.Commun.Palettes)
 local Cite = require(script.Parent.Cite)
+local Alentours = require(script.Parent.Alentours)
 local V = Vector3.new
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -16,6 +17,7 @@ local Map = {
 	objectif = V(0, 0, 300), porte = V(0, 0, 400), boss = V(0, 0, -200), rayonJeu = 1240,
 	reperes = { "Mur de départ", "Grand mât", "Moulin d'essai", "Village", "Forêt géante", "Ruines" },
 	eau = {} :: { any }, terrain = true,
+	couleurs = { Grass = rgb(106, 148, 62), LeafyGrass = rgb(90, 134, 56), Ground = rgb(134, 106, 76), Cobblestone = rgb(158, 148, 132), Rock = rgb(138, 134, 126) } :: { [string]: Color3 },
 }
 
 local FORET = { x = -700, z = -240, r = 330 }
@@ -45,7 +47,6 @@ function Map.hauteur(x: number, z: number): number
 	for _, p in { VILLAGE, RUINES } do
 		y *= 0.25 + 0.75 * Maths.doux((loin(p, x, z) - p.r * 0.8) / 90)
 	end
-	y += Cite.montagnes(x, z, 1170)
 	return y
 end
 
@@ -75,6 +76,9 @@ function Map.matiere(x: number, z: number, pente: number): Enum.Material
 	end
 	return if n > 0.3 then M.LeafyGrass else M.Grass
 end
+
+-- Autour : la campagne, le mur invisible, puis l'horizon.
+Alentours.etendre(Map, { bord = 1170, routes = { math.pi / 2, math.pi * 0.05, math.pi * 0.95, -math.pi * 0.5, -math.pi * 0.15 }, lacs = { { 1500, -1700, 240 }, { -2300, 900, 260 } } })
 
 function Map.construire(Kit: any): Model
 	local k = Kit.nouveau("Essai", Map.graine)
@@ -192,6 +196,7 @@ function Map.construire(Kit: any): Model
 	k:caisse(nil, V(VILLAGE.x + 30, H(VILLAGE.x + 30, VILLAGE.z - 20), VILLAGE.z - 20))
 	k:caisse(nil, V(FORET.x, H(FORET.x, FORET.z), FORET.z))
 	k:caisse(nil, V(RUINES.x, H(RUINES.x, RUINES.z + 30), RUINES.z + 30))
+	Alentours.construire(k, Map)
 	return k:ranger()
 end
 

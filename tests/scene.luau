@@ -83,10 +83,12 @@ local function num(x, y, u) return x + (y - x) * u end
 local function coul(x, y, u) return x:Lerp(y, u) end
 local function vec(v) return { v.X, v.Y, v.Z } end
 local function rvb(c) return { c.R, c.G, c.B } end
+local X_loin = false -- vrai pour les grands paysages : on dessine jusqu'à l'horizon
+function X.voirLoin() X_loin = true end
 local function piece(d, liste, cam)
 	if d.Transparency > 0.985 or d.LocalTransparencyModifier > 0.95 then return end
 	local cf, t, f = d.CFrame, d.Size, "bloc"
-	if cam and (cf.Position - cam).Magnitude - t.Magnitude / 2 > 1500 then return end
+	if cam and (cf.Position - cam).Magnitude - t.Magnitude / 2 > (if X_loin then 9000 else 1500) then return end
 	local forme = d:GetAttribute("Forme")
 	if forme then f = "objet_" .. forme
 	elseif d.ClassName == "WedgePart" then f = "coin"
@@ -103,12 +105,12 @@ function ecrire(nom, vue)
 	local cam = vue or X.Camera.dernier
 	if not decor then
 		decor = {}
-		for _, d in (W:FindFirstChild("Map") or Instance_vide()):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
+		for _, d in (W:FindFirstChild("Map") or Instance_vide()):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not X_loin and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
 	end
 	local o = { nom = nom, cam = { cam:GetComponents() }, fov = if vue then 60 else W.CurrentCamera.FieldOfView, pieces = {}, corps = {}, parts = {}, rubans = {} }
 	local Map = W:FindFirstChild("Map")
 	for _, d in W:GetDescendants() do
-		if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (Map and d:IsDescendantOf(Map)) then
+		if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (Map and d:IsDescendantOf(Map) and not (X_loin and (d.Position - cam.Position).Magnitude < 1536 and d.Transparency < 1)) then
 			if d.ClassName ~= "MeshPart" or d:GetAttribute("Forme") or not d:FindFirstChildWhichIsA("Bone", true) then piece(d, o.pieces, cam.Position) end
 		elseif d.ClassName == "Beam" and d.Enabled and d.Attachment0 and d.Attachment1 then
 			local A, B = d.Attachment0.WorldCFrame, d.Attachment1.WorldCFrame
@@ -211,6 +213,7 @@ function ecrire(nom, vue)
 		end end
 		X.sol = { n = n, pas = pas, h = h, k = k, x = c.X, z = c.Z }
 	end
+	o.lointain = X.lointain
 	if X.solParImage then
 		o.sol = X.sol; X.sol = nil
 		table.move(decor, 1, #decor, #o.pieces + 1, o.pieces); decor = nil
@@ -225,7 +228,7 @@ function X.vue(f, lacet, tangage, dist, haut)
 	return CF.lookAt(c + (dir * V3.new(0, 0, -H * dist)), c)
 end
 require("./scenes/" .. mots[1])(X, table.unpack(mots, 2))
-fs.writeFile(sortie, serde.encode("json", { images = images, decor = decor or {}, sol = X.sol }))
+fs.writeFile(sortie, serde.encode("json", { images = images, decor = decor or {}, sol = X.sol, loins = X.loins }))
 print(#images .. " images")
 local e = Faux.bilan()
 process.exit(if e > 0 then 1 else 0)

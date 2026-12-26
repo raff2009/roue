@@ -742,10 +742,10 @@ local M: { [string]: { { any } } } = {
 		{ "boule", 0, 1.3, 0, 5, 3, 4.4, "feuillage", "Loin", 0 },
 	},
 	rocher = {
-		{ "bloc", 0, 1.2, 0, 5.4, 4, 4.6, "roche", "Loin", 0, 0, 0.3, 0 },
+		{ "boule", 0, 1.2, 0, 7.2, 5, 5.6, "roche", "Loin", 0, 0, 0.3, 0 },
 	},
 	rocher_b = {
-		{ "bloc", 0, 1.2, 0, 5.4, 4, 4.6, "roche", "Loin", 0, 0, 0.3, 0 },
+		{ "boule", 0, 1.2, 0, 7.2, 5, 5.6, "roche", "Loin", 0, 0, 0.3, 0 },
 	},
 }
 return M

@@ -4,6 +4,8 @@
 -- et le camp de l'armée.
 local Maths = require(script.Parent.Parent.Commun.Maths)
 local Cite = require(script.Parent.Cite)
+local Alentours = require(script.Parent.Alentours)
+local MapConfig = require(script.Parent.Parent.Config.MapConfig)
 local V = Vector3.new
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -18,7 +20,7 @@ local Map = {
 	objectif = V(0, 0, 96), porte = V(0, 0, 138),
 	boss = V(0, 0, -300),
 	reperes = { "Grande tour", "Porte en ruine", "Moulin", "Bourg", "Abbaye", "Champ de bataille", "Camp", "Forêt noire" },
-	couleurs = { Grass = rgb(108, 116, 58), LeafyGrass = rgb(96, 104, 52), Ground = rgb(128, 100, 72), Mud = rgb(88, 70, 52), Sand = rgb(170, 146, 108), Rock = rgb(138, 128, 114), Cobblestone = rgb(150, 138, 120) },
+	couleurs = { Grass = rgb(106, 142, 60), LeafyGrass = rgb(90, 126, 54), Ground = rgb(128, 100, 72), Mud = rgb(88, 70, 52), Sand = rgb(170, 146, 108), Rock = rgb(138, 128, 114), Cobblestone = rgb(150, 138, 120) },
 	eau = {} :: { any },
 	terrain = true,
 }
@@ -71,7 +73,6 @@ function Map.hauteur(x: number, z: number): number
 		local lit = -16
 		y = lit + (y - lit) * Maths.doux(math.max(0, d - 12) / 40)
 	end
-	y += Cite.montagnes(x, z, 1170)
 	return y
 end
 
@@ -132,7 +133,19 @@ function Map.matiere(x: number, z: number, pente: number): Enum.Material
 	return if n > 0.36 then M.LeafyGrass else M.Grass
 end
 
-for x = -1420, 1400, 20 do
+-- Autour : collines et landes, le mur invisible, puis l'horizon. La rivière finit dans un lac de chaque côté.
+local LOIN = MapConfig.Etendue.Riviere
+Alentours.etendre(Map, {
+	bord = 1170,
+	routes = { math.pi / 2, 0.12, math.pi * 0.94, -math.pi * 0.36, -math.pi * 0.72 },
+	riviere = function(x: number, z: number): number
+		return math.max(math.abs(z - riviere(x)) - 22, math.abs(x) - LOIN)
+	end,
+	fond = -16,
+	lacs = { { LOIN + 60, riviere(LOIN), 250 }, { -LOIN - 60, riviere(-LOIN), 230 } },
+})
+
+for x = -LOIN, LOIN, 20 do
 	table.insert(Map.eau, { cf = CFrame.new(x + 10, -14, riviere(x + 10)), t = V(26, 9, 66) })
 end
 
@@ -479,6 +492,7 @@ function Map.construire(Kit: any): Model
 		local xa, za, xb, zb = math.cos(a) * 122, math.sin(a) * 122, math.cos(b) * 122, math.sin(b) * 122
 		k:noter("garde", xa, H(xa, za), za, xb, H(xb, zb), zb)
 	end
+	Alentours.construire(k, Map)
 	return k:ranger()
 end
 

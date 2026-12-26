@@ -32,6 +32,8 @@ local Ambiance = require(script.Parent.Ambiance)
 local Qualite = require(script.Parent.Qualite)
 local Details = require(script.Parent.Details)
 local Vegetation = require(script.Parent.Vegetation)
+local Arbres = require(script.Parent.Arbres)
+local Horizon = require(script.Parent.Horizon)
 local Habitants = require(script.Parent.Habitants)
 local Animaux = require(script.Parent.Animaux)
 local Passage = require(script.Parent.Passage)
@@ -151,6 +153,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = false
 		Contexte.carte = nil
 		Contexte.reglages = nil
+		Horizon.cacher()
 		Decor.montrer()
 		Camera.libre = Decor.camera
 		ecran("menu")
@@ -165,6 +168,7 @@ local ECRANS: { [string]: (...any) -> () } = {
 		Camera.visee = false
 		ecran("chargement")
 		Decor.cacher()
+		Horizon.montrer(idMap)
 		Ciel.poser("bleu") -- chaque mission commence en plein jour, sous un ciel bleu
 		-- La musique du lobby s'éteint, une tension monte pendant le voyage.
 		dejaJoue = true
@@ -292,6 +296,8 @@ RunService:BindToRenderStep("VertigeCables", Enum.RenderPriority.Camera.Value + 
 	etape("Ambiance", Ambiance.avancer, dt)
 	etape("Details", Details.avancer, dt)
 	etape("Vegetation", Vegetation.avancer, dt)
+	etape("Arbres", Arbres.avancer, dt)
+	etape("Horizon", Horizon.avancer, dt)
 	etape("Habitants", Habitants.avancer, dt)
 	etape("Animaux", Animaux.avancer, dt)
 	etape("Passage", Passage.avancer, dt)

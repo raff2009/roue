@@ -18,7 +18,7 @@
     },
     "Lighting": {
       "$className": "Lighting",
-      "$properties": { "ClockTime": 17.6, "GeographicLatitude": 30, "Brightness": 2.6, "Ambient": [0.27, 0.25, 0.32], "OutdoorAmbient": [0.42, 0.38, 0.42], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.25, "Technology": "Future" }
+      "$properties": { "ClockTime": 14.2, "GeographicLatitude": 32, "Brightness": 3, "Ambient": [0.33, 0.34, 0.38], "OutdoorAmbient": [0.52, 0.58, 0.69], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.25, "Technology": "Future" }
     },
     "SoundService": { "$className": "SoundService", "$properties": { "RespectFilteringEnabled": true } }
   }

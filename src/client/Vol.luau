@@ -6,6 +6,8 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Vol)
 local Mv = require(Vertige.Config.Mouvements)
 local MoteurVol = require(Vertige.Commun.MoteurVol)
+local MapConfig = require(Vertige.Config.MapConfig)
+local Mur = require(Vertige.Commun.Mur)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Contexte = require(script.Parent.Contexte)
@@ -19,6 +21,7 @@ local Vol = {}
 local V = Vector3.new
 local HAUT = V(0, 1, 0)
 local RAYON = 1.3 -- largeur du corps pour les murs
+local finMessage = -math.huge -- jusqu'à quand le message du mur invisible se tait
 
 Vol.etat = "Sol" -- nom de l'état en cours
 Vol.mode = "sol" -- "sol", "air", "glisse" ou "arret"
@@ -234,11 +237,15 @@ function Vol.viser(cote: string): Prise?
 	local origine, dir = Camera.rayon()
 	local portee = C.Portee * Contexte.portee
 	local ici = r.Position
+	local carte = Contexte.carte
 	-- Le rayon part à hauteur du joueur, pas derrière lui.
 	origine += dir * math.max(0, (ici - origine):Dot(dir))
 	local function depuis(p: Prise): Prise?
 		if p.distance > portee or p.distance < C.DistanceMini then
 			return nil
+		end
+		if carte and carte.limite and Mur.dehors(carte.limite, p.point) > 0 then
+			return nil -- derrière le mur invisible : rien ne s'accroche, et le viseur le montre
 		end
 		-- Un mur entre le joueur et la prise ? Le grappin se plante dedans.
 		local vers = p.point - ici
@@ -507,6 +514,30 @@ local function glisseSur(delta: Vector3, r: BasePart, m: any): (Vector3, Raycast
 end
 
 -------------------------------------------------------------- Une image de mouvement
+-- Le mur invisible au bout de la map. Un petit message quand on le touche, pas plus souvent que toutes les quelques secondes.
+function Vol.auMur()
+	local t = os.clock()
+	if t > finMessage then
+		finMessage = t + MapConfig.Mur.Attente
+		Contexte.dire("avis", MapConfig.Mur.Message)
+	end
+end
+local function limite(): number
+	local carte = Contexte.carte
+	return if carte and carte.limite then carte.limite else math.huge
+end
+local function retenir(p: Vector3, delta: Vector3, m: any): Vector3
+	local L = limite()
+	local q, touche = Mur.point(L, p + delta)
+	if Mur.dehors(L, q) > -1.5 and Maths.plat(m.vitesse):Dot(Maths.plat(q)) > -1 then
+		Vol.auMur()
+	end
+	if touche then
+		m.vitesse = Mur.vitesse(L, q, m.vitesse)
+	end
+	return q - p
+end
+
 local function orienter(dt: number, m: any)
 	local v = m.vitesse
 	local vite = v.Magnitude
@@ -613,7 +644,18 @@ function Vol.avancer(dt: number)
 		m.position = r.Position
 		local sprint = Entrees.tenues.course == true or Entrees.sprint
 		h.WalkSpeed = Maths.versNombre(h.WalkSpeed, if Contexte.immobile then 0 elseif sprint then C.VitesseSprint else C.VitesseMarche, 7, dt)
-		h:Move(if Contexte.immobile then Vector3.zero else dir, false)
+		-- Au mur invisible, on marche le long au lieu de pousser dedans.
+		local L = limite()
+		local va = Mur.vitesse(L, r.Position, dir)
+		if va ~= dir and Mur.dehors(L, r.Position) > -2 then
+			Vol.auMur()
+		end
+		h:Move(if Contexte.immobile then Vector3.zero else va, false)
+		local dedans, touche = Mur.point(L, r.Position)
+		if touche then
+			r.CFrame = r.CFrame.Rotation + dedans
+			r.AssemblyLinearVelocity = Mur.vitesse(L, dedans, r.AssemblyLinearVelocity)
+		end
 		local x = dessous(r.Position, 0.9)
 		Vol.sol = x ~= nil
 		if x then
@@ -657,7 +699,7 @@ function Vol.avancer(dt: number)
 			passer("sol")
 			r.AssemblyLinearVelocity = m.vitesse
 		elseif x then
-			local delta = glisseSur(m.vitesse * pas, r, m)
+			local delta = retenir(r.Position, glisseSur(m.vitesse * pas, r, m), m)
 			local monte = math.clamp((x.Position.Y + hauteur - r.Position.Y) / math.max(dt, 1e-3), -60, 60)
 			applique(r, Maths.plat(delta) / dt + HAUT * monte)
 			if math.random() < 0.4 then
@@ -681,6 +723,7 @@ function Vol.avancer(dt: number)
 		end
 		m.position = r.Position
 		local etaitPousse = Vol.pousse
+		m.limite = limite()
 		MoteurVol.avancer(m, { direction = dir, regard = Camera.regard(), gaz = gazVeut }, pas, C)
 		Vol.pousse = gazVeut and m.gaz > 0
 		local _ = etaitPousse
@@ -694,6 +737,7 @@ function Vol.avancer(dt: number)
 			m.position += n * math.min(prof, 2)
 		end
 		local delta, touche = glisseSur(m.position - r.Position, r, m)
+		delta = retenir(r.Position, delta, m)
 		applique(r, delta / dt)
 		Vol.sol = false
 		local x = touche

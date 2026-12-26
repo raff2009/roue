@@ -10,6 +10,7 @@ dossier.Parent = workspace
 Reserve.dossier = dossier
 
 local GARDE = 90 -- exemplaires gardés de côté par forme
+local GARDE_ARBRES = 420 -- pareil pour les arbres des alentours, bien plus nombreux
 local rangees: { [string]: { MeshPart } } = {}
 local demandes: { [string]: boolean } = {}
 local file: { string } = {}
@@ -85,7 +86,7 @@ function Reserve.rendre(p: MeshPart)
 		r = {}
 		rangees[nom] = r
 	end
-	if #r >= GARDE then
+	if #r >= (if string.sub(nom, 1, 5) == "d_al_" then GARDE_ARBRES else GARDE) then
 		p:Destroy()
 	else
 		p.Parent = nil

@@ -102,6 +102,7 @@ end
 local dossier: Folder? = nil
 local nuages: { { x: any, p: Vector3, tour: number, k: Vector3 } } = {}
 local coupole: { any } = {}
+local PARTS, RAYON = 20, 4600 -- la coupole : 20 parts par bande (Roblox limite chaque pièce à 2048)
 local couleurNuages: Color3? = nil
 local opacite = -1
 local function hasard(i: number, k: number): number
@@ -174,25 +175,28 @@ local function peindre(e: Etat, dt: number)
 	-- La coupole rouge suit la caméra : on ne peut jamais en sortir.
 	if e.coupole < 0.999 then
 		if #coupole == 0 then
-			for i = 1, 4 do
+			for i = 1, #C.Coupole do
 				local nom = "ciel_" .. i
 				if not Pieces.pret(nom) then
 					task.spawn(Pieces.preparer, nom)
 					return
 				end
 			end
-			for i = 1, 4 do
-				local x = Pieces.creer("ciel_" .. i, C.Coupole[i], Enum.Material.Neon)
-				if x then
-					installer(x, "Coupole")
-					table.insert(coupole, x)
+			for i = 1, #C.Coupole do
+				for tranche = 0, PARTS - 1 do
+					local x = Pieces.creer("ciel_" .. i, C.Coupole[i], Enum.Material.Neon)
+					if x then
+						installer(x, "Coupole")
+						x.tour = CFrame.Angles(0, tranche / PARTS * math.pi * 2, 0)
+						table.insert(coupole, x)
+					end
 				end
 			end
 			opacite = -1
 		end
 		local cam = workspace.CurrentCamera
 		for _, x in coupole do
-			Pieces.poser(x, CFrame.new(if cam then cam.CFrame.Position else Vector3.zero), V(1, 1, 1) * 7000)
+			Pieces.poser(x, CFrame.new(if cam then cam.CFrame.Position else Vector3.zero) * x.tour, V(1, 1, 1) * RAYON)
 			if opacite ~= e.coupole then
 				x.p.Transparency = e.coupole
 			end
@@ -210,7 +214,7 @@ function Ciel.preparer()
 	for i = 1, 4 do
 		Pieces.preparer("nuage_" .. i)
 	end
-	for i = 1, 4 do
+	for i = 1, #C.Coupole do
 		Pieces.preparer("ciel_" .. i)
 	end
 end

@@ -179,6 +179,11 @@ return function()
 			table.insert(decor, nom .. "_braise")
 		end
 	end
+	for nom, couches in PIECES.Alentours do
+		for _, couche in couches do
+			table.insert(decor, `{nom}_{couche}`)
+		end
+	end
 	table.sort(decor)
 	local titans, formes, menus_ = table.clone(TITANS), table.clone(PIECES.Formes), table.clone(MENUS)
 	for _, id in SKINS do
@@ -446,6 +451,15 @@ return function()
 	if integres then
 		integres.Name = "Reserve"
 		integres.Parent = ServerStorage
+		-- Les paysages lointains restent chez les joueurs : ce sont des dessins calculés, rien à envoyer sur Roblox.
+		local restent = Instance.new("Folder")
+		restent.Name = "Integres"
+		for _, x in integres:GetChildren() do
+			if string.sub(x.Name, 1, 8) == "paysage_" then
+				x.Parent = restent
+			end
+		end
+		restent.Parent = dossier
 	end
 	dire("C'EST PRÊT. Fais Ctrl + S, puis F5 : ce sont tes vrais titans.")
 end

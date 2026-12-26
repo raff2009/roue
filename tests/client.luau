@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.capacites = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
+MAPS.ennemis = "Essai"; MAPS.bord = "Essai"; MAPS.capacites = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -37,7 +37,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "explosion" or partie == "neuf" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais" or partie == "capacites")
+local dos = Monde.client(a, partie == "bord" or partie == "titan" or partie == "transfo" or partie == "explosion" or partie == "neuf" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais" or partie == "capacites")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -120,6 +120,103 @@ if partie == "vol" then
 	-- À 20 images par seconde, la vitesse atteinte reste la même.
 	local serveur = r.Position
 	ok("le serveur ne corrige pas", (Contexte.racine.Position - serveur).Magnitude < 1)
+end
+if partie == "bord" then
+	-- Les alentours et le mur invisible : arbres, vol, marche, titan, câbles, retour au point sûr.
+	demande("essai"); Faux.avancer(6)
+	ok("en jeu", Contexte.enJeu(), Contexte.ecran)
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	Titans.vider(); Partie.active.prochain = 1e12
+	local carte = Contexte.carte
+	Faux.hauteurLoin = carte.hauteur -- le sol des alentours, sans attendre qu'il soit coulé case par case
+	local L, Arbres, Horizon = carte.limite, M("Arbres"), M("Horizon")
+	local avis = 0
+	cote(function() Contexte.sur("avis", function(t) if t == "Tu ne peux pas aller plus loin" then avis += 1 end end) end)
+	local r = Contexte.racine
+	local function rayon() return math.sqrt(r.Position.X ^ 2 + r.Position.Z ^ 2) end
+	local function placer(x, h, z, v)
+		Monde.module("Gardien").libere(a, 6)
+		r.CFrame = CF.new(x, carte.hauteur(x, z) + h, z)
+		r.AssemblyLinearVelocity = v
+		cote(function() Vol.reprendre(v) end)
+	end
+	local t0 = 0
+	while not Horizon.pret and t0 < 40 do Faux.avancer(0.5); t0 += 0.5 end
+	ok("paysage lointain posé", Horizon.pret and not Horizon.simple, `{t0} s`)
+	local trop = 0
+	for _, x in Faux.workspace.Horizon:GetDescendants() do if x:IsA("BasePart") and (x.CanCollide or x.CanQuery or x.CanTouch or x.CastShadow) then trop += 1 end end
+	ok("il n'arrête rien et n'a pas d'ombre", trop == 0, trop)
+	-- En vol, droit dehors, à 200 studs par seconde.
+	for _, h in { 40, 700 } do
+		placer(L - 160, h, 0, V3.new(200, 60, 0))
+		local maxi = 0
+		for _ = 1, 150 do Faux.image(1 / 60); maxi = math.max(maxi, rayon()) end
+		ok(`en vol à {h} : arrêté au mur`, maxi <= L + 0.6 and maxi > L - 12, `{math.round(maxi * 10) / 10} pour {L}`)
+	end
+	ok("le message est affiché, sans se répéter", avis >= 1 and avis <= 2, avis)
+	ok("aucun dégât", e.pv == e.pvMax or e.pv == nil or e.pv >= 100, e.pv)
+	-- En biais : il glisse le long, sans rebond.
+	placer(L - 60, 120, 0, V3.new(120, 30, 160))
+	local maxi, recule = 0, 0
+	for _ = 1, 90 do Faux.image(1 / 60); maxi = math.max(maxi, rayon()); local n = V3.new(r.Position.X, 0, r.Position.Z).Unit; recule = math.min(recule, vit():Dot(n)) end
+	ok("en biais : il glisse le long", maxi <= L + 0.6 and vit().Magnitude > 90, `{math.round(vit().Magnitude)} studs/s`)
+	ok("sans rebond", recule > -6, recule)
+	-- À pied.
+	placer(L - 14, 3, 0, V3.zero)
+	Camera.lacet = -math.pi / 2; Camera.tangage = 0
+	Faux.avancer(1.2)
+	Faux.touche("W", true); local loin = 0
+	for _ = 1, 150 do Camera.lacet = -math.pi / 2; Faux.image(1 / 60); loin = math.max(loin, rayon()) end
+	Faux.touche("W", false)
+	ok("à pied : arrêté au mur", loin <= L + 0.6 and loin > L - 6, `{math.round(loin * 10) / 10}, {Vol.etat}`)
+	-- Les câbles.
+	local dehors, dedans = 0, 0
+	for k = 0, 35 do
+		Camera.lacet, Camera.tangage = k / 36 * math.pi * 2, 0.02
+		Faux.image(1 / 60); Faux.image(1 / 60)
+		local x; cote(function() x = Vol.viser("G") end)
+		if x then if math.sqrt(x.point.X ^ 2 + x.point.Z ^ 2) > L then dehors += 1 else dedans += 1 end end
+	end
+	ok("aucun câble derrière le mur, mais des prises devant", dehors == 0 and dedans > 0, `{dehors} dehors, {dedans} dedans`)
+	-- Les arbres des alentours.
+	placer(-1900, 60, 700, V3.zero)
+	Faux.avancer(3)
+	ok("des arbres autour de lui", Arbres.nombre > 40, Arbres.nombre)
+	local troncs, boules = 0, 0
+	for _, x in Faux.workspace.Map:GetChildren() do if x.Name == "Arbre" then if x.CanCollide then troncs += 1 else boules += 1 end end end
+	ok("les troncs arrêtent, les feuillages retiennent les câbles", troncs > 10 and boules > 10, `{troncs} troncs, {boules} feuillages`)
+	-- Dehors ou sous la map : le serveur ramène.
+	placer(0, 5, 0, V3.zero); Faux.avancer(7)
+	local sur = Monde.module("Gardien").secours(V3.new(L + 400, 90, 0))
+	ok("dehors : le point sûr le plus proche", sur and math.abs(sur.X - (L - 30)) < 1 and math.abs(sur.Z) < 1 and Monde.module("Gardien").secours(V3.new(L - 5, 90, 0)) == nil, sur)
+	r.CFrame = CF.new(L + 400, 90, 0); Faux.avancer(1.5)
+	ok("un saut impossible dehors est annulé", rayon() < L, math.round(rayon()))
+	placer(300, 5, 0, V3.zero); Faux.avancer(7)
+	local y0 = carte.hauteur(r.Position.X, r.Position.Z)
+	r.CFrame = CF.new(r.Position.X, y0 - 200, r.Position.Z); Faux.avancer(1.5)
+	ok("sous la map : remonté", r.Position.Y > y0 - 2, r.Position.Y - y0)
+	-- Un titan joué.
+	demande("serum", "assaillant"); Faux.avancer(0.3)
+	placer(L - 260, 4, 0, V3.zero); Faux.avancer(2)
+	ok("serum choisi, au sol", Vol.etat == "Sol", Vol.etat)
+	e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
+	presser("F", 0.1)
+	t0 = Faux.temps
+	while not Contexte.forme and Faux.temps - t0 < 14 do Faux.image(1 / 60) end
+	ok("transformation dans les alentours", Contexte.forme ~= nil)
+	if Contexte.forme then
+		Faux.touche("LeftShift", true); Faux.touche("W", true)
+		local plus = 0
+		for _ = 1, 420 do Camera.lacet = -math.pi / 2; Faux.image(1 / 60); plus = math.max(plus, math.sqrt(Contexte.forme.pos.X ^ 2 + Contexte.forme.pos.Z ^ 2)) end
+		Faux.touche("W", false); Faux.touche("LeftShift", false)
+		ok("un titan est arrêté aussi", plus <= L and plus > L - 40, plus)
+	end
+	-- Un titan ennemi suit le joueur dans la campagne, mais pas au-delà du mur.
+	local Nav = Monde.module("Navigation")
+	local dir = Nav.direction(V3.new(-1500, 0, 900), V3.new(-1900, 0, 1100), 2)
+	ok("les titans ennemis savent marcher dans les alentours", dir ~= nil and dir.X < -0.5 and not Nav.bouchee(-1900, 1100, 2) and Nav.bouchee(-L, 0, 2))
+	demande("retour"); Faux.avancer(3)
+	ok("rangé au retour à l'accueil", Arbres.nombre == 0 and Contexte.ecran == "menu", `{Arbres.nombre} {Contexte.ecran}`)
 end
 if partie == "equip" then
 	-- Lames, lances, gaz et ravitaillement avec les vraies touches.

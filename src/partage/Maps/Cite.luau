@@ -4,6 +4,8 @@
 -- champs, forêt géante, quartier pauvre, artisans, quartier détruit, parc…
 -- Rempart, Quartiers et VilleHaute appellent ce fichier avec leurs propres réglages.
 local Maths = require(script.Parent.Parent.Commun.Maths)
+local MapConfig = require(script.Parent.Parent.Config.MapConfig)
+local Alentours = require(script.Parent.Alentours)
 local Palettes = require(script.Parent.Parent.Commun.Palettes)
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -34,15 +36,6 @@ local ARBRES: { [string]: { string } } = {
 	ville = { "chene", "hetre", "bouleau" }, riche = { "hetre", "peuplier", "chene" }, pauvre = { "chene", "mort", "bouleau" },
 	artisans = { "chene", "bouleau" }, detruit = { "mort", "mort", "chene" },
 }
--- Les montagnes qui ferment l'horizon, à partir du rayon r1 : des crêtes de 150 à 330 studs de haut.
-function Cite.montagnes(x: number, z: number, r1: number): number
-	local r = math.sqrt(x * x + z * z)
-	if r <= r1 then
-		return 0
-	end
-	local crete = 1 - math.min(1, math.abs(Maths.onde(x, z, 210, 9)) * 1.5)
-	return Maths.doux((r - r1) / 400) * (150 + crete * crete * 150 + Maths.onde(x, z, 74, 3) * 34)
-end
 -- Un arbre : modèle, teinte et taille tirés au hasard.
 local TEINTES: { [string]: { number } } = { sapin = { 10, 11, 12 }, saule = { 13, 14 }, geant = { 10, 12, 1 }, chene = { 1, 2, 3, 4, 6, 7 }, hetre = { 1, 3, 5, 8 }, bouleau = { 5, 3, 7 }, peuplier = { 2, 4, 6 } }
 function Cite.arbre(k: any, p: Vector3, nom: string, taille: number, parent: Instance?): Model
@@ -206,8 +199,6 @@ function Cite.creer(q: any): any
 		end
 		local loin = -d - 20
 		local y = (Maths.onde(x, z, 150, 4) * 0.7 + Maths.onde(x, z, 61, 2) * 0.3) * 16 * Maths.doux(loin / 160)
-		-- Au loin, des montagnes ferment l'horizon.
-		y += Cite.montagnes(x, z, R + 230)
 		if math.abs(x) < 26 and z > 0 then
 			y *= Maths.doux(math.abs(x) / 26)
 		end
@@ -305,7 +296,7 @@ function Cite.creer(q: any): any
 		local c0 = canal :: number
 		table.insert(Map.eau, { cf = CFrame.new(0, EAU - 6, (96 - FOND0 - 10) / 2), t = V(c0 * 2, 12, FOND0 + 106) })
 		table.insert(Map.eau, { cf = CFrame.new(0, EAU - 6, 198), t = V(bassin * 2, 12, 204) })
-		for z = -1440, -FOND0 - 16, 12 do
+		for z = -MapConfig.Etendue.Riviere, -FOND0 - 16, 12 do
 			table.insert(Map.eau, { cf = CFrame.new(lit(z + 6), EAU - 6, z + 6), t = V(c0 * 2 + 44, 12, 12) })
 		end
 	end
@@ -323,6 +314,17 @@ function Cite.creer(q: any): any
 			return avant(x, z)
 		end
 	end
+
+	-- Autour : la campagne, le mur invisible, puis l'horizon.
+	local loinRiviere = -MapConfig.Etendue.Riviere
+	Alentours.etendre(Map, {
+		bord = R + 230,
+		routes = q.routes or { pi / 2, pi * 0.06, pi * 0.96, -pi * 0.3, -pi * 0.68 },
+		riviere = if canal then function(x: number, z: number): number
+			return if z < -FOND then math.max(math.abs(x - lit(z)) - (canal :: number) - 14, loinRiviere - z) else 999
+		end else nil,
+		lacs = if canal then { { lit(loinRiviere), loinRiviere - 60, 250 } } else { { -R * 1.9, -R * 1.2, 230 } },
+	})
 
 	-- Le tracé en U : s avance le long de la rangée de rayon r. Renvoie la position et la normale vers le mur.
 	local L = FOND - 34
@@ -992,6 +994,7 @@ function Cite.creer(q: any): any
 		for _, p in q.caisses do
 			k:caisse(nil, V(p.X, p.Y + H(p.X, p.Z), p.Z), p.X)
 		end
+		Alentours.construire(k, Map)
 		return k:ranger()
 	end
 	return Map

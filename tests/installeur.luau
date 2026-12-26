@@ -38,6 +38,7 @@ if sorte == "complet" then
 end
 local nDecor = 0
 for _, f in Faux.requerir(Monde.partage.Commun.PiecesDecor, "serveur") do nDecor += #f.couches + (if f.loin then 1 else 0) + (if f.braise then 1 else 0) end
+for _, couches in Faux.requerir(Monde.partage.Commun.PiecesTitans, "serveur").Alentours do nDecor += #couches end
 -- Formes et morceaux des skins ; puis 6 sérums, 11 titans et leurs images, 10 peaux, 25 images, 9 habitants, 66 fichiers d'ennemis.
 local PT = Faux.requerir(Monde.partage.Commun.PiecesTitans, "serveur")
 local nFormes = #PT.Formes
@@ -55,7 +56,9 @@ else
 		local n = 0; for _ in if a then a.__p.__cartes else {} do n += 1 end
 		ok(id .. " : modèle, squelette et textures", m and m:FindFirstChild("tete", true) ~= nil and n == (if id == "colossal" then 1 else 4), n .. " textures")
 	end
-	ok("copies de secours hors de ce que les joueurs téléchargent", dossier:FindFirstChild("Integres") == nil and Faux.jeu:GetService("ServerStorage"):FindFirstChild("Reserve") ~= nil)
+	local lourd = 0
+	for _, x in dossier.Integres:GetChildren() do if string.sub(x.Name, 1, 8) ~= "paysage_" then lourd += 1 end end
+	ok("copies de secours hors de ce que les joueurs téléchargent (seuls les paysages calculés restent)", lourd == 0 and Faux.jeu:GetService("ServerStorage"):FindFirstChild("Reserve") ~= nil)
 	if process.args[2] then -- les images telles qu'envoyées, pour les comparer aux textures d'origine
 		for _, x in Faux.compte do if x.px then
 			local morceaux = {}

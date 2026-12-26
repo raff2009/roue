@@ -167,7 +167,9 @@ local function ville(k: any, pause: () -> boolean): boolean
 	local g = k:dossier("Ville", nil, true)
 	k:bloc(g, ORIGINE * CF(0, SOL - 4, -300), V(660, 8, 660), M.Cobblestone, rgb(150, 130, 108))
 	-- Dehors : la plaine et les collines.
-	k:bloc(g, ORIGINE * CF(0, SOL - 8, -1500), V(3600, 8, 2300), M.LeafyGrass, rgb(112, 118, 62))
+	for i = -1, 1, 2 do -- en deux morceaux : une pièce Roblox ne dépasse pas 2048 studs
+		k:bloc(g, ORIGINE * CF(i * 900, SOL - 8, -1800), V(1800, 8, 2000), M.LeafyGrass, rgb(112, 118, 62))
+	end
 	for i = 0, 15 do
 		local x = (i - 7.5) * 210 + sin(i * 7.7) * 60
 		k:boule(g, ORIGINE * CF(x, SOL - 12, -1130 - (i * 137) % 620), V(460 + (i * 61) % 260, 90 + (i * 47) % 130, 300), M.LeafyGrass, if i % 2 == 0 then rgb(104, 106, 62) else rgb(122, 116, 70), { coll = false, ombre = false })

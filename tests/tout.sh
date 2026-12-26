@@ -6,6 +6,8 @@ for p in mission defense assaillant feminin cuirasse colossal serums recompenses
 for p in rempart foret quartiers villehaute chateau; do lancer ennemis $p; done
 for p in rempart foret quartiers villehaute chateau essai; do lancer vivant $p; done
 lancer vol
+for p in Rempart Foret Quartiers VilleHaute Chateau Essai; do lancer sol_alentours $p; done
+lancer client bord
 for p in normal copie fige petit "normal mission" "petit mission" "copie mission"; do lancer memoire "$p"; done
 lancer fluidite
 for p in "hud - clavier mission" "hud - clavier raid"; do lancer client "$p"; done

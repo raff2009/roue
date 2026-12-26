@@ -302,6 +302,11 @@ local ECRITURES = {
 		WorldPosition = function(a, v) local q = a.__parent; a.__p.CFrame = CF.new(if q and classeDe(q, "BasePart") then cfDe(q):PointToObjectSpace(v) else v) end,
 		WorldCFrame = function(a, v) local q = a.__parent; a.__p.CFrame = if q and classeDe(q, "BasePart") then cfDe(q):ToObjectSpace(v) else v end,
 	},
+	BasePart = { Size = function(p, v)
+		-- Roblox limite chaque pièce à 2048 studs par côté : au-delà, la forme serait écrasée.
+		if math.max(v.X, v.Y, v.Z) > 2048.01 then vraiErreur(`Size : {v} dépasse 2048`, 3) end
+		p.__p.Size = v
+	end },
 	JointInstance = { Part1 = function(j, v) j.__p.Part1 = v; if v then articulations[v] = j end end },
 	Workspace = { CurrentCamera = function(_, v) Faux.cameras[Faux.cote] = v end },
 	Humanoid = { Health = function(h, v)
@@ -815,6 +820,8 @@ METHODES.EditableMesh = {
 	GetBones = function(m) local l = {}; for i in m.__p.__os do l[i] = i end; return l end,
 	AddVertex = function(m, v) if typeDe(v) ~= "Vector3" then vraiErreur("AddVertex attend un Vector3", 3) end m.__p.__v += 1; local a, b = m.__p.__min or v, m.__p.__max or v; m.__p.__min = V3.new(math.min(a.X, v.X), math.min(a.Y, v.Y), math.min(a.Z, v.Z)); m.__p.__max = V3.new(math.max(b.X, v.X), math.max(b.Y, v.Y), math.max(b.Z, v.Z)); return m.__p.__v end,
 	AddTriangle = function(m, a, b, c) for _, i in { a, b, c } do if type(i) ~= "number" or i < 1 or i > m.__p.__v then vraiErreur("AddTriangle : sommet inconnu", 3) end end m.__p.__t += 1; return m.__p.__t end,
+	AddNormal = function(m, v) if v ~= nil and typeDe(v) ~= "Vector3" then vraiErreur("AddNormal attend un Vector3", 3) end m.__p.__no = (m.__p.__no or 0) + 1; return m.__p.__no end,
+	SetFaceNormals = function(m, f, l) if #l ~= 3 or f < 1 or f > m.__p.__t then vraiErreur("SetFaceNormals : mauvais arguments", 3) end for _, i in l do if i < 1 or i > (m.__p.__no or 0) then vraiErreur("SetFaceNormals : normale inconnue", 3) end end end,
 	AddUV = function(m, v) if typeDe(v) ~= "Vector2" then vraiErreur("AddUV attend un Vector2", 3) end m.__p.__uv += 1; return m.__p.__uv end,
 	SetFaceUVs = function(m, f, l) if #l ~= 3 or f < 1 or f > m.__p.__t then vraiErreur("SetFaceUVs : mauvais arguments", 3) end for _, i in l do if i < 1 or i > m.__p.__uv then vraiErreur("SetFaceUVs : uv inconnue", 3) end end end,
 	AddBone = function(m, o) if type(o.Name) ~= "string" or typeDe(o.CFrame) ~= "CFrame" then vraiErreur("AddBone : Name et CFrame attendus", 3) end if type(o.Virtual) ~= "boolean" or Faux.refusOs then vraiErreur(if Faux.refusOs then "os refusés" else "Missing bone Virtual value", 3) end if o.ParentId and (o.ParentId < 1 or o.ParentId > #m.__p.__os) then vraiErreur("AddBone : parent inconnu", 3) end table.insert(m.__p.__os, o); return #m.__p.__os end,
@@ -947,7 +954,8 @@ local function refaire()
 end
 local function solTerrain(x, z)
 	local T = Faux.sol
-	return if T then T[math.floor(x / 4) * 100000 + math.floor(z / 4)] else nil
+	local y = if T then T[math.floor(x / 4) * 100000 + math.floor(z / 4)] else nil
+	return if y == nil and T and Faux.hauteurLoin then Faux.hauteurLoin(x, z) else y
 end
 Faux.solTerrain = solTerrain
 local function boiteRayon(b, o, d, r)

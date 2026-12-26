@@ -19,7 +19,7 @@ return Cite.creer({
 	arrivees = { V(-600, 0, 260), V(600, 0, 260), V(-440, 0, 380), V(440, 0, 380), V(-680, 0, 60), V(680, 0, 60) },
 	boss = V(0, 0, 60), reperes = { "Grande porte", "Vieille porte", "Palais", "Grande place", "Opéra", "Parc", "Église", "Forêt géante" },
 	caisses = { V(-60, 0, -120), V(60, 0, 200), V(-240, 0, 20), V(240, 0, 80), V(600, 0, 500), V(-430, 0, 640), V(-680, 0, 40), V(640, 0, -160), V(420, 0, -500), V(-440, 0, -480), V(60, 0, 760) },
-	couleurs = { Grass = rgb(104, 136, 62), LeafyGrass = rgb(92, 126, 58), Ground = rgb(150, 126, 94), Mud = rgb(112, 90, 66), Cobblestone = rgb(180, 172, 158), Pavement = rgb(192, 184, 170), Sand = rgb(212, 194, 156) },
+	couleurs = { Grass = rgb(108, 152, 64), LeafyGrass = rgb(92, 138, 58), Ground = rgb(150, 126, 94), Mud = rgb(112, 90, 66), Cobblestone = rgb(180, 172, 158), Pavement = rgb(192, 184, 170), Sand = rgb(212, 194, 156) },
 	decor = function(k: any, _: any, o: any)
 		local h, H = o.h, o.H
 		local c, c2, t = rgb(230, 224, 210), rgb(214, 204, 186), rgb(72, 84, 102)

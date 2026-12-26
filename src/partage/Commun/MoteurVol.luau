@@ -2,6 +2,7 @@
 -- Le cœur du vol, en calcul pur : aucune instance Roblox ici, donc testable et identique partout.
 -- Un câble accroché tire tout de suite. Un seul câble : le corps file en arc autour du point.
 -- Deux câbles : il est propulsé tout droit, entre les deux points. Le gaz s'ajoute par-dessus.
+local Mur = require(script.Parent.Mur)
 local MoteurVol = {}
 
 export type Cable = { accroche: boolean, point: Vector3, longueur: number, vitessePoint: Vector3?, age: number, cote: number, fini: boolean }
@@ -12,6 +13,7 @@ export type Etat = {
 	mur: number, -- secondes restantes de course sur un mur
 	normaleMur: Vector3?,
 	economie: number, -- multiplicateur du gaz dépensé (moins de 1 quand la mission a beaucoup de titans)
+	limite: number?, -- distance du centre où se trouve le mur invisible
 	tension: number, -- 0 à 1 : à quel point les câbles tirent, pour les poses et la caméra
 }
 export type Entrees = { direction: Vector3, regard: Vector3, gaz: boolean }
@@ -284,11 +286,10 @@ local function pas(etat: Etat, e: Entrees, h: number, C: any)
 			end
 		end
 	end
-	-- Bord de la map : la Brume ramène vers le centre, sans mur invisible.
-	local plat = Vector3.new(etat.position.X, 0, etat.position.Z)
-	local dehors = plat.Magnitude - C.LimiteBord
-	if dehors > 0 then
-		etat.vitesse -= plat.Unit * (dehors * C.ForceBord * h)
+	-- Le mur invisible au bout de la map : on ralentit, puis on glisse le long.
+	if etat.limite then
+		etat.vitesse = Mur.vitesse(etat.limite, etat.position, etat.vitesse)
+		etat.position = (Mur.point(etat.limite, etat.position))
 	end
 end
 

@@ -10,6 +10,7 @@ local T = require(Vertige.Config.TransformationConfig)
 local Gestes = require(Vertige.Commun.Gestes)
 local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
+local Mur = require(Vertige.Commun.Mur)
 local Reseau = require(Vertige.Commun.Reseau)
 local Contexte = require(script.Parent.Contexte)
 local Entrees = require(script.Parent.Entrees)
@@ -532,12 +533,15 @@ local function avancerSol(f: any, delta: Vector3, vite: number): Vector3
 end
 local function border(p: Vector3): Vector3
 	local carte = Contexte.carte
-	local bord = Maths.plat(p)
-	if carte and bord.Magnitude > carte.rayonJeu then
-		bord = bord.Unit * carte.rayonJeu
-		return V(bord.X, p.Y, bord.Z)
+	if not carte or not carte.limite then
+		return p
 	end
-	return p
+	-- Le mur invisible arrête aussi les titans : ils glissent le long.
+	local q, touche = Mur.point(carte.limite - 12, p)
+	if touche then
+		Vol.auMur()
+	end
+	return q
 end
 
 -- Un mur presque droit devant lui, assez haut pour s'y accrocher.

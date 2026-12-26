@@ -138,17 +138,18 @@ def champignon():
     C, R = bourgeons(C, R, r, 60, (.4, .6), .01); f = boules(C, R, .004)
     P, T = mailler(lambda X: np.maximum(f(X), -X[:, 1]), (-1.3, -.03, -1.3), (1.3, .3, 1.3), .018, 4200); poser('collerette', P, T)
 def ciel():
-    """Le ciel rouge : une coupole vue de dedans, en quatre bandes, de l'horizon au sommet. Rayon 1."""
-    H = [-14, 5, 17, 40, 90]; n = 48
-    for b in range(4):
-        P, T = [], []; m = 2 if b < 3 else 5
+    """Le ciel rouge : une coupole vue de dedans, en cinq bandes, de l'horizon au sommet. Rayon 1.
+    Roblox limite une pièce à 2048 : chaque bande est une part de 18 degrés, posée vingt fois en tournant."""
+    H = [-14, 5, 17, 40, 65, 90]; n = 3
+    for b in range(5):
+        P, T = [], []; m = 2 if b < 3 else 3
         for i in range(m + 1):
             e = math.radians(H[b] + (H[b+1] - H[b]) * i / m)
-            for k in range(n): a = 2 * math.pi * k / n; P.append((math.cos(e) * math.cos(a), math.sin(e), math.cos(e) * math.sin(a)))
+            for k in range(n + 1): a = math.radians(18) * (k / n - .5) * 1.004; P.append((math.cos(e) * math.cos(a), math.sin(e), math.cos(e) * math.sin(a)))
         for i in range(m):
             for k in range(n):
-                q = [i*n + k, i*n + (k+1) % n, (i+1)*n + (k+1) % n, (i+1)*n + k]; T += [(q[0], q[1], q[2])]
-                if not (b == 3 and i == m - 1): T += [(q[0], q[2], q[3])]
+                q = [i*(n+1) + k, i*(n+1) + k+1, (i+1)*(n+1) + k+1, (i+1)*(n+1) + k]; T += [(q[0], q[1], q[2])]
+                if not (b == 4 and i == m - 1): T += [(q[0], q[2], q[3])]
         P, T = np.array(P), np.array(T); c = P[T].mean(1); nn = np.cross(P[T[:,1]] - P[T[:,0]], P[T[:,2]] - P[T[:,0]])
         T[(nn * c).sum(1) > 0] = T[(nn * c).sum(1) > 0][:, [0, 2, 1]] # tournées vers le centre
         poser(f'ciel_{b + 1}', P, T)
