@@ -69,4 +69,5 @@ function Monde.module(nom) -- "Titans" -> module du serveur
 	return Faux.requerir(Monde.serveur[nom], "serveur")
 end
 function Monde.config(nom) return Faux.requerir(Monde.partage.Config[nom], "serveur") end
+function Monde.commun(nom) return Faux.requerir(Monde.partage.Commun[nom], "serveur") end
 return Monde

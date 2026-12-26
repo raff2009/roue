@@ -5,7 +5,7 @@ return {
 	SousTitre = "CHASSEURS DE TITANS", -- ligne sous le logo
 	Joueurs = "Soldats", -- nom des joueurs
 	Escouade = "Escouade", -- nom d'un groupe de joueurs
-	Or = "Or", -- monnaie gagnée en jouant
+	Or = "Pièces", -- monnaie gagnée en jouant
 	Cristaux = "Cristaux", -- monnaie rare
 	Region = "EUROPE", -- texte affiché en bas de l'accueil
 

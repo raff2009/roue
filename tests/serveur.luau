@@ -8,7 +8,7 @@ local process = require("@lune/process")
 -- Une partie de l'essai par lancement, pour les faire tourner en même temps :
 -- mission, defense, assaillant, feminin, cuirasse, colossal, serums, recompenses, boutique, simulation
 local partie = process.args[1] or "mission"
-local MAPS = { mission = "Rempart", defense = "Quartiers", assaillant = "Quartiers", feminin = "Foret", cuirasse = "VilleHaute", colossal = "Rempart", serums = "Essai", recompenses = "Rempart", boutique = "Rempart", simulation = "Essai" }
+local MAPS = { mission = "Rempart", defense = "Quartiers", assaillant = "Quartiers", feminin = "Foret", cuirasse = "VilleHaute", colossal = "Rempart", serums = "Essai", recompenses = "Rempart", boutique = "Rempart", coffres = "Rempart", simulation = "Essai" }
 Monde.monter({ MAPS[partie] })
 local RS = Faux.jeu:GetService("ReplicatedStorage")
 local M = RS.Messages
@@ -355,6 +355,7 @@ if partie == "recompenses" then
 		lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = rang })
 		ea.actif = 1e6
 		if avant then avant() end
+		pa.famille = nil -- sans bonus de famille : les comptes sont exacts
 		Partie.terminer(victoire ~= false, "essai")
 	end
 	mission("C", true, function() ea.stats.nuques = 20 end)
@@ -423,6 +424,7 @@ if partie == "boutique" then
 		lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = rang })
 		ea.actif = 1e6
 		if avant then avant() end
+		pa.famille = nil
 		Partie.terminer(victoire ~= false, "essai")
 	end
 	-- Boutique
@@ -452,11 +454,10 @@ if partie == "boutique" then
 	ok("potion : or doublé, pas l'XP", g3.or_ == 200 and g3.xp == 50, g3.or_ .. " / " .. g3.xp)
 	de(a, "Demande", "retour"); Faux.avancer(1)
 	-- Robux
-	Boutique.Packs[1].produit = 111
 	local GPD = Faux.env.Enum.ProductPurchaseDecision
 	local recu1 = { PlayerId = 1, ProductId = 111, PurchaseId = "achat-1" }
 	-- Le produit doit être connu au démarrage : on l'ajoute comme le ferait Config.
-	Magasin.connaitre("or_1", 111)
+	Magasin.connaitre("or_500", 111)
 	or1 = pa.or_
 	local r1, r2
 	Faux.env.task.spawn(function() r1 = Magasin.recu(recu1) end); Faux.avancer(1)
@@ -502,6 +503,105 @@ if partie == "boutique" then
 	local pb = Donnees.de(b)
 	ok("anciens skins et Titan Mâchoire retirés sans rien casser", pb.objets.cape_suie == nil and pb.objets.titan_braises == nil and pb.equipe.cape == nil and pb.equipe.skin_assaillant == nil and pb.serums.machoire == nil and pb.objets.lames_bleuies == true)
 	ok("ancienne sauvegarde gardée", pb.or_ == 777 and pb.niveau == 4 and pb.serums.feminin == 1 and pb.equipe.lames == "lames_bleuies" and pb.options.volume == 0.4 and pb.pitie == 6 and pb.stats.missionsB == 0 and pb.pass.saison == 1)
+end
+if partie == "coffres" then
+	local Boutique, Coffres, Familles, CR, Missions = Monde.config("Boutique"), Monde.config("Coffres"), Monde.config("Familles"), Monde.config("Recompenses"), Monde.config("Missions")
+	local Chances, Magasin, Gains, Progression, Codes = Monde.commun("Chances"), Monde.module("Magasin"), Monde.module("Gains"), Monde.commun("Progression"), Monde.module("Codes")
+	local alea, pa = Faux.env.Random.new(77), Donnees.de(a)
+	-- Les coffres : total de 100 %, et le hasard suit la liste affichée
+	for _, id in Coffres.Ordre do
+		local l, total = Chances.coffre(id), 0
+		for _, x in Chances.detail(l) do total += x.chance end
+		ok(id .. " : le total des chances fait 100 %", math.abs(total - 1) < 1e-9, total * 100)
+		local vus, n, rien = {}, 60000, 0
+		for _ = 1, n do local r = Chances.tirer(l, alea); if #r ~= 1 then rien += 1 else local k = r[1].id or r[1].ligne; vus[k] = (vus[k] or 0) + 1 end end
+		local bon, dit = true, ""
+		for _, x in Chances.detail(l) do local k = x.id or x.ligne; local v = (vus[k] or 0) / n; bon = bon and math.abs(v - x.chance) < 0.007; dit ..= string.format("%s %s (%.2f %%)  ", x.id or x.ligne.nombre .. " pièces", Chances.ecrire(x.chance), v * 100) end
+		ok(id .. " : toujours un lot, tiré comme affiché", bon and rien == 0, dit)
+	end
+	ok("pourcentages lisibles", Chances.ecrire(0.12) == "12 %" and Chances.ecrire(0.001) == "0,1 %" and Chances.ecrire(1) == "100 %" and Chances.ecrire(0.045) == "4,5 %" and Chances.ecrire(0.0005) == "0,05 %", Chances.ecrire(0.045))
+	-- Ouvrir : le serveur prend le prix et donne le lot
+	pa.cristaux, pa.or_ = 999, 0
+	de(a, "Demande", "coffre", "coffre1"); Faux.avancer(0.3)
+	ok("pas assez de cristaux", pa.cristaux == 999 and dernier(a, "Magasin", "manque")[3] == "cristaux" and dernier(a, "Magasin", "manque")[4] == 1)
+	pa.cristaux = 6000
+	de(a, "Demande", "coffre", "coffre1", { prix = 1, lot = "violet" }); Faux.avancer(0.3)
+	local r = dernier(a, "Magasin", "coffre")
+	ok("coffre ouvert, prix pris une fois", pa.cristaux == 5000 and r[3] == "coffre1" and r[4].genre ~= nil and (r[4].genre == "or_" and pa.or_ == r[4].nombre or pa.objets[r[4].id] == true), r[4].id or r[4].nombre)
+	for _, s in Monde.config("Skins") do pa.objets[s.id] = true end
+	pa.cristaux = 5000 * 12; local avant = pa.or_; local juste = true
+	for _ = 1, 12 do
+		avant = pa.or_; de(a, "Demande", "coffre", "coffre2"); Faux.avancer(0.4)
+		local x = dernier(a, "Magasin", "coffre")[4]
+		juste = juste and pa.or_ - avant == (x.doublon or x.nombre) and (x.genre == "or_" or x.doublon == Coffres.Doublon[x.rarete])
+	end
+	ok("déjà possédé : les pièces promises à la place", juste and pa.cristaux == 0)
+	de(a, "Demande", "coffre", "nimporte"); de(a, "Demande", "coffre", {}); de(a, "Demande", "direct", "oni"); Faux.avancer(0.3)
+	-- Pays où les tirages payés sont interdits
+	Faux.police = true
+	local c = Faux.arriver("Chloé", 3); brancher(c); Faux.avancer(1)
+	local pc = Donnees.de(c); pc.cristaux = 13000
+	de(c, "Demande", "coffre", "coffre1"); Faux.avancer(0.3)
+	ok("tirage interdit : coffre bloqué, rien de pris", pc.cristaux == 13000 and dernier(c, "Magasin", "refus") ~= nil and c:GetAttribute("SansCoffre") == true and dernier(c, "Profil")[2].sansCoffre == true)
+	de(c, "Demande", "direct", "oni"); Faux.avancer(0.3)
+	ok("achat direct du skin à la place", pc.objets.oni == true and pc.cristaux == 13000 - Coffres.PrixDirect.legendaire, pc.cristaux)
+	pa.cristaux = 99999; pa.objets.oni = nil
+	de(a, "Demande", "direct", "oni"); Faux.avancer(0.3)
+	ok("achat direct réservé aux joueurs concernés", pa.objets.oni == nil and pa.cristaux == 99999)
+	Faux.police = "panne"
+	local d = Faux.arriver("Dan", 4); brancher(d); Faux.avancer(1); Donnees.de(d).cristaux = 5000
+	de(d, "Demande", "coffre", "coffre1"); Faux.avancer(0.3)
+	ok("Roblox ne répond pas : on ne vend pas", Donnees.de(d).cristaux == 5000)
+	Faux.police = nil
+	-- Codes
+	pa.or_, pa.cristaux = 0, 0
+	local function code(x) de(a, "Demande", "code", x); Faux.avancer(0.3); return dernier(a, "Magasin", "code") end
+	r = code("202700"); ok("code bon", r[3] == "bon" and pa.or_ == 500 and pa.cristaux == 20 and #r[4] == 2)
+	r = code("202700"); ok("code déjà utilisé", r[3] == "deja" and pa.or_ == 500)
+	r = code("606060"); ok("code expiré", r[3] == "expire" and pa.or_ == 500)
+	r = code("12345"); ok("code trop court", r[3] == "faux")
+	code(202700); code("12a456"); code("000000"); r = code("999999"); ok("codes faux", r[3] == "faux")
+	r = code("151515"); ok("trop d'essais : une pause", r[3] == "pause" and r[4] > 290 and not pa.potions.potion_xp_15, r[4])
+	Faux.date = os.time() + 301; r = code("151515"); ok("après la pause, un vrai code marche", r[3] == "bon" and pa.potions.potion_xp_15 == 1)
+	for i = 1, 40 do Faux.date += 400; r = code(string.format("%06d", i)) end
+	ok("20 codes faux par jour, pas un de plus", r[3] == "pause" and pa.essais.n == 20, pa.essais.n)
+	Faux.date += 86400 * 2; r = code("000001"); ok("le lendemain, on peut réessayer", r[3] == "faux" and pa.essais.n == 1)
+	Faux.date = nil
+	local fuite = false
+	for _, x in Faux.jeu:GetService("ReplicatedStorage"):GetDescendants() do if x.Name == "Codes" then fuite = true end end
+	ok("les codes ne sont pas dans la partie visible du jeu", not fuite)
+	-- Familles
+	pa.familles, pa.famille = {}, nil
+	de(a, "Demande", "famille", "ackerman"); Faux.avancer(0.2); ok("famille non gagnée refusée", pa.famille == nil)
+	Gains.famille(pa, "dubosc"); ok("la première famille est active toute seule", pa.famille == "dubosc")
+	Gains.famille(pa, "ackerman"); de(a, "Demande", "famille", "ackerman"); Faux.avancer(0.2); ok("changer de famille", pa.famille == "ackerman")
+	avant = pa.or_; r = Gains.famille(pa, "ackerman"); ok("famille en double : des pièces", r.doublon == 5000 and pa.or_ == avant + 5000)
+	local fort, grandes, petites = 0, 0, 0
+	for _, id in Familles.Ordre do local f, t = Familles.Liste[id], 0; for k, v in f.bonus do t += v; ok("bonus connu", Familles.Bonus[k] ~= nil or k) end; if f.grande then grandes += 1 else petites += 1; fort = math.max(fort, t) end end
+	local toutes = 0; for _ in Familles.Liste do toutes += 1 end
+	ok("4 grandes et 6 petites familles", grandes == 4 and petites == 6 and toutes == #Familles.Ordre)
+	local function chance(rang, id) for _, x in Chances.detail(Chances.mission(rang)) do if x.id == id then return x.chance end end return 0 end
+	local rare = true; for _, id in Familles.Ordre do if id ~= "ackerman" and chance("A", id) <= chance("A", "ackerman") then rare = false end end
+	ok("Ackerman : la plus rare, seulement en rang A", rare and chance("C", "ackerman") == 0 and chance("A", "ackerman") > 0, chance("A", "ackerman"))
+	lancer({ mode = "mission", objectif = "elimination", id = "rempart", rang = "C" })
+	ok("bonus Ackerman : vie et gaz", math.abs(ea.humanoide.MaxHealth - 110) < 1e-3 and math.abs(ea.gazMax / Monde.config("Vol").Gaz - 1.12) < 1e-3, ea.humanoide.MaxHealth .. " de vie, " .. ea.gazMax .. " de gaz")
+	pa.famille = "dubosc"; pa.jour = 1e9; ea.actif = 1e6; ea.stats.morts, ea.stats.nuques = 3, 0; Partie.terminer(true, "essai"); Faux.avancer(4)
+	ok("bonus Dubosc : 5 % de pièces", dernier(a, "Partie", "resultats")[3].gain.or_ == 105, dernier(a, "Partie", "resultats")[3].gain.or_)
+	ok("meilleur rang retenu", pa.rangs.rempart == "C")
+	de(a, "Demande", "retour"); Faux.avancer(1)
+	-- Maps à débloquer
+	Missions.MapsLibresDansStudio = false; pa.niveau = 1
+	de(a, "Demande", "creer", { mode = "mission", objectif = "elimination", id = "chateau", rang = "C" }, true); Faux.avancer(0.3)
+	ok("map fermée au début", dernier(a, "Groupe", "erreur") ~= nil and string.find(dernier(a, "Groupe", "erreur")[3], "niveau 5") ~= nil, dernier(a, "Groupe", "erreur") and dernier(a, "Groupe", "erreur")[3])
+	pa.niveau = 5
+	de(a, "Demande", "creer", { mode = "mission", objectif = "elimination", id = "chateau", rang = "C" }, true); Faux.avancer(0.3)
+	ok("map ouverte au niveau 5", dernier(a, "Groupe", "groupe")[3].reglages.id == "chateau")
+	-- Tout tient dans la sauvegarde
+	Faux.partir(a); Faux.avancer(2)
+	local dis = Faux.disque[Monde.config("General").CleSauvegarde]["j_1"].profil
+	ok("codes et familles sauvegardés", dis.codes["202700"] == true and dis.familles.ackerman == true and dis.famille == "dubosc" and dis.rangs.rempart == "C")
+	a = Faux.arriver("Ana", 1); brancher(a); Faux.avancer(2); pa = Donnees.de(a)
+	ok("et relus au retour", pa.codes["202700"] == true and pa.famille == "dubosc")
 end
 -- Messages idiots : rien ne doit casser
 for _ = 1, 3 do

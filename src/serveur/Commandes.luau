@@ -6,6 +6,8 @@
 --   /titan normal petit 1 ventru sourire long   corps, visage et coiffure choisis
 --   /serum colossal        force un sérum et montre la mallette
 --   /gagner                termine la mission, gagnée
+--   /riche                 100 000 pièces et 100 000 cristaux pour essayer la boutique
+--   /famille ackerman      donne une famille
 --   /simuler               un million de missions tirées par rang
 --   /aide                  la liste des commandes
 local RunService = game:GetService("RunService")
@@ -13,6 +15,7 @@ local TextChatService = game:GetService("TextChatService")
 local Players = game:GetService("Players")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local CE = require(Vertige.Config.Ennemis)
+local Familles = require(Vertige.Config.Familles)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
 local Etat = require(script.Parent.Etat)
@@ -123,6 +126,33 @@ Commandes.liste.simuler = {
 			end
 		end)
 		return "Simulation lancée, regarde la fenêtre Sortie."
+	end,
+}
+-- De quoi essayer la boutique et les coffres.
+Commandes.liste.riche = {
+	aide = "/riche — 100 000 pièces et 100 000 cristaux, pour essayer la boutique et les coffres",
+	faire = function(j: Player): string
+		local p = Donnees.de(j)
+		if p then
+			p.or_ += 100000
+			p.cristaux += 100000
+			Donnees.envoyer(j)
+		end
+		return "Te voilà riche."
+	end,
+}
+Commandes.liste.famille = {
+	aide = "/famille nom — donne une famille (ackerman, valmorg, eisenhart, rochefer, halvard, tessier, kestrel, brandt, lorme, dubosc)",
+	faire = function(j: Player, mots: { string }): string
+		local p = Donnees.de(j)
+		local id = mot(mots, Familles.Ordre) or Familles.Ordre[1]
+		if p then
+			local lot = Gains.famille(p, id)
+			p.famille = id
+			Donnees.envoyer(j)
+			Reseau.Magasin:FireClient(j, "gain", { lot })
+		end
+		return `Famille « {Familles.Liste[id].nom} » donnée.`
 	end,
 }
 -- Termine la mission tout de suite, gagnée.

@@ -17,7 +17,7 @@ C.Couleurs = {
 
 -- OBJETS. type : lames, reservoir, bobine (matériel : petit bonus, à gagner en jouant, jamais en vente) et potion.
 -- LES SKINS SONT DANS Config/Skins : ils s'ajoutent tout seuls à cette liste, avec le type skin_titan, skin_lames, skin_equipement ou skin_sac.
--- or_ ou cristaux : prix.
+-- or_ (pièces) ou cristaux : prix.
 C.Objets = {
 	-- Équipement qui donne un petit bonus
 	lames_fer = { nom = "Lames de fer", type = "lames", rarete = "commun", effet = 0.05, texte = "Le modèle réglementaire. Simple et solide." }, -- +5 % de solidité
@@ -37,9 +37,9 @@ C.Objets = {
 	potion_xp_15 = { nom = "Potion d'expérience", type = "potion", rarete = "commun", gain = "xp", minutes = 15, or_ = 300, texte = "XP doublée pendant 15 minutes de jeu.", couleur = rgb(96, 190, 236) },
 	potion_xp_30 = { nom = "Grande potion d'expérience", type = "potion", rarete = "rare", gain = "xp", minutes = 30, or_ = 550, texte = "XP doublée pendant 30 minutes de jeu.", couleur = rgb(96, 190, 236) },
 	potion_xp_60 = { nom = "Flacon d'expérience", type = "potion", rarete = "epique", gain = "xp", minutes = 60, cristaux = 45, texte = "XP doublée pendant 1 heure de jeu.", couleur = rgb(96, 190, 236) },
-	potion_or_15 = { nom = "Potion d'or", type = "potion", rarete = "commun", gain = "or_", minutes = 15, or_ = 300, texte = "Or doublé pendant 15 minutes de jeu.", couleur = rgb(240, 190, 84) },
-	potion_or_30 = { nom = "Grande potion d'or", type = "potion", rarete = "rare", gain = "or_", minutes = 30, or_ = 550, texte = "Or doublé pendant 30 minutes de jeu.", couleur = rgb(240, 190, 84) },
-	potion_or_60 = { nom = "Flacon d'or", type = "potion", rarete = "epique", gain = "or_", minutes = 60, cristaux = 45, texte = "Or doublé pendant 1 heure de jeu.", couleur = rgb(240, 190, 84) },
+	potion_or_15 = { nom = "Potion de pièces", type = "potion", rarete = "commun", gain = "or_", minutes = 15, or_ = 300, texte = "Pièces doublées pendant 15 minutes de jeu.", couleur = rgb(240, 190, 84) },
+	potion_or_30 = { nom = "Grande potion de pièces", type = "potion", rarete = "rare", gain = "or_", minutes = 30, or_ = 550, texte = "Pièces doublées pendant 30 minutes de jeu.", couleur = rgb(240, 190, 84) },
+	potion_or_60 = { nom = "Flacon de pièces", type = "potion", rarete = "epique", gain = "or_", minutes = 60, cristaux = 45, texte = "Pièces doublées pendant 1 heure de jeu.", couleur = rgb(240, 190, 84) },
 } :: { [string]: any }
 
 -- Les quatre catégories de skins, dans l'ordre de l'inventaire.
@@ -49,30 +49,35 @@ for _, s in Skins do
 	C.Objets[s.id] = s
 end
 
-C.PrixDoublon = { commun = 20, rare = 60, epique = 180, legendaire = 500, mythique = 1500 } :: { [string]: number } -- or donné pour un objet déjà possédé
+C.PrixDoublon = { commun = 20, rare = 60, epique = 180, legendaire = 500, mythique = 1500 } :: { [string]: number } -- pièces données pour un objet déjà possédé (missions, raids, pass)
 C.MultiplicateurPotion = 2 -- une potion active multiplie par 2
 C.PotionMax = 24 -- heures de potion au plus en réserve active
 
--- PACKS EN ROBUX. or_ ou cristaux : ce que le joueur reçoit. robux : prix affiché tant que le produit n'est pas créé.
+-- PACKS EN ROBUX. or_ (pièces) ou cristaux : ce que le joueur reçoit. robux : le prix proposé, affiché tant que le produit n'est pas créé.
+-- produit : le numéro du produit créé sur le site Roblox (les étapes sont dans docs/GUIDE.md). 0 = pas encore créé.
 C.Packs = {
-	{ id = "or_1", nom = "Bourse d'or", or_ = 500, robux = 49, produit = 0 },
-	{ id = "or_2", nom = "Sacoche d'or", or_ = 1600, robux = 129, produit = 0 },
-	{ id = "or_3", nom = "Coffret d'or", or_ = 4200, robux = 299, produit = 0 },
-	{ id = "or_4", nom = "Coffre d'or", or_ = 10000, robux = 649, produit = 0 },
-	{ id = "or_5", nom = "Trésor du mur", or_ = 30000, robux = 1599, produit = 0 },
-	{ id = "cristaux_1", nom = "Éclats de cristal", cristaux = 40, robux = 49, produit = 0 },
-	{ id = "cristaux_2", nom = "Poignée de cristaux", cristaux = 125, robux = 129, produit = 0 },
-	{ id = "cristaux_3", nom = "Grappe de cristaux", cristaux = 330, robux = 299, produit = 0 },
-	{ id = "cristaux_4", nom = "Géode", cristaux = 820, robux = 649, produit = 0 },
-	{ id = "cristaux_5", nom = "Filon de cristal", cristaux = 2500, robux = 1599, produit = 0 },
+	{ id = "cristaux_10", nom = "10 cristaux", cristaux = 10, robux = 5, produit = 0 },
+	{ id = "cristaux_100", nom = "100 cristaux", cristaux = 100, robux = 39, produit = 0 },
+	{ id = "cristaux_500", nom = "500 cristaux", cristaux = 500, robux = 169, produit = 0 },
+	{ id = "cristaux_1000", nom = "1 000 cristaux", cristaux = 1000, robux = 299, produit = 0 },
+	{ id = "cristaux_2500", nom = "2 500 cristaux", cristaux = 2500, robux = 699, produit = 0 },
+	{ id = "cristaux_5000", nom = "5 000 cristaux", cristaux = 5000, robux = 1299, produit = 0 },
+	{ id = "cristaux_10000", nom = "10 000 cristaux", cristaux = 10000, robux = 2399, produit = 0 },
+	{ id = "or_10", nom = "10 pièces", or_ = 10, robux = 5, produit = 0 },
+	{ id = "or_100", nom = "100 pièces", or_ = 100, robux = 9, produit = 0 },
+	{ id = "or_500", nom = "500 pièces", or_ = 500, robux = 25, produit = 0 },
+	{ id = "or_1000", nom = "1 000 pièces", or_ = 1000, robux = 45, produit = 0 },
+	{ id = "or_2500", nom = "2 500 pièces", or_ = 2500, robux = 99, produit = 0 },
+	{ id = "or_5000", nom = "5 000 pièces", or_ = 5000, robux = 179, produit = 0 },
+	{ id = "or_10000", nom = "10 000 pièces", or_ = 10000, robux = 329, produit = 0 },
 } :: { any }
 C.AchatsTestDansStudio = true -- dans Studio, un produit qui n'existe pas encore est offert, pour essayer
 
--- À LA UNE : les offres mises en avant. remise : 0.2 = 20 % moins cher (seulement ici, et seulement pour l'or et les cristaux).
+-- À LA UNE : les offres mises en avant. remise : 0.2 = 20 % moins cher (seulement ici, et seulement pour les pièces et les cristaux).
 C.ALaUne = {
 	{ pass = true },
-	{ pack = "cristaux_3" },
-	{ pack = "or_3" },
+	{ pack = "cristaux_1000" },
+	{ pack = "or_5000" },
 } :: { any }
 
 -- PASS DE COMBAT. Une saison = une ligne. Le Premium s'achète pour UNE saison : crée un nouveau produit à chaque saison.
@@ -82,7 +87,7 @@ C.Saisons = {
 	{ numero = 2, nom = "Saison des Lames", debut = { 2027, 4, 1 }, fin = { 2027, 8, 1 }, robux = 449, produit = 0, recompenses = "braises" },
 	{ numero = 3, nom = "Saison des Murs", debut = { 2027, 8, 1 }, fin = { 2027, 12, 1 }, robux = 449, produit = 0, recompenses = "braises" },
 } :: { any }
--- Une ligne par niveau : { gratuit, premium }. o = or, c = cristaux, objet = un objet du catalogue ou un skin de Config/Skins.
+-- Une ligne par niveau : { gratuit, premium }. o = pièces, c = cristaux, objet = un objet du catalogue ou un skin de Config/Skins.
 -- { } = case vide : la place est gardée pour tes prochains skins. Écris { objet = "nom_du_skin" } dedans quand tu en as un.
 type Lot = { o: number?, c: number?, objet: string? }
 local BRAISES: { { Lot } } = {

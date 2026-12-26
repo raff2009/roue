@@ -3,6 +3,7 @@
 local Config = script.Parent.Parent.Config
 local General = require(Config.General)
 local Butin = require(Config.Boutique)
+local Familles = require(Config.Familles)
 local Progression = {}
 
 -- XP demandé pour passer du niveau n au suivant.
@@ -25,6 +26,12 @@ function Progression.effet(equipe: { [string]: string }?, type: string): number
 	local id = equipe and equipe[type]
 	local o = id and Butin.Objets[id]
 	return if o and o.effet then o.effet else 0
+end
+
+-- Bonus donné par sa famille : "vie", "gaz", "lames", "degats", "pieces", "xp" ou "jauge" (voir Config/Familles).
+function Progression.famille(profil: any, bonus: string): number
+	local f = profil and profil.famille and Familles.Liste[profil.famille]
+	return if f then f.bonus[bonus] or 0 else 0
 end
 
 return Progression

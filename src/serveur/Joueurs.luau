@@ -95,11 +95,11 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	if not racine or not humanoide then
 		return
 	end
-	humanoide.MaxHealth = C.VieJoueur
-	humanoide.Health = C.VieJoueur
+	local profil = Donnees.de(j)
+	humanoide.MaxHealth = C.VieJoueur * (1 + Progression.famille(profil, "vie"))
+	humanoide.Health = humanoide.MaxHealth
 	humanoide.BreakJointsOnDeath = false
 	humanoide.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-	local profil = Donnees.de(j)
 	Tenues.equiper(perso, profil ~= nil and profil.equipe.skin_sac ~= nil)
 	Gardien.libere(j, 3)
 	perso:PivotTo(ici)
@@ -112,7 +112,8 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 	e.change += 1
 	e.arme, e.lances, e.bras = "lames", C.Lances - 2, { G = true, D = true }
 	e.charge, e.ravitaille, e.boost = nil, nil, nil
-	e.gazMax = CV.Gaz * (1 + Progression.effet(profil and profil.equipe, "reservoir"))
+	local gaz = 1 + Progression.effet(profil and profil.equipe, "reservoir") + Progression.famille(profil, "gaz")
+	e.gazMax = CV.Gaz * gaz
 	e.gaz = e.gazMax
 	e.protege = os.clock() + 3
 	e.dernierDegat = 0
@@ -125,7 +126,7 @@ function Joueurs.apparaitre(e: Etat.Joueur)
 		end
 	end)
 	Reseau.Combat:FireClient(j, "vivant", {
-		gaz = 1 + Progression.effet(profil and profil.equipe, "reservoir"),
+		gaz = gaz,
 		portee = 1 + Progression.effet(profil and profil.equipe, "bobine"),
 		vies = e.vies, economie = Etat.economie, regard = select(2, depart:ToOrientation()),
 	})
@@ -271,7 +272,7 @@ function Joueurs.mur(e: Etat.Joueur)
 end
 function Joueurs.user(e: Etat.Joueur, usure: number)
 	local p = Donnees.de(e.joueur)
-	e.lame = math.max(0, e.lame - usure / (1 + Progression.effet(p and p.equipe, "lames")))
+	e.lame = math.max(0, e.lame - usure / (1 + Progression.effet(p and p.equipe, "lames") + Progression.famille(p, "lames")))
 	Joueurs.envoyerArmes(e)
 end
 
@@ -356,7 +357,7 @@ function Joueurs.gagnerJauge(e: Etat.Joueur, nuques: number)
 	if e.forme then
 		return
 	end
-	e.jauge = math.min(1, e.jauge + nuques / Formes.JaugeNuques)
+	e.jauge = math.min(1, e.jauge + nuques * (1 + Progression.famille(Donnees.de(e.joueur), "jauge")) / Formes.JaugeNuques)
 	Joueurs.envoyerArmes(e)
 end
 

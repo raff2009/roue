@@ -7,9 +7,11 @@ local RunService = game:GetService("RunService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local General = require(Vertige.Config.General)
 local Butin = require(Vertige.Config.Boutique)
+local Familles = require(Vertige.Config.Familles)
 local Formes = require(Vertige.Config.Formes)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
+local Missions = require(Vertige.Config.Missions)
 local Recompenses = require(Vertige.Config.Recompenses)
 local Pass = require(script.Parent.Pass)
 local Quetes = require(script.Parent.Quetes)
@@ -24,6 +26,9 @@ export type Profil = {
 	pass: { saison: number, xp: number, gratuits: { [string]: boolean }, premiums: { [string]: boolean } }, premiums: { [string]: boolean }, -- pass, et saisons Premium achetées
 	quetes: { jour: number, semaine: number, progres: { [string]: number }, prises: { [string]: boolean } },
 	achats: { string }, recues: { string }, nouveaux: { [string]: boolean }, -- achats en Robux et missions déjà donnés, objets pas encore regardés
+	familles: { [string]: boolean }, famille: string?, -- familles gagnées, et celle qui est active
+	codes: { [string]: boolean }, essais: { jour: number, n: number }, -- codes déjà utilisés, et codes faux du jour
+	rangs: { [string]: string }, -- meilleur rang réussi sur chaque map et chaque raid
 	jour: number, sansSerum: number, -- jour de la dernière première victoire, missions B et A sans sérum
 }
 
@@ -49,7 +54,7 @@ local function neuf(): Profil
 		options = { volume = 0.8, musique = 0.7, sonDecor = 1, sonEquipement = 1, sonTitans = 1, sonInterface = 1, sousTitres = false, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
 		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
 		potions = {}, actives = { xp = 0, or_ = 0 }, pass = { saison = 0, xp = 0, gratuits = {}, premiums = {} }, premiums = {},
-		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, jour = 0, sansSerum = 0,
+		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, familles = {}, famille = nil, codes = {}, essais = { jour = 0, n = 0 }, rangs = {}, jour = 0, sansSerum = 0,
 	}
 end
 
@@ -62,7 +67,7 @@ local function reparer(p: any): Profil
 	for cle, valeur in base do
 		if type(p[cle]) ~= type(valeur) then
 			p[cle] = valeur
-		elseif type(valeur) == "table" and (cle == "options" or cle == "stats" or cle == "actives" or cle == "pass" or cle == "quetes") then
+		elseif type(valeur) == "table" and (cle == "options" or cle == "stats" or cle == "actives" or cle == "pass" or cle == "quetes" or cle == "essais") then
 			for k, v in valeur do
 				if type(p[cle][k]) ~= type(v) then
 					p[cle][k] = v
@@ -96,9 +101,17 @@ local function reparer(p: any): Profil
 			p.serums[id] = nil
 		end
 	end
+	for id in p.familles do
+		if not Familles.Liste[id] then
+			p.familles[id] = nil
+		end
+	end
+	if type(p.famille) ~= "string" or not p.familles[p.famille] then
+		p.famille = nil
+	end
 	for id in p.nouveaux do
-		local serum = string.match(id, "^serum_(.+)$")
-		if not Butin.Objets[id] and not (serum and Formes.Formes[serum]) then
+		local serum, famille = string.match(id, "^serum_(.+)$"), string.match(id, "^famille_(.+)$")
+		if not Butin.Objets[id] and not (serum and Formes.Formes[serum]) and not (famille and Familles.Liste[famille]) then
 			p.nouveaux[id] = nil
 		end
 	end
@@ -129,6 +142,11 @@ function Donnees.rangA(p: Profil): boolean
 	return p.stats.missionsB >= Recompenses.RangA or RunService:IsStudio() and Recompenses.RangALibreDansStudio
 end
 
+-- Une map peut demander un niveau (voir Config/Missions).
+function Donnees.mapOuverte(p: Profil, id: string): boolean
+	return p.niveau >= (Missions.Deblocage[id] or 1) or RunService:IsStudio() and Missions.MapsLibresDansStudio
+end
+
 -- Envoie au joueur ce qu'il a besoin d'afficher.
 function Donnees.envoyer(j: Player)
 	local p = profils[j]
@@ -150,7 +168,8 @@ function Donnees.envoyer(j: Player)
 		objets = p.objets, equipe = p.equipe, serums = serums, serum = p.serum, scenes = p.scenes,
 		options = p.options, stats = p.stats, pitie = p.pitie, memoire = memoire,
 		potions = p.potions, actives = p.actives, pass = p.pass, premiums = p.premiums, quetes = p.quetes, nouveaux = p.nouveaux,
-		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p),
+		familles = p.familles, famille = p.famille, rangs = p.rangs, sansCoffre = j:GetAttribute("SansCoffre") == true,
+		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p), mapsLibres = RunService:IsStudio() and Missions.MapsLibresDansStudio,
 	})
 	j:SetAttribute("Niveau", p.niveau)
 	-- Tout le monde voit le skin de titan équipé, au moment de la transformation.

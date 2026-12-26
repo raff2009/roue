@@ -11,6 +11,7 @@ return {
 			potion = 0.03, -- 3 % de chance de gagner une potion de 15 minutes
 			materiel = { chance = 0.05, rarete = "commun" }, -- 5 % de chance de gagner une pièce de matériel commune
 			skins = {}, -- SKINS : aucun en rang C
+			familles = { commun = 0.04, rare = 0.01 }, -- FAMILLES : 4 % commune, 1 % rare (voir Config/Familles)
 			serum = 0, -- SÉRUM : impossible en rang C
 		},
 		B = { -- moyen
@@ -20,6 +21,7 @@ return {
 			potion = 0.06, -- 6 % de chance de gagner une potion
 			materiel = { chance = 0.04, rarete = "rare" }, -- 4 % de chance de gagner une pièce de matériel rare
 			skins = { epique = 0.03 }, -- SKINS : 3 % de chance d'un skin épique
+			familles = { commun = 0.04, rare = 0.04, epique = 0.01, legendaire = 0.002 }, -- FAMILLES : 4 % commune, 4 % rare, 1 % épique, 0,2 % légendaire
 			serum = 0.001, -- SÉRUM : 0,1 %, une fois sur 1000
 		},
 		A = { -- très difficile
@@ -29,6 +31,7 @@ return {
 			potion = 0.10, -- 10 % de chance de gagner une potion
 			materiel = { chance = 0.02, rarete = "epique" }, -- 2 % de chance de gagner une pièce de matériel épique
 			skins = { epique = 0.05, legendaire = 0.02, mythique = 0.005 }, -- SKINS : 5 % épique, 2 % légendaire, 0,5 % mythique
+			familles = { commun = 0.02, rare = 0.05, epique = 0.03, legendaire = 0.01, mythique = 0.002 }, -- FAMILLES : 2 % commune, 5 % rare, 3 % épique, 1 % légendaire, 0,2 % mythique (Ackerman)
 			serum = 0.003, -- SÉRUM : 0,3 %, environ une fois sur 333
 		},
 		-- Un rang plus dur un jour ? Copie la ligne A, donne-lui une chance de sérum plus haute, et ajoute le rang

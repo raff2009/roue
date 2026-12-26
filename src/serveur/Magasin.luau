@@ -1,17 +1,22 @@
 --!strict
--- LA BOUTIQUE, côté serveur : achats en or et en cristaux, produits en Robux, potions.
+-- LA BOUTIQUE, côté serveur : achats en pièces et en cristaux, coffres, codes, produits en Robux, potions.
 -- Le joueur demande, le serveur vérifie le prix, l'argent et la possession, puis donne.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local RunService = game:GetService("RunService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Boutique)
+local Coffres = require(Vertige.Config.Coffres)
+local Chances = require(Vertige.Commun.Chances)
 local Reseau = require(Vertige.Commun.Reseau)
 local Donnees = require(script.Parent.Donnees)
+local Codes = require(script.Parent.Codes)
 local Gains = require(script.Parent.Gains)
 local Pass = require(script.Parent.Pass)
 local Quetes = require(script.Parent.Quetes)
 local Magasin = {}
+local alea = Random.new()
 local ACHATS_GARDES = 200 -- numéros d'achats retenus par joueur, pour ne jamais donner deux fois
 
 local function dire(j: Player, quoi: string, ...: any)
@@ -25,7 +30,7 @@ local function finir(j: Player, lots: { any }?)
 	task.spawn(Donnees.sauver, j)
 end
 
--------------------------------------------------------------- Or et cristaux
+-------------------------------------------------------------- Pièces et cristaux
 function Magasin.acheter(j: Player, id: any)
 	local p = Donnees.de(j)
 	local o = type(id) == "string" and C.Objets[id]
@@ -78,12 +83,111 @@ function Magasin.quete(j: Player, id: any)
 	end
 end
 
--- Il a regardé l'inventaire : plus de pastille « nouveau ».
-function Magasin.vu(j: Player)
+-- Il a regardé l'inventaire (ou ses familles) : plus de pastille « nouveau ».
+function Magasin.vu(j: Player, quoi: any)
 	local p = Donnees.de(j)
-	if p and next(p.nouveaux) then
-		table.clear(p.nouveaux)
+	local change = false
+	local liste: { [string]: boolean } = if p then p.nouveaux else {}
+	for id in liste do
+		if (string.sub(id, 1, 8) == "famille_") == (quoi == "famille") then
+			liste[id] = nil
+			change = true
+		end
+	end
+	if change then
 		Donnees.envoyer(j)
+	end
+end
+
+-- Choisit sa famille active, parmi celles qu'il a gagnées.
+function Magasin.famille(j: Player, id: any)
+	local p = Donnees.de(j)
+	if p and type(id) == "string" and p.familles[id] and p.famille ~= id then
+		p.famille = id
+		finir(j)
+	end
+end
+
+-- Un code à 6 chiffres. Tout se vérifie dans Codes, que les joueurs ne peuvent pas lire.
+function Magasin.code(j: Player, code: any)
+	local p = Donnees.de(j)
+	if not p then
+		return
+	end
+	local reponse, x = Codes.essayer(j, p, code)
+	if reponse == "bon" then
+		finir(j)
+	end
+	dire(j, "code", reponse, x)
+end
+
+-------------------------------------------------------------- Coffres
+-- Roblox dit, joueur par joueur, si les tirages au sort payés sont interdits dans son pays.
+-- Tant qu'on ne sait pas, on ne vend pas : la question est reposée à chaque essai.
+local interdits: { [Player]: boolean } = {}
+Players.PlayerRemoving:Connect(function(j)
+	interdits[j] = nil
+end)
+function Magasin.interdit(j: Player): boolean?
+	if interdits[j] == nil then
+		local ok, r = pcall(function(): any
+			return PolicyService:GetPolicyInfoForPlayerAsync(j)
+		end)
+		if ok and type(r) == "table" and type(r.ArePaidRandomItemsRestricted) == "boolean" and j.Parent then
+			interdits[j] = r.ArePaidRandomItemsRestricted
+			j:SetAttribute("SansCoffre", r.ArePaidRandomItemsRestricted)
+			Donnees.envoyer(j)
+		end
+	end
+	return interdits[j]
+end
+
+-- Le joueur dit seulement « je veux ouvrir ce coffre ». Le prix et le tirage viennent d'ici.
+function Magasin.coffre(j: Player, id: any)
+	local c = type(id) == "string" and Coffres.Liste[id]
+	if not c or not Coffres.Ouverts then
+		return
+	end
+	local interdit = Magasin.interdit(j) -- peut attendre la réponse de Roblox : on relit la sauvegarde après
+	local p = Donnees.de(j)
+	if not p then
+		return
+	elseif interdit == nil then
+		dire(j, "refus", "Roblox ne répond pas. Réessaie dans un instant.")
+	elseif interdit then
+		dire(j, "refus", "Les coffres ne sont pas disponibles dans ton pays. Tu peux acheter les skins directement.")
+	elseif p.cristaux < c.prix then
+		dire(j, "manque", "cristaux", c.prix - p.cristaux)
+	else
+		p.cristaux -= c.prix
+		local lot = Chances.tirer(Chances.coffre(id), alea)[1]
+		local gain: any
+		if lot.id then
+			gain = Gains.objet(p, lot.id, Coffres.Doublon)
+		else
+			p.or_ += lot.ligne.nombre or 0
+			gain = { genre = "or_", nombre = lot.ligne.nombre, rarete = lot.ligne.rarete }
+		end
+		finir(j)
+		dire(j, "coffre", id, gain)
+	end
+end
+
+-- Pour ceux qui n'ont pas le droit aux coffres : le skin, directement, à prix fixe.
+function Magasin.direct(j: Player, id: any)
+	local p = Donnees.de(j)
+	local o = type(id) == "string" and C.Objets[id]
+	if not p or not o or not o.skin or o.exclusif or interdits[j] ~= true then
+		return
+	end
+	local prix = Coffres.PrixDirect[o.rarete]
+	if p.objets[id] then
+		dire(j, "refus", "Tu as déjà ce skin.")
+	elseif p.cristaux < prix then
+		dire(j, "manque", "cristaux", prix - p.cristaux)
+	else
+		p.cristaux -= prix
+		finir(j, { Gains.objet(p, id) })
 	end
 end
 
@@ -176,6 +280,15 @@ end
 
 function Magasin.demarrer()
 	MarketplaceService.ProcessReceipt = Magasin.recu
+	for id, c in Coffres.Liste do
+		local total = 0
+		for _, l in c.lots do
+			total += l[1]
+		end
+		if math.abs(total - 100) > 0.001 then
+			warn(`VERTIGE : les chances du coffre « {id} » font {total} au lieu de 100 (Config/Coffres).`)
+		end
+	end
 	-- Les potions ne s'usent que pendant que le joueur est là.
 	task.spawn(function()
 		local avant = os.clock()

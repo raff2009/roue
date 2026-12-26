@@ -9,6 +9,7 @@ local TeleportService = game:GetService("TeleportService")
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local General = require(Vertige.Config.General)
 local Reseau = require(Vertige.Commun.Reseau)
+local Missions = require(Vertige.Config.Missions)
 local Recompenses = require(Vertige.Config.Recompenses)
 local Donnees = require(script.Parent.Donnees)
 local Partie = require(script.Parent.Partie)
@@ -69,20 +70,23 @@ local function erreur(j: Player, texte: string)
 	Reseau.Groupe:FireClient(j, "erreur", texte)
 end
 
--- Le rang A se mérite : chaque soldat du groupe doit l'avoir débloqué.
-local function pasPret(liste: { Player }, r: any): Player?
-	if r.mode == "mission" and r.rang == "A" then
+-- Le rang A et certaines maps se méritent : chaque soldat du groupe doit les avoir débloqués.
+-- Renvoie celui à qui il manque quelque chose, et la phrase à afficher.
+local function pasPret(liste: { Player }, r: any): (Player?, string)
+	if r.mode == "mission" then
 		for _, j in liste do
 			local p = Donnees.de(j)
-			if not p or not Donnees.rangA(p) then
-				return j
+			if not p or r.rang == "A" and not Donnees.rangA(p) then
+				return j, `Réussis {Recompenses.RangA} missions de rang B pour débloquer le rang A.|{j.DisplayName} n'a pas encore débloqué le rang A.`
+			elseif not Donnees.mapOuverte(p, r.id) then
+				return j, `Atteins le niveau {Missions.Deblocage[r.id]} pour débloquer cette map.|{j.DisplayName} n'a pas encore débloqué cette map.`
 			end
 		end
 	end
-	return nil
+	return nil, ""
 end
-local function refusRangA(j: Player, qui: Player)
-	erreur(j, if j == qui then `Réussis {Recompenses.RangA} missions de rang B pour débloquer le rang A.` else `{qui.DisplayName} n'a pas encore débloqué le rang A.`)
+local function refuser(j: Player, qui: Player, pourquoi: string)
+	erreur(j, string.split(pourquoi, "|")[if j == qui then 1 else 2])
 end
 
 local function maximum(r: any): number
@@ -118,8 +122,10 @@ function Groupes.creer(j: Player, reglages: any, ouvert: any)
 	local r = Partie.verifier(reglages)
 	if not r then
 		return
-	elseif pasPret({ j }, r) then
-		refusRangA(j, j)
+	end
+	local qui, pourquoi = pasPret({ j }, r)
+	if qui then
+		refuser(j, qui, pourquoi)
 		return
 	end
 	Groupes.quitter(j, true)
@@ -144,12 +150,13 @@ function Groupes.rejoindre(j: Player, code: any)
 	local c = string.gsub(string.upper(code), "%s", "")
 	local g = parCode[c]
 	if g then
+		local qui, pourquoi = pasPret({ j }, g.reglages)
 		if g.parti then
 			erreur(j, "Ce groupe est déjà parti.")
 		elseif #g.membres >= g.max then
 			erreur(j, "Ce groupe est complet.")
-		elseif pasPret({ j }, g.reglages) then
-			refusRangA(j, j)
+		elseif qui then
+			refuser(j, qui, pourquoi)
 		elseif parJoueur[j] ~= g then
 			Groupes.quitter(j, true)
 			parJoueur[j] = g
@@ -199,10 +206,12 @@ function Groupes.regler(j: Player, reglages: any, ouvert: any)
 		return
 	end
 	local r = Partie.verifier(reglages)
-	local qui = r and pasPret(g.membres, r)
-	if qui then
-		refusRangA(j, qui)
-		r = nil
+	if r then
+		local qui, pourquoi = pasPret(g.membres, r)
+		if qui then
+			refuser(j, qui, pourquoi)
+			r = nil
+		end
 	end
 	if r and #g.membres <= maximum(r) then
 		g.reglages = r
@@ -255,9 +264,9 @@ function Groupes.lancer(j: Player)
 			return
 		end
 	end
-	local qui = pasPret(g.membres, g.reglages)
+	local qui, pourquoi = pasPret(g.membres, g.reglages)
 	if qui then
-		refusRangA(j, qui)
+		refuser(j, qui, pourquoi)
 		return
 	end
 	g.parti = true

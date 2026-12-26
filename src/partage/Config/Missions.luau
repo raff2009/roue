@@ -34,4 +34,10 @@ return {
 		interet = 95, -- un titan quitte la porte des yeux si un joueur est plus près que ça
 	},
 	Ordre = { "C", "B", "A" }, -- ordre d'affichage des rangs
+	-- Niveau de joueur demandé pour jouer sur une map. Une map absente d'ici est ouverte à tous.
+	Deblocage = {
+		villehaute = 3, -- Ville-Haute : à partir du niveau 3
+		chateau = 5, -- Château en Ruine : à partir du niveau 5
+	} :: { [string]: number },
+	MapsLibresDansStudio = true, -- dans Studio, toutes les maps sont ouvertes pour tester
 }

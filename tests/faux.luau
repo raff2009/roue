@@ -728,6 +728,7 @@ METHODES.EncodingService = {
 }
 METHODES.TextService = { GetTextBoundsAsync = function(_, p) if type(p.Text) ~= "string" or typeDe(p.Font) ~= "Font" then vraiErreur("GetTextBoundsAsync : Text et Font attendus", 3) end return roblox.Vector2.new((utf8.len(p.Text) or #p.Text) * p.Size * 0.47, p.Size) end, GetTextSize = function(_, t, s) return roblox.Vector2.new(#t * s * 0.5, s) end }
 METHODES.MarketplaceService = {}
+METHODES.PolicyService = { GetPolicyInfoForPlayerAsync = function() if Faux.police == "panne" then vraiErreur("panne", 2) end return { ArePaidRandomItemsRestricted = Faux.police == true, AreAdsAllowed = true } end }
 METHODES.TextChatService = {}
 
 -- Images et modèles construits par le code

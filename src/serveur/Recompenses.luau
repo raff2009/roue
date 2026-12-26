@@ -1,10 +1,11 @@
 --!strict
 -- Distribue les récompenses à la fin d'une partie. Les chances sont dans Config/Recompenses (missions) et Config/Raids (raids),
--- le hasard est dans Tirage. Tout se passe sur le serveur : l'écran du joueur ne fait qu'afficher le résultat.
+-- réunies par Commun/Chances (la même liste que dans les menus). Le hasard est dans Tirage. Tout se passe sur le serveur : l'écran du joueur ne fait qu'afficher le résultat.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local Butin = require(Vertige.Config.Boutique)
 local Raids = require(Vertige.Config.Raids)
 local C = require(Vertige.Config.Recompenses)
+local Chances = require(Vertige.Commun.Chances)
 local Progression = require(Vertige.Commun.Progression)
 local Donnees = require(script.Parent.Donnees)
 local Etat = require(script.Parent.Etat)
@@ -14,26 +15,13 @@ local Quetes = require(script.Parent.Quetes)
 local Journal = require(script.Parent.Journal)
 local Recompenses = {}
 local alea = Random.new()
+local RANGS: { [string]: number } = { C = 1, B = 2, A = 3 }
 local MEMOIRE = 40 -- missions déjà récompensées, retenues par joueur
 
 -- Un sérum forcé par la commande de test, dans Studio seulement.
 Recompenses.force = {} :: { [Player]: string }
 
--------------------------------------------------------------- Raids (rien n'a changé)
-function Recompenses.rarete(chances: { [string]: number }): string
-	local x = alea:NextNumber() * 100
-	for _, r in Butin.Raretes do
-		x -= chances[r] or 0
-		if x < 0 then
-			return r
-		end
-	end
-	return "commun"
-end
-local function objetRaid(p: Donnees.Profil, chances: { [string]: number }): any
-	local liste = Tirage.objets(Recompenses.rarete(chances), "materiel")
-	return Gains.objet(p, liste[alea:NextInteger(1, #liste)])
-end
+-------------------------------------------------------------- Raids
 local function serumRaid(p: Donnees.Profil, id: string, chance: number): any?
 	p.pitie += 1
 	if alea:NextNumber() * 100 >= chance and p.pitie < Raids.Garantie then
@@ -79,7 +67,7 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 	local gagne = victoire and not refus
 	local avant = { niveau = p.niveau, xp = p.xp, demande = Progression.demande(p.niveau), pass = p.pass.xp }
 
-	-- Bonus : étoiles et première victoire du jour (missions), puis potions (partout). Seulement sur l'or et l'XP.
+	-- Bonus : étoiles et première victoire du jour (missions), puis potions et famille (partout). Seulement sur les pièces et l'XP.
 	local bonus: { [string]: number } = {}
 	local kOr, kXp = 1, 1
 	local etoiles = if raid or not victoire then nil else Recompenses.etoiles(reglages.rang, e, partie)
@@ -104,6 +92,12 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 		bonus.potionXp = Butin.MultiplicateurPotion
 		kXp *= Butin.MultiplicateurPotion
 	end
+	local fOr, fXp = Progression.famille(p, "pieces"), Progression.famille(p, "xp")
+	if part > 0 and fOr + fXp > 0 then
+		bonus.famille = 1 + math.max(fOr, fXp)
+		kOr *= 1 + fOr
+		kXp *= 1 + fXp
+	end
 	local or_, xp = math.floor(c.or_ * part * kOr + 0.5), math.floor(c.xp * part * kXp + 0.5)
 	p.or_ += or_
 	Gains.xp(p, xp)
@@ -113,7 +107,11 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 	local serum: string? = nil
 	if gagne and raid then
 		cristaux = c.cristaux
-		table.insert(lots, objetRaid(p, c.chances))
+		for _, lot in Chances.tirer(Chances.raid(reglages.id, reglages.rang), alea) do
+			if lot.ligne.genre == "materiel" and lot.id then
+				table.insert(lots, Gains.objet(p, lot.id))
+			end
+		end
 		local s = serumRaid(p, reglages.id, Raids.Boss[reglages.id].serum[reglages.rang])
 		if s then
 			table.insert(lots, s)
@@ -132,6 +130,9 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 				table.insert(lots, Gains.objet(p, id))
 			end
 		end
+		if q.famille then
+			table.insert(lots, Gains.famille(p, q.famille))
+		end
 		if q.serum then
 			serum = q.serum
 			p.sansSerum = 0
@@ -141,6 +142,9 @@ function Recompenses.donner(e: Etat.Joueur, reglages: any, victoire: boolean, av
 		end
 	end
 	p.cristaux += cristaux
+	if gagne and RANGS[reglages.rang] > (RANGS[p.rangs[reglages.id]] or 0) then
+		p.rangs[reglages.id] = reglages.rang
+	end
 
 	-- Statistiques et quêtes
 	local st = p.stats

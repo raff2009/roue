@@ -5,6 +5,7 @@ local C = require(Vertige.Config.Combat)
 local CT = require(Vertige.Config.Titans)
 local Formes = require(Vertige.Config.Formes)
 local Maths = require(Vertige.Commun.Maths)
+local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Donnees = require(script.Parent.Donnees)
 local Gardien = require(script.Parent.Gardien)
@@ -119,7 +120,7 @@ function Combat.frapper(e: Etat.Joueur, d: any)
 		return
 	end
 	e.dernierCoup = maintenant
-	local degats = Combat.degats(math.min(v, mesuree * 1.45 + 25)) * (1 + C.BonusCharge * charge(e))
+	local degats = Combat.degats(math.min(v, mesuree * 1.45 + 25)) * (1 + C.BonusCharge * charge(e)) * (1 + Progression.famille(Donnees.de(e.joueur), "degats"))
 	Combat.toucher(e, t, zone, degats, point, false)
 end
 

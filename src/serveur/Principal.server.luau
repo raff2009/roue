@@ -80,6 +80,7 @@ local function arrivee(j: Player)
 		return
 	end
 	Donnees.envoyer(j)
+	task.spawn(Magasin.interdit, j)
 	if serveurPartie then
 		partieReservee(j)
 		return
@@ -130,6 +131,10 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 	pass = Magasin.pass,
 	quete = Magasin.quete,
 	vu = Magasin.vu,
+	famille = Magasin.famille,
+	code = Magasin.code,
+	coffre = Magasin.coffre,
+	direct = Magasin.direct,
 	option = function(j, cle, valeur)
 		local p = Donnees.de(j)
 		local regle = type(cle) == "string" and OPTIONS[cle]
