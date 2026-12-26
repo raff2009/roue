@@ -20,6 +20,7 @@ Camera.ajout = 0 -- champ de vision ajouté (gaz)
 Camera.libre = nil :: ((number, CFrame, number) -> (CFrame?, number?))? -- prise en main par une scène
 Camera.visee = false -- souris bloquée au centre
 Camera.charge = 0 -- position d'attaque : la caméra se rapproche (0 à 1)
+Camera.approche = 0 -- en titan : 0,1 = un dixième plus près, pendant qu'une capacité se forme
 Camera.tension = 0 -- câble qui tire : léger recul
 Camera.suivi = nil :: BasePart? -- allié regardé quand on est hors de combat
 
@@ -28,7 +29,7 @@ local champ = C.ChampRepos
 local roulis = 0
 local distance = C.Distance
 local secousse, phase = 0, 0
-local zoom, bas = 0, 0
+local zoom, bas, approche = 0, 0, 0
 Camera.pres = 0 -- un titan tout près (0 à 1)
 local fondu, de, deChamp = 1, CFrame.identity, 70
 local dureeFondu = 0.4
@@ -111,7 +112,8 @@ local function jeu(dt: number): (CFrame, number)
 	if forme then
 		local k = forme.taille / 54
 		hauteur, epaule = forme.taille * 0.78, 12 * k
-		recul, champVoulu = C.DistanceTitan * k, C.ChampTitan + 8 * part
+		approche = Maths.versNombre(approche, Camera.approche, 3, dt)
+		recul, champVoulu = C.DistanceTitan * k * (1 - approche), C.ChampTitan + 8 * part
 	end
 	if not forme then
 		-- Clic maintenu : on se rapproche et le champ se resserre. À la frappe, tout s'ouvre d'un coup.

@@ -3,9 +3,10 @@
 local Etat = {}
 export type Forme = {
 	id: string, e: any, taille: number, debut: number, fin: number, vie: number, energie: number, armure: number, rythme: number,
+	formation: number?, -- la capacité en cours se forme jusque-là : on peut quand même sortir du titan
 	dernierCoup: number, charge: number, attentes: { [string]: number }, -- charge : heure jusqu'à laquelle une capacité l'occupe
 	garde: boolean, gardeDebut: number, gardeFin: number, contre: number,
-	durci: number, rage: number, fatigue: number, reductionFin: number, vapeur: number, hypnose: number, porteFin: number,
+	vite: number, durci: number, rage: number, fatigue: number, reductionFin: number, vapeur: number, hypnose: number, porteFin: number,
 	serie: number, serieId: any, tient: any, arme: string?, direction: Vector3?, point: Vector3?,
 }
 export type Joueur = {

@@ -261,7 +261,7 @@ function Forme.jouer(f: any, nom: string?, rythme: number?, visee: number?, reta
 	f.corps.anim:jouer(nom, (retard or 0) * f.rythmeGeste)
 	local g = Gestes.Liste[nom]
 	local impact = g.impacts[1]
-	if not impact or g.tenu then
+	if not impact or g.tenu or g.muet then
 		return
 	end
 	local dans = impact / f.rythmeGeste - (retard or 0)
@@ -296,7 +296,7 @@ function Forme.pointCoup(f: any, os_: string): Vector3
 	local o = f.corps:os(os_)
 	local arme = f.arme and f.forme.armes[f.arme]
 	if arme and os_ == "poignetD" then
-		return o * V(0, -l * 0.6, -arme.longueur * f.taille * 0.8)
+		return o * V(0, -l * 0.6, -arme.longueur * f.taille * arme.frappe)
 	end
 	return o * V(0, -l * 0.6, 0)
 end

@@ -2,6 +2,7 @@
 -- Titan Bestial, côté serveur : pluie de cailloux, cri qui commande, grand fauchage.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
+local CC = require(Vertige.Config.CapacitesConfig)
 local Maths = require(Vertige.Commun.Maths)
 local Gestes = require(Vertige.Commun.Gestes)
 local Cailloux = require(Vertige.Commun.Cailloux)
@@ -21,10 +22,13 @@ function M.A(e: any, f: any, point: Vector3?): boolean
 	if not point then
 		return false
 	end
-	local g = Gestes.Liste.rocher
+	-- Un lancer du bras droit, le suivant du bras gauche.
+	local geste = if CC.Lancer.Alterne and f.lancerGauche then "rocher_g" else "rocher"
+	f.lancerGauche = not f.lancerGauche
+	local g = Gestes.Liste[geste]
 	local cible: Vector3 = point
 	f.point = nil -- on oublie ce qu'il visait la fois d'avant
-	Commun.annoncer(e, "Rocher", cible)
+	Commun.annoncer(e, "Rocher", cible, geste, f.rythme)
 	local dans = g.impacts[1] / f.rythme
 	f.charge = os.clock() + dans + 0.3
 	f.dernierCoup = os.clock()
@@ -33,7 +37,7 @@ function M.A(e: any, f: any, point: Vector3?): boolean
 			return
 		end
 		local vise: Vector3 = f.point or cible
-		local depart = Commun.main(e, "rocher", g.impacts[1], 0)
+		local depart = Commun.main(e, geste, g.impacts[1], 0)
 		local graine = math.random(1, 1e6)
 		Commun.annoncer(e, "Pluie", depart, vise, graine)
 		local touches: { [any]: number } = {}

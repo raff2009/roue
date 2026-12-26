@@ -869,7 +869,31 @@ end
 
 -- Rotation de chaque os fin (doigts, mâchoire, yeux, paupières, sourcils, cheveux, clavicules), à appliquer dans le modèle.
 -- `rig` : mesures du modèle. Renvoie une liste dans l'ordre de Squelette.Fins.
+local PLI1, PLI2 = math.rad(62), math.rad(78) -- pli d'un doigt fermé : à la base, puis aux deux autres articulations (comme les poings des gestes)
 local DOIGTS = { index = { 0.92, 0 }, majeur = { 1, 0.04 }, annulaire = { 1.07, 0.09 }, auriculaire = { 1.14, 0.14 } }
+-- L'axe qui sort du dos d'un doigt : il sert à écarter les doigts.
+local dosDoigts: { [any]: { [string]: Vector3 } } = {}
+local function dosDoigt(rig: any, doigt: string, c: string): Vector3
+	local l = dosDoigts[rig]
+	if not l then
+		l = {}
+		dosDoigts[rig] = l
+	end
+	local d = l[doigt .. c]
+	if not d then
+		local long = rig.fins[doigt .. "2" .. c] - rig.fins[doigt .. "1" .. c]
+		d = Maths.unite(long:Cross(rig.axes[doigt .. "1" .. c]), V(0, 1, 0))
+		l[doigt .. c] = d
+	end
+	return d
+end
+local ECART = { index = 1, majeur = 0.32, annulaire = -0.38, auriculaire = -1.1 }
+-- Pli d'un doigt fermé (v = 1), articulation par articulation. Sert à savoir où la main tient une arme.
+function Animateur.pliFerme(rig: any, doigt: string, part: number, c: string, v: number): CFrame
+	local nom = doigt .. part .. c
+	local d = DOIGTS[doigt]
+	return CFrame.fromAxisAngle(rig.axes[nom], v * (if part == 1 then PLI1 else PLI2) * d[1] * (if part == 3 then 0.75 else 1) + d[2] - (rig.plie[nom] or 0))
+end
 function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 	local pose, taille = self.pose, self.s.taille
 	for i, f in Squelette.Fins do
@@ -881,10 +905,16 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 				local signe = if c == "D" then -1 else 1
 				local x = (if part == 1 then pose["doigts" .. c] else pose["phalange" .. c]).RightVector
 				local pli = signe * math.atan2(x.Y, x.X)
+				-- Une main peut commander ses doigts un par un : 0 = tendu, 1 = fermé.
+				local main = self.commande and self.commande[c]
+				local seul = main and main[f.doigt]
+				if seul then
+					pli = seul * (if part == 1 then PLI1 else PLI2)
+				end
 				local a
 				if f.doigt == "pouce" then
 					local d = pose["doigts" .. c].RightVector
-					a = math.clamp(signe * math.atan2(d.Y, d.X), -0.2, 1.1) * (if part == 1 then 0.25 else 0.5)
+					a = math.clamp(if seul then seul * PLI1 else signe * math.atan2(d.Y, d.X), -0.2, 1.1) * (if part == 1 then 0.25 else 0.5)
 				else
 					local d = DOIGTS[f.doigt]
 					-- Les doigts ne se plient pas tous en même temps.
@@ -895,6 +925,9 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 				a = avant + (a - avant) * Maths.lissage(R.Bras.doigts[f.doigt], self.dtFins or 0.016)
 				self.plis[i] = a
 				cf = CFrame.fromAxisAngle(axe, a - (if f.doigt == "pouce" then 0 else (rig.plie[nom] or 0)))
+				if main and main.ecart and part == 1 and f.doigt ~= "pouce" then
+					cf = CFrame.fromAxisAngle(dosDoigt(rig, f.doigt, c), signe * main.ecart * ECART[f.doigt] * 0.24) * cf
+				end
 			end
 		elseif f.role == "clavicule" then
 			local d = pose["epaule" .. c] * V(0, -1, 0)

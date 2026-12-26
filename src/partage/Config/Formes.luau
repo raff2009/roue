@@ -2,6 +2,7 @@
 -- Tous les réglages des titans jouables : un par sérum. C'est le seul endroit à toucher pour les équilibrer.
 -- « modele » est le nom du titan dans Config/Titans. Les noms affichés sont dans Config/Noms.
 local Colossal = require(script.Parent.ColossalConfig)
+local Cap = require(script.Parent.CapacitesConfig)
 return {
 	Ordre = { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" }, -- ordre d'affichage
 	Duree = 60, -- secondes passées en titan
@@ -77,8 +78,8 @@ return {
 			modele = "marteau", taille = 50, vie = 620, vitesse = 32, course = 58, rythme = 1.1, rarete = "legendaire", couleur = Color3.fromRGB(150, 196, 255), garde = "garde", gardeArme = "parade", forceCoup = 0.85,
 			coups = { "crochet", "crochet_g", "coup_pied" }, avant = { "direct", "direct_g", "coup_pied" }, cote = { "crochet", "crochet_g" }, arriere = { "coude", "crochet_g" },
 			armes = {
-				epee = { objet = "arme_epee", longueur = 0.82, coups = { "epee_droite", "epee_revers", "epee_haut" }, avant = { "epee_haut", "epee_revers", "epee_droite" }, cote = { "epee_revers", "epee_droite" }, arriere = { "epee_revers", "epee_haut" } },
-				masse = { objet = "arme_marteau", longueur = 0.95, coups = { "masse_large", "masse_haut" }, avant = { "masse_haut" }, cote = { "masse_large" }, arriere = { "masse_large", "masse_haut" } },
+				epee = { longueur = Cap.Arme.Epee.longueur, frappe = 0.68, coups = { "epee_droite", "epee_revers", "epee_haut" }, avant = { "epee_haut", "epee_revers", "epee_droite" }, cote = { "epee_revers", "epee_droite" }, arriere = { "epee_revers", "epee_haut" } },
+				masse = { longueur = Cap.Arme.Masse.longueur, frappe = 1, coups = { "masse_large", "masse_haut" }, avant = { "masse_haut" }, cote = { "masse_large" }, arriere = { "masse_large", "masse_haut" } },
 			},
 		},
 	} :: { [string]: any },
@@ -86,7 +87,7 @@ return {
 	-- Trois capacités par titan, sur A, E et R. cout : énergie. attente : secondes avant de pouvoir recommencer.
 	Capacites = {
 		assaillant = {
-			A = { nom = "Diamant", icone = "diamant", cout = 30, attente = 16, duree = 9, montee = 0.7, force = 2.4, contreBoss = 0.3 }, -- poings de cristal : cassent armures et murs
+			A = { nom = "Diamant", icone = "diamant", cout = Cap.Durcir.Cout, attente = Cap.Durcir.Attente, duree = Cap.Durcir.Actif, montee = Cap.Durcir.Fin, force = Cap.Durcir.Force, contreBoss = Cap.Durcir.ContreBoss }, -- mains durcies : cassent armures et murs (réglages dans Config/CapacitesConfig)
 			E = { nom = "Rage", icone = "rage", cout = 45, attente = 34, duree = 11, vitesse = 1.35, rythme = 1.4, force = 1.45, fatigue = 3.2 }, -- marques rouges, puis fatigue
 			R = { nom = "Charge", icone = "charge", cout = 25, attente = 11, duree = 1.6, vitesse = 118, degats = 260 }, -- à travers les maisons
 		},
@@ -106,12 +107,12 @@ return {
 			R = { nom = "Explosion", icone = "explosion", cout = 60, attente = 40, charge = 3, rayon = 330, degatsMin = 220, degatsMax = 1600 }, -- libère toute sa chaleur et met fin à la forme
 		},
 		marteau = {
-			A = { nom = "Epee", icone = "epee", cout = 15, attente = 2.5 }, -- rapide, coups larges
-			E = { nom = "Masse", icone = "marteau", cout = 15, attente = 2.5 }, -- lent, très gros dégâts
+			A = { nom = "Epee", icone = "epee", cout = Cap.Arme.Cout, attente = Cap.Arme.Attente }, -- rapide, coups larges (encore la touche : il la range)
+			E = { nom = "Masse", icone = "marteau", cout = Cap.Arme.Cout, attente = Cap.Arme.Attente }, -- lent, très gros dégâts (encore la touche : il le range)
 			R = { nom = "Special", icone = "eclair", cout = 40, attente = 13, tour = 420, saut = 820, rayon = 44, portee = 90 }, -- tour complet à l'épée, saut écrasant au marteau
 		},
 		bestial = {
-			A = { nom = "Rocher", icone = "rocher", cout = 30, attente = 9, cailloux = 14, vitesse = 430, ecart = 7, degats = 210, rayon = 13, portee = 900 }, -- garde A appuyé pour viser
+			A = { nom = "Rocher", icone = "rocher", cout = Cap.Lancer.Cout, attente = Cap.Lancer.Attente, cailloux = Cap.Lancer.Pierres, vitesse = Cap.Lancer.Vitesse, ecart = 7, degats = Cap.Lancer.Degats, rayon = 13, portee = 900 }, -- garde A appuyé pour viser
 			E = { nom = "Cri", icone = "cri", cout = 40, attente = 28, rayon = 260, obeissance = 9, hypnose = 5 }, -- les titans obéissent, un joueur transformé perd le contrôle
 			R = { nom = "Fauchage", icone = "tour", cout = 25, attente = 9, degats = 300, rayon = 60, vitesse = 95, montee = 46 }, -- ses longs bras dégagent tout autour
 		},

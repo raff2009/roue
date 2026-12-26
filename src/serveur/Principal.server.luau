@@ -217,7 +217,8 @@ local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
 		Serums.demander(e, Gardien.vecteur(regard))
 	end,
 	finirForme = function(e)
-		if e.forme and os.clock() - e.forme.debut > 1 and os.clock() > e.forme.charge then
+		local f = e.forme
+		if f and os.clock() - f.debut > 1 and (os.clock() > f.charge or f.formation == f.charge) then
 			Serums.finir(e, "voulu")
 		end
 	end,
@@ -280,6 +281,8 @@ if RunService:IsStudio() then
 			if cle == "explosion" and r and Carte.actuelle then
 				local q = r.Position + CFrame.Angles(0, valeur, 0) * Vector3.new(0, 0, -240)
 				Explosion.seule(Vector3.new(q.X, Navigation.sol(q.X, q.Z), q.Z))
+			elseif cle == "capacite" and e then
+				Serums.essayer(e, valeur) -- la capacité qui se forme, à vitesse normale ou au ralenti
 			elseif cle == "neuf" then
 				Partie.neuve()
 			end

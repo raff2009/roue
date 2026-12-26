@@ -2,6 +2,7 @@
 -- Titan Marteau d'armes, côté serveur : l'épée, le grand marteau, et une attaque spéciale pour chacun.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
+local CC = require(Vertige.Config.CapacitesConfig)
 local Gestes = require(Vertige.Commun.Gestes)
 local Commun = require(script.Parent.Commun)
 local Carte = require(script.Parent.Parent.Carte)
@@ -9,13 +10,29 @@ local K = C.Capacites.marteau
 local HAUT = Vector3.new(0, 1, 0)
 local M = {} :: any
 
+-- L'arme met du temps à se former : pas un coup avant qu'elle soit finie.
 local function forger(e: any, f: any, arme: string): boolean
 	if f.arme == arme then
 		return false
 	end
 	f.arme = arme
-	f.charge = os.clock() + Gestes.Liste.forger.impacts[1] / f.rythme * 0.9
-	Commun.annoncer(e, "Forger", arme)
+	f.garde = false
+	f.charge = os.clock() + CC.Arme.Fin / f.vite
+	f.formation = f.charge
+	Commun.annoncer(e, "Forger", arme, f.vite)
+	return true
+end
+-- Encore la même touche : il range son arme.
+function M.encore(e: any, f: any, touche: string): boolean
+	local arme = if touche == "A" then "epee" elseif touche == "E" then "masse" else nil
+	if not arme or f.arme ~= arme then
+		return false
+	end
+	if os.clock() > f.charge then
+		f.arme = nil
+		f.charge = os.clock() + 0.3
+		Commun.annoncer(e, "Ranger", f.vite)
+	end
 	return true
 end
 function M.A(e: any, f: any): boolean

@@ -1,5 +1,5 @@
 --!strict
--- Titan Assaillant, côté serveur : poings de diamant, rage puis fatigue, charge.
+-- Titan Assaillant, côté serveur : mains durcies, rage puis fatigue, charge.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
 local Commun = require(script.Parent.Commun)
@@ -8,8 +8,13 @@ local K = C.Capacites.assaillant
 local M = {} :: any
 
 function M.A(e: any, f: any)
-	f.durci = os.clock() + K.A.montee + K.A.duree
-	Commun.annoncer(e, "Diamant", K.A.montee, K.A.duree)
+	-- Deux secondes de formation : il marche lentement et ne frappe pas ; ensuite ses poings font plus mal.
+	local montee = K.A.montee / f.vite
+	f.garde = false
+	f.charge = os.clock() + montee
+	f.formation = f.charge
+	f.durci = os.clock() + montee + K.A.duree
+	Commun.annoncer(e, "Diamant", montee, K.A.duree, f.vite)
 end
 function M.E(e: any, f: any)
 	local t = os.clock()
@@ -42,7 +47,7 @@ function M.foncer(e: any, f: any, k: any, _os: string)
 		end
 	end)
 end
--- Le diamant et la rage s'ajoutent à la force du poing.
+-- Les mains durcies et la rage s'ajoutent à la force du poing.
 function M.coup(_e: any, f: any, geste: string, q: any): number
 	local t = os.clock()
 	local force = 1

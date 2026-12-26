@@ -9,6 +9,7 @@ export type Geste = {
 	duree: number, cles: { Cle }, impacts: { number }, main: string?, jambe: string?, libre: boolean?, tenu: boolean?,
 	boucle: { number }?, -- { a, b } : arrivé à b, le geste tenu reprend à a
 	fenetre: number?, -- durée pendant laquelle le coup peut toucher
+	muet: boolean?, -- pas de sifflement dans l'air ni d'effort de la voix
 	cri: number?, -- geste de cri : secondes avant le début du son
 }
 local Formes = require(script.Parent.GestesFormes)
@@ -490,6 +491,8 @@ local VISAGES: { [string]: { { number } } } = {
 	saisi = { { 0, 0.4, 0.2, 1 }, { 0.3, 0.7, 0.5, 1 } },
 	projete = { { 0, 0.6, 0.3, 1 } },
 	garde = { { 0, 0, 0, 1 } },
+	mains_durcies = { { 0, 0, 0, 0.3 }, { 0.5, 0, 0, 0.8 }, { 1.6, 0, 0.3, 1 }, { 2.2, 0, 0, 0.5 } }, -- bouche fermée du début à la fin
+	forger = { { 0, 0, 0, 0.3 }, { 2.3, 0, 0, 0.7 }, { 4.1, 0, 0.2, 0.8 }, { 4.7, 0, 0, 0.3 } },
 	durcir = { { 0, 0, 0.6, 1 }, { 0.6, 0, 0.2, 1 }, { 1.2, 0, 0, 0.4 } },
 }
 Gestes.Visages = VISAGES

@@ -9,7 +9,7 @@ local partie = process.args[1] or "vol"
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local dessins = process.args[2] -- dossier où écrire les écrans et la scène d'accueil
 local MAPS = { decor = "Essai", vol = "Essai", mission = "Quartiers", raid = "Foret", menus = "Essai", coups = "Essai", hud = "Quartiers", titan = "Essai" }
-MAPS.ennemis = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
+MAPS.ennemis = "Essai"; MAPS.capacites = "Essai"; MAPS.sons = "Essai"; MAPS.refus = "Essai"; MAPS.equip = "Essai"; MAPS.morceaux = "Essai"; MAPS.scenes = "Quartiers"; MAPS.transfo = "Essai"; MAPS.explosion = "Quartiers"; MAPS.neuf = "Essai"
 if partie == "morceaux" then Faux.refusOs = true end -- Roblox refuse les os : les titans doivent quand même s'afficher et bouger
 if partie == "refus" then
 	-- Roblox refuse les modèles reconstruits, et l'un des titans a été importé puis laissé dans le Workspace.
@@ -37,7 +37,7 @@ local bons, faux = 0, 0
 local function ok(nom, c, d) if c then bons += 1 else faux += 1 end print((if c then "  ok   " else "  RATÉ ") .. nom .. (if d ~= nil then "  " .. tostring(d) else "")) end
 local T0 = os.clock()
 local a = Faux.arriver("Alba", 1)
-local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "explosion" or partie == "neuf" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais")
+local dos = Monde.client(a, partie == "titan" or partie == "transfo" or partie == "explosion" or partie == "neuf" or partie == "menus" or partie == "hud" or partie == "refus" or partie == "morceaux" or partie == "ennemis" or partie == "essais" or partie == "capacites")
 local function M(n) return Faux.requerir(if string.find(n, "/") then dos.Interface[string.sub(n, 11)] else dos[n], "joueur1") end
 Faux.avancer(1)
 local Contexte, Vol, Camera, Rendu, Poses, Entrees = M("Contexte"), M("Vol"), M("Camera"), M("RenduTitans"), M("Poses"), M("Entrees")
@@ -758,7 +758,7 @@ if partie == "titan" then
 		for _ = 1, 6 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.7) end
 		ok("coups enchaînés", x.vie < v or x.mort, `{v} -> {x.vie}, titan {f.pos}, cible {x.pos}, sol {Monde.module("Navigation").sol(x.pos.X, x.pos.Z)}`)
 		presser("Space"); Faux.avancer(2.2)
-		presser("Q"); Faux.avancer(2.4)
+		presser("Q"); Faux.avancer(if id == "marteau" then 4.6 else 2.4)
 		if id == "feminin" then for _ = 1, 5 do Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); Faux.avancer(0.45) end end
 		if Contexte.forme then presser("E"); Faux.avancer(4.5) end
 		-- La garde se lève et se baisse, R part, la visée du rocher apparaît puis disparaît.
@@ -779,6 +779,108 @@ if partie == "titan" then
 		ok("sorti du titan", Contexte.forme == nil and Contexte.enJeu())
 		ok("éjecté vers le haut puis de nouveau en vol", Contexte.perso.Head.LocalTransparencyModifier == 0, Vol.etat)
 		Titans.vider(); Faux.avancer(4)
+	end
+end
+if partie == "capacites" then
+	-- Les capacités qui se forment petit à petit : dix fois de suite, rien ne reste et rien ne casse.
+	demande("essai"); Faux.avancer(6)
+	Partie.active.prochain = 1e12; Titans.vider()
+	local e = Etat.joueurs[a]; e.protege = 1e12
+	local CC = require("./charge").module("Config/CapacitesConfig")
+	local Effets = Faux.requerir(dos.Effets, "joueur1")
+	local function compter()
+		local n = 0
+		for _, p in Effets.dossier:GetChildren() do if p:GetAttribute("Forme") then n += 1 end end
+		return n
+	end
+	local function parts() local n = 0; for _, p in Effets.dossier:GetChildren() do if p:IsA("BasePart") then n += 1 end end; return n end
+	local function devenir(id)
+		demande("serum", id); Faux.avancer(0.3)
+		e.jauge = 1; Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
+		presser("F", 0.1)
+		local t0 = Faux.temps
+		while not Contexte.forme and Faux.temps - t0 < 14 do Faux.image(1 / 60) end
+		Faux.avancer(5); e.forme.vie = 1e9; e.fin = 1e12; e.forme.fin = 1e12; Contexte.forme.fin = 1e12
+		return Contexte.forme
+	end
+	local function pret() e.forme.attentes = { A = 0, E = 0, R = 0 }; e.forme.energie = 100; Contexte.forme.attentes = { A = 0, E = 0, R = 0 }; Contexte.forme.energie = 100 end
+	if not process.args[3] or process.args[3] == "assaillant" then
+		local f = devenir("assaillant")
+		local depart, base = compter(), nil
+		pret(); presser("Q", 0.05); Faux.avancer(0.2)
+		ok("mains : la capacité part, il ne frappe pas", f.charge ~= nil and f.charge.nom == "Durcir" and e.forme.charge > Faux.temps)
+		local c0 = e.forme.dernierCoup; Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(0.1)
+		ok("mains : clic refusé pendant la formation", e.forme.dernierCoup == c0)
+		local vues = {}
+		local avant = 0
+		local progres = true
+		for i = 1, 14 do
+			Faux.avancer(0.1)
+			local n, epais = 0, 0
+			for _, p in Effets.dossier:GetChildren() do if string.sub(p:GetAttribute("Forme") or "", 1, 6) == "plaque" and p.Transparency < 0.5 then n += 1; epais += p.Size.Z end end
+			if n < avant then progres = false end
+			avant = n; vues[n] = true
+		end
+		local paliers = 0; for _ in vues do paliers += 1 end
+		ok("mains : les plaques sortent une par une", progres and paliers >= 5 and avant == 10, `{paliers} paliers, {avant} plaques`)
+		Faux.avancer(0.6)
+		ok("mains : durcies, il peut frapper", f.charge == nil and e.forme.durci > Faux.temps and Faux.temps > e.forme.charge)
+		ok("mains : 20 secondes", math.abs((f.durci - Faux.temps) - CC.Durcir.Actif) < 1, f.durci - Faux.temps)
+		-- Au ralenti, puis dix fois de suite.
+		Faux.touche("I", true); Faux.avancer(0.05); Faux.touche("I", false); Faux.avancer(3)
+		ok("essai au ralenti", f.charge ~= nil and f.rythmeGeste == CC.Ralenti, f.rythmeGeste)
+		Faux.avancer(6)
+		local maxi = 0
+		for i = 1, 10 do Faux.touche("U", true); Faux.avancer(0.05); Faux.touche("U", false); Faux.avancer(2.3); maxi = math.max(maxi, compter()) end
+		ok("mains : dix fois de suite, jamais plus de dix plaques", maxi == depart + 10, maxi)
+		Faux.avancer(CC.Durcir.Actif + 2)
+		ok("mains : tout est tombé", compter() == depart and f.corps.anim.commande == nil, compter())
+		-- Il quitte son titan au milieu : tout est rangé.
+		pret(); presser("Q", 0.05); Faux.avancer(1); presser("F", 0.8); Faux.avancer(1)
+		ok("mains : sortie du titan, rien ne reste", Contexte.forme == nil and compter() == 0, compter())
+		Faux.avancer(3)
+	end
+	if not process.args[3] or process.args[3] == "marteau" then
+		local f = devenir("marteau")
+		local depart = compter()
+		local avant = parts()
+		pret(); presser("E", 0.05); Faux.avancer(1.6)
+		ok("marteau : deux secondes d'éclair dans la main ouverte, rien d'autre", f.charge ~= nil and f.arme == "masse" and f.corps.anim.commande.D.index < 0.4)
+		local function vus(nom) local n = 0; for _, p in Effets.dossier:GetChildren() do if string.find(p:GetAttribute("Forme") or "", nom) and p.Transparency < 0.5 then n += 1 end end; return n end
+		ok("marteau : pas encore d'arme", vus("arme_") == 0, vus("arme_"))
+		Faux.avancer(1); ok("marteau : le manche d'abord", vus("manche") > 0 and vus("tete") == 0 and vus("pic") == 0)
+		Faux.avancer(0.5); ok("marteau : puis la tête", vus("tete") == 1 and vus("pic") == 0, vus("pic"))
+		Faux.avancer(0.4); local p1 = vus("pic"); Faux.avancer(1); ok("marteau : puis les pics, un par un", p1 > 0 and p1 < 23 and vus("pic") == 23, p1)
+		ok("marteau : fini, les doigts tiennent le manche", f.armeVisuel ~= nil and f.corps.anim.commande.D.index > 0.9 and f.charge == nil)
+		-- L'arme reste dans la main : à l'arrêt, en marche, en course et en frappant.
+		local loin = 0
+		local function suivre(duree) for _ = 1, duree * 30 do Faux.avancer(1 / 30); local m = nil; for _, p in Effets.dossier:GetChildren() do if p:GetAttribute("Forme") == "arme_manche" and (m == nil or (p.Position - f.corps:prise("D").Position).Magnitude < m) then m = (p.Position - f.corps:prise("D").Position).Magnitude end end; loin = math.max(loin, m or 1e9) end end
+		suivre(0.6); Faux.touche("W", true); suivre(1); Faux.touche("LeftShift", true); suivre(1); Faux.touche("LeftShift", false); Faux.touche("W", false)
+		Faux.touche("MouseButton1", true); Faux.avancer(0.05); Faux.touche("MouseButton1", false); suivre(1.4)
+		ok("marteau : toujours dans la main", loin < f.taille * 0.12, loin)
+		local tordu = 0
+		f.tordVitesse = 0; f.tord = 0; Faux.requerir(dos.Formes.Marteau, "joueur1").tordre(f, 1)
+		for _ = 1, 20 do Faux.image(1 / 60); tordu = math.max(tordu, math.abs(f.tord)) end
+		Faux.avancer(1.6); ok("marteau : le manche se tord puis reprend sa forme", tordu > 0.08 and math.abs(f.tord) < 0.02, string.format("%.2f -> %.3f", tordu, f.tord))
+		-- Encore la touche : il range, l'arme s'effrite en une seconde.
+		pret(); presser("E", 0.05); Faux.avancer(0.4)
+		ok("marteau : rangé, il s'effrite", f.arme == nil and e.forme.arme == nil and compter() > depart)
+		Faux.avancer(1); ok("marteau : plus rien", compter() == depart and f.corps.anim.commande == nil, compter())
+		for i = 1, 10 do Faux.touche("U", true); Faux.avancer(0.05); Faux.touche("U", false); Faux.avancer(4.1) end
+		ok("dix armes de suite : une seule en main", compter() == depart + (if f.arme == "epee" then 3 else 2 + 5 + 23), compter() .. " " .. tostring(f.arme))
+		pret(); presser(if f.arme == "epee" then "Q" else "E", 0.05); Faux.avancer(2.5)
+		ok("dix armes de suite : rien ne reste", compter() == depart, compter())
+		pret(); presser("Q", 0.05); Faux.avancer(3); presser("F", 0.8); Faux.avancer(1)
+		ok("épée : sortie du titan au milieu, rien ne reste", Contexte.forme == nil and compter() == 0, compter())
+	end
+	if not process.args[3] or process.args[3] == "bestial" then
+		local f = devenir("bestial")
+		local bras = {}
+		for i = 1, 4 do
+			pret(); Faux.touche("Q", true); Faux.avancer(0.1); Faux.touche("Q", false); Faux.avancer(0.3); bras[i] = f.geste; Faux.avancer(4)
+		end
+		ok("Bestial : un bras, puis l'autre", bras[1] == "rocher" and bras[2] == "rocher_g" and bras[3] == "rocher" and bras[4] == "rocher_g", table.concat(bras, " "))
+		presser("F", 0.8); Faux.avancer(1)
 	end
 end
 if partie == "coups" then

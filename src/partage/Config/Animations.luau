@@ -111,7 +111,8 @@ A.Titans = liste({
 	{ "grand_bras", 1, "Bras très long lancé en fouet, le poing arrive en dernier.", "long arm swipe", "bestial" },
 	{ "morsure", 1, "La tête part en avant, la mâchoire claque.", "bite attack", "ennemi" },
 	-- Capacités
-	{ "durcir", 1, "Il cogne ses poings l'un contre l'autre : le cristal pousse, étincelles.", "fists together power up", "assaillant cuirasse feminin" },
+	{ "durcir", 1, "Il cogne ses poings l'un contre l'autre : le cristal pousse, étincelles.", "fists together power up", "cuirasse feminin" },
+	{ "mains_durcies", 1, "Il lève les mains et les regarde, doigts écartés ; elles tremblent, durcissent, puis les poings se ferment d'un coup.", "looking at hands power up", "assaillant" },
 	{ "enrage", 1, "Il hurle vers le ciel, bras ouverts, puis se jette en avant.", "rage roar", "assaillant" },
 	{ "epuise", 2, "Après la rage : penché, mains sur les genoux, il souffle.", "exhausted breathing", "assaillant" },
 	{ "charge", 1, "Il court tête baissée à travers tout.", "charge run", "assaillant" },
@@ -123,7 +124,7 @@ A.Titans = liste({
 	{ "esquive", 1, "Pas de côté très rapide, le buste se penche.", "dodge", "feminin" },
 	{ "vapeur", 1, "Bras écartés, tout le corps se contracte, la vapeur sort.", "power release", "colossal" },
 	{ "explosion", 1, "Il se recroqueville, retient sa chaleur, puis s'ouvre d'un coup.", "charging explosion", "colossal" },
-	{ "forger", 1, "La main se lève vers l'éclair, l'arme se forme pendant qu'il tourne.", "summon weapon", "marteau" },
+	{ "forger", 1, "Bras tendu sur le côté, main ouverte ; l'éclair danse dans la paume, l'arme s'y forme, puis son poids tire le bras.", "summon weapon", "marteau" },
 	{ "epee_droite", 1, "Coup d'épée large, de droite à gauche.", "great sword slash", "marteau" },
 	{ "epee_revers", 1, "Le retour, de gauche à droite.", "great sword backslash", "marteau" },
 	{ "epee_haut", 1, "L'épée tombe de haut en bas.", "great sword overhead", "marteau" },

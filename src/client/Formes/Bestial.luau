@@ -4,6 +4,7 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Formes)
 local Cris = require(Vertige.Config.Cris)
 local Cailloux = require(Vertige.Commun.Cailloux)
+local Gestes = require(Vertige.Commun.Gestes)
 local Maths = require(Vertige.Commun.Maths)
 local Client = script.Parent.Parent
 local Contexte = require(Client.Contexte)
@@ -43,8 +44,8 @@ local function rocher(taille: number): any
 	return self
 end
 
-local function paume(f: any): Vector3
-	return f.corps:os("poignetD") * V(-f.taille * 0.03, -f.corps.s.longueurs.main * 0.7, 0)
+local function paume(f: any, c: string): Vector3
+	return f.corps:os("poignet" .. c) * V((if c == "D" then -1 else 1) * f.taille * 0.03, -f.corps.s.longueurs.main * 0.7, 0)
 end
 
 -------------------------------------------------------------- A : on garde la touche appuyée pour viser, on relâche pour lancer
@@ -99,18 +100,21 @@ function M.avancer(f: any, _dt: number, t: number)
 	end
 end
 
-function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
+function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3, geste: string, rythme: number)
 	local t0 = os.clock() - retard
-	f.charge = { nom = "Rocher", mode = "fixe", cap = true, debut = t0, fin = t0 + 2.4 }
-	Commun.jouer(f, "rocher", 1, retard)
+	local g = Gestes.Liste[geste]
+	local lache = g.impacts[1] -- les pierres partent à cet instant du geste
+	local c = if string.sub(geste, -2) == "_g" then "G" else "D"
+	f.charge = { nom = "Rocher", mode = "fixe", cap = true, debut = t0, fin = t0 + (lache + 0.45) / rythme }
+	Commun.jouer(f, geste, rythme, retard)
 	local gros: any = nil
 	local broye = false
 	Commun.effet(f, "rocher", function(t: number): boolean
-		local age = t - t0
+		local age = (t - t0) * rythme
 		if not gros and not broye and age > 0.52 then
 			-- Il l'arrache du sol.
 			gros = rocher(f.taille * 0.17)
-			local p = Commun.sol(paume(f))
+			local p = Commun.sol(paume(f, c))
 			Effets.gravats(p, 10, f.taille * 0.022, 34, ROCHE, Enum.Material.Slate)
 			Effets.souffle("poussiere", p, 12, 3.4)
 			Effets.fissurer(p, f.taille * 0.2, { duree = 9 })
@@ -118,10 +122,10 @@ function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
 			Contexte.dire("tremble", p, 0.6, 260)
 		end
 		if gros then
-			gros.poser(f.corps:os("poignetD") * CFrame.new(-f.taille * 0.07, -f.corps.s.longueurs.main * 0.75, 0))
+			gros.poser(f.corps:os("poignet" .. c) * CFrame.new((if c == "D" then -1 else 1) * f.taille * 0.07, -f.corps.s.longueurs.main * 0.75, 0))
 			if age > 1.16 then
 				-- Les deux mains le broient.
-				local p = paume(f)
+				local p = paume(f, c)
 				gros.detruire()
 				gros, broye = nil, true
 				Effets.gravats(p, 16, f.taille * 0.03, 16, ROCHE, Enum.Material.Slate)
@@ -131,18 +135,18 @@ function M.pouvoirs.Rocher(f: any, retard: number, _cible: Vector3)
 			end
 		end
 		if broye and math.random() < 0.7 then
-			Effets.souffle("poussiere", paume(f), 1, 1.6)
-			Effets.gravats(paume(f), 1, f.taille * 0.012, 6, ROCHE, Enum.Material.Slate)
+			Effets.souffle("poussiere", paume(f, c), 1, 1.6)
+			Effets.gravats(paume(f, c), 1, f.taille * 0.012, 6, ROCHE, Enum.Material.Slate)
 		end
-		return age < 2.05
+		return age < lache
 	end, function()
 		if gros then
 			gros.detruire()
 		end
 	end)
-	Commun.apres(f, 1.9 - retard, function()
+	Commun.apres(f, (lache - 0.16) / rythme - retard, function()
 		Commun.trainee(f, function()
-			local p = paume(f)
+			local p = paume(f, c)
 			return p + HAUT * f.taille * 0.05, p - HAUT * f.taille * 0.05
 		end, 0.35, rgb(236, 226, 206), 0.5)
 	end)
@@ -262,7 +266,7 @@ function M.pouvoirs.Fauchage(f: any, retard: number)
 	f.charge = { nom = "Fauchage", mode = "fixe", debut = os.clock(), fin = os.clock() + dans + 0.4 }
 	Commun.apres(f, dans - 0.24, function()
 		Commun.trainee(f, function()
-			local p = paume(f)
+			local p = paume(f, "D")
 			return p + HAUT * f.taille * 0.06, p - HAUT * f.taille * 0.04
 		end, 0.55, rgb(236, 226, 206), 0.6)
 		Sons.jouer("lancer_bras", f.corps:os("buste").Position, 1, 1.1)

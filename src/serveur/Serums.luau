@@ -60,7 +60,7 @@ function Serums.creer(e: Etat.Joueur, id: string): Etat.Forme
 		id = id, e = e, taille = forme.taille, debut = t, fin = t + C.Duree, vie = forme.vie, energie = C.Energie, armure = if forme.armure then forme.armure.points else 0, rythme = forme.rythme,
 		dernierCoup = 0, charge = 0, attentes = { A = 0, E = 0, R = 0 },
 		garde = false, gardeDebut = 0, gardeFin = 0, contre = 0,
-		durci = 0, rage = 0, fatigue = 0, reductionFin = 0, vapeur = 0, hypnose = 0, porteFin = 0,
+		vite = 1, durci = 0, rage = 0, fatigue = 0, reductionFin = 0, vapeur = 0, hypnose = 0, porteFin = 0,
 		serie = 0, serieId = nil, tient = nil, arme = nil, direction = nil, point = nil,
 	}
 end
@@ -285,6 +285,20 @@ function Serums.pouvoir(e: Etat.Joueur, touche: any, cible: any, force: any)
 	end
 	Commun.payer(e, k.cout)
 	Reseau.Forme:FireClient(e.joueur, "attentes", touche, k.attente)
+end
+
+-- Zone de test (Studio) : rejoue la capacité tout de suite, à vitesse normale ou au ralenti. Marteau d'armes : épée et marteau à tour de rôle.
+function Serums.essayer(e: Etat.Joueur, vite: number)
+	local f = e.forme :: any
+	if not f or not Etat.actif(e) or os.clock() < f.charge then
+		return
+	end
+	local touche = if f.id == "marteau" and f.arme == "epee" then "E" else "A"
+	f.vite = math.clamp(vite, 0.1, 1)
+	f.energie = C.Energie
+	f.attentes[touche] = 0
+	Modules[f.id][touche](e, f, (e.racine :: BasePart).Position + (e.racine :: BasePart).CFrame.LookVector * 300, 1)
+	f.vite = 1
 end
 
 -- Où il regarde, pendant qu'il vise ou qu'il porte quelqu'un.

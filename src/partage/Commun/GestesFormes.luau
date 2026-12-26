@@ -13,6 +13,8 @@ local function fusion(a: Os, b: Os): Os
 	return r
 end
 
+local Capacites = require(script.Parent.Parent.Config.CapacitesConfig)
+
 return function(L: { [string]: any }, o: Outils): { string }
 	local coup, poing, main = o.coup, o.poing, o.main
 	local function poings(x: Os): Os
@@ -238,17 +240,53 @@ return function(L: { [string]: any }, o: Outils): { string }
 		},
 	}
 
+	-------------------------------------------------------------- Assaillant
+	-- Il lève les mains et les regarde ; elles tremblent pendant que la peau durcit ; puis les poings se ferment d'un coup (temps : Config/CapacitesConfig).
+	do
+		local D = Capacites.Durcir
+		local LEVE: Os = mains({ bassin = { -2, 0, 0 }, colonne = { -3, 0, 0 }, buste = { -4, 0, 0 }, cou = { -12, 0, 0 }, tete = { -14, 0, 0 }, epauleD = { 46, -6, 14 }, coudeD = { 92, 0, 0 }, epauleG = { 46, -8, -8 }, coudeG = { 92, 0, 0 } })
+		local cles: { any } = { { t = D.Leve, f = "freine", bas = 0.01, os = LEVE } }
+		local t, n = D.Leve, 0
+		while t < D.Poings - 0.16 do
+			t += 0.085
+			n += 1
+			table.insert(cles, { t = t, f = "doux", bas = 0.01 + 0.01 * n / 15, os = fusion(LEVE, {
+				coudeD = { 92 + 2.2 * math.sin(n * 2.4), 0, 0 }, coudeG = { 92 + 2.2 * math.sin(n * 2.7 + 1), 0, 0 },
+				poignetD = { 4 * math.sin(n * 2.2), 12 * math.sin(n * 0.9), 3 * math.sin(n * 2.9) }, poignetG = { 4 * math.sin(n * 2.5 + 2), -12 * math.sin(n * 0.8 + 0.6), 3 * math.sin(n * 3.1) },
+			}) })
+		end
+		table.insert(cles, { t = D.Poings, f = "accelere", bas = 0.04, os = poings({ bassin = { -4, 0, 0 }, colonne = { -7, 0, 0 }, buste = { -10, 0, 0 }, cou = { -4, 0, 0 }, tete = { -6, 0, 0 }, epauleD = { 30, 8, 20 }, coudeD = { 98, 0, 0 }, epauleG = { 30, -8, -20 }, coudeG = { 98, 0, 0 } }) })
+		table.insert(cles, { t = D.Poings + 0.2, f = "freine", bas = 0.02, os = poings({ colonne = { 0, 0, 0 }, buste = { 2, 0, 0 }, cou = { 0, 0, 0 }, epauleD = { 24, 6, 26 }, coudeD = { 92, 0, 0 }, epauleG = { 24, -6, -26 }, coudeG = { 92, 0, 0 } }) })
+		table.insert(cles, { t = D.Fin + 0.35, f = "doux", bas = 0, os = poings({}) })
+		L.mains_durcies = { duree = D.Fin + 0.35, impacts = { D.Poings }, main = "poignetD", muet = true, cles = cles }
+	end
+
 	-------------------------------------------------------------- Marteau d'armes
-	-- L'arme naît dans sa main droite, bras levé, puis il la fait siffler vers le sol.
-	L.forger = {
-		duree = 1.15, impacts = { 0.7 }, main = "poignetD",
-		cles = {
-			{ t = 0.28, f = "freine", bas = 0.02, os = main({ bassin = { 2, -14, 0 }, colonne = { 4, -6, 0 }, buste = { 6, -12, 0 }, cou = { 8, -6, 0 }, tete = { 8, -10, 0 }, epauleD = { 124, 0, 40 }, coudeD = { 46, 0, 0 }, epauleG = { 30, 0, -24 }, coudeG = { 50, 0, 0 } }, "D") },
-			{ t = 0.68, f = "doux", bas = 0.02, os = poing({ bassin = { 2, -16, 0 }, colonne = { 6, -8, 0 }, buste = { 8, -14, 0 }, cou = { 10, -6, 0 }, tete = { 8, -10, 0 }, epauleD = { 132, 0, 38 }, coudeD = { 38, 0, 0 }, epauleG = { 34, 0, -26 }, coudeG = { 54, 0, 0 } }, "D") },
-			{ t = 0.86, f = "accelere", bas = 0.05, os = poing({ bassin = { -8, 12, 0 }, colonne = { -8, 6, 0 }, buste = { -10, 12, 0 }, cou = { 8, -8, 0 }, epauleD = { 20, 0, 40 }, coudeD = { 14, 0, 0 }, epauleG = { 20, 0, -30 }, coudeG = { 40, 0, 0 } }, "D") },
-			{ t = 1.15, f = "doux", bas = 0, os = poing({}, "D") },
-		},
-	}
+	-- Il tend le bras sur le côté, la main ouverte ; l'éclair danse dans sa paume, puis l'arme s'y forme (temps : Config/CapacitesConfig).
+	do
+		local A = Capacites.Arme
+		local BRAS: Os = main({ bassin = { 0, -6, 0 }, colonne = { 1, -4, 0 }, buste = { 2, -8, 0 }, cou = { -2, -16, 0 }, tete = { -4, -22, 0 }, epauleD = { 74, 0, 74 }, coudeD = { 16, 0, 0 }, epauleG = { -6, 0, -14 }, coudeG = { 26, 0, 0 } }, "D")
+		local cles: { any } = { { t = A.Ouvre, f = "freine", bas = 0.012, os = BRAS } }
+		-- Le bras tremble un peu, jamais deux fois pareil ; puis il remonte sous l'arme qui prend du poids.
+		local n = 0
+		local t = A.Ouvre
+		while t < A.Fin - 0.2 do
+			t += 0.11
+			n += 1
+			local u = math.clamp((t - A.Eclair) / (A.Fin - A.Eclair), 0, 1)
+			local k = 1 - u * 0.5
+			table.insert(cles, { t = t, f = "doux", bas = 0.012 + 0.014 * u, os = fusion(BRAS, {
+				epauleD = { 74 + 4 * u + 1.1 * k * math.sin(n * 2.1), 0, 74 - 8 * u + 1.3 * k * math.sin(n * 2.9 + 1) },
+				coudeD = { 16 + 10 * u + 2.2 * k * math.sin(n * 2.6), 0, 0 },
+				poignetD = { 3 * k * math.sin(n * 2.3 + 2), 5 * k * math.sin(n * 1.7), 0 },
+			}) })
+		end
+		-- L'arme est finie : son poids tire le bras vers le bas, il la relève.
+		table.insert(cles, { t = A.Fin + 0.28, f = "accelere", bas = 0.045, os = poing({ bassin = { -6, -10, 0 }, colonne = { -6, -6, -2 }, buste = { -8, -12, -4 }, cou = { 2, -8, 0 }, tete = { 0, -12, 0 }, epauleD = { 34, 0, 46 }, coudeD = { 8, 0, 0 }, epauleG = { 24, 0, -34 }, coudeG = { 40, 0, 0 } }, "D") })
+		table.insert(cles, { t = A.Fin + 0.55, f = "freine", bas = 0.02, os = poing({ bassin = { 0, -4, 0 }, colonne = { 0, -2, 0 }, buste = { 2, -4, 0 }, epauleD = { 48, 0, 34 }, coudeD = { 46, 0, 0 }, epauleG = { 6, 0, -20 }, coudeG = { 32, 0, 0 } }, "D") })
+		table.insert(cles, { t = A.Fin + A.Poids, f = "doux", bas = 0, os = poing({}, "D") })
+		L.forger = { duree = A.Fin + A.Poids, impacts = { A.Fin }, main = "poignetD", muet = true, cles = cles }
+	end
 	L.epee_droite = coup(
 		poing({ bassin = { 0, -34, 0 }, colonne = { 2, -20, 0 }, buste = { 4, -34, 0 }, cou = { 0, 30, 0 }, tete = { 0, 28, 0 }, epauleD = { 54, 0, 96 }, coudeD = { 58, 0, 0 }, epauleG = { 60, 0, -14 }, coudeG = { 60, 0, 0 } }, "D"),
 		poing({ bassin = { -6, 26, 0 }, colonne = { -6, 16, 0 }, buste = { -8, 30, 0 }, cou = { 4, -24, 0 }, tete = { 4, -22, 0 }, epauleD = { 86, 54, 32 }, coudeD = { 8, 0, 0 }, epauleG = { -26, 0, -40 }, coudeG = { 40, 0, 0 } }, "D"),
@@ -313,22 +351,29 @@ return function(L: { [string]: any }, o: Outils): { string }
 	}
 
 	-------------------------------------------------------------- Bestial
-	-- Un seul mouvement : il arrache le rocher, le broie, s'enroule comme un lanceur, et tout part de la hanche.
+	-- Comme un lanceur de baseball : il arrache le rocher, le broie, s'enroule, puis tout part de la hanche et passe par-dessus l'épaule.
+	-- La version « rocher_g » fait la même chose du bras gauche : il alterne.
 	L.rocher = {
-		duree = 3, impacts = { 2.08 }, main = "poignetD", jambe = "G", fenetre = 0.1,
+		duree = 3.1, impacts = { 2.15 }, main = "poignetD", libre = true, fenetre = 0.1,
 		cles = {
+			-- Il se penche et arrache le rocher.
 			{ t = 0.45, f = "doux", bas = 0.17, os = main({ bassin = { -26, -6, 0 }, colonne = { -24, -8, 0 }, buste = { -20, -12, 0 }, cou = { 34, 0, 0 }, epauleD = { 66, 0, 6 }, coudeD = { 6, 0, 0 }, epauleG = { 40, 0, -20 }, coudeG = { 30, 0, 0 }, hancheG = { 62, 0, -6 }, genouG = { -76, 0, 0 }, chevilleG = { 40, 0, 0 } }, "D") },
 			{ t = 0.6, f = "accelere", bas = 0.18, os = poing({ bassin = { -28, -6, 0 }, colonne = { -26, -8, 0 }, buste = { -22, -14, 0 }, cou = { 34, 0, 0 }, epauleD = { 64, 0, 6 }, coudeD = { 4, 0, 0 }, epauleG = { 40, 0, -20 }, coudeG = { 30, 0, 0 }, hancheG = { 64, 0, -6 }, genouG = { -78, 0, 0 }, chevilleG = { 40, 0, 0 } }, "D") },
-			{ t = 1.0, f = "doux", bas = 0.02, os = poing({ bassin = { 0, -4, 0 }, colonne = { 2, 0, 0 }, buste = { 4, -4, 0 }, cou = { -10, 0, 0 }, tete = { -8, 0, 0 }, epauleD = { 78, 26, -8 }, coudeD = { 96, 0, 0 }, epauleG = { 70, -20, 6 }, coudeG = { 96, 0, 0 }, hancheG = { 16, 0, -4 }, genouG = { -20, 0, 0 }, chevilleG = { 8, 0, 0 } }, "D") },
+			{ t = 1, f = "doux", bas = 0.02, os = poing({ bassin = { 0, -4, 0 }, colonne = { 2, 0, 0 }, buste = { 4, -4, 0 }, cou = { -10, 0, 0 }, tete = { -8, 0, 0 }, epauleD = { 78, 26, -8 }, coudeD = { 96, 0, 0 }, epauleG = { 70, -20, 6 }, coudeG = { 96, 0, 0 }, hancheG = { 16, 0, -4 }, genouG = { -20, 0, 0 }, chevilleG = { 8, 0, 0 } }, "D") },
 			-- Les deux mains écrasent la roche.
 			{ t = 1.2, f = "accelere", bas = 0.05, os = poings({ bassin = { -4, 0, 0 }, colonne = { -6, 0, 0 }, buste = { -10, 0, 0 }, cou = { -10, 0, 0 }, tete = { -8, 0, 0 }, epauleD = { 74, 34, -14 }, coudeD = { 104, 0, 0 }, epauleG = { 74, -34, 14 }, coudeG = { 104, 0, 0 }, hancheG = { 22, 0, -4 }, genouG = { -30, 0, 0 }, chevilleG = { 10, 0, 0 } }) },
-			-- L'élan : la jambe gauche monte, le dos s'enroule, le bras recule.
-			{ t = 1.75, f = "doux", bas = 0.02, os = poing({ bassin = { 8, -72, 0 }, colonne = { 6, -16, 0 }, buste = { 10, -20, 0 }, cou = { 0, 46, 0 }, tete = { 0, 40, 0 }, epauleD = { 40, 0, 96 }, coudeD = { 70, 0, 0 }, epauleG = { 90, 0, -30 }, coudeG = { 24, 0, 0 }, hancheG = { 96, 0, -4 }, genouG = { -104, 0, 0 }, chevilleG = { -20, 0, 0 } }, "D") },
-			-- Le pied se pose loin devant, la hanche tourne, le bras traîne derrière.
-			{ t = 1.95, f = "doux", bas = 0.1, os = poing({ bassin = { 6, -20, 0 }, colonne = { 10, -20, 0 }, buste = { 18, -34, 0 }, cou = { 0, 30, 0 }, tete = { 0, 24, 0 }, epauleD = { 80, 0, 108 }, coudeD = { 96, 0, 0 }, epauleG = { 60, 0, -40 }, coudeG = { 40, 0, 0 }, hancheG = { 62, 0, -6 }, genouG = { -40, 0, 0 }, chevilleG = { -4, 0, 0 } }, "D") },
-			{ t = 2.1, f = "accelere", bas = 0.12, os = main({ bassin = { -14, 30, 0 }, colonne = { -16, 18, 0 }, buste = { -18, 26, 0 }, cou = { 12, -26, 0 }, tete = { 6, -24, 0 }, epauleD = { 112, 0, 50 }, coudeD = { 8, 0, 0 }, epauleG = { -24, 0, -30 }, coudeG = { 60, 0, 0 }, hancheG = { 70, 0, -6 }, genouG = { -50, 0, 0 }, chevilleG = { 0, 0, 0 } }, "D") },
-			{ t = 2.3, f = "freine", bas = 0.13, os = main({ bassin = { -30, 44, 0 }, colonne = { -26, 24, 0 }, buste = { -30, 38, 0 }, cou = { 22, -34, 0 }, tete = { 10, -30, 0 }, epauleD = { 50, 34, 0 }, coudeD = { 20, 0, 0 }, epauleG = { -40, 0, -30 }, coudeG = { 60, 0, 0 }, hancheG = { 80, 0, -6 }, genouG = { -56, 0, 0 }, chevilleG = { 4, 0, 0 } }, "D") },
-			{ t = 3, f = "doux", bas = 0, os = {} },
+			-- La position du lanceur : de profil, le genou avant monte contre la poitrine, les mains ensemble.
+			{ t = 1.62, f = "doux", bas = 0, os = poing({ bassin = { 8, -78, 0 }, colonne = { 2, -8, 0 }, buste = { 4, -12, 0 }, cou = { 0, 42, 0 }, tete = { 0, 40, 0 }, epauleD = { 58, 30, 0 }, coudeD = { 104, 0, 0 }, epauleG = { 66, -16, 4 }, coudeG = { 96, 0, 0 }, hancheG = { 108, 0, -4 }, genouG = { -112, 0, 0 }, chevilleG = { -18, 0, 0 } }, "D") },
+			-- Il s'ouvre : le bras part loin en arrière, l'autre pointe la cible, la jambe avant s'en va devant.
+			{ t = 1.88, f = "doux", bas = 0.07, os = poing({ bassin = { 10, -64, 4 }, colonne = { 6, -14, 4 }, buste = { 8, -20, 6 }, cou = { 0, 46, 0 }, tete = { 0, 42, 0 }, epauleD = { -14, 0, 86 }, coudeD = { 18, 0, 0 }, epauleG = { 26, 0, -88 }, coudeG = { 10, 0, 0 }, hancheG = { 66, 0, -26 }, genouG = { -34, 0, 0 }, chevilleG = { 0, 0, 0 }, hancheD = { -10, 0, 10 }, genouD = { -34, 0, 0 }, chevilleD = { 18, 0, 0 } }, "D") },
+			-- Le pied se pose, la hanche tourne ; l'épaule suit et la main reste loin derrière la tête.
+			{ t = 2, f = "doux", bas = 0.11, os = poing({ bassin = { 8, -16, 0 }, colonne = { 12, -20, 0 }, buste = { 20, -30, 0 }, cou = { -2, 30, 0 }, tete = { 0, 26, 0 }, epauleD = { 96, 0, 100 }, coudeD = { 98, 0, 0 }, epauleG = { 20, 0, -46 }, coudeG = { 70, 0, 0 }, hancheG = { 66, 0, -8 }, genouG = { -52, 0, 0 }, chevilleG = { -6, 0, 0 }, hancheD = { -34, 0, 8 }, genouD = { -26, 0, 0 }, chevilleD = { 30, 0, 0 } }, "D") },
+			-- Par-dessus l'épaule : le bras se déplie d'un coup, la main lâche les pierres tout devant.
+			{ t = 2.1, f = "accelere", bas = 0.13, os = main({ bassin = { -16, 30, 0 }, colonne = { -16, 16, 0 }, buste = { -18, 24, 0 }, cou = { 14, -24, 0 }, tete = { 8, -22, 0 }, epauleD = { 134, 0, 32 }, coudeD = { 8, 0, 0 }, epauleG = { 24, 0, -40 }, coudeG = { 112, 0, 0 }, hancheG = { 74, 0, -8 }, genouG = { -58, 0, 0 }, chevilleG = { 0, 0, 0 }, hancheD = { -46, 0, 6 }, genouD = { -20, 0, 0 }, chevilleD = { 34, 0, 0 } }, "D") },
+			-- La main finit sa course en bas, de l'autre côté du corps ; la jambe arrière se soulève.
+			{ t = 2.34, f = "freine", bas = 0.16, os = main({ bassin = { -26, 46, 0 }, colonne = { -22, 24, 0 }, buste = { -26, 40, 0 }, cou = { 26, -34, 0 }, tete = { 14, -30, 0 }, epauleD = { 44, 46, -26 }, coudeD = { 16, 0, 0 }, epauleG = { 34, 0, -34 }, coudeG = { 118, 0, 0 }, hancheG = { 88, 0, -8 }, genouG = { -64, 0, 0 }, chevilleG = { 8, 0, 0 }, hancheD = { -52, 0, 8 }, genouD = { -56, 0, 0 }, chevilleD = { 20, 0, 0 } }, "D") },
+			{ t = 2.6, f = "doux", bas = 0.13, os = main({ bassin = { -22, 40, 0 }, colonne = { -18, 20, 0 }, buste = { -22, 34, 0 }, cou = { 26, -32, 0 }, tete = { 16, -28, 0 }, epauleD = { 34, 44, -22 }, coudeD = { 26, 0, 0 }, epauleG = { 30, 0, -34 }, coudeG = { 110, 0, 0 }, hancheG = { 72, 0, -8 }, genouG = { -54, 0, 0 }, chevilleG = { 6, 0, 0 }, hancheD = { -34, 0, 8 }, genouD = { -44, 0, 0 }, chevilleD = { 16, 0, 0 } }, "D") },
+			{ t = 3.1, f = "doux", bas = 0, os = {} },
 		},
 	}
 	-- Ses longs bras fauchent un demi-tour complet autour de lui.
@@ -354,5 +399,5 @@ return function(L: { [string]: any }, o: Outils): { string }
 
 
 	-- Ceux qui ont aussi une version gauche.
-	return { "sauvage", "low_kick", "circulaire", "grand_bras" }
+	return { "sauvage", "low_kick", "circulaire", "grand_bras", "rocher" }
 end

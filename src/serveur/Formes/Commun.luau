@@ -83,7 +83,7 @@ function Commun.main(e: Etat.Joueur, geste: string, tg: number, visee: number): 
 	local os_ = Commun.os(e, g.main or "poignetD", geste, tg, visee)
 	local arme = f.arme and C.Formes[f.id].armes[f.arme]
 	if arme and g.main == "poignetD" then
-		local l = arme.longueur * f.taille * (if f.arme == "epee" then 0.55 else 0.78)
+		local l = arme.longueur * f.taille * arme.frappe
 		return os_ * V(0, -s.longueurs.main * 0.6, -l)
 	end
 	return os_ * V(0, -s.longueurs.main * 0.6 * (C.Formes[f.id].allonge or 1), 0)

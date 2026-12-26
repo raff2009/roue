@@ -76,7 +76,7 @@ else
 		local n = 0
 		for _, nom in PT.Formes do local x = PT.creer(nom, require("@lune/roblox").Color3.new(1, 1, 1)); if x and x.taille.Magnitude > 0.01 then n += 1 end end
 		for _, nom in PT.Peaux do if PT.peau(nom) then n += 1 end end
-		ok("en jeu : os, armes et peaux", n == 19 + 15, n); Faux.cote = c
+		ok("en jeu : os, armes et peaux", n == #PT.Formes + #PT.Peaux, n); Faux.cote = c
 	end
 	ok("en jeu : aucun avis", a.PlayerGui.Avis.Enabled == false)
 	local c = Faux.cote; Faux.cote = "joueur1"

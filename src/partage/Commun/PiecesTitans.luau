@@ -4,7 +4,7 @@
 local rgb = Color3.fromRGB
 return {
 	Taille = 10,
-	Formes = { "os_long", "os_double", "os_crane", "os_cage", "os_bassin", "os_main", "os_pied", "arme_epee", "arme_marteau", "croc", "main_mordue", "boule_vive1", "boule_vive2", "boule_filets", "nuage_1", "nuage_2", "nuage_3", "nuage_4", "champignon_tete", "champignon_pied", "collerette", "ciel_1", "ciel_2", "ciel_3", "ciel_4" },
+	Formes = { "os_long", "os_double", "os_crane", "os_cage", "os_bassin", "os_main", "os_pied", "arme_manche", "arme_pommeau", "arme_tete", "arme_pic", "arme_poignee", "arme_garde", "arme_lame", "plaque_1", "plaque_2", "plaque_3", "plaque_4", "plaque_5", "croc", "main_mordue", "boule_vive1", "boule_vive2", "boule_filets", "nuage_1", "nuage_2", "nuage_3", "nuage_4", "champignon_tete", "champignon_pied", "collerette", "ciel_1", "ciel_2", "ciel_3", "ciel_4" },
 	-- Les skins fournis avec le jeu (voir Config/Skins) : leurs morceaux et la couleur de chacun.
 	Parures = {
 		lame_gunblade = { poignee = rgb(52, 53, 56), bas = rgb(178, 181, 186), haut = rgb(178, 181, 186), reflet = 0.12 },

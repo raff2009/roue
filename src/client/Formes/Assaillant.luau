@@ -1,5 +1,5 @@
 --!strict
--- Titan Assaillant, à l'écran : poings de diamant, mode enragé, charge.
+-- Titan Assaillant, à l'écran : mains qui durcissent (plaques sur les doigts), mode enragé, charge.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local C = require(Vertige.Config.Formes)
 local Cris = require(Vertige.Config.Cris)
@@ -14,70 +14,202 @@ local K = C.Capacites.assaillant
 local V = Vector3.new
 local rgb = Color3.fromRGB
 local M = { pouvoirs = {} } :: any
-local DIAMANT = rgb(186, 236, 255)
+local CC = require(Vertige.Config.CapacitesConfig)
+local T = require(Vertige.Config.TransformationConfig)
+local Doigts = require(Vertige.Commun.Doigts)
+local Maths = require(Vertige.Commun.Maths)
+local Camera = require(Client.Camera)
+local D = CC.Durcir
+local BLANC, GRIS = rgb(255, 255, 255), rgb(120, 122, 126)
+local DIAMANT = D.Vive -- la trace d'un poing durci dans l'air
 local ROUGE = rgb(255, 44, 28)
 
--- Où vont les blocs : le dos des quatre doigts (deux rangées), le dos de la main, puis tout l'avant-bras.
-local function blocs(f: any): { Commun.Plaque }
-	local s = f.corps.s
-	local H, L = f.taille, s.longueurs
-	local liste: { Commun.Plaque } = {}
-	for _, c in { "D", "G" } do
-		local signe = if c == "D" then 1 else -1
-		local n = 0
-		local r = s.rayons[s.index["doigts" .. c]]
-		local function poser(os_: string, dehors: number, y: number, z: number, t: Vector3, tourne: number?)
-			n += 1
-			local cf = CFrame.Angles(0, tourne or 0, 0) * CFrame.new(signe * (dehors + t.X * 0.4), y, z)
-			table.insert(liste, { os = os_ .. c, cf = cf * CFrame.Angles((math.random() - 0.5) * 0.12, 0, (math.random() - 0.5) * 0.1), taille = t, depart = n * 0.032 + (if c == "G" then 0.05 else 0) })
+-------------------------------------------------------------- A : les mains durcissent, un doigt après l'autre
+local DOIGTS = { "index", "majeur", "annulaire", "auriculaire", "pouce" }
+
+function M.pouvoirs.Diamant(f: any, retard: number, _montee: number, duree: number, vite: number?)
+	local v = vite or 1
+	local t0 = os.clock() - retard
+	local corps = f.corps
+	local H = f.taille
+	local places = Doigts[corps.modele]
+	Commun.retirer(f, "diamant")
+	Commun.jouer(f, "mains_durcies", v, retard)
+	f.durci = t0 + D.Fin / v + duree
+	f.charge = { nom = "Durcir", mode = "libre", part = D.Marche, debut = t0, fin = t0 + D.Fin / v }
+	-- Le temps de la capacité : la formation (au ralenti pendant un essai), les 20 secondes, puis l'effritement.
+	local function ageA(t: number): number
+		local a = (t - t0) * v
+		if a <= D.Fin then
+			return a
 		end
-		local large = H * 0.0135
-		for k = 0, 3 do
-			poser("doigts", r * 0.55, -L.main * 0.10, (k - 1.5) * large * 1.06, V(H * 0.015, L.main * 0.26, large))
+		local b = t - t0 - D.Fin / v
+		return if b < duree then D.Fin + b else D.Fin + duree + (b - duree) * v
+	end
+	local fini = false
+	local plaques: { any } = {}
+	task.spawn(function()
+		if not places then
+			return
 		end
-		for k = 0, 3 do
-			poser("phalange", r * 0.5, -L.main * 0.08, (k - 1.5) * large * 1.06, V(H * 0.012, L.main * 0.2, large * 0.94))
-		end
-		for k = 0, 2 do
-			poser("poignet", r * 0.6, -L.main * 0.3, (k - 1) * large * 1.4, V(H * 0.013, L.main * 0.36, large * 1.3))
-		end
-		-- L'avant-bras : des rangées de blocs, du poignet vers le coude.
-		local avant = s.repos[s.index["coude" .. c]].Position.Y - s.repos[s.index["poignet" .. c]].Position.Y
-		local ra = s.rayons[s.index["coude" .. c]]
-		for rang = 0, 3 do
-			for k = -2, 2 do
-				local h = avant * (0.92 - rang * 0.19)
-				poser("coude", ra * (0.72 + 0.1 * rang), -h, 0, V(H * (0.013 + 0.004 * (rang % 2)), avant * 0.185, ra * 0.62), signe * k * 0.62)
+		for c, cote in { "D", "G" } do
+			for i, d in DOIGTS do
+				local q = places[d .. cote]
+				-- Cinq formes ; à droite et à gauche elles sont retournées : jamais deux pareilles.
+				local x = q and Pieces.creer("plaque_" .. ((i + (c - 1) * 2 - 1) % 5 + 1), D.Vive, Enum.Material.SmoothPlastic)
+				if fini then
+					if x then
+						x.p:Destroy()
+					end
+					return
+				elseif x then
+					x.p.Transparency = 1
+					local depart = D.Pousse[1] + (D.Pousse[2] - D.Pousse[1] - D.ParDoigt - 0.06) * (i - 1) / 4 + (c - 1) * 0.06
+					local cf = CFrame.fromMatrix(q[1] * H, q[2]:Cross(q[3]), q[2], q[3])
+					table.insert(plaques, { x = x, p = x.p, d = d, c = cote, cf = if c == 2 then cf * CFrame.Angles(0, 0, math.pi) else cf, l = q[4] * H, L = q[5] * H, depart = depart, casse = 0.18 + 0.7 * math.random() })
+				end
 			end
+		end
+	end)
+	local couleur = T.Titans[f.id].eclair
+	local arcs = Effets.arcs(D.Arcs * 2, 4, couleur:Lerp(BLANC, 0.75), couleur)
+	local mains: any = { D = { ecart = 1 }, G = { ecart = 1 } }
+	corps.anim.commande = mains
+	local faits: { [string]: boolean } = {}
+	local function des(cle: string, vrai: boolean, action: () -> ())
+		if vrai and not faits[cle] then
+			faits[cle] = true
+			action()
 		end
 	end
-	return liste
-end
-
-function M.pouvoirs.Diamant(f: any, retard: number, montee: number, duree: number)
-	Commun.jouer(f, "durcir", 1.3, retard)
-	f.durci = os.clock() + montee + duree
-	Commun.plaques(f, "diamant", blocs(f), montee + duree, {
-		couleur = DIAMANT, matiere = Enum.Material.Glass, transparence = 0.22, reflet = 0.35, eclats = "cristal", sons = 4,
-		sens = function(q: any): number
-			return if string.sub(q.os, -1) == "D" then 1 else -1
-		end,
-		pendant = function(t: number, pieces: { any })
-			-- Un reflet court sur les blocs.
-			local n = #pieces
-			if n > 0 and math.random() < 0.18 then
-				Effets.souffle("cristal", pieces[math.random(1, n)].p.CFrame.Position, 1, 0.9)
+	local rafale, miettes = 0, 0
+	Commun.effet(f, "diamant", function(t: number, dt: number): boolean
+		local a = ageA(t)
+		local actif = a - D.Fin
+		-- Les doigts : tendus et écartés, puis ils se crispent, puis le poing se ferme d'un coup.
+		if a < D.Fin + 0.12 then
+			for c, m in mains do
+				local ferme = math.clamp((a - D.Poings + 0.05) / 0.07, 0, 1)
+				local crispe = Maths.plage(a, D.Leve, D.Leve + 0.25)
+				for i, d in DOIGTS do
+					local n = math.sin(a * 17 + i * 2.1 + (if c == "D" then 0 else 1.3)) * 0.5 + math.sin(a * 29 + i * 3.7) * 0.5
+					local ouvert = -0.06 + crispe * (0.16 + 0.13 * n)
+					m[d] = ouvert + (1 - ouvert) * ferme
+				end
+				m.ecart = (1 - ferme) * (1 - 0.35 * crispe)
 			end
-			local _ = t
-		end,
-	})
-	Sons.jouer("cristaux", f.corps:os("poignetD").Position, 1, 0.7)
-	Commun.apres(f, montee * 0.9, function()
-		for _, c in { "G", "D" } do
-			local p = f.corps:os("poignet" .. c).Position
-			Effets.souffle("cristal", p, 24, 2)
-			Effets.onde(p, f.taille * 0.16, DIAMANT, 0.35)
+		elseif corps.anim.commande == mains then
+			corps.anim.commande = nil -- ses mains suivent de nouveau ses gestes
 		end
+		-- Un petit éclair court le long des doigts : il change de forme, il ne clignote pas.
+		local force = Maths.plage(a, D.Leve, D.Leve + 0.14) * (1 - Maths.plage(a, D.Poings, D.Poings + 0.16))
+		if force > 0 then
+			rafale -= dt * v
+			if rafale <= 0 then
+				rafale = 0.055
+				local u = math.clamp((a - D.Pousse[1]) / (D.Pousse[2] - D.Pousse[1]), 0, 1)
+				for c, cote in { "D", "G" } do
+					for k = 1, D.Arcs do
+						local i = math.clamp(math.floor(u * 5) + 1 + (if k == 1 then 0 else math.random(-1, 1)), 1, 5)
+						local os_ = corps:phalanges(DOIGTS[i], cote)
+						local q = places and places[DOIGTS[i] .. cote]
+						local dehors = if q then os_[1]:VectorToWorldSpace(q[3]) * q[4] * H * 0.7 else V()
+						local base = if q then os_[1] * (q[1] * H) + dehors * 0.4 else os_[1].Position
+						local bout = os_[3].Position + (os_[3].Position - os_[2].Position) * 0.8 + dehors
+						if k == 2 then
+							-- Celui-là saute d'un doigt à l'autre, sur le dos de la main.
+							local j = if i < 4 then i + 1 else i - 1
+							local r = places and places[DOIGTS[j] .. cote]
+							local autre = corps:phalanges(DOIGTS[j], cote)[1]
+							bout = if r then autre * ((r[1] + r[3] * r[4] * 0.8) * H) else autre.Position
+						end
+						arcs.tracer((c - 1) * D.Arcs + k, base, bout, 0.2, D.EpaisseurArc * H * (0.7 + 0.5 * math.random()), 1 - 0.95 * force)
+						if math.random() < 0.12 then
+							Effets.souffle("etincelle", bout, 1, 1, nil, couleur)
+						end
+					end
+				end
+				arcs.poser()
+			end
+			des("son", true, function()
+				Sons.pendant(CC.Sons.eclair, function(): Vector3
+					return corps:os("poignetD").Position
+				end, (D.Poings - D.Leve) / v, 1)
+			end)
+		elseif a > D.Poings and not faits.eteint then
+			faits.eteint = true
+			arcs.eteindre()
+		end
+		if f.moi then
+			Camera.approche = if a < D.Fin then CC.Camera else 0
+		end
+		-- Les poings se ferment : les dernières plaques se verrouillent.
+		des("ferme", a >= D.Poings + 0.02, function()
+			for _, c in { "G", "D" } do
+				local p = corps:main(c)
+				Effets.souffle("etincelle", p, D.Etincelles, 2, nil)
+				Effets.gravats(p, D.Eclats, H * 0.007, 12, D.Couleur, Enum.Material.Slate)
+			end
+			Sons.jouer(CC.Sons.durci, corps:os("buste").Position, 1)
+			Contexte.dire("tremble", corps:os("buste").Position, 0.35, 200)
+		end)
+		-- Les plaques.
+		local fin = a - (D.Fin + duree)
+		miettes -= dt
+		local tombe = miettes <= 0 and fin > 0
+		if tombe then
+			miettes = 0.07 / v
+		end
+		local caches: { [string]: { CFrame } } = {}
+		for i = #plaques, 1, -1 do
+			local q = plaques[i]
+			local u = math.clamp((a - q.depart) / D.ParDoigt, 0, 1)
+			local cle = q.d .. q.c
+			local os_ = caches[cle] or corps:phalanges(q.d, q.c)
+			caches[cle] = os_
+			local cf = os_[if q.d == "pouce" then 2 else 1] * q.cf
+			if fin > q.casse * D.Effrite then
+				Effets.gravats(cf.Position, 4, q.l * 0.42, 5, D.Couleur, Enum.Material.Slate)
+				Effets.souffle("poussiere", cf.Position, 2, 1)
+				q.p:Destroy()
+				table.remove(plaques, i)
+				continue
+			end
+			-- D'abord un film très fin sous la peau, puis elle prend sa largeur, puis son épaisseur.
+			local large = 0.4 + 0.6 * Maths.freine(math.clamp(u * 1.5, 0, 1))
+			local epais = 0.07 + 0.93 * Maths.doux(math.clamp(u * 1.35 - 0.35, 0, 1))
+			local serre = if a > D.Poings and a < D.Poings + 0.25 then 1 + 0.22 * math.sin((a - D.Poings) / 0.25 * math.pi) else 1
+			if fin > 0 then
+				-- Elle se fissure : elle tremble, s'amincit et perd des miettes avant de tomber.
+				local w = fin / (q.casse * D.Effrite)
+				epais *= 1 - 0.55 * w
+				large *= 1 - 0.12 * w
+				cf *= CFrame.Angles(0.05 * w * math.sin(a * 60 + i), 0, 0.05 * w * math.sin(a * 47 + i * 2))
+				if tombe and math.random() < 0.5 then
+					Effets.gravats(cf.Position, 1, q.l * 0.2, 3, D.Couleur, Enum.Material.Slate)
+				end
+			end
+			Pieces.poser(q.x, cf * CFrame.new(0, 0, -q.l * D.Epaisseur * 0.42), V(q.l * D.Largeur * large, q.L * D.Longueur * large, q.l * D.Epaisseur * epais * serre))
+			q.p.Transparency = if u <= 0 then 1 else 0
+			local chaud = 1 - Maths.plage(a, q.depart + D.ParDoigt * 0.7, q.depart + D.ParDoigt + 0.35)
+			q.p.Material = if chaud > 0.55 then Enum.Material.Neon else Enum.Material.Slate
+			q.p.Reflectance = D.Reflet * (1 - chaud)
+			q.p.Color = D.Couleur:Lerp(D.Vive, chaud):Lerp(GRIS, math.clamp(fin / D.Effrite, 0, 1) * 0.5)
+		end
+		return actif < duree + D.Effrite / v
+	end, function()
+		fini = true
+		arcs.detruire()
+		if corps.anim.commande == mains then
+			corps.anim.commande = nil
+		end
+		if f.moi then
+			Camera.approche = 0
+		end
+		for _, q in plaques do
+			q.p:Destroy()
+		end
+		table.clear(plaques)
 	end)
 end
 
@@ -250,7 +382,7 @@ end
 function M.combos(f: any, t: number): any
 	return if t < (f.rage or 0) then { coups = C.Formes.assaillant.rage } else nil
 end
--- Le poing de diamant brise aussi le sol et l'air.
+-- Le poing durci laisse une trace claire.
 function M.surCoup(f: any, geste: string, main: () -> Vector3, dans: number)
 	local t = os.clock()
 	if t < (f.durci or 0) then
@@ -268,8 +400,10 @@ function M.surCoup(f: any, geste: string, main: () -> Vector3, dans: number)
 end
 function M.surImpact(f: any, point: Vector3)
 	if os.clock() < (f.durci or 0) then
-		Effets.souffle("cristal", point, 26, 3)
-		Effets.onde(point, 22, DIAMANT, 0.35)
+		Effets.souffle("etincelle", point, D.EtincellesCoup, 3)
+		Effets.gravats(point, 4, f.taille * 0.012, 34, D.Couleur, Enum.Material.Slate)
+		Effets.onde(point, 26, DIAMANT, 0.35)
+		Contexte.dire("tremble", point, 0.7, 260)
 		Sons.jouer("cristaux", point, 0.9, 0.6)
 	end
 end

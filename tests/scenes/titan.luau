@@ -12,6 +12,13 @@ return function(X)
 	local function camera(f)
 		if vue == "jeu" or not vue then return nil end
 		local v = string.split(vue, "/")
+		if v[1] == "main" then
+			-- « main/D/lacet/tangage/distance[/hauteur] » : de près sur une main (D, G, ou 2 pour les deux).
+			local a, b = f.corps:main("D"), f.corps:main("G")
+			local c = (if v[2] == "D" then a elseif v[2] == "G" then b else (a + b) / 2) + V3.new(0, f.taille * tonumber(v[6] or "0"), 0)
+			local dir = CF.Angles(0, f.lacet + math.rad(tonumber(v[3])), 0) * CF.Angles(math.rad(tonumber(v[4])), 0, 0)
+			return CF.lookAt(c + dir * V3.new(0, 0, -f.taille * tonumber(v[5])), c)
+		end
 		return X.vue(f, tonumber(v[1]), tonumber(v[2]), tonumber(v[3]), tonumber(v[4] or "0.5"))
 	end
 	local T = {}

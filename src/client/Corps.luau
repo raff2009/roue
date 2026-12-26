@@ -238,6 +238,70 @@ function Corps.os(self: any, nom: string): CFrame
 	return self.monde[self.s.index[nom]]
 end
 
+-- Les trois articulations d'un doigt, dans le sens du modèle au repos, repliées comme à l'écran.
+local RANG: { [string]: number } = {}
+for i, f in Squelette.Fins do
+	RANG[f.nom] = i
+end
+function Corps.phalanges(self: any, doigt: string, c: string): { CFrame }
+	local rig = if self.v and self.v.rig then self.v.rig else Rigs[self.modele]
+	local i = self.s.index["poignet" .. c]
+	local cf: CFrame = self.monde[i] * self.s.aligne[i]
+	local avant = rig.repos["poignet" .. c]
+	local r = {}
+	for part = 1, 3 do
+		local nom = doigt .. part .. c
+		cf *= CFrame.new((rig.fins[nom] - avant) * self.taille)
+		avant = rig.fins[nom]
+		local t = self.v and self.v.transformeFins and self.v.transformeFins[RANG[nom]]
+		if t then
+			cf *= t
+		end
+		r[part] = cf
+	end
+	return r
+end
+-- Le creux de la main fermée : là où passe le manche d'une arme. Y suit l'arme (vers l'index), X suit les doigts tendus.
+local prises: { [string]: CFrame } = {}
+function Corps.prise(self: any, c: string): CFrame
+	local i = self.s.index["poignet" .. c]
+	local cle = self.modele .. c
+	local p = prises[cle]
+	if not p then
+		local rig = Rigs[self.modele]
+		local base = rig.repos["poignet" .. c]
+		local centre, n = Vector3.zero, 0
+		local un, quatre = Vector3.zero, Vector3.zero
+		for _, d in { "index", "majeur", "annulaire", "auriculaire" } do
+			local a, b, q = rig.fins[d .. "1" .. c], rig.fins[d .. "2" .. c], rig.fins[d .. "3" .. c]
+			local cf = CFrame.new(a - base) * Animateur.pliFerme(rig, d, 1, c, 1)
+			local s1 = cf.Position
+			cf = cf * CFrame.new(b - a) * Animateur.pliFerme(rig, d, 2, c, 1)
+			local s2 = cf.Position
+			cf = cf * CFrame.new(q - b) * Animateur.pliFerme(rig, d, 3, c, 1)
+			centre += s1 + s2 + cf.Position + cf * (q - b)
+			n += 4
+			if d == "index" then
+				un = a
+			elseif d == "auriculaire" then
+				quatre = a
+			end
+		end
+		centre /= n
+		local axe = rig.axes["majeur1" .. c]
+		if axe:Dot(un - quatre) < 0 then
+			axe = -axe
+		end
+		local long = Vector3.zero
+		for _, d in { "index", "majeur", "annulaire", "auriculaire" } do
+			long += rig.fins[d .. "1" .. c] - base
+		end
+		long = Maths.unite(long - axe * long:Dot(axe), Vector3.new(0, -1, 0))
+		p = CFrame.fromMatrix(centre, long, axe)
+		prises[cle] = p
+	end
+	return self.monde[i] * self.s.aligne[i] * (p.Rotation + p.Position * self.taille)
+end
 -- Extrémités de la capsule d'un os, dans le monde.
 -- Ses deux yeux : leur place à l'écran, ou rien si ce modèle n'a pas d'yeux connus.
 function Corps.yeux(self: any): (Vector3?, Vector3?)
