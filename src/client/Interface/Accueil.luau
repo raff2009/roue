@@ -332,7 +332,10 @@ local function jour()
 	local paquet = Kit.icone(b.corps, "cadeau", 86, nil, nil, D(0, 44, 0.5, -8), V2(0.5, 0.5))
 	paquet.ZIndex = 5
 	Kit.flotter(paquet, 3)
-	Kit.texte(b.plaque, "CADEAU DU JOUR", 20, { pos = D(0, 90, 0.5, -28), dim = D(1, -96, 0, 26), coupe = true, z = 3 })
+	local titre = Kit.texte(b.plaque, "CADEAU DU JOUR", 20, { pos = D(0, 90, 0.5, -28), dim = D(1, -96, 0, 26), coupe = true, z = 3 })
+	Kit.selonEcran(function()
+		titre.TextSize = if Kit.compact then 16 else 20
+	end)
 	local etat = Kit.texte(b.plaque, "", 24, { pos = D(0, 90, 0.5, -2), dim = D(1, -96, 0, 30), couleur = C.OrClair, coupe = true, z = 3 })
 	local pastille = Kit.pastille(b.o)
 

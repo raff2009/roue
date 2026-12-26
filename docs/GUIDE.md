@@ -147,18 +147,25 @@ Les saisons 2 et 3 sont déjà écrites : crée leur produit avant avril et aoû
 
 ### Les coffres
 
-Ils s'ouvrent avec des cristaux. Tout est dans `Config > Coffres` : le serveur tire dans la liste que le joueur voit avant d'acheter.
+Il y en a six. Tout est dans `Config > Coffres` : le serveur tire dans la liste que le joueur voit avant d'acheter.
 
-| Lot | Coffre du Soldat, 1 000 cristaux | Coffre du Titan, 5 000 cristaux |
-|---|---|---|
-| Skin mythique | 1 % | 8 % |
-| Skin légendaire | 6 % | 30 % |
-| Skin épique | 18 % | 42 % |
-| Pièces | 30 % : 3 500, 45 % : 1 500 | 20 % : 20 000 |
+| Coffre | Prix | Mythique | Légendaire | Épique | Rare | Le reste |
+|---|---|---|---|---|---|---|
+| de la Recrue | 1 500 **pièces** | | | 2 % | 14 % | skin commun 20 %, 100 cristaux 6 %, potion 58 % |
+| du Soldat | 1 000 cristaux | 1 % | 6 % | 18 % | | 3 500 pièces 30 %, 1 500 pièces 45 % |
+| des Lames (camouflages) | 1 500 cristaux | 3 % | 15 % | 36 % | 46 % | |
+| de l'Éclaireur (équipements) | 1 500 cristaux | 3 % | 15 % | 36 % | 46 % | |
+| du Titan | 5 000 cristaux | 8 % | 30 % | 42 % | | 20 000 pièces 20 % |
+| de la Légende | 9 000 cristaux | 22 % | 78 % | | | |
 
-- **Déjà le skin ?** Le joueur reçoit des pièces à la place : 3 000 (épique), 8 000 (légendaire), 20 000 (mythique). C'est écrit avant l'achat.
+- **Déjà le skin ?** Le joueur reçoit des pièces à la place. Le nombre est écrit avant l'achat.
 - **Fermer les coffres** : `Ouverts = false`. Ils restent visibles, avec « Bientôt ».
 - **Règle de Roblox** : certains pays interdisent les tirages payés. Le jeu le vérifie tout seul, et ces joueurs achètent le skin directement.
+
+### Les offres du jour et le cadeau du jour
+
+- **Offres du jour** (boutique) : six skins à prix fixe, les mêmes pour tout le monde, renouvelés chaque jour. Le premier est à -30 %. Réglage : `C.Offres` dans `Config > Boutique`.
+- **Cadeau du jour** (accueil) : un cadeau gratuit par jour, sept à la suite, puis on recommence. Un jour manqué ne fait rien perdre. Réglage : `C.Cadeaux` dans `Config > Boutique`.
 
 ## 7. Régler le jeu
 
@@ -304,7 +311,7 @@ Tu n'as **aucun script à placer** : tout est déjà à sa place dans `VERTIGE.r
 
 Coche au fur et à mesure et note ce qui te gêne : tu peux me l'écrire tel quel.
 
-**Accueil et boutique** (10 min) : ouvre chaque onglet, ouvre les deux coffres (`/riche` avant), équipe un skin, entre le code `202700`, bois une potion, récupère une récompense du pass et une quête, quitte, reviens : tout est encore là.
+**Accueil et boutique** (10 min) : ouvre chaque onglet, prends le cadeau du jour, ouvre chaque coffre (`/riche` avant), achète une offre du jour, équipe un skin, entre le code `202700`, bois une potion, récupère une récompense du pass et une quête, quitte, reviens : tout est encore là.
 
 **Le vol** (10 min, terrain d'entraînement) : câble gauche seul, câble droit seul, les deux, puis le gaz. Traverse la map sans toucher le sol. Charge un coup, vole, relâche sur une nuque. Passe aux lances, tire au sol puis en plein vol.
 
@@ -314,7 +321,7 @@ Coche au fur et à mesure et note ce qui te gêne : tu peux me l'écrire tel que
 
 **Les maps** : traverse chacune d'un bout à l'autre avec les câbles, regarde le ciel bleu, les montagnes au loin, les habitants, les oiseaux. Sors de la ville : la campagne continue, puis un mur invisible t'arrête en douceur.
 
-**Tes titans** : transforme-toi avec chacun (l'éclair, puis la boule d'énergie), essaie les trois capacités, la garde, la course, puis laisse le temps s'écouler. Avec le Colossal, attends l'explosion : maisons détruites, arbres brûlés, ciel rouge. Seuls l'Assaillant et le Bestial crient. Sur le terrain d'entraînement, deux joueurs transformés peuvent se battre.
+**Tes titans** : transforme-toi avec chacun (l'éclair, puis la boule d'énergie), essaie les capacités, frappe au sol, au milieu et en haut, la garde, la course, puis laisse le temps s'écouler. Avec le Colossal, attends l'explosion : maisons détruites, arbres brûlés, ciel rouge. Seuls l'Assaillant et le Bestial crient. Sur le terrain d'entraînement, deux joueurs transformés peuvent se battre.
 
 **Les récompenses** : `/gagner` dans chaque rang, vérifie les gains. `/prochain colossal`, gagne, quitte pendant l'animation, reviens : le sérum est dans l'inventaire.
 

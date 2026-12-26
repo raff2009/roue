@@ -50,9 +50,7 @@ function Cadeaux.construire(parent: Frame): any
 		local voile = Kit.fond(f, nil, UDim2.fromScale(1, 1), C.Contour, 0.4, { Name = "Pris", ZIndex = 5, Visible = false })
 		Kit.coins(voile, 18)
 		Kit.icone(voile, "valide", 62, nil, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
-		local bord = Kit.contour(f, C.OrClair, 7, 0, "Choix")
-		bord.Enabled = false
-		cases[i] = { f = f, voile = voile, bord = bord }
+		cases[i] = { voile = voile, bord = f:FindFirstChildOfClass("UIStroke") }
 	end
 	local bouton: Kit.Bouton
 	bouton = Kit.bouton(parent, { nom = "Prendre", texte = "PRENDRE MON CADEAU", icone = "cadeau", style = "vert", taille = 28, tailleIcone = 54, rayon = 20, relief = 9, pos = D(0.5, 0, 1, -6), ancre = V2(0.5, 1), dim = D2(470, 74), action = function()
@@ -69,7 +67,8 @@ function Cadeaux.construire(parent: Frame): any
 		local faits = if not pret and p.cadeau.rang == n then n else prochain - 1
 		for i, x in cases do
 			x.voile.Visible = i <= faits
-			x.bord.Enabled = pret and i == prochain
+			local choix = pret and i == prochain -- celui d'aujourd'hui a un gros contour doré
+			x.bord.Color, x.bord.Thickness = if choix then C.OrClair else C.Contour, if choix then 7 else 4
 		end
 		bouton.activer(pret)
 		bouton.nommer(if pret then "PRENDRE MON CADEAU" else "Prochain dans " .. Passe.reste(Cadeaux.attente(p)))

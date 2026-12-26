@@ -251,7 +251,7 @@ local function peindreSouris(bloquee: boolean)
 	if not rappel then
 		rappel = Kit.fond(racine, UDim2.new(0.5, 0, 0.5, 64), D2(340, 34), H.Fond, H.FondTransparence, { AnchorPoint = V2(0.5, 0.5), Name = "Souris", Visible = false })
 		Kit.coins(rappel, 8)
-		texteRappel = Kit.texte(rappel, "", 17, { x = "c", dim = UDim2.fromScale(1, 1) })
+		texteRappel = Kit.texte(rappel, "", 17, { x = "c", riche = true, dim = UDim2.fromScale(1, 1) })
 	end
 	rappel.Visible = not bloquee
 	ecrire(texteRappel, `<b>{Entrees.lettre("souris")}</b> : bloquer la souris au centre`)
