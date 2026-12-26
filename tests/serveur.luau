@@ -210,7 +210,7 @@ if Monde.config("Raids").Boss[partie] then
 	ea.racine.Anchored = true
 	for i = 1, 60 * 45 do
 		-- tourne autour du boss
-		local a1 = i / 60 * (if id == "colossal" then 0.25 else 0.9)
+		local a1 = i / 60 * (if id == "colossal" then 0.25 else 0.7)
 		local y = boss.taille * (0.25 + 0.6 * (0.5 + 0.5 * math.sin(i / 60 * 0.5)))
 		if ea.vivant and not ea.pris then
 			ea.racine.CFrame = roblox.CFrame.new(boss.pos + V3.new(math.cos(a1) * boss.taille * 0.5, y, math.sin(a1) * boss.taille * 0.5))
@@ -267,7 +267,7 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 		ea.racine.CFrame = roblox.CFrame.new(ea.racine.Position); ea.racine.Anchored = true
 		local x = cible(0.35)
 		local v = x.vie
-		for _, coup in forme.coups do de(a, "Action", "coupForme", coup, -0.2, false); Faux.avancer(math.max(1.6, 1.4 / forme.rythme)) end
+		for _, coup in (if id == "colossal" then forme.sol else forme.coups) do de(a, "Action", "coupForme", coup, if id == "colossal" then -1 else -0.2, false); Faux.avancer(math.max(1.6, 1.4 / forme.rythme)) end
 		ok("coups " .. id, x.vie < v or x.mort, v .. " -> " .. x.vie)
 		-- La garde arrête une partie des dégâts.
 		de(a, "Action", "garde", true); Faux.avancer(0.4)

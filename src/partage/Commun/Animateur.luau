@@ -13,13 +13,14 @@ Animateur.__index = Animateur
 
 local ZERO = CFrame.new()
 local COTES = { "G", "D" }
+local BRAS = { "epaule", "coude", "poignet", "doigts", "phalange", "pouce" }
 local V = Vector3.new
 local RAD = math.pi / 180
 
 -- Un pied (ou une main, à quatre pattes). `pos` et `rot` : l'empreinte au sol ; `cheville` : l'articulation.
 type Appui = {
 	pos: Vector3, rot: CFrame, cheville: Vector3, pente: number, leve: boolean, t: number, duree: number,
-	tourne: CFrame?, deRel: Vector3, deRot: CFrame, dePente: number, poids: number, pas: boolean, cycle: boolean?, debut: number?, pend: number?, orteil: number?, but: Vector3?,
+	tourne: CFrame?, deRel: Vector3, deRot: CFrame, dePente: number, poids: number, pas: boolean, cycle: boolean?, debut: number?, pend: number?, orteil: number?, but: Vector3?, fente: Vector3?,
 }
 export type Etat = {
 	racine: CFrame, -- point au sol entre les pieds
@@ -28,6 +29,7 @@ export type Etat = {
 	cible: Vector3?, -- ce que la tête regarde
 	rythme: number?, -- vitesse des gestes
 	visee: number?, -- angle qui lève ou baisse le bras qui frappe, pour viser la bonne hauteur
+	hauteur: number?, -- titan jouable : où il frappe, de -1 (le sol) à 1 (au-dessus de sa tête), 0 = droit devant. Donné par Animateur.viser
 	detail: number?, -- 0 = tout, 1 = sans visage ni doigts, 2 = très loin
 	colere: number?, -- 0 = calme, 1 = furieux (sourcils, mâchoire serrée)
 }
@@ -47,6 +49,76 @@ end
 local function poidsGeste(g: any, t: number): number
 	local v = if g.tenu then math.min(1, t / 0.3) else math.min(1, t / 0.18, math.max(0, (g.duree - t) / 0.3))
 	return Maths.doux(v)
+end
+
+-- Frapper le sol, devant soi ou en l'air : tout le corps y va. Vers le bas, il plie les genoux et se penche ;
+-- vers le haut, il se grandit et se cambre. Angles en degrés, pour une visée tout en bas (-1) ou tout en haut (1).
+local VISE_BAS = { bassin = -28, colonne = -22, buste = -16, cou = 34, tete = 18 } :: { [string]: number }
+local VISE_HAUT = { bassin = 3, colonne = 7, buste = 9, cou = 4, tete = 8 } :: { [string]: number }
+local BRAS_SOL, BRAS_HAUT, JAMBE_BAS, JAMBE_HAUT = -62, 62, -34, 30
+-- L'os qui porte le coup, et l'axe autour duquel il monte ou descend (lu dans la pose du geste à l'impact).
+type AxeVise = { os: string?, axe: Vector3, jambe: boolean, os2: string?, axe2: Vector3, coude: string?, coude2: string?, plie: number, bras: number }
+local axes: { [string]: AxeVise } = {}
+local function axeVise(geste: string): AxeVise
+	local x = axes[geste]
+	if not x then
+		local g = Gestes.Liste[geste]
+		local m, c = g.main or "poignetD", string.sub(g.main or "D", -1)
+		local jambe = g.jambe ~= nil
+		local os = if jambe then "hanche" .. c elseif m == "tete" or m == "buste" then nil else "epaule" .. c
+		local quand = (g.impacts[1] or g.duree) + 0.05
+		local function axeDe(nom: string): (Vector3, Vector3)
+			local d = Gestes.rotation(geste, nom, quand) * V(0, -1, 0)
+			local plat = V(-d.Z, 0, d.X)
+			return if plat.Magnitude > 0.25 then plat.Unit else V(1, 0, 0), d
+		end
+		local axe, axe2, os2 = V(1, 0, 0), V(1, 0, 0), nil :: string?
+		if os then
+			local d: Vector3
+			axe, d = axeDe(os)
+			-- Un coup à deux mains : les deux bras visent ensemble.
+			if not jambe then
+				local autre = "epaule" .. (if c == "D" then "G" else "D")
+				local a2, d2 = axeDe(autre)
+				if (V(-d.X, d.Y, d.Z) - d2).Magnitude < 0.25 then
+					os2, axe2 = autre, a2
+				end
+			end
+		end
+		-- Un geste qui se penche déjà tout seul se plie moins ; le bras finit toujours vers l'avant et vers le bas.
+		local r = Gestes.rotation(geste, "bassin", quand) * Gestes.rotation(geste, "colonne", quand) * Gestes.rotation(geste, "buste", quand)
+		local plie = math.clamp(1 - math.max(0, -math.deg(math.asin(math.clamp(r.LookVector.Y, -1, 1)))) / 70, 0.25, 1)
+		local bras = 0
+		if os and not jambe then
+			local d = r * Gestes.rotation(geste, os, quand) * V(0, -1, 0)
+			bras = math.clamp(BRAS_SOL - math.deg(math.asin(math.clamp(d.Y, -1, 1))) - plie * (VISE_BAS.bassin + VISE_BAS.colonne + VISE_BAS.buste), -14, 60)
+		end
+		x = { os = os, axe = axe, jambe = jambe, os2 = os2, axe2 = axe2, plie = plie, bras = bras, coude = if os and not jambe then "coude" .. c else nil, coude2 = if os2 then "coude" .. string.sub(os2, -1) else nil }
+		axes[geste] = x
+	end
+	return x
+end
+-- L'armé reste assez haut, puis tout le corps descend ou monte avec le coup.
+local function forceVise(g: any, t: number): number
+	local i = g.impacts[1] or g.duree
+	return poidsGeste(g, t) * (0.35 + 0.65 * Maths.doux(math.clamp((t - i + 0.24) / 0.2, 0, 1)))
+end
+local function viserOs(geste: string, nom: string, h: number, b: CFrame): CFrame
+	local x = axeVise(geste)
+	if nom == x.os or nom == x.os2 then
+		local a = if x.jambe then (if h < 0 then -JAMBE_BAS else JAMBE_HAUT) else (if h < 0 then -x.bras else BRAS_HAUT)
+		return CFrame.fromAxisAngle(if nom == x.os then x.axe else x.axe2, a * h * RAD) * b
+	elseif h < 0 and (nom == x.coude or nom == x.coude2) then
+		return b:Lerp(CFrame.Angles(12 * RAD, 0, 0), -h * 0.85) -- le bras se tend pour atteindre le sol
+	elseif not x.jambe then
+		local a = if h < 0 then VISE_BAS[nom] and VISE_BAS[nom] * x.plie else VISE_HAUT[nom]
+		return if a then CFrame.Angles(a * math.abs(h) * RAD, 0, 0) * b else b
+	end
+	return b
+end
+-- Descente du bassin qui va avec, en part de la taille.
+local function viserBas(geste: string, h: number): number
+	return if axeVise(geste).jambe then 0 elseif h < 0 then -h * 0.2 else -h * 0.008
 end
 
 -- Posture d'un style : rotations fixes et bassin abaissé. À quatre pattes, le buste se couche et les bras touchent le sol.
@@ -288,6 +360,19 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local libre = g and g.libre or false
 	local jambe = g and g.jambe or nil
 	local quatre = st.quatre == true
+	-- Dans un coup de bras, le corps pèse d'abord sur la jambe arrière, puis passe au-dessus de la jambe avant.
+	local garde = if geste then poidsGeste(g, self.t) else 0
+	local force = if geste and e.hauteur and not quatre then (e.hauteur :: number) * forceVise(g, self.t) else 0
+	local pivote, transfert = 0, 0
+	local fente, devant = 0, "G" -- un pas en avant avec le coup : le pied opposé au bras qui frappe passe devant
+	if g and g.impacts[1] and not g.tenu and not libre and not jambe and not quatre and axeVise(geste :: string).os then
+		local u = Maths.doux(math.clamp((self.t - g.impacts[1] + 0.2) / 0.24, 0, 1))
+		local r = Gestes.rotation(geste :: string, "bassin", self.t).LookVector
+		pivote = math.atan2(-r.X, -r.Z) * garde * (0.4 + 0.6 * u)
+		transfert = garde * (-0.4 + 1.4 * u) + math.min(0, force) * 0.7
+		fente = garde * (1 - ampleur) * (1 + math.max(0, -force) * 1.5)
+		devant = if string.sub(axeVise(geste :: string).os :: string, -1) == "D" then "G" else "D"
+	end
 
 	-- 1. Les appuis. En marche, chaque pied suit le cycle : posé il ne bouge plus d'un pouce, levé il va vers sa prochaine place.
 	local solDe: (Vector3) -> Vector3
@@ -423,7 +508,9 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 				p.duree = math.clamp(0.5 * math.sqrt(H / 40), 0.28, 0.95) * math.clamp(1 - math.abs(virage) * 0.12, 0.55, 1)
 				p.deRel, p.deRot, p.dePente = inverse * p.cheville, racine.Rotation:Inverse() * p.rot, p.pente
 			else
-				p.pente = Maths.versNombre(p.pente, 0, 8, dt)
+				-- Le bassin tourne pour frapper : le talon arrière se lève et pousse, le pied pivote sur sa pointe.
+				local leveTalon = if main or not geste or force < -0.4 then 0 else -math.clamp((if c == "D" then pivote else -pivote) / (26 * RAD), 0, 1) * R.Epaules.talon * RAD
+				p.pente = Maths.versNombre(p.pente, leveTalon, if leveTalon ~= 0 then 14 else 8, dt)
 				p.cheville = if main then p.pos else rouler(s, p.pos, p.rot, p.pente)
 			end
 		end
@@ -438,6 +525,12 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			cycler(p, (self.cycle + (if c == "D" then 0 else if quatre then 0.5 - 0.36 * courir else 0.5)) % 1, maison, c, false)
 		else
 			ajuster(p, pieds[if c == "D" then "G" else "D"], maison, c, false)
+		end
+		p.fente = nil
+		if fente > 0.004 and not p.leve and jambe ~= c then
+			local k = garde * (1 - garde) * 4 -- le pied se soulève pendant qu'il avance ou revient
+			p.fente = racine.LookVector * (fente * H * (if devant == c then R.Epaules.fente else -R.Epaules.fente * 0.75)) + U * (H * 0.022 * k)
+			p.cheville += p.fente :: Vector3
 		end
 	end
 
@@ -509,7 +602,6 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	-- 3. Le geste s'ajoute par-dessus la posture, puis on fond depuis la pose de départ.
 	local pose = self.pose
 	local posture = self.posture.os
-	local garde = if geste then poidsGeste(g, self.t) else 0
 	local vise = if geste and e.visee then osVise(g) else nil
 	local premier, dernier = nil :: any, nil :: any
 	local coudeMin = R.Bras.coudeMin * RAD
@@ -538,7 +630,9 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			if premier[nom] ~= nil or dernier[nom] ~= nil then
 				b = b:Lerp(p or ZERO, garde * 0.8) * rot
 			end
-			if nom == vise then
+			if force ~= 0 then
+				b = viserOs(geste, nom, force, b)
+			elseif nom == vise then
 				b = CFrame.Angles((e.visee :: number) * garde, 0, 0) * b
 			end
 		end
@@ -555,6 +649,9 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		pose[nom] = b
 	end
 	local bas = if geste then Gestes.bas(geste, self.t) else 0
+	if force ~= 0 and bas > -0.05 then
+		bas = math.max(0, bas + viserBas(geste :: string, force))
+	end
 	-- bas = -1 : à genoux ; bas = -2 : allongé.
 	local hauteurs = { [-1] = L.bassin - (L.cuisse * 0.95 + s.rayons[s.index.genouD]), [-2] = L.bassin - H * 0.085 }
 	local enfonce
@@ -629,7 +726,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	-- 5. Le bassin : il se penche vers le pied qui porte et descend juste ce qu'il faut pour que les jambes touchent le sol.
 	local monde = self.monde
 	local balance = math.sin(2 * math.pi * phase + 0.35) * ampleur * (1 - 0.7 * courir) * st.roulis
-	local lateral = racine.RightVector * (balance * H * 0.012 + porte * R.Poids.balance * H)
+	local lateral = racine.RightVector * (balance * H * 0.012 + porte * R.Poids.balance * H) + racine.LookVector * (transfert * R.Epaules.poids * H)
 	local manque = 0
 	if not libre and not quatre then
 		for _, c in COTES do
@@ -649,6 +746,17 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local descend = Maths.avancerRessort(self.descente, math.clamp(manque - enfonce, 0, H * 0.14), dt)
 	local base0 = CFrame.new(lateral - U * (enfonce + math.max(0, descend))) * racine
 	Squelette.resoudre(s, base0, pose, monde)
+	-- L'épaule elle-même se déplace : tout le bras part avec elle.
+	if s.claviculeG and not quatre then
+		local ib = s.index.buste
+		for _, c in COTES do
+			local l: Vector3 = s["clavicule" .. c]
+			local d = monde[ib].Rotation * (Animateur.clavicule(self, c) * l - l)
+			for _, n in BRAS do
+				monde[s.index[n .. c]] += d
+			end
+		end
+	end
 
 	-- 6. Les jambes, par le calcul exact de la hanche au pied.
 	if not libre then
@@ -660,19 +768,20 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			local signe = if c == "D" then 1 else -1
 			-- Jambe trop courte pour rester à plat : le talon se lève davantage, le pied ne décolle pas.
 			local portee = jambeLongue * 0.972
-			local derriere = (hanche - p.pos):Dot(dir)
+			local pos = p.pos + (p.fente or V())
+			local derriere = (hanche - pos):Dot(dir)
 			if not p.leve and p.poids > 0.5 and p.pente <= 0 and derriere > 0 and (hanche - p.cheville).Magnitude > portee then
 				local a, b = p.pente, math.min(p.pente, -1.1 * math.min(1, derriere / (H * 0.15)))
 				for _ = 1, 6 do
 					local m = (a + b) / 2
-					if (hanche - rouler(s, p.pos, p.rot, m)).Magnitude > portee then
+					if (hanche - rouler(s, pos, p.rot, m)).Magnitude > portee then
 						a = m
 					else
 						b = m
 					end
 				end
 				p.pente = b
-				p.cheville = rouler(s, p.pos, p.rot, b)
+				p.cheville = rouler(s, pos, p.rot, b)
 			end
 			local oriente = p.rot * CFrame.Angles(p.pente, 0, 0)
 			-- Le genou plie toujours vers l'avant de la jambe, même quand le talon remonte derrière.
@@ -978,11 +1087,7 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 				end
 			end
 		elseif f.role == "clavicule" then
-			local d = pose["epaule" .. c] * V(0, -1, 0)
-			local signe = if c == "D" then 1 else -1
-			-- L'épaule monte avec le bras, avec la respiration et à chaque pas.
-			local monte = (0.5 + 0.5 * math.sin(self.souffle)) * R.Souffle.epaules * (1 + R.Souffle.essouffle * self.effort) - self.choc.valeur * R.Poids.epaules
-			cf = CFrame.Angles(0, signe * -d.Z * 0.2, signe * (math.max(0, (d.Y + 0.6) / 1.6) * 0.32 + monte * RAD))
+			cf = Animateur.clavicule(self, c)
 		elseif f.role == "machoire" then
 			local vibre = if self.voix then math.sin(self.voix.t * 2 * math.pi * 13) * self.cri * Cris.TrembleMachoire * RAD * 0.5 else 0
 			cf = CFrame.Angles(-self.bouche * (rig.gueule or 0.46) + vibre, 0, 0)
@@ -1001,10 +1106,14 @@ function Animateur.fins(self: any, rig: any, sortie: { CFrame }): { CFrame }
 end
 
 -- Pose simplifiée pour le serveur : posture + geste, sans la marche. Sert à vérifier les coups.
-function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: number, sortie: { [string]: CFrame }, visee: number?): number
+function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: number, sortie: { [string]: CFrame }, visee: number?, hauteur: number?): number
 	local vise = if geste and visee then osVise(Gestes.Liste[geste]) else nil
 	local posture = if nomStyle then Animateur.posture(s, nomStyle) else nil
 	local bas = if geste then Gestes.bas(geste, t) else 0
+	local force = if geste and hauteur then hauteur * forceVise(Gestes.Liste[geste], t) else 0
+	if force ~= 0 and bas > -0.05 then
+		bas = math.max(0, bas + viserBas(geste :: string, force))
+	end
 	local plat = deplie(s, bas)
 	for _, o in s.os do
 		local nom = o.nom
@@ -1014,7 +1123,9 @@ function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: num
 		end
 		if geste then
 			b = b * Gestes.rotation(geste, nom, t)
-			if nom == vise then
+			if force ~= 0 then
+				b = viserOs(geste, nom, force, b)
+			elseif nom == vise then
 				b = CFrame.Angles((visee :: number) * poidsGeste(Gestes.Liste[geste], t), 0, 0) * b
 			end
 		end
@@ -1028,6 +1139,49 @@ function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: num
 	return bas * s.taille + (if posture then posture.bas else 0)
 end
 
+-- Cherche la visée (de -1 à 1) qui amène le poing, le pied ou l'arme à la hauteur `y` au-dessus du sol, au moment de l'impact.
+-- `bout` : ce qui frappe, vu depuis l'os qui frappe (par défaut le milieu du poing).
+local poseVise: { [string]: CFrame } = {}
+function Animateur.viser(s: any, nomStyle: string?, geste: string, y: number, bout: Vector3?): number
+	local g = Gestes.Liste[geste]
+	local os = g.main or "poignetD"
+	local p = bout or V(0, -s.longueurs.main * 0.6, 0)
+	local function hauteur(h: number): number
+		local bas = Animateur.poseServeur(s, nomStyle, geste, (g.impacts[1] or g.duree) + 0.04, poseVise, nil, h)
+		return (Squelette.os(s, CFrame.new(0, -bas, 0), poseVise, os) * p).Y
+	end
+	-- On part du coup droit et on se penche (ou se redresse) juste ce qu'il faut.
+	local avant = hauteur(0)
+	local sens = if y < avant then -1 else 1
+	local mieux, ecart = 0, math.abs(avant - y)
+	-- Un coup à deux mains part déjà de très haut : il ne monte presque pas plus.
+	for k = 1, if sens > 0 and axeVise(geste).os2 then 2 else 10 do
+		local h = sens * k / 10
+		local ici = hauteur(h)
+		if (ici - y) * sens >= 0 then
+			local u = if math.abs(ici - avant) > 1e-4 then (y - avant) / (ici - avant) else 1
+			return math.round((h - sens * 0.1 * (1 - u)) * 100) / 100
+		end
+		if math.abs(ici - y) < ecart then
+			mieux, ecart = h, math.abs(ici - y)
+		end
+		avant = ici
+	end
+	return mieux
+end
+
+-- L'épaule suit le bras : elle avance avec le poing, recule quand le bras part en arrière, monte quand il se lève.
+function Animateur.clavicule(self: any, c: string): CFrame
+	local signe = if c == "D" then 1 else -1
+	local d = self.pose["epaule" .. c] * V(0, -1, 0)
+	local avant = -d.Z
+	local E = R.Epaules
+	local tourne = if avant > 0 then avant * (E.avance * (0.45 + 0.55 * avant)) + math.max(0, -signe * d.X) * E.croise else avant * E.recule
+	-- Elle monte aussi avec la respiration et à chaque pas.
+	local monte = (0.5 + 0.5 * math.sin(self.souffle)) * R.Souffle.epaules * (1 + R.Souffle.essouffle * self.effort) - self.choc.valeur * R.Poids.epaules
+	return CFrame.Angles(0, signe * tourne * RAD, signe * (math.max(0, (d.Y + 0.6) / 1.6) * E.leve + monte) * RAD)
+end
+
 -- Transform à donner à chaque os du modèle 3D, à partir du corps calculé.
 -- `reposOs` : rotation de l'os au repos dans le modèle. Le modèle garde ainsi sa propre pose d'origine.
 function Animateur.transformer(s: any, racineModele: CFrame, monde: { CFrame }, reposOs: { CFrame }, sortie: { CFrame }): { CFrame }
@@ -1039,6 +1193,15 @@ function Animateur.transformer(s: any, racineModele: CFrame, monde: { CFrame }, 
 		local rel = if o.parent == 0 then d else delta[o.parent]:Inverse() * d
 		local q = reposOs[i]
 		sortie[i] = q:Inverse() * rel * q
+	end
+	-- L'articulation de l'épaule a bougé avec la clavicule.
+	if s.claviculeG then
+		local ib = s.index.buste
+		for _, c in COTES do
+			local i = s.index["epaule" .. c]
+			local d = inv * (monde[i].Position - monde[ib] * s.os[i].decalage)
+			sortie[i] = CFrame.new((delta[ib] * reposOs[i]):Inverse() * d) * sortie[i]
+		end
 	end
 	return sortie
 end

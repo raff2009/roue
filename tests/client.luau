@@ -932,6 +932,7 @@ if partie == "titan" then
 	local Modeles, Forme = M("Modeles"), M("Forme")
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do ok("modèle " .. id .. " reconstruit", Modeles.source(id) == "intégré", Modeles.source(id)) end
 	Partie.active.prochain = 1e12; Titans.vider()
+	presser("LeftControl"); Faux.avancer(0.1) -- la souris au centre : le clic droit sert à se protéger
 	local e = Etat.joueurs[a]; e.protege = 1e12
 	for i, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		if process.args[3] and not string.find(process.args[3], id, 1, true) then continue end

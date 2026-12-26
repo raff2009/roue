@@ -13,7 +13,7 @@ local M = Enum.Material
 local pi = math.pi
 
 local Cite = {}
-Cite.HAUT = 180 -- hauteur du grand mur
+Cite.HAUT = 150 -- hauteur du grand mur, en studs : 50 mètres
 
 -- Les modèles de maisons de chaque quartier. Deux voisines ne sont jamais identiques.
 local MAISONS: { [string]: { string } } = {

@@ -24,7 +24,7 @@ return {
 	Degats = 1.1, -- multiplicateur des dégâts reçus en titan
 	RayonCoup = 0.3, -- largeur d'un coup, en part de la taille
 	PousseeCoup = 26, -- recul donné aux titans touchés
-	SeuilMaisons = 40, -- vitesse à laquelle un titan de 15 m traverse les maisons (un plus grand y arrive en marchant)
+	SeuilMaisons = 40, -- vitesse à laquelle un titan de 17 m traverse les maisons (un plus grand y arrive en marchant)
 	-- Où les joueurs transformés peuvent se frapper entre eux.
 	Duel = { essai = true, mission = false, raid = false } :: { [string]: boolean },
 
@@ -32,6 +32,16 @@ return {
 	Energie = 100, -- réserve
 	EnergieRegain = 8, -- retrouvée par seconde
 	EnergieGarde = 16, -- perdue quand la garde encaisse un coup de base
+
+	-- Là où tu regardes, c'est là qu'il frappe. Angles de la caméra en degrés (0 = droit devant, négatif = vers le bas).
+	Viser = {
+		bas = { -14, -34 }, -- à partir du premier angle il baisse son coup, au deuxième il frappe le sol
+		haut = { 8, 26 }, -- à partir du premier angle il lève son coup, au deuxième il frappe au-dessus de sa tête
+		milieu = 0.7, -- hauteur d'un coup droit devant, en part de sa taille (s'il a une cible : le haut de son corps)
+		dessus = 1.14, -- hauteur d'un coup vers le haut, en part de sa taille
+		zoneSol = 0.3, -- plus bas que ça : il choisit ses coups « sol »
+		zoneHaut = 0.95, -- plus haut que ça : il choisit ses coups « haut »
+	},
 
 	-- Garde (clic droit) : part des dégâts arrêtée.
 	Garde = 0.7,
@@ -44,42 +54,49 @@ return {
 		low_kick = 0.95, circulaire = 1.4, sauvage = 1.25, grand_bras = 1.3, epee_droite = 1.15, epee_revers = 1.15, epee_haut = 1.45, masse_large = 1.9, masse_haut = 2.6, coup_pied = 1.4,
 	} :: { [string]: number },
 
-	-- coups : clic seul. avant, cote, arriere : clic en avançant, de côté ou en reculant. Chaque liste est un combo qui s'enchaîne.
+	-- coups : clic seul. avant, cote, arriere : clic en avançant, de côté ou en reculant. sol, haut : quand tu regardes le sol ou le ciel.
+	-- Chaque liste est un combo qui s'enchaîne.
 	Formes = {
 		-- Équilibré, le meilleur au poing. Faible : après la rage, il ne peut plus rien faire quelques secondes.
 		assaillant = {
-			modele = "assaillant", taille = 54, vie = 700, vitesse = 34, course = 62, rythme = 1.08, rarete = "epique", couleur = Color3.fromRGB(255, 190, 92), garde = "garde",
+			modele = "assaillant", taille = 51, vie = 700, vitesse = 34, course = 62, rythme = 1.08, rarete = "epique", couleur = Color3.fromRGB(255, 190, 92), garde = "garde",
 			coups = { "direct", "direct_g", "crochet", "uppercut" }, avant = { "direct_g", "direct", "uppercut_g", "marteau" }, cote = { "crochet", "crochet_g", "uppercut" }, arriere = { "crochet_g", "coude", "uppercut" },
+			sol = { "direct", "direct_g", "marteau" }, haut = { "uppercut", "direct_g", "uppercut_g" },
 			rage = { "sauvage", "sauvage_g", "crochet", "sauvage_g", "marteau" },
 		},
 		-- Souple, 30 % plus vite, contre-attaque. Faible : encaisse mal les gros coups.
 		feminin = {
-			modele = "feminin", taille = 50, vie = 560, vitesse = 44, course = 81, rythme = 1.3, rarete = "epique", couleur = Color3.fromRGB(255, 214, 150), garde = "garde_legere", saut = 0.6,
-			coups = { "low_kick", "coude", "circulaire" }, avant = { "genou", "coude_g", "pied_retourne" }, cote = { "low_kick_g", "low_kick", "circulaire_g" }, arriere = { "coude", "balayage_jambe", "pied_retourne" },
+			modele = "feminin", taille = 51, vie = 560, vitesse = 44, course = 81, rythme = 1.3, rarete = "epique", couleur = Color3.fromRGB(255, 214, 150), garde = "garde_legere", saut = 0.6,
+			coups = { "direct", "direct_g", "circulaire" }, avant = { "genou", "crochet_g", "pied_retourne" }, cote = { "circulaire_g", "crochet", "circulaire" }, arriere = { "coude", "low_kick", "pied_retourne" },
+			sol = { "low_kick", "direct", "balayage_jambe" }, haut = { "circulaire", "uppercut", "circulaire_g" },
 		},
 		-- Armure et force : il saisit et jette. Faible : lent, et vulnérable une fois l'armure cassée.
 		cuirasse = {
-			modele = "cuirasse", taille = 54, vie = 760, vitesse = 30, course = 54, rythme = 0.9, rarete = "legendaire", couleur = Color3.fromRGB(255, 168, 70), garde = "garde_armure",
+			modele = "cuirasse", taille = 51, vie = 760, vitesse = 30, course = 54, rythme = 0.9, rarete = "legendaire", couleur = Color3.fromRGB(255, 168, 70), garde = "garde_armure",
 			coups = { "direct", "crochet_g", "marteau" }, avant = { "direct", "direct_g", "uppercut" }, cote = { "crochet", "crochet_g", "coude" }, arriere = { "balayage", "marteau" },
+			sol = { "marteau", "direct_g", "ecraser" }, haut = { "uppercut", "uppercut_g", "direct" },
 			armure = { points = 520, reduction = 0.75, fissure = 0.55 }, -- points d'armure, part arrêtée tant qu'elle tient, part où les plaques se fissurent
 		},
 		-- 60 mètres (Config/ColossalConfig), énormément de vie, coups dévastateurs. Faible : très lent.
 		colossal = {
 			modele = "colossal", taille = Colossal.Taille, vie = 1900, vitesse = 22, course = 38, rythme = 0.5, rarete = "mythique", couleur = Color3.fromRGB(255, 120, 60), garde = "garde", forceCoup = 1.6,
-			coups = { "raser", "ecraser", "raser_g" }, avant = { "ecraser", "ecraser_g" }, cote = { "raser", "raser_g" }, arriere = { "raser", "ecraser" },
+			coups = { "balayage", "direct_g", "balayage_g" }, avant = { "direct", "direct_g" }, cote = { "balayage", "balayage_g" }, arriere = { "balayage", "direct" },
+			sol = { "raser", "ecraser", "raser_g" }, haut = { "direct", "direct_g" },
 		},
 		-- grimpe : vitesse sur les murs. Frappe de loin et commande les titans. Faible : lent à courir, gêné au corps à corps.
 		bestial = {
-			modele = "bestial", taille = 54, vie = 680, vitesse = 30, course = 48, rythme = 1, rarete = "legendaire", couleur = Color3.fromRGB(214, 176, 120), garde = "garde", grimpe = 34, allonge = 1.35,
+			modele = "bestial", taille = 60, vie = 680, vitesse = 30, course = 48, rythme = 1, rarete = "legendaire", couleur = Color3.fromRGB(214, 176, 120), garde = "garde", grimpe = 34, allonge = 1.35,
 			coups = { "grand_bras", "grand_bras_g", "marteau" }, avant = { "direct", "direct_g", "marteau" }, cote = { "grand_bras", "grand_bras_g" }, arriere = { "crochet", "grand_bras_g" },
+			sol = { "grand_bras", "grand_bras_g", "marteau" }, haut = { "direct", "uppercut_g", "direct_g" },
 		},
 		-- Crée ses armes : longue portée, gros dégâts. Faible : sans arme il frappe peu fort, et le marteau est lent.
 		marteau = {
-			modele = "marteau", taille = 50, vie = 620, vitesse = 32, course = 58, rythme = 1.1, rarete = "legendaire", couleur = Color3.fromRGB(150, 196, 255), garde = "garde", gardeArme = "parade", forceCoup = 0.85,
+			modele = "marteau", taille = 51, vie = 620, vitesse = 32, course = 58, rythme = 1.1, rarete = "legendaire", couleur = Color3.fromRGB(150, 196, 255), garde = "garde", gardeArme = "parade", forceCoup = 0.85,
 			coups = { "crochet", "crochet_g", "coup_pied" }, avant = { "direct", "direct_g", "coup_pied" }, cote = { "crochet", "crochet_g" }, arriere = { "coude", "crochet_g" },
+			sol = { "marteau", "direct_g", "crochet" }, haut = { "uppercut", "uppercut_g" },
 			armes = {
-				epee = { longueur = Cap.Arme.Epee.longueur, frappe = 0.68, coups = { "epee_droite", "epee_revers", "epee_haut" }, avant = { "epee_haut", "epee_revers", "epee_droite" }, cote = { "epee_revers", "epee_droite" }, arriere = { "epee_revers", "epee_haut" } },
-				masse = { longueur = Cap.Arme.Masse.longueur, frappe = 1, coups = { "masse_large", "masse_haut" }, avant = { "masse_haut" }, cote = { "masse_large" }, arriere = { "masse_large", "masse_haut" } },
+				epee = { longueur = Cap.Arme.Epee.longueur, frappe = 0.68, coups = { "epee_droite", "epee_revers", "epee_haut" }, avant = { "epee_haut", "epee_revers", "epee_droite" }, cote = { "epee_revers", "epee_droite" }, arriere = { "epee_revers", "epee_haut" }, sol = { "epee_haut", "epee_droite", "epee_revers" }, haut = { "epee_droite", "epee_revers" } },
+				masse = { longueur = Cap.Arme.Masse.longueur, frappe = 1, coups = { "masse_large", "masse_haut" }, avant = { "masse_haut" }, cote = { "masse_large" }, arriere = { "masse_large", "masse_haut" }, sol = { "masse_haut" }, haut = { "masse_large" } },
 			},
 		},
 	} :: { [string]: any },

@@ -5,11 +5,12 @@
 -- Au repos, le corps est debout, bras le long du corps, et regarde vers -Z.
 local Squelette = {}
 
-export type Rig = { repos: { [string]: Vector3 }, bouts: { [string]: Vector3 }, rayons: { [string]: number }, oeil: Vector3, nuque: Vector3, dos: number? }
+export type Rig = { repos: { [string]: Vector3 }, bouts: { [string]: Vector3 }, rayons: { [string]: number }, oeil: Vector3, nuque: Vector3, dos: number?, fins: { [string]: Vector3 }? }
 export type Os = { nom: string, parent: number, decalage: Vector3 }
 export type Squelette = {
 	taille: number, os: { Os }, index: { [string]: number }, repos: { CFrame }, longueurs: { [string]: number },
 	aligne: { CFrame }, rayons: { number }, nuque: Vector3, oeil: Vector3, bouts: { [string]: Vector3 }, dos: number,
+	claviculeG: Vector3?, claviculeD: Vector3?,
 }
 export type Pose = { [string]: CFrame }
 
@@ -93,11 +94,14 @@ function Squelette.creer(taille: number, rig: Rig): Squelette
 		os[i] = { nom = nom, parent = if parent then index[parent] else 0, decalage = dec }
 		repos[i] = if parent then repos[index[parent]] * CFrame.new(dec) else CFrame.new(dec)
 	end
+	local fins = rig.fins
 	local bouts = {}
 	for n, p in rig.bouts do
 		bouts[n] = a[n] * ((p - r[n]) * taille)
 	end
 	return {
+		claviculeG = if fins and fins.claviculeG then (r.epauleG - fins.claviculeG) * taille else nil, -- de la clavicule à l'épaule
+		claviculeD = if fins and fins.claviculeD then (r.epauleD - fins.claviculeD) * taille else nil,
 		taille = taille, os = os, index = index, repos = repos, aligne = aligne, rayons = rayons, bouts = bouts, dos = rig.dos or 0,
 		nuque = (rig.nuque - r.cou) * taille, oeil = (rig.oeil - r.tete) * taille,
 		longueurs = {

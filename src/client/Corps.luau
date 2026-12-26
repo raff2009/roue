@@ -167,11 +167,11 @@ local function melanger(self: any, dt: number, poser: () -> ())
 	end
 end
 
-function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number?, detail: number?, colere: number? })
+function Corps.avancer(self: any, dt: number, racine: CFrame, vitesse: Vector3, o: { sol: ((Vector3) -> number)?, cible: Vector3?, rythme: number?, visee: number?, hauteur: number?, detail: number?, colere: number? })
 	self.racine = racine
 	self.vitesse = vitesse
 	self.vecu = true -- le visage a déjà été calculé au moins une fois
-	self.monde = self.anim:avancer(dt, { racine = racine, vitesse = vitesse, sol = o.sol, cible = o.cible, rythme = o.rythme, visee = o.visee, detail = o.detail, colere = o.colere })
+	self.monde = self.anim:avancer(dt, { racine = racine, vitesse = vitesse, sol = o.sol, cible = o.cible, rythme = o.rythme, visee = o.visee, hauteur = o.hauteur, detail = o.detail, colere = o.colere })
 	if self.v and self.look then
 		Ennemis.poser(self.v, self.s, racine, self.monde, if self.niveau == 1 then self.anim else nil)
 	elseif self.v then

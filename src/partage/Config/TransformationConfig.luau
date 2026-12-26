@@ -22,7 +22,7 @@ T.Memoire = 0.5 -- les touches appuyées dans cette dernière partie sont gardé
 T.Vapeur = 2.6 -- la vapeur sort encore de son corps ce temps-là après la scène
 
 -- 2. L'ÉCLAIR
-T.Epaisseur = 7 -- largeur du tronc, en studs, pour un titan de 15 m
+T.Epaisseur = 7 -- largeur du tronc, en studs, pour un titan de 17 m
 T.Hauteur = 900 -- hauteur d'où il tombe, en studs
 T.Branches = 9 -- branches qui partent du tronc
 T.Arcs = 5 -- petits arcs qui courent au sol

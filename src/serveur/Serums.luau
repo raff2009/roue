@@ -172,7 +172,7 @@ local function impuissant(f: Etat.Forme, t: number): boolean
 end
 
 -------------------------------------------------------------- Coups
-local COMBOS = { "coups", "avant", "cote", "arriere" }
+local COMBOS = { "coups", "avant", "cote", "arriere", "sol", "haut" }
 local function permis(f: Etat.Forme, geste: string): boolean
 	local m = Modules[f.id]
 	local listes = if m.coups then m.coups(f) else C.Formes[f.id]
@@ -193,7 +193,7 @@ function Serums.coup(e: Etat.Joueur, demande: any, visee: any, final: any)
 	end
 	local geste: string = demande
 	local g = Gestes.Liste[geste]
-	local v = Gardien.nombre(visee, -0.95, 0.95)
+	local v = Gardien.nombre(visee, -1, 1)
 	if not g or not v or not permis(f, geste) then
 		return
 	end
@@ -223,7 +223,7 @@ function Serums.coup(e: Etat.Joueur, demande: any, visee: any, final: any)
 		local a = Commun.main(e, geste, g.impacts[1] - 0.03, v)
 		local b = Commun.main(e, geste, g.impacts[1] + (g.fenetre or 0.14) * 0.7, v)
 		local n = Commun.zone(e, a, rayon, degats, q, touches) + Commun.zone(e, (a + b) / 2, rayon, degats, q, touches) + Commun.zone(e, b, rayon, degats, q, touches)
-		if SOL[base] then
+		if SOL[base] or b.Y - (e.racine :: BasePart).Position.Y + 3 < f.taille * 0.14 then
 			Commun.zone(e, Vector3.new(b.X, (e.racine :: BasePart).Position.Y, b.Z), rayon * 1.5, degats * 0.7, q, touches)
 		end
 		Carte.ecrouler(b, f.taille * (if q.casse then 0.22 else 0.1))

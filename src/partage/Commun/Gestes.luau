@@ -16,7 +16,7 @@ local Formes = require(script.Parent.GestesFormes)
 local GestesCris = require(script.Parent.GestesCris)
 local Gestes = {}
 
-local RETARD = { bassin = 0, colonne = 0.02, buste = 0.04, cou = 0.03, tete = 0.05, epaule = 0.055, coude = 0.085, poignet = 0.115, doigts = 0.13, phalange = 0.15, pouce = 0.13, hanche = 0, genou = 0.025, cheville = 0.05, orteil = 0.06 }
+local RETARD = { bassin = 0, colonne = 0.02, buste = 0.04, cou = 0.03, tete = 0.05, epaule = 0.045, coude = 0.065, poignet = 0.09, doigts = 0.1, phalange = 0.12, pouce = 0.1, hanche = 0, genou = 0.025, cheville = 0.05, orteil = 0.06 }
 
 local OUVERTE = { doigts = { -14, 0, 0 }, phalange = { -8, 0, 0 } }
 local function poing(o: any, c: string): any
@@ -35,12 +35,15 @@ end
 local function coup(elan: any, frappe: any, suite: any?, o: any?): Geste
 	local q = o or {}
 	local a, b, c = q.elan or 0.35, q.frappe or 0.15, q.retour or 0.5
+	-- Un coup de poing se donne avec les jambes : les genoux plient.
+	local bras = q.main == nil or string.sub(q.main, 1, 5) == "coude"
+	local basElan, basFrappe = q.basElan or (if bras then 0.03 else nil), q.basFrappe or (if bras then 0.04 else nil)
 	local cles: { Cle } = {
-		{ t = a, f = "doux", os = elan, bas = q.basElan },
-		{ t = a + b, f = "accelere", os = frappe, bas = q.basFrappe },
+		{ t = a, f = "doux", os = elan, bas = basElan },
+		{ t = a + b, f = "accelere", os = frappe, bas = basFrappe },
 	}
 	if suite then
-		table.insert(cles, { t = a + b + (q.suite or 0.12), f = "freine", os = suite, bas = q.basFrappe })
+		table.insert(cles, { t = a + b + (q.suite or 0.12), f = "freine", os = suite, bas = basFrappe })
 	end
 	table.insert(cles, { t = a + b + c, f = "doux", os = {}, bas = 0 })
 	return { duree = a + b + c, cles = cles, impacts = { a + b }, main = q.main or "poignetD", jambe = q.jambe, libre = q.libre, fenetre = q.fenetre or 0.14 }

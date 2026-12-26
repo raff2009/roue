@@ -67,10 +67,10 @@ local function squelette(f: any): any
 	return s
 end
 local pose: { [string]: CFrame } = {}
-function Commun.os(e: Etat.Joueur, os_: string, geste: string?, tg: number?, visee: number?): CFrame
+function Commun.os(e: Etat.Joueur, os_: string, geste: string?, tg: number?, hauteur: number?): CFrame
 	local f = e.forme :: Etat.Forme
 	local s = squelette(f)
-	local bas = Animateur.poseServeur(s, C.Formes[f.id].modele, geste, tg or 0, pose, visee)
+	local bas = Animateur.poseServeur(s, C.Formes[f.id].modele, geste, tg or 0, pose, nil, hauteur)
 	local r = e.racine :: BasePart
 	local _, lacet = r.CFrame:ToOrientation()
 	return Squelette.os(s, CFrame.new(r.Position - HAUT * (3 + bas)) * CFrame.Angles(0, lacet, 0), pose, os_)

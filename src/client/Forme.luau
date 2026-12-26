@@ -8,6 +8,7 @@ local C = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
 local T = require(Vertige.Config.TransformationConfig)
 local Gestes = require(Vertige.Commun.Gestes)
+local Animateur = require(Vertige.Commun.Animateur)
 local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
 local Mur = require(Vertige.Commun.Mur)
@@ -277,10 +278,12 @@ function Forme.jouer(f: any, nom: string?, rythme: number?, visee: number?, reta
 		end
 	end)
 	local base = string.gsub(nom, "_g$", "")
-	if ECRASE[base] then
+	-- Un coup donné au sol le fait trembler et le fissure.
+	local auSol = f.visee < -0.55 and C.Force[base] ~= nil and not g.jambe
+	if ECRASE[base] or auSol then
 		task.delay(math.max(0, dans), function()
 			if f.geste == nom and f.tGeste == ici and Commun.actif(f) then
-				Commun.fracas(Forme.pointCoup(f, g.main or "poignetD"), f.taille * 0.36, 1.1 + f.taille / 70)
+				Commun.fracas(Forme.pointCoup(f, g.main or "poignetD"), f.taille * (if ECRASE[base] then 0.36 else 0.26), (if ECRASE[base] then 1.1 else 0.8) + f.taille / 70)
 			end
 		end)
 	end
@@ -362,10 +365,31 @@ function Forme.cible(f: any, portee: number?): any
 	return choix
 end
 
--- Le combo dépend de la touche tenue : rien, avancer, côté ou reculer.
-local function combo(f: any): { string }
+-- Où il va frapper : là où tu regardes. En bas il tape le sol, droit devant le corps de sa cible, en haut au-dessus de sa tête.
+-- Renvoie la hauteur au-dessus de ses pieds, et la zone : « sol », « milieu » ou « haut ».
+function Forme.hauteurVisee(f: any, x: any): (number, string)
+	local K = C.Viser
+	local g = math.deg(Camera.tangage)
+	local milieu = f.taille * K.milieu
+	if x then
+		milieu = math.clamp(x.pos.Y - f.pos.Y + x.taille * (if x.taille > f.taille * 1.3 then 0.45 else 0.72), f.taille * 0.04, f.taille * 1.15)
+	end
+	local y = milieu
+	if g < K.bas[1] then
+		y += (f.taille * 0.03 - milieu) * Maths.doux(math.clamp((K.bas[1] - g) / (K.bas[1] - K.bas[2]), 0, 1))
+	elseif g > K.haut[1] then
+		y += (math.max(milieu, f.taille * K.dessus) - milieu) * Maths.doux(math.clamp((g - K.haut[1]) / (K.haut[2] - K.haut[1]), 0, 1))
+	end
+	return y, if y < f.taille * K.zoneSol then "sol" elseif y > f.taille * K.zoneHaut then "haut" else "milieu"
+end
+
+-- Le combo dépend de la hauteur visée, puis de la touche tenue : rien, avancer, côté ou reculer.
+local function combo(f: any, zone: string): { string }
 	local m = Modules[f.id]
 	local q = (m.combos and m.combos(f, os.clock())) or (f.arme and f.forme.armes[f.arme]) or f.forme
+	if q[zone] then
+		return q[zone]
+	end
 	local d = Entrees.direction()
 	local cle = "coups"
 	if d.Magnitude > 0.2 then
@@ -384,6 +408,8 @@ local function frapper(f: any)
 	local s = Forme.serie
 	local final = false
 	local rythme = Forme.rythme(f)
+	local x = Forme.cible(f)
+	local y, zone = Forme.hauteurVisee(f, x)
 	if s then
 		local K = C.Capacites.feminin.A
 		s.n += 1
@@ -399,7 +425,7 @@ local function frapper(f: any)
 			Forme.serie = nil
 		end
 	else
-		local coups = combo(f)
+		local coups = combo(f, zone)
 		if t - f.dernierCoup > 1.6 / math.max(0.6, rythme) then
 			f.coup = 0
 		end
@@ -408,16 +434,11 @@ local function frapper(f: any)
 	end
 	f.dernierCoup = t
 	f.garde = false
-	local x = Forme.cible(f)
-	local visee = math.clamp(Camera.tangage * 0.9, -0.95, 0.95)
-	if x then
-		local v = Maths.plat(x.pos - f.pos)
-		f.vise = Maths.lacet(Maths.unite(v))
-		local haut = x.pos.Y + x.taille * (if x.taille > f.taille * 1.3 then 0.45 else 0.72) - (f.pos.Y + f.taille * 0.8)
-		visee = math.clamp(math.atan2(haut, math.max(6, v.Magnitude)), -0.95, 0.95)
-	else
-		f.vise = Camera.lacet
-	end
+	-- Le poing, le pied ou l'arme arrive exactement à cette hauteur (voir Animateur.viser).
+	local arme = f.arme and f.forme.armes[f.arme]
+	local bout = if arme and Gestes.Liste[nom].main == "poignetD" then V(0, -f.corps.s.longueurs.main * 0.6, -arme.longueur * f.taille * arme.frappe) else nil
+	local visee = Animateur.viser(f.corps.s, f.forme.modele, nom, y, bout)
+	f.vise = if x then Maths.lacet(Maths.unite(Maths.plat(x.pos - f.pos))) else Camera.lacet
 	Forme.jouer(f, nom, rythme, visee)
 	Reseau.Action:FireServer("coupForme", nom, visee, final)
 	-- Le poids du corps part avec le coup, sans dépasser la cible.
@@ -1097,7 +1118,7 @@ function Forme.avancer(dt: number)
 		local impuissante = t < f.hypnose or f.attache ~= nil or f.projete ~= nil
 		local regard = if f.moi and not impuissante then f.corps:os("tete").Position + Camera.regard() * 300 else nil
 		local colle = f.enAir or f.grimpe or f.attache or f.projete
-		f.corps:avancer(dt, (if f.attache and f.tenu then f.tenu else CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0)), if f.grimpe then Vector3.zero else f.vit, { sol = if colle then nil else f.sol, cible = regard, rythme = f.rythmeGeste * (if t < (f.lent or 0) then 0.3 else 1), visee = f.visee, colere = if t < f.rage then 1 else nil })
+		f.corps:avancer(dt, (if f.attache and f.tenu then f.tenu else CFrame.new(f.pos) * CFrame.Angles(0, f.lacet, 0)), if f.grimpe then Vector3.zero else f.vit, { sol = if colle then nil else f.sol, cible = regard, rythme = f.rythmeGeste * (if t < (f.lent or 0) then 0.3 else 1), hauteur = f.visee, colere = if t < f.rage then 1 else nil })
 		local m = Modules[f.id]
 		if m.avancer then
 			m.avancer(f, dt, t)

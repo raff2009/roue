@@ -52,7 +52,7 @@ return {
 	Tailles = {
 		petit = { studs = 14, vie = 62, vitesse = 0.8 }, -- 4 m
 		moyen = { studs = 29, vie = 96, vitesse = 1 }, -- 8 m : les vitesses des types sont données pour lui
-		grand = { studs = 54, vie = 145, vitesse = 1.25 }, -- 15 m : ses pas sont plus longs
+		grand = { studs = 51, vie = 145, vitesse = 1.25 }, -- 17 m : ses pas sont plus longs
 	} :: { [string]: { studs: number, vie: number, vitesse: number } },
 
 	-- 5. Quatre types. calme et course : vitesse en studs par seconde. vie et degats : multiplicateurs.

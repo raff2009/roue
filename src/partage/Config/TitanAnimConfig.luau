@@ -69,6 +69,17 @@ C.Bras = {
 	doigts = { index = 24, majeur = 19, annulaire = 15, auriculaire = 11.5, pouce = 9 }, -- rapidité de chaque doigt : l'index part le premier, le pouce ferme la main
 }
 
+-- LES ÉPAULES ET LE POIDS DU CORPS DANS LES COUPS : l'épaule part avec le poing, le talon arrière pousse
+C.Epaules = {
+	avance = 36, -- l'épaule avance avec le bras tendu devant, en degrés
+	croise = 16, -- en plus quand le bras passe devant le torse, en degrés
+	recule = 24, -- elle recule quand le bras part en arrière, en degrés
+	leve = 24, -- elle monte quand le bras se lève, en degrés
+	talon = 34, -- le talon arrière se lève quand le bassin tourne dans un coup, en degrés
+	fente = 0.07, -- le pied avant fait un pas pendant le coup, en part de la taille (deux fois et demie plus grand quand il frappe le sol)
+	poids = 0.05, -- le bassin passe au-dessus du pied avant dans un coup, en part de la taille
+}
+
 -- 7. DEUX TITANS NE BOUGENT JAMAIS PAREIL : écart au hasard autour des réglages (0,12 = 12 % en plus ou en moins)
 C.Variation = {
 	bras = 0.2, -- ampleur des bras
