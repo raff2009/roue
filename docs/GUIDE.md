@@ -101,6 +101,8 @@ Le petit carré du milieu change quand le point visé est accrochable. La manett
 
 **Nombre de joueurs** : sur le [tableau de bord](https://create.roblox.com/dashboard/creations), ouvre ton jeu, puis sa place, et mets au moins **8** joueurs par serveur (les raids se jouent à 8). Chaque partie se lance ensuite dans son propre serveur.
 
+**Si Roblox répond que le jeu est trop gros** (la limite est 100 Mo) : garde une copie de `VERTIGE.rbxl` sur ton ordinateur, puis, **après l'étape 2 seulement**, supprime `Reserve` et `INSTALLER` dans `ServerStorage` et publie. Le jeu n'en a plus besoin.
+
 **L'image du jeu** : l'icône (512 x 512) et la grande image (1920 x 1080) de ta page Roblox sont prêtes. Demande-les-moi : elles ne peuvent pas être rangées dans `VERTIGE.rbxl`.
 
 **Les sons** : le jeu publié a besoin de 5 fichiers à importer sur ton compte. Tout est expliqué dans `LISEZ_SONS`.

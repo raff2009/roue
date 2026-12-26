@@ -39,17 +39,19 @@ end
 local nDecor = 0
 for _, f in Faux.requerir(Monde.partage.Commun.PiecesDecor, "serveur") do nDecor += #f.couches + (if f.loin then 1 else 0) + (if f.braise then 1 else 0) end
 for _, couches in Faux.requerir(Monde.partage.Commun.PiecesTitans, "serveur").Alentours do nDecor += #couches end
--- Formes et morceaux des skins ; puis 6 sérums, 11 titans et leurs images, 10 peaux, 25 images, 9 habitants, 66 fichiers d'ennemis.
+-- Formes et morceaux des skins ; puis 6 sérums, 11 titans et leurs images, 10 peaux, les images des menus, 9 habitants, 66 fichiers d'ennemis.
 local PT = Faux.requerir(Monde.partage.Commun.PiecesTitans, "serveur")
 local nFormes = #PT.Formes
 for _, x in PT.Parures do for k in x do if k ~= "reflet" then nFormes += 1 end end end
+local nImages = 0
+for _, f in require("@lune/fs").readDir("assets/integres") do if string.sub(f, 1, 6) == "image_" then nImages += 1 end end
 local vus, doubles = {}, 0
 for _, x in Faux.compte do if vus[x.nom] then doubles += 1 end; vus[x.nom] = true end
 ok("rien envoyé deux fois", doubles == 0, doubles)
 if sorte == "sansos" then
 	ok("squelette perdu : le titan n'est pas remplacé par un modèle raide", dossier:FindFirstChild("assaillant") == nil and dossier:FindFirstChild("Integres") ~= nil)
 else
-	ok("tout est enregistré", #Faux.compte == nFormes + 6 * 5 + 11 + 41 + 10 + 25 + 9 + 58 + 8 + nDecor, `{#Faux.compte} ({nDecor} de décor)`)
+	ok("tout est enregistré", #Faux.compte == nFormes + 6 * 5 + 11 + 41 + 10 + nImages + 9 + 58 + 8 + nDecor, `{#Faux.compte} ({nDecor} de décor)`)
 	for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "bestial", "marteau" } do
 		local m = dossier:FindFirstChild(id)
 		local a = m and m.PrimaryPart:FindFirstChildOfClass("SurfaceAppearance")
