@@ -19,7 +19,7 @@ local RAD = math.pi / 180
 -- Un pied (ou une main, à quatre pattes). `pos` et `rot` : l'empreinte au sol ; `cheville` : l'articulation.
 type Appui = {
 	pos: Vector3, rot: CFrame, cheville: Vector3, pente: number, leve: boolean, t: number, duree: number,
-	deRel: Vector3, deRot: CFrame, dePente: number, poids: number, pas: boolean, cycle: boolean?, debut: number?, pend: number?, orteil: number?, but: Vector3?,
+	tourne: CFrame?, deRel: Vector3, deRot: CFrame, dePente: number, poids: number, pas: boolean, cycle: boolean?, debut: number?, pend: number?, orteil: number?, but: Vector3?,
 }
 export type Etat = {
 	racine: CFrame, -- point au sol entre les pieds
@@ -216,6 +216,26 @@ local function penteAppui(q: number, courir: number, force: number): number
 	return (marche + (course - marche) * courir) * RAD * force
 end
 
+-- La cheville et les orteils pendant que le pied est en l'air, comme chez un humain (radians ; 0 = pied à angle droit avec le tibia).
+-- Au départ la pointe reste tendue vers l'arrière, elle remonte au passage du genou, puis se relève pour poser le talon.
+local CHEVILLE = {
+	marche = { -0.42, -0.5, -0.34, -0.12, 0.04, 0.13, 0.2, 0.22 },
+	course = { -0.66, -0.84, -0.86, -0.72, -0.44, -0.14, 0.12, 0.16 },
+}
+local ORTEILS = {
+	marche = { 0.5, 0.12, -0.12, -0.16, -0.06, 0.1, 0.24, 0.3 },
+	course = { 0.6, 0.05, -0.32, -0.4, -0.28, -0.04, 0.2, 0.26 },
+}
+local function courbe(l: { [string]: { number } }, u: number, courir: number): number
+	local function lire(t: { number }): number
+		local x = math.clamp(u, 0, 1) * (#t - 1)
+		local i = math.min(math.floor(x), #t - 2)
+		return t[i + 1] + (t[i + 2] - t[i + 1]) * Maths.doux(x - i)
+	end
+	local a = lire(l.marche)
+	return a + (lire(l.course) - a) * courir
+end
+
 function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	local s, st = self.s, self.style
 	local H, L = s.taille, s.longueurs
@@ -282,11 +302,14 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		end
 	end
 	local rotSol = racine.Rotation
+	-- Les pointes des pieds s'ouvrent un peu vers l'extérieur : deux pieds bien parallèles font un robot.
+	local ouvert = if quatre then 0 else st.ouvert * RAD
+	local rotPied = { G = rotSol * CFrame.Angles(0, ouvert, 0), D = rotSol * CFrame.Angles(0, -ouvert, 0) }
 	local pieds: { [string]: Appui } = self.pieds or {}
 	if not self.pieds then
 		for _, c in COTES do
 			local p = solDe(racine * maisonPied(s, c, st.large, quatre))
-			pieds[c] = { pos = p, rot = rotSol, cheville = p + U * L.pied, pente = 0, leve = false, t = 0, duree = 1, deRel = V(), deRot = rotSol, dePente = 0, poids = 1, pas = false }
+			pieds[c] = { pos = p, rot = rotPied[c], cheville = p + U * L.pied, pente = 0, leve = false, t = 0, duree = 1, deRel = V(), deRot = rotSol, dePente = 0, poids = 1, pas = false }
 		end
 		self.pieds = pieds
 	end
@@ -324,7 +347,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 				-- Il se pose : l'empreinte est fixée jusqu'au prochain pas.
 				if p.leve then
 					p.pos = solDe(p.but or racine * maison)
-					p.rot = rotSol
+					p.rot = if main then rotSol else rotPied[c]
 					self.pas += 1
 					self.dernierPied = p.pos
 					self.dernier = c
@@ -337,7 +360,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			ecart -= U * ecart:Dot(U)
 			if ecart.Magnitude > contact * 0.75 + H * 0.14 then
 				p.pos = solDe(p.pos:Lerp(racine * maison, Maths.lissage(5, dt)))
-				p.rot = p.rot:Lerp(rotSol, Maths.lissage(5, dt))
+				p.rot = p.rot:Lerp(if main then rotSol else rotPied[c], Maths.lissage(5, dt))
 			end
 			p.cheville = if main then p.pos else rouler(s, p.pos, p.rot, p.pente)
 		else
@@ -352,13 +375,13 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			p.but = but
 			local arrive = if main then 0 else penteAppui(0, courir, ampleur)
 			local pose = solDe(but)
-			local vers = inverse * (if main then pose else rouler(s, pose, rotSol, arrive))
+			local vers = inverse * (if main then pose else rouler(s, pose, rotPied[c], arrive))
 			local a, h = Allures.pied(u, if quatre then courir * 0.6 else courir)
 			local rel = p.deRel:Lerp(vers, a)
 			local sousSol = Maths.doux(u)
 			local haut = p.deRel.Y + (vers.Y - p.deRel.Y) * sousSol + h * jambeLongue * st.leve * (0.35 + 0.65 * ampleur)
 			p.cheville = racine * V(rel.X, haut, rel.Z)
-			p.rot = rotSol * p.deRot:Lerp(ZERO, sousSol)
+			p.rot = rotSol * p.deRot:Lerp(if main then ZERO else rotSol:Inverse() * rotPied[c], sousSol)
 			p.pente = if u < 0.5 then p.dePente * (1 - Maths.doux(u / 0.5)) else arrive * Maths.doux((u - 0.5) / 0.5)
 			p.pos = p.cheville - U * L.pied
 		end
@@ -379,14 +402,14 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			local vers = inverse * (solDe(but) + (if main then V() else U * L.pied))
 			local rel = p.deRel:Lerp(vers, u)
 			p.cheville = racine * (rel + V(0, math.sin(math.pi * p.t) * H * 0.04 * st.leve * math.clamp(1 - (p.deRel.Y - L.pied) / (H * 0.1), 0, 1), 0))
-			p.rot = rotSol * p.deRot:Lerp(ZERO, u)
+			p.rot = rotSol * p.deRot:Lerp(if main then ZERO else rotSol:Inverse() * rotPied[c], u)
 			p.pente = p.dePente * (1 - u)
 			p.pos = p.cheville - U * L.pied
 			p.but = but
 			if p.t >= 1 then
 				p.leve, p.but, p.pente = false, nil, 0
 				p.pos = solDe(but)
-				p.rot = rotSol
+				p.rot = if main then rotSol else rotPied[c]
 				self.pas += 1
 				self.dernierPied = p.pos
 				self.dernier = c
@@ -410,7 +433,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		local maison = maisonPied(s, c, st.large, quatre)
 		if libre or jambe == c then
 			local q = solDe(racine * maison)
-			p.leve, p.pas, p.but, p.pos, p.rot, p.pente, p.cheville = false, false, nil, q, rotSol, 0, q + U * L.pied
+			p.leve, p.pas, p.but, p.pos, p.rot, p.pente, p.cheville = false, false, nil, q, rotPied[c], 0, q + U * L.pied
 		elseif enMarche then
 			cycler(p, (self.cycle + (if c == "D" then 0 else if quatre then 0.5 - 0.36 * courir else 0.5)) % 1, maison, c, false)
 		else
@@ -463,7 +486,7 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 	end
 	local bizarre = if fou > 0 then math.sin(self.souffle * 2.3 + self.graine) * fou else 0
 	local base: { [string]: CFrame } = {
-		bassin = CFrame.Angles(penche * 0.35, -bascule * 0.6, roulis + tangue - bascule) * cycleDe("bassin", 0, 1, st.hanches, st.hanches),
+		bassin = CFrame.Angles(penche * 0.35, -bascule * 0.6, roulis + tangue - bascule) * cycleDe("bassin", 0, 1, st.hanches * R.Hanches, st.hanches * R.Hanches),
 		colonne = CFrame.Angles(penche * 0.35 + r * R.Souffle.torse * 0.35 * RAD - secoue * 0.5, bascule * 0.3, -tangue * 0.6 + bascule * 0.9) * cycleDe("colonne", 0, 1, st.buste, st.hanches),
 		buste = CFrame.Angles(penche * 0.3 + r * R.Souffle.torse * 0.65 * RAD - secoue * 0.5, bizarre * 0.12 * ampleur + bascule * 0.3, -tangue * 0.5 + bascule * 0.6) * cycleDe("buste", 0, 1, st.buste, st.roulis),
 		cou = CFrame.Angles(-penche * 0.55 - r * R.Souffle.torse * 0.5 * RAD - chocTete * R.Poids.secousseTete * 0.4 * RAD, 0, -bascule * 0.5 + bizarre * 0.16 + dandine * 0.6) * cycleDe("cou", 0, 1, st.buste, 1),
@@ -655,11 +678,24 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			-- Le genou plie toujours vers l'avant de la jambe, même quand le talon remonte derrière.
 			local pole = (p.rot * CFrame.Angles(0, -signe * (0.14 + st.large * 4), 0)).RightVector:Cross(p.cheville - hanche)
 			local mh, mg = Squelette.plier(hanche, p.cheville, L.cuisse, L.tibia, pole, true, 0.03)
-			p.pend = Maths.versNombre(p.pend or 0, if p.leve and p.cycle then courir * math.sin(math.pi * math.min(1, p.t * 1.08)) * 0.85 else 0, if p.leve and not p.cycle then 10 else 26, dt)
+			-- En l'air, c'est la cheville qui mène le pied : pointe tendue derrière, puis relevée devant. Il roule aussi un peu vers l'intérieur.
+			local vole = if p.leve and p.cycle and not quatre then Maths.doux(math.min(1, p.t / 0.16)) * Maths.doux(math.min(1, (1 - p.t) / 0.16)) * ampleur else 0
+			p.pend = Maths.versNombre(p.pend or 0, vole, if p.leve and not p.cycle then 10 else 40, dt)
 			if (p.pend :: number) > 0.01 then
-				-- En l'air, le pied pend dans l'axe du tibia avant de se préparer à toucher le sol.
-				oriente = oriente:Lerp(mg * CFrame.Angles(-0.4, 0, 0), p.pend :: number)
+				local creux = math.sin(math.pi * math.min(1, p.t))
+				local pied = CFrame.Angles(courbe(CHEVILLE, p.t, courir), -signe * (ouvert * 0.5 - 0.1 * courir * creux), signe * (0.07 + 0.12 * courir) * creux)
+				oriente = oriente:Lerp(mg * pied, p.pend :: number)
 			end
+			-- La cheville ne saute jamais : elle tourne au plus à une certaine vitesse, même quand il s'arrête net.
+			if p.tourne and not quatre then
+				local avant = rotSol * (p.tourne :: CFrame)
+				local d = Maths.angle(avant, oriente)
+				local pas = 10 * dt * math.max(1, rythme)
+				if d > pas then
+					oriente = avant:Lerp(oriente, pas / d)
+				end
+			end
+			p.tourne = rotSol:Inverse() * oriente
 			-- Jambe prise par un geste : on passe de la marche au geste en douceur.
 			p.poids = Maths.versNombre(p.poids, if jambe == c and geste then 0 else 1, 16 * rythme, dt)
 			local fk = 1 - p.poids
@@ -676,8 +712,13 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 			monde[ic] = CFrame.new(genou + mg * s.os[ic].decalage) * oriente
 			-- Les orteils restent à plat quand le talon se lève, puis se replient en l'air.
 			local avant = p.orteil or 0
-			local voulu = Maths.versNombre(avant, if p.leve then math.max(0, -p.dePente) * (1 - Maths.doux(math.min(1, p.t / 0.45))) else math.max(0, -p.pente), if p.leve then 22 else 60, dt)
-			p.orteil = avant + math.clamp(voulu - avant, -11 * dt, 11 * dt) -- jamais d'à-coup, même à l'arrêt brusque
+			local but = if p.leve and p.cycle and not quatre
+				then courbe(ORTEILS, p.t, courir) * ampleur
+				elseif p.leve then 0
+				elseif p.pente > 0 then p.pente * 0.9 -- le talon touche : les orteils sont encore relevés
+				else -p.pente
+			local voulu = Maths.versNombre(avant, but, if p.leve then (if p.cycle then 30 else 9) else 60, dt)
+			p.orteil = avant + math.clamp(voulu - avant, -9 * dt, 9 * dt) -- jamais d'à-coup, même à l'arrêt brusque
 			local deplie = p.orteil :: number
 			monde[io] = monde[ic] * CFrame.new(s.os[io].decalage) * CFrame.Angles(deplie * p.poids, 0, 0)
 		end

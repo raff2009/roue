@@ -3,6 +3,7 @@
 return function(X)
 	local So, Cables = X.M("Soldat"), X.M("Cables")
 	local V3, CF = X.V3, X.CF
+	X.Faux.cote = "joueur1"
 	local m
 	X.Faux.env.task.spawn(function() m = So.equipe({}) end)
 	X.Faux.avancer(4)

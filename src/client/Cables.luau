@@ -260,7 +260,7 @@ function Cables.avancer(_dt: number)
 		end
 		-- Des boucles vraiment rondes, serrées près de nous : chaque morceau est une courbe, jamais un trait droit.
 		local lache = (1 - tension) * rayon
-		local tours = math.min(C.Tours, long / 11, n / 4.2)
+		local tours = math.min(C.Tours, long / 9, n / 4.6)
 		for i = 0, n do
 			local k = i / n
 			local angle = 2 * math.pi * tours * k - C.VitesseSpirale * temps

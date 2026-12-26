@@ -60,6 +60,9 @@ C.Poids = {
 	epaules = 3, -- à chaque pas, les épaules sautent un peu, en degrés
 }
 
+-- LES HANCHES : à chaque pas, le bassin tourne et bascule (1 = la marche mesurée sur un humain)
+C.Hanches = 1.35
+
 -- 6. LES BRAS ET LES MAINS
 C.Bras = {
 	coudeMin = 8, -- un coude n'est jamais plus tendu que ça, en degrés
@@ -121,6 +124,7 @@ export type Style = {
 	foulee: number, -- longueur des pas
 	large: number, -- écart des pieds en plus, en part de la taille
 	leve: number, -- hauteur des pieds
+	ouvert: number, -- pointes des pieds vers l'extérieur, en degrés
 	bas: number, -- jambes fléchies en permanence, en part de la taille
 	lourd: number, -- lenteur à changer d'allure (1 = normal, 2 = très lourd)
 	doigts: number, -- doigts pliés au repos, en degrés
@@ -132,7 +136,7 @@ export type Style = {
 	dandine: number?, -- la tête balance d'un côté à l'autre, en radians
 }
 local function style(o: any): Style
-	local s: any = { bras = 1, coude = 14, buste = 1, hanches = 1, roulis = 1, penche = 3, pencheCourse = 0, foulee = 1, large = 0, leve = 1, bas = 0, lourd = 1, doigts = 20, course = { 0.55, 1.15 } }
+	local s: any = { bras = 1, coude = 14, buste = 1, hanches = 1, roulis = 1, penche = 3, pencheCourse = 0, foulee = 1, large = 0, leve = 1, ouvert = 7, bas = 0, lourd = 1, doigts = 20, course = { 0.55, 1.15 } }
 	for k, v in o do
 		s[k] = v
 	end

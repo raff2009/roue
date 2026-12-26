@@ -113,6 +113,11 @@ function Maths.avancerRessort(r: Ressort, cible: any, dt: number): any
 	return r.valeur
 end
 
+-- Angle entre deux orientations, en radians.
+function Maths.angle(a: CFrame, b: CFrame): number
+	local d = a.Rotation:Inverse() * b.Rotation
+	return math.acos(math.clamp((d.RightVector.X + d.UpVector.Y - d.LookVector.Z - 1) / 2, -1, 1))
+end
 -- Ressort qui rebondit un peu (chaînes, poignets, tête).
 function Maths.avancerSouple(r: Ressort, cible: any, dt: number, amorti: number): any
 	local w = r.frequence * 2 * math.pi
