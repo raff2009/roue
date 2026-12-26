@@ -346,7 +346,7 @@ if partie == "equip" then
 	for _ = 1, 5 do e.lame = 0; Joueurs.envoyerArmes(e); Faux.avancer(0.1); presser("R"); Faux.avancer(1.6) end
 	ok("plus de rechange : la lame reste cassée", e.paires == 0 and e.lame <= 0, `{e.lame} {e.paires}`)
 	-- Lances
-	presser("Two"); Faux.avancer(0.8)
+	presser("Three"); Faux.avancer(0.8)
 	ok("lances en main", Contexte.armes.arme == "lances" and e.arme == "lances", e.arme)
 	local regard = CF.Angles(0, Camera.lacet, 0).LookVector
 	local x = Titans.creer({ modele = "assaillant", type = "normal", taille = 36, vie = 2000, marche = 1, course = 1, rotation = 1, position = r.Position + regard * 90, attaques = {}, fixe = true })
@@ -360,7 +360,8 @@ if partie == "equip" then
 	ok("plantée, puis explosion : le titan souffre", x.vie < vie0 - 60, `{vie0} -> {x.vie}`)
 	for _ = 1, 12 do Faux.touche("MouseButton1", true); Faux.avancer(0.1); Faux.touche("MouseButton1", false); Faux.avancer(1.8) end
 	ok("nombre de lances limité", e.lances == 0 and not e.bras.G and not e.bras.D and total == CC.Lances, `{total} -> {e.lances}`)
-	presser("One"); Faux.avancer(0.8)
+	presser("Two"); Faux.avancer(0.8)
+	ok("touche 2 : les lames reviennent", Contexte.armes.arme == "lames" and e.arme == "lames", e.arme)
 	Titans.vider()
 	-- Gaz : barème et urgence
 	local MV = require("./charge").module("Commun/MoteurVol")
@@ -969,13 +970,27 @@ if partie == "titan" then
 			ok("garde baissée", Contexte.forme and not Contexte.forme.garde)
 			e.forme.energie = 100
 			if id ~= "colossal" then presser("R"); Faux.avancer(3) end
+			-- La quatrième capacité, une fois rangée dans la dernière case.
+			if Contexte.forme then
+				for _, x in { e.forme, Contexte.forme } do x.cases = { "A", "E", "T" }; x.attentes = { A = 0, E = 0, R = 0, T = 0 }; x.energie = 100 end
+				Faux.avancer(1); presser("R"); Faux.avancer(0.2)
+				ok("quatrième capacité", e.forme.attentes.T > Faux.temps, e.forme.attentes.T); Faux.avancer(3)
+				for _, x in { e.forme, Contexte.forme } do x.cases = { "A", "E", "R" } end
+			end
 			if id == "bestial" then
 				e.forme.attentes = { A = 0, E = 0, R = 0 }; e.forme.energie = 100; Contexte.forme.attentes = { A = 0, E = 0, R = 0 }; Contexte.forme.energie = 100
 				Faux.avancer(1); Faux.touche("Q", true); Faux.avancer(0.5)
 				ok("visée du rocher", Contexte.forme.charge and Contexte.forme.charge.nom == "Viser"); Faux.touche("Q", false); Faux.avancer(4)
 			end
 		end
-		if Contexte.forme then presser("F", 0.8); Faux.avancer(0.6) end
+		if Contexte.forme then
+			local g = Contexte.forme
+			presser("Five"); Faux.avancer(0.9)
+			ok("touche 5 : il s'accroupit d'abord", Contexte.forme == g and g.sort == true and g.geste == "sortir", tostring(g.geste))
+			presser("Q"); Faux.touche("W", true); local q = g.pos; Faux.avancer(0.8); Faux.touche("W", false)
+			ok("et ne bouge plus dans la vapeur", (g.pos - q).Magnitude < 1.5, (g.pos - q).Magnitude)
+			Faux.avancer(1.7)
+		end
 		ok("sorti du titan", Contexte.forme == nil and Contexte.enJeu())
 		ok("éjecté vers le haut puis de nouveau en vol", Contexte.perso.Head.LocalTransparencyModifier == 0, Vol.etat)
 		Titans.vider(); Faux.avancer(4)
@@ -1036,7 +1051,7 @@ if partie == "capacites" then
 		Faux.avancer(CC.Durcir.Actif + 2)
 		ok("mains : tout est tombé", compter() == depart and f.corps.anim.commande == nil, compter())
 		-- Il quitte son titan au milieu : tout est rangé.
-		pret(); presser("Q", 0.05); Faux.avancer(1); presser("F", 0.8); Faux.avancer(1)
+		pret(); presser("Q", 0.05); Faux.avancer(1); presser("Five"); Faux.avancer(3.6)
 		ok("mains : sortie du titan, rien ne reste", Contexte.forme == nil and compter() == 0, compter())
 		Faux.avancer(3)
 	end
@@ -1070,7 +1085,7 @@ if partie == "capacites" then
 		ok("dix armes de suite : une seule en main", compter() == depart + (if f.arme == "epee" then 3 else 2 + 5 + 23), compter() .. " " .. tostring(f.arme))
 		pret(); presser(if f.arme == "epee" then "Q" else "E", 0.05); Faux.avancer(2.5)
 		ok("dix armes de suite : rien ne reste", compter() == depart, compter())
-		pret(); presser("Q", 0.05); Faux.avancer(3); presser("F", 0.8); Faux.avancer(1)
+		pret(); presser("Q", 0.05); Faux.avancer(3); presser("Five"); Faux.avancer(3.6)
 		ok("épée : sortie du titan au milieu, rien ne reste", Contexte.forme == nil and compter() == 0, compter())
 	end
 	if not process.args[3] or process.args[3] == "bestial" then
@@ -1080,7 +1095,8 @@ if partie == "capacites" then
 			pret(); Faux.touche("Q", true); Faux.avancer(0.1); Faux.touche("Q", false); Faux.avancer(0.3); bras[i] = f.geste; Faux.avancer(4)
 		end
 		ok("Bestial : un bras, puis l'autre", bras[1] == "rocher" and bras[2] == "rocher_g" and bras[3] == "rocher" and bras[4] == "rocher_g", table.concat(bras, " "))
-		presser("F", 0.8); Faux.avancer(1)
+		presser("F", 0.8); Faux.avancer(3.6)
+		ok("F maintenu : on sort aussi", Contexte.forme == nil)
 	end
 end
 if partie == "coups" then

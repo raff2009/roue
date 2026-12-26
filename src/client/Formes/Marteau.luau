@@ -369,6 +369,69 @@ function M.appui(f: any, touche: string): boolean
 	return false
 end
 
+-- Son poing frappe le sol : des bouquets de pics blancs jaillissent l'un après l'autre devant lui, puis tombent en éclats.
+function M.pouvoirs.Pics(f: any, retard: number, rythme: number)
+	local k = K.T
+	local dans = Gestes.Liste.marteau.impacts[1] / rythme - retard
+	f.charge = { nom = "Pics", mode = "fixe", debut = os.clock(), fin = os.clock() + dans + 0.5 }
+	Commun.jouer(f, "marteau", rythme, retard, -1)
+	Commun.apres(f, dans, function()
+		local de, avant = f.pos, Commun.avant(f)
+		local cote = avant:Cross(HAUT)
+		Commun.fracas(de + avant * f.taille * 0.32, f.taille * 0.4, 1.5)
+		decharge(Commun.sol(de + avant * f.taille * 0.32), 1)
+		for i = 1, k.nombre do
+			task.delay((i - 1) * k.delai, function()
+				local centre = Commun.sol(de + avant * f.taille * (0.35 + k.pas * i))
+				local liste: { { p: any, cf: CFrame, h: number, r: number, d: number } } = {}
+				for n = 1, 5 do
+					local p = Pieces.creer("arme_pic", BLANC, Enum.Material.SmoothPlastic)
+					if not p then
+						return
+					end
+					-- Un grand pic au milieu, quatre plus petits qui penchent vers l'extérieur.
+					local a = n * math.pi / 2 + i
+					local dir = if n == 1 then Vector3.zero else cote * math.cos(a) + avant * math.sin(a)
+					local h = f.taille * k.hauteur * (if n == 1 then 0.86 + 0.28 * math.random() else 0.38 + 0.24 * math.random())
+					local axe = (HAUT + dir * (0.3 + 0.35 * math.random()) + avant * 0.18).Unit
+					local base = centre + dir * f.taille * 0.075 - HAUT * f.taille * 0.02
+					local droite = axe:Cross(V(0.31, 0, 0.95)).Unit
+					p.p.CastShadow = true
+					table.insert(liste, { p = p, cf = CFrame.fromMatrix(base, droite, axe), h = h, r = h * (if n == 1 then 0.17 else 0.2), d = (n - 1) * 0.025 })
+				end
+				Effets.gravats(centre, 5, f.taille * 0.03, 56, rgb(150, 138, 122))
+				Effets.souffle("poussiere", centre, 5, 3, HAUT)
+				Effets.souffle("eclat", centre + HAUT * f.taille * 0.12, 6, 2, HAUT, ECLAIR)
+				Effets.fissurer(centre, f.taille * 0.16, { duree = 5 })
+				if i % 2 == 1 then
+					Sons.jouer("cristaux", centre, 0.8, 0.7 + 0.04 * i)
+					Contexte.dire("tremble", centre, 0.6, 300)
+				end
+				local t0 = os.clock()
+				while true do
+					local age = os.clock() - t0
+					if age > k.reste then
+						break
+					end
+					for _, x in liste do
+						local u = math.clamp((age - x.d) / 0.13, 0, 1)
+						local s = if u >= 1 then 1 else Maths.elastique(u)
+						Pieces.poser(x.p, x.cf, V(x.r * (0.5 + 0.5 * s), x.h * math.max(0.02, s), x.r * (0.5 + 0.5 * s)))
+					end
+					task.wait()
+					if age > 0.6 then
+						task.wait(k.reste - age) -- ils ne bougent plus : inutile de les reposer à chaque image
+					end
+				end
+				Sons.jouer("cristal_fissure", centre, 0.35, 0.9)
+				for _, x in liste do
+					Effets.gravats(x.cf.Position + x.cf.UpVector * x.h * 0.4, 3, x.r * 0.5, 14, BLANC)
+					x.p.p:Destroy()
+				end
+			end)
+		end
+	end)
+end
 function M.pouvoirs.Special(f: any, retard: number, arme: string)
 	local rythme = Commun.F.rythme(f)
 	local geste = if arme == "epee" then "epee_tour" else "masse_saut"

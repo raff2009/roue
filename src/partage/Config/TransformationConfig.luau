@@ -91,6 +91,13 @@ T.Refus = "Pas assez de place ici pour ton titan : va dans un endroit plus déga
 
 -- 9. QUAND IL REDEVIENT HUMAIN
 T.Fissures = 1.4 -- durée de l'effondrement du corps, en secondes
+-- Touche 5, ou fin du temps : il s'accroupit, tête baissée, un écran de vapeur sort de sa nuque, et on sort à travers.
+T.Sortie = {
+	duree = 2.8, -- secondes entre l'appui et la sortie du joueur
+	vapeur = 0.75, -- la vapeur commence à sortir de la nuque
+	plein = 1.7, -- elle cache tout le haut du corps
+	apres = 1.6, -- elle continue ce temps-là après la sortie
+}
 
 -- Tes sons se rangent dans Config/Sons (scene_eclair, scene_boule, scene_explosion) ; les cris dans Config/Cris.
 

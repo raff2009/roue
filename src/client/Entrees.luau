@@ -10,13 +10,29 @@ local Contexte = require(script.Parent.Contexte)
 local Entrees = {}
 local K = Enum.KeyCode
 
-Entrees.touches = { souris = K.LeftControl, cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.F, lames = K.One, lances = K.Two, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
+Entrees.touches = { souris = K.LeftControl, cableG = K.Q, cableD = K.E, espace = K.Space, bond = K.S, recharger = K.R, serum = K.One, lames = K.Two, lances = K.Three, finir = K.Five, ravitailler = K.F, course = K.LeftShift, reglages = K.P, menu = K.Tab, avant = K.W, gauche = K.A, arriere = K.S, droite = K.D }
 local ACTIONS: { [string]: string } = {
-	One = "lames", Two = "lances", KeypadOne = "lames", KeypadTwo = "lances", DPadLeft = "lames", DPadRight = "lances", DPadUp = "ravitailler",
-	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", F = "serum", LeftShift = "course", LeftControl = "souris", RightControl = "souris", P = "reglages", O = "essais", Tab = "menu",
+	DPadLeft = "lames", DPadRight = "lances", DPadUp = "ravitailler",
+	Q = "cableG", E = "cableD", Space = "espace", R = "recharger", LeftShift = "course", LeftControl = "souris", RightControl = "souris", P = "reglages", O = "essais", Tab = "menu",
 	ButtonL1 = "cableG", ButtonR1 = "cableD", ButtonA = "espace", ButtonX = "recharger", ButtonY = "serum",
 	ButtonB = "bond", ButtonStart = "menu", ButtonR2 = "frapper", ButtonL2 = "saisir", ButtonL3 = "course",
 }
+-- Les cinq cases du bas de l'écran, sur les touches 1 à 5.
+-- Soldat : se transformer, lames, lances. En titan : 1 = c'est déjà fait, 2 à 4 = ses capacités, 5 = se détransformer.
+local CHIFFRES: { [string]: number } = { One = 1, Two = 2, Three = 3, Four = 4, Five = 5, KeypadOne = 1, KeypadTwo = 2, KeypadThree = 3, KeypadFour = 4, KeypadFive = 5 }
+local CASES_SOLDAT = { "serum", "lames", "lances" }
+local CASES_TITAN = { [2] = "cableG", [3] = "cableD", [4] = "recharger", [5] = "finir" }
+-- Ce que fait une touche maintenant. F garde ses deux anciens rôles : se ravitailler près d'une caisse, sinon se transformer.
+local function action(touche: string): string?
+	local n = CHIFFRES[touche]
+	if n then
+		return if Contexte.forme or Contexte.enScene then CASES_TITAN[n] else CASES_SOLDAT[n]
+	elseif touche == "F" then
+		return if Contexte.ravitaillable and not Contexte.forme then "ravitailler" else "serum"
+	end
+	return ACTIONS[touche]
+end
+local enfoncees: { [string]: string } = {} -- ce que chaque touche a commencé : on relâche la même chose, même si on s'est transformé entre-temps
 Entrees.tenues = {} :: { [string]: boolean }
 Entrees.tactile = Vector3.zero -- direction du joystick à l'écran
 Entrees.sprint = false -- manche poussé à fond : on court
@@ -123,8 +139,9 @@ function Entrees.demarrer(tourner: (Vector2, number) -> ())
 		if pris and i.UserInputType == Enum.UserInputType.Keyboard then
 			return
 		end
-		local a = ACTIONS[i.KeyCode.Name]
+		local a = action(i.KeyCode.Name)
 		if a then
+			enfoncees[i.KeyCode.Name] = a
 			Entrees.appuyer(a)
 		end
 		if i.KeyCode == K.ButtonB then
@@ -146,8 +163,9 @@ function Entrees.demarrer(tourner: (Vector2, number) -> ())
 		elseif i.UserInputType == Enum.UserInputType.MouseButton2 then
 			Entrees.relacher("saisir")
 		else
-			local a = ACTIONS[i.KeyCode.Name]
+			local a = enfoncees[i.KeyCode.Name]
 			if a then
+				enfoncees[i.KeyCode.Name] = nil
 				Entrees.relacher(a)
 			end
 		end

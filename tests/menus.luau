@@ -70,6 +70,28 @@ return function(o)
 	end
 	taille(1280, 720)
 
+	-- L'onglet TITANS : la chaîne des cinq touches, et l'échange de deux capacités.
+	do
+		cliquer("inventaire", trouver("Colonne"))
+		local zone = trouver("inventaire", trouver("Fenetre"))
+		cliquer("Onglet_capacites", zone)
+		cliquer("Titan_feminin", zone)
+		for i = 1, 5 do ok("touche " .. i .. " dans la chaîne", visible(trouver("Case" .. i, zone))) end
+		local n = 0; for _, d in trouver("Cases", zone):GetChildren() do if d.Name == "Fleche" then n += 1 end end
+		ok("quatre flèches", n == 4, n)
+		local p = o.Monde.module("Donnees").de(o.joueur)
+		cliquer("Case2", zone); cliquer("Mettre_T", zone)
+		ok("la capacité en réserve prend la touche 2", p.capacites.feminin == "TER", p.capacites.feminin)
+		cliquer("Case3", zone); cliquer("Mettre_R", zone)
+		ok("deux capacités échangent leur place", p.capacites.feminin == "TRE", p.capacites.feminin)
+		dessiner("inventaire_choix_1280")
+		cliquer("Case1", zone); ok("touche 1 : se transformer", texte("SE TRANSFORMER", zone) ~= nil and chercher("Mettre_A", zone) == nil)
+		cliquer("Case5", zone); ok("touche 5 : se détransformer", texte("SE DÉTRANSFORMER", zone) ~= nil)
+		p.serums.feminin = 1; o.Monde.module("Donnees").envoyer(o.joueur); Faux.avancer(0.3)
+		cliquer("EquiperTitan", zone); ok("le titan choisi s'équipe", p.serum == "feminin", p.serum)
+		cliquer("Fermer", trouver("Fenetre"))
+	end
+
 	-- Le « + » des cristaux ouvre la boutique au bon endroit.
 	cliquer("PlusCristaux"); Faux.avancer(0.6)
 	ok("+ ouvre les packs de monnaie", visible(trouver("boutique", trouver("Fenetre"))) and texte("10 000", trouver("boutique", trouver("Fenetre"))) ~= nil)

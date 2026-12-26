@@ -249,6 +249,15 @@ end
 if partie == "serums" then
 de(a, "Demande", "essai"); Faux.avancer(5)
 local CF7 = Monde.config("Formes")
+do -- Le choix des capacités : trois différentes, connues, pour un titan connu. Tout le reste est refusé.
+	local p = Monde.module("Donnees").de(a)
+	de(a, "Demande", "capacites", "bestial", "TEA"); Faux.avancer(0.3)
+	ok("choix de capacités gardé", p.capacites.bestial == "TEA", p.capacites.bestial)
+	for _, x in { "TTT", "AEX", "AE", "AERT", 5, {}, "aer" } do de(a, "Demande", "capacites", "bestial", x); Faux.avancer(0.3) end
+	de(a, "Demande", "capacites", "dragon", "AER"); de(a, "Demande", "capacites", nil, nil); Faux.avancer(0.3)
+	ok("choix faux refusés", p.capacites.bestial == "TEA" and p.capacites.dragon == nil)
+	de(a, "Demande", "capacites", "bestial", "AER"); Faux.avancer(0.3)
+end
 for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "bestial" } do
 	ea = Etat.joueurs[a]; ea.protege = 0
 	de(a, "Demande", "serum", id); Faux.avancer(0.2)
@@ -274,11 +283,15 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 		ok("garde " .. id, f.garde == true or (f.garde ~= nil and f.garde ~= false), tostring(f.garde))
 		de(a, "Action", "garde", false); Faux.avancer(0.3)
 		-- Chaque capacité : part, coûte de l'énergie, a une recharge, et fait quelque chose.
-		for _, t in { "A", "E", "R" } do
+		f.energie, f.attentes = 100, { A = 0, E = 0, R = 0, T = 0 }
+		de(a, "Action", "pouvoir", "T", x.pos, 1); Faux.avancer(0.1)
+		ok(id .. " : une capacité qui n'est dans aucune case est refusée", f.energie >= 99.9 and f.attentes.T == 0, f.energie)
+		for _, t in (if id == "colossal" then { "A", "E", "T", "R" } else { "A", "T", "E", "R" }) do
+			f.cases = if t == "T" then { "A", "E", "T" } else { "A", "E", "R" }
 			if not ea.forme then break end
 			Titans.vider(); Faux.avancer(0.3)
 			x = cible(if id == "bestial" and t == "A" then 2 else 0.45)
-			f.energie, f.attentes = 100, { A = 0, E = 0, R = 0 }
+			f.energie, f.attentes = 100, { A = 0, E = 0, R = 0, T = 0 }
 			if id == "marteau" and t == "R" then f.arme = f.arme or "epee" end
 			local v0, e0 = x.vie, f.energie
 			de(a, "Action", "pouvoir", t, x.pos + V3.new(0, x.taille * 0.6, 0), 1); Faux.avancer(0.1)
@@ -292,17 +305,19 @@ for _, id in { "assaillant", "feminin", "cuirasse", "colossal", "marteau", "best
 			Faux.avancer(1.4)
 			if id == "cuirasse" and t == "A" then de(a, "Action", "pouvoir", "A", ea.racine.Position + V3.new(0, 0, -300), 1) end
 			Faux.avancer(3.6)
-			local degats = not ({ ["assaillant A"] = 1, ["assaillant E"] = 1, ["cuirasse R"] = 1, ["feminin A"] = 1, ["marteau A"] = 1, ["marteau E"] = 1, ["bestial E"] = 1 })[id .. " " .. t]
+			local degats = not ({ ["assaillant A"] = 1, ["assaillant E"] = 1, ["cuirasse R"] = 1, ["feminin E"] = 1, ["marteau A"] = 1, ["marteau E"] = 1, ["bestial E"] = 1 })[id .. " " .. t]
 			if degats then ok(id .. " " .. t .. " touche", x.vie < v0 or x.mort, v0 .. " -> " .. x.vie) end
 			if id == "colossal" and t == "R" then ok("l'explosion met fin à la forme", ea.forme == nil and ea.vivant); break end
-			f.energie = 5; f.attentes = { A = 0, E = 0, R = 0 }
+			f.energie = 5; f.attentes = { A = 0, E = 0, R = 0, T = 0 }
 			de(a, "Action", "pouvoir", t, x.pos, 1); Faux.avancer(0.1)
 			if not ({ ["cuirasse A"] = 1 })[id .. " " .. t] then ok(id .. " " .. t .. " : refusé sans énergie", f.energie >= 5, f.energie) end
 			Faux.avancer(1)
 		end
 		Titans.vider()
 		if id == "assaillant" then Faux.avancer(5) end -- la fatigue après la rage
-		if ea.forme then de(a, "Action", "finirForme"); Faux.avancer(2.5) end
+		if ea.forme then de(a, "Action", "finirForme"); Faux.avancer(1)
+			ok("sortie " .. id .. " : accroupi, pas encore dehors", ea.forme ~= nil and ea.forme.sort == true)
+			de(a, "Action", "pouvoir", "A", ea.racine.Position, 1); de(a, "Action", "finirForme"); Faux.avancer(2.4) end
 		ok("fin de forme " .. id, ea.forme == nil and ea.vivant)
 		ea.racine.Anchored = false
 		Faux.avancer(1)

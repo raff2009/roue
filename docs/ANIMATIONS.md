@@ -27,7 +27,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 
 **Ce qui ne se remplace pas par un numéro** : la marche, la course, le vol, les figures en l'air et les gestes des titans ennemis des missions. Ils sont calculés en direct pour poser les pieds sur le sol, suivre les câbles et regarder la cible. Pour ceux-là, envoie-moi le fichier.
 
-**137 animations en tout** : 93 indispensables, 31 importantes, 13 bonus. Un geste de titan avec un côté existe aussi en miroir : ajoute `_g` au nom (`direct_g`).
+**139 animations en tout** : 95 indispensables, 31 importantes, 13 bonus. Un geste de titan avec un côté existe aussi en miroir : ajoute `_g` au nom (`direct_g`).
 
 ## 1. Animations indispensables
 
@@ -37,7 +37,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `marche` | Soldat | 0,98 s la foulée | oui | Marche souple : talon, plante, pointe. Les hanches tournent, les bras balancent à l'opposé. | chaque pied au sol : son du pas | walking |
 | `course` | Soldat | 0,54 s la foulée | oui | Course penchée en avant, genoux hauts, lames gardées en arrière. | chaque pied au sol : son du pas | running |
 | `sprint` | Soldat | 0,43 s la foulée | oui | Course à fond, buste très penché, bras en arrière. | chaque pied au sol : son du pas | sprint ninja run |
-| `chute` | Soldat | 2 à 4 s | oui | Vol libre : une jambe repliée, l'autre traîne, bras ouverts, la cape claque. | — | falling idle |
+| `chute` | Soldat | 2 à 4 s | oui | Vol libre : une jambe repliée, l'autre traîne, bras ouverts. | — | falling idle |
 | `cableD` | Soldat | 2 à 4 s | oui | Un câble à droite : l'épaule droite s'ouvre vers le point, les jambes partent du côté opposé. | — | swinging rope one side |
 | `cableG` | Soldat | 2 à 4 s | oui | Un câble à gauche : le miroir du précédent. | — | swinging rope one side |
 | `duo` | Soldat | 2 à 4 s | oui | Deux câbles : corps gainé, bassin en avant, jambes serrées qui traînent. | — | flying forward superhero |
@@ -52,7 +52,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `execution1` | Soldat | 0,95 s | non | Nuque, version 1 : coupe croisée, puis les bras s'ouvrent en grand. | la lame coupe : 0,00 à 0,22 s | dual blades finisher cross |
 | `vrille` | Soldat | 0,55 s | non | Un tour sur lui-même, bras serrés, puis il s'ouvre. | — | aerial twist |
 | `salto` | Soldat | 0,60 s | non | Salto avant groupé, puis il s'ouvre pour freiner la rotation. | — | front flip |
-| `bond` | Soldat | 0,55 s | non | Bond en arrière avec un tour complet. | — | backward dodge flip |
+| `bond` | Soldat | 0,55 s | non | Grand saut vers le haut avec un tour complet, puis il flotte. | — | backward dodge flip |
 | `depart` | Soldat | 0,28 s | non | Il fléchit, puis le gaz l'arrache du sol. | 0,06 s : le gaz pousse | jump take off |
 | `roulade` | Soldat | 0,55 s | non | Arrivée rapide au sol : roulade par l'épaule. | 0,08 à 0,46 s : le tour | falling to roll |
 | `heros` | Soldat | 0,80 s | non | Grosse arrivée : un genou à terre, une main au sol, les lames en arrière. | 0,07 s : le genou touche le sol | superhero landing |
@@ -91,6 +91,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `saisir_titan` | Cuirassé | 1,20 s | non | Il attrape l'adversaire par la tête et le soulève. | touche à 0,60 s | grab head |
 | `tenir_titan` | Cuirassé | 1,00 s | oui | Il le tient au-dessus du sol. | — | holding choke lift |
 | `jeter_titan` | Cuirassé | 1,45 s | non | Un tour complet sur lui-même, puis il le projette. | touche à 0,75 s | throw spin |
+| `circulaire_tour` | Féminin | 1,42 s | non | Coup de pied circulaire sur un tour complet, la jambe tendue. | touche à 0,62 s | spinning roundhouse kick |
 | `projection` | Féminin | 1,55 s | non | Prise par-dessus l'épaule, l'adversaire s'écrase devant. | touche à 0,92 s | shoulder throw judo |
 | `esquive` | Féminin | 0,50 s | non | Pas de côté très rapide, le buste se penche. | — | dodge |
 | `vapeur` | Colossal | 1,00 s | oui | Bras écartés, tout le corps se contracte, la vapeur sort. | — | power release |
@@ -103,7 +104,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `masse_large` | Marteau d'armes | 1,61 s | non | Le marteau géant part en arrière et balaie tout devant. | touche à 0,86 s | hammer swing |
 | `masse_haut` | Marteau d'armes | 1,75 s | non | Le marteau monte lentement, puis s'écrase. | touche à 0,90 s | hammer overhead |
 | `masse_saut` | Marteau d'armes | 2,30 s | non | Il saute, le marteau au-dessus de la tête, et retombe avec. | touche à 1,25 s | hammer jump attack |
-| `rocher` | Bestial | 3,10 s | non | Lancer de baseball complet : il ramasse, arme le bras, monte la jambe, puis fouette. | touche à 2,15 s | baseball pitch |
+| `rocher` | Bestial | 4,00 s | non | Une main arrache un rocher du sol, l'autre se pose dessus, elles le broient ; puis lancer de baseball complet. | touche à 3,05 s | baseball pitch |
 | `plongeon` | Féminin | 1,00 s | oui | Il bondit, corps tendu vers la cible. | — | leap attack |
 | `garde` | Assaillant, Colossal, Bestial, Marteau d'armes | 1,00 s | oui | Les deux avant-bras devant le visage. | — | boxing guard |
 | `garde_nuque` | Titans de raid | 1,00 s | oui | Une main plaquée sur la nuque pour la protéger. | — | hand on neck |
@@ -119,6 +120,7 @@ Le geste garde sa durée et ses dégâts : l'animation importée est étirée ou
 | `dresser` | Féminin, Cuirassé, Colossal, Marteau d'armes | 2,70 s | non | Les titans qui ne crient pas : bouche fermée, ils se redressent, tournent la tête, puis font un premier pas très lourd. | touche à 2,12 s | heavy step |
 | `eveil` | Tous les titans | 4,00 s | non | Transformation : accroupi dans la vapeur, il déplie son corps et se met debout. | — | rising from crouch |
 | `accroupi` | Tous les titans | 1,00 s | oui | Le début de la transformation, en boule. | — | crouching idle |
+| `sortir` | Tous les titans | 1,00 s | oui | Se détransformer : il pose un genou et un poing au sol, baisse la tête et offre sa nuque. | — | kneeling down exhausted |
 | `repere` | Titans ennemis | 1,60 s | non | Il se fige, puis la tête tourne lentement vers sa proie. | touche à 0,60 s | alert look |
 | `attraper` | Titans ennemis, Féminin | 1,82 s | non | La main s'ouvre et se referme sur le joueur, les doigts un par un. | touche à 0,92 s | grab reach |
 | `tenir` | Titans ennemis | 1,00 s | oui | Il lève lentement le joueur vers son visage. | — | holding object to face |

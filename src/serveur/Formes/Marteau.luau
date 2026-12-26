@@ -79,6 +79,31 @@ function M.R(e: any, f: any): boolean
 	end
 	return true
 end
+-- Il frappe le sol du poing : des pics blancs sortent l'un après l'autre, droit devant lui.
+function M.T(e: any, f: any): boolean
+	local g = Gestes.Liste.marteau
+	local dans = g.impacts[1] / f.rythme
+	Commun.annoncer(e, "Pics", f.rythme)
+	f.charge = os.clock() + dans + 0.45
+	f.dernierCoup = os.clock()
+	task.delay(dans, function()
+		if not Commun.tient(e, f) then
+			return
+		end
+		local de, avant = (e.racine :: BasePart).Position - HAUT * 3, Commun.avant(e)
+		local touches: { [any]: boolean } = {}
+		for i = 1, K.T.nombre do
+			local p = de + avant * f.taille * (0.35 + K.T.pas * i)
+			Commun.zone(e, p + HAUT * f.taille * 0.2, K.T.rayon, K.T.degats, { sonne = 2, pousse = 10 }, touches)
+			Carte.ecrouler(p, K.T.rayon)
+			task.wait(K.T.delai)
+			if not Commun.tient(e, f) then
+				return
+			end
+		end
+	end)
+	return true
+end
 function M.coups(f: any): any
 	return if f.arme then C.Formes.marteau.armes[f.arme] else C.Formes.marteau
 end

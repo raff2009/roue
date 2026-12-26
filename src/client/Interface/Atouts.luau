@@ -1,6 +1,7 @@
 --!strict
--- Les cases des atouts, au milieu en bas de l'écran : lames, transformation en titan, lances.
--- En titan, les mêmes cases montrent ses trois capacités. Les réglages sont dans Config/HudConfig.
+-- Les cases des atouts, au milieu en bas de l'écran. Soldat : 1 se transformer, 2 lames, 3 lances.
+-- En titan, cinq cases : 1 son titan et le temps qui reste, 2 à 4 les capacités choisies dans l'inventaire, 5 se détransformer.
+-- Les réglages sont dans Config/HudConfig.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local CF = require(Vertige.Config.Formes)
 local H = require(Vertige.Config.HudConfig)
@@ -18,7 +19,7 @@ local Atouts = {}
 -- État d'une case : « pret », « actif », « recharge », « bloque » ou « energie ».
 type Case = {
 	o: any, corps: any, zoom: UIScale, interieur: any, filet: UIStroke, image: any, voile: any, demis: { any }, grand: any, petit: any, cadenas: any, touche: any, nom: any,
-	taille: number, action: string, etat: string, part: number, secoue: number, eclairs: { any }, pouls: number,
+	numero: number, lettre: string?, taille: number, action: string, etat: string, part: number, secoue: number, eclairs: { any }, pouls: number,
 }
 local function step(oui: number, non: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, non), NumberSequenceKeypoint.new(0.499, non), NumberSequenceKeypoint.new(0.501, oui), NumberSequenceKeypoint.new(1, oui) })
@@ -47,11 +48,11 @@ local function creer(parent: any, nom: string, action: string, taille: number, t
 	local cadenas = Kit.icone(corps, "cadenas", taille * 0.46, nil, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
 	cadenas.ZIndex, cadenas.Visible, cadenas.Name = 6, false, "Cadenas"
 	local petit = Kit.texte(corps, "", 19, { x = "d", y = "b", pos = D(1, -4, 1, -1), ancre = V2(1, 1), dim = D2(taille, 24), z = 6 })
-	local mot = Kit.texte(corps, texte, 13, { x = "c", pos = D(0.5, 0, 1, 1), ancre = V2(0.5, 0.5), dim = D2(taille + 30, 18), z = 7 })
+	local mot = Kit.texte(corps, texte, 13, { x = "c", pos = D(0.5, 0, 1, 1), ancre = V2(0.5, 0.5), dim = D2(taille + 44, 18), z = 7 })
 	mot.Name = "Nom"
 	local touche = Kit.touche(corps, "?", { pos = UDim2.fromScale(0.5, 0), ancre = V2(0.5, 0.5), h = 25, taille = 16, z = 7 })
 	local eclairs = {}
-	return { o = o, corps = corps, zoom = zoom, interieur = interieur, filet = filet, image = nil, voile = voile, demis = demis, grand = grand, petit = petit, cadenas = cadenas, touche = touche, nom = mot, taille = taille, action = action, etat = "", part = -1, secoue = 0, eclairs = eclairs, pouls = 0 }
+	return { numero = 0, lettre = nil :: string?, o = o, corps = corps, zoom = zoom, interieur = interieur, filet = filet, image = nil, voile = voile, demis = demis, grand = grand, petit = petit, cadenas = cadenas, touche = touche, nom = mot, taille = taille, action = action, etat = "", part = -1, secoue = 0, eclairs = eclairs, pouls = 0 }
 end
 local function mettreImage(c: Case, faire: (any) -> any)
 	if c.image then
@@ -111,7 +112,7 @@ local rangee: any
 local soldat: any
 local titan: any
 local cases: { [string]: Case } = {}
-local capacites: { [string]: Case } = {}
+local cinq: { Case } = {} -- les cinq cases du titan
 local largeur = 0
 Atouts.tactile = false
 -- Le modèle porté par ce titan : son skin, ou lui-même.
@@ -202,11 +203,18 @@ local function eclairs(c: Case)
 end
 
 -------------------------------------------------------------- Les capacités du titan
-local LETTRES = { "A", "E", "R" }
-local ACTIONS = { A = "cableG", E = "cableD", R = "recharger" } :: { [string]: string }
-function Atouts.habiller(id: string)
-	for _, l in LETTRES do
-		local c = capacites[l]
+local ACTIONS = { "", "cableG", "cableD", "recharger", "finir" }
+-- Range les capacités de ce titan dans les cases 2, 3 et 4. `ordre` : leurs lettres (voir Commun/Capacites).
+function Atouts.habiller(id: string, ordre: { string })
+	mettreImage(cinq[1], function(o: any): any
+		local im = Kit.neuf("ImageLabel", o, { Name = "Portrait", BackgroundTransparency = 1, Size = D(1, -4, 1, -4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = V2(0.5, 0.5) })
+		Images.mettre(im, "portrait_" .. Atouts.style(id))
+		return im
+	end)
+	cinq[1].etat, cinq[5].etat = "", ""
+	for i, l in ordre do
+		local c = cinq[i + 1]
+		c.lettre = l
 		local k = CF.Capacites[id][l]
 		mettreImage(c, function(o: any): any
 			return Kit.icone(o, k.icone, c.taille * 0.6, BLANC, nil, UDim2.fromScale(0.5, 0.47), V2(0.5, 0.5))
@@ -219,8 +227,22 @@ end
 local function avancerTitan()
 	local f = Contexte.forme
 	local t = os.clock()
-	for _, l in LETTRES do
-		local c = capacites[l]
+	-- 1 : il est déjà en titan ; le chiffre est le temps qui lui reste.
+	local un, dernier = cinq[1], cinq[5]
+	etat(un, "actif")
+	local secondes = tostring(math.max(0, math.ceil(f.fin - t)))
+	if un.grand.Text ~= secondes then
+		un.grand.Text = secondes
+		un.grand.TextColor3 = if f.fin - t < 10 then H.Danger else BLANC
+	end
+	-- 5 : se détransformer. Impossible au milieu d'une capacité.
+	etat(dernier, if f.sort then "actif" elseif f.charge and f.charge.nom ~= "Forger" then "energie" else "pret", true)
+	for i = 2, 4 do
+		local c = cinq[i]
+		local l = c.lettre
+		if not l then
+			continue
+		end
 		local k = CF.Capacites[f.id][l]
 		local reste = f.attentes[l] - t
 		local enCours = (k.icone == "diamant" and (f.durci or 0) > t) or (f.arme ~= nil and f.armeLettre == l)
@@ -251,9 +273,10 @@ function Atouts.construire(ligne: any): any
 	end
 	largeur = total
 	local x = -total / 2
-	for _, a in H.Atouts do
+	for i, a in H.Atouts do
 		local taille = if a.grande then H.CaseTitan else H.Case
 		local c = creer(soldat, "Atout_" .. a.id, a.action, taille, a.nom)
+		c.numero = i
 		c.o.Position = D(0.5, x + taille / 2, 1, 0)
 		x += taille + H.Ecart
 		cases[a.id] = c
@@ -274,13 +297,17 @@ function Atouts.construire(ligne: any): any
 			end
 		end)
 	end
-	for i, l in LETTRES do
-		local c = creer(titan, "Capacite" .. l, ACTIONS[l], 76, "")
-		c.o.Position = D(0.5, (i - 2) * (76 + 46), 1, 0)
-		capacites[l] = c
+	for i, action in ACTIONS do
+		local c = creer(titan, "Capacite" .. i, action, H.CaseCapacite, if i == 1 then "TITAN" elseif i == 5 then "SE DÉTRANSFORMER" else "")
+		c.numero = i
+		c.o.Position = D(0.5, (i - 3) * (H.CaseCapacite + H.EcartCapacite), 1, 0)
+		cinq[i] = c
 	end
+	mettreImage(cinq[5], function(o: any): any
+		return Kit.icone(o, "sortir", H.CaseCapacite * 0.66, BLANC, nil, UDim2.fromScale(0.5, 0.47), V2(0.5, 0.5))
+	end)
 	Contexte.sur("appui", function(action: string)
-		local ici: { [string]: Case } = if Contexte.forme then capacites else cases
+		local ici: { [any]: Case } = if Contexte.forme then cinq :: any else cases
 		for _, c in ici do
 			if c.action == action and Contexte.enJeu() and not Contexte.bloque then
 				enfoncer(c)
@@ -289,8 +316,10 @@ function Atouts.construire(ligne: any): any
 	end)
 	-- Capacité demandée trop tôt, ou sans assez d'énergie : la case tremble.
 	Contexte.sur("refus", function(l: string)
-		if capacites[l] then
-			capacites[l].secoue = 1
+		for _, c in cinq do
+			if c.lettre == l then
+				c.secoue = 1
+			end
 		end
 	end)
 	return rangee
@@ -318,7 +347,7 @@ function Atouts.avancer(dt: number)
 			end
 		end
 	end
-	local ici: { [string]: Case } = if enTitan then capacites else cases
+	local ici: { [any]: Case } = if enTitan then cinq :: any else cases
 	for _, c in ici do
 		if c.secoue > 0 then
 			c.secoue = math.max(0, c.secoue - dt * 3.5)
@@ -328,9 +357,9 @@ function Atouts.avancer(dt: number)
 end
 function Atouts.lettres(tactile: boolean)
 	Atouts.tactile = tactile
-	for _, l in { cases, capacites } do
-		for _, c in l do
-			c.touche.Lettre.Text = Entrees.lettre(c.action)
+	for _, l in { cases, cinq } :: { any } do
+		for _, c: Case in l do
+			c.touche.Lettre.Text = tostring(c.numero) -- les cases portent leur numéro : 1, 2, 3, 4, 5
 			c.touche.Visible = not tactile
 			c.o.Active = tactile
 		end

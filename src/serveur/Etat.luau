@@ -3,6 +3,7 @@
 local Etat = {}
 export type Forme = {
 	id: string, e: any, taille: number, debut: number, fin: number, vie: number, energie: number, armure: number, rythme: number,
+	cases: { string }, sort: boolean, veutSortir: boolean, -- ses trois capacités choisies ; vrai pendant qu'il se détransforme
 	formation: number?, -- la capacité en cours se forme jusque-là : on peut quand même sortir du titan
 	dernierCoup: number, charge: number, attentes: { [string]: number }, -- charge : heure jusqu'à laquelle une capacité l'occupe
 	garde: boolean, gardeDebut: number, gardeFin: number, contre: number,

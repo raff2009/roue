@@ -65,8 +65,10 @@ C.Lancer = {
 	Attente = 9, -- secondes avant de pouvoir recommencer
 	Cout = 30, -- énergie dépensée
 	Degats = 210, -- dégâts d'une pierre sur un titan
-	Pierres = 14, -- nombre de pierres
-	Vitesse = 430, -- vitesse des pierres, en studs par seconde
+	Pierres = 42, -- nombre de pierres
+	Vitesse = 640, -- vitesse des pierres, en studs par seconde
+	Portee = 2400, -- jusqu'où elles vont, en studs (800 mètres : d'un bout à l'autre de la map)
+	Ecart = 6, -- à quel point la pluie s'élargit, en degrés
 }
 
 -- 4. POUR TOUTES

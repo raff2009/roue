@@ -1,22 +1,54 @@
 --!strict
--- Titan Féminin, côté serveur : enchaînement en rythme, projection par-dessus l'épaule, bond. Le contre est dans Commun.
+-- Titan Féminin, côté serveur : coup de pied circulaire, enchaînement en rythme, projection par-dessus l'épaule, bond. Le contre est dans Commun.
 local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
 local Maths = require(Vertige.Commun.Maths)
 local Gestes = require(Vertige.Commun.Gestes)
 local Commun = require(script.Parent.Commun)
 local Navigation = require(script.Parent.Parent.Navigation)
+local Carte = require(script.Parent.Parent.Carte)
 local K = C.Capacites.feminin
 local HAUT = Vector3.new(0, 1, 0)
 local M = {} :: any
-M.Serie = K.A.gestes :: { string }
+M.Serie = K.E.gestes :: { string }
 
+-- Un tour complet sur elle-même : le talon passe partout autour d'elle.
 function M.A(e: any, f: any)
-	f.serie = K.A.coups
-	Commun.annoncer(e, "Enchainement", K.A.coups)
+	local g = Gestes.Liste.circulaire_tour
+	local dans = g.impacts[1] / f.rythme
+	Commun.annoncer(e, "Circulaire", f.rythme)
+	f.charge = os.clock() + dans + 0.4
+	f.dernierCoup = os.clock()
+	local touches: { [any]: boolean } = {}
+	for i = 0, 2 do
+		task.delay(dans + (i - 1) * 0.08, function()
+			if not Commun.tient(e, f) then
+				return
+			end
+			local p = (e.racine :: BasePart).Position - HAUT * 3
+			for _, x in Commun.cibles(e) do
+				local v = Maths.plat(Commun.pos(x) - p)
+				if touches[x] or v.Magnitude > K.A.rayon + x.taille * 0.16 then
+					continue
+				end
+				touches[x] = true
+				Commun.impact(e, Commun.pos(x) + HAUT * math.min(x.taille, f.taille) * 0.7, 1.5)
+				if x.boss or x.taille > f.taille * 1.2 then
+					Commun.toucher(e, x, K.A.degats, Commun.pos(x) + HAUT * math.min(x.taille, f.taille) * 0.75, { sonne = 1.4, pousse = 40 })
+				else
+					Commun.projeter(e, x, Maths.unite(v, Commun.avant(e)) * K.A.vitesse + HAUT * K.A.montee, K.A.degats)
+				end
+			end
+			Carte.ecrouler(p + HAUT * f.taille * 0.4, K.A.rayon * 0.7)
+		end)
+	end
+end
+function M.E(e: any, f: any)
+	f.serie = K.E.coups
+	Commun.annoncer(e, "Enchainement", K.E.coups)
 	local ici = {}
 	f.serieId = ici
-	task.delay(K.A.coups * 1.2, function()
+	task.delay(K.E.coups * 1.2, function()
 		if f.serieId == ici then
 			f.serie = 0
 		end
@@ -25,14 +57,14 @@ end
 function M.coup(_e: any, f: any, geste: string, _q: any, final: boolean): number
 	if f.serie > 0 and table.find(M.Serie, geste) then
 		f.serie -= 1
-		return (if f.serie == 0 and final then K.A.final else K.A.degats) / C.Coup / (C.Force[geste] or 1)
+		return (if f.serie == 0 and final then K.E.final else K.E.degats) / C.Coup / (C.Force[geste] or 1)
 	end
 	return 1
 end
 function M.coups(f: any): any
 	return if f.serie > 0 then { coups = M.Serie } else C.Formes.feminin
 end
-function M.E(e: any, f: any)
+function M.T(e: any, f: any)
 	local g = Gestes.Liste.projection
 	Commun.geste(e, "projection")
 	f.charge = os.clock() + g.impacts[1] / f.rythme + 0.35
@@ -46,7 +78,7 @@ function M.E(e: any, f: any)
 			return
 		end
 		if x.boss then
-			Commun.toucher(e, x, K.E.degats, Commun.pos(x) + HAUT * x.taille * 0.6, { sonne = 1.5 })
+			Commun.toucher(e, x, K.T.degats, Commun.pos(x) + HAUT * x.taille * 0.6, { sonne = 1.5 })
 			return
 		end
 		local avant = Commun.avant(e)
@@ -66,7 +98,7 @@ function M.E(e: any, f: any)
 			end
 		end
 		local r = (e.racine :: BasePart).Position - HAUT * 3
-		Commun.projeter(e, x, -avant * 60 + HAUT * 4, K.E.degats, r - avant * f.taille * 0.42)
+		Commun.projeter(e, x, -avant * 60 + HAUT * 4, K.T.degats, r - avant * f.taille * 0.42)
 	end)
 end
 function M.R(e: any, f: any, point: Vector3?): boolean

@@ -6,6 +6,7 @@ local Vertige = game:GetService("ReplicatedStorage").Vertige
 local C = require(Vertige.Config.Formes)
 local T = require(Vertige.Config.TransformationConfig)
 local Colossal = require(Vertige.Config.ColossalConfig)
+local Capacites = require(Vertige.Commun.Capacites)
 local Gestes = require(Vertige.Commun.Gestes)
 local Maths = require(Vertige.Commun.Maths)
 local Reseau = require(Vertige.Commun.Reseau)
@@ -21,7 +22,7 @@ local Explosion = require(script.Parent.Explosion)
 local Serums = {}
 local HAUT = Vector3.new(0, 1, 0)
 
--- Un module par titan. Il peut avoir : A, E, R (les capacités), encore (2e appui), coups, coup, fin.
+-- Un module par titan. Il peut avoir : A, E, R, T (les capacités), encore (2e appui), coups, coup, fin.
 local Modules: { [string]: any } = {
 	assaillant = require(script.Parent.Formes.Assaillant),
 	feminin = require(script.Parent.Formes.Feminin),
@@ -56,9 +57,11 @@ end
 function Serums.creer(e: Etat.Joueur, id: string): Etat.Forme
 	local forme = C.Formes[id]
 	local t = os.clock()
+	local p = Donnees.de(e.joueur)
 	return {
+		cases = Capacites.ordre(id, p and p.capacites[id]), sort = false, veutSortir = false, -- ses trois capacités ; vrai pendant qu'il se détransforme
 		id = id, e = e, taille = forme.taille, debut = t, fin = t + C.Duree, vie = forme.vie, energie = C.Energie, armure = if forme.armure then forme.armure.points else 0, rythme = forme.rythme,
-		dernierCoup = 0, charge = 0, attentes = { A = 0, E = 0, R = 0 },
+		dernierCoup = 0, charge = 0, attentes = { A = 0, E = 0, R = 0, T = 0 },
 		garde = false, gardeDebut = 0, gardeFin = 0, contre = 0,
 		vite = 1, durci = 0, rage = 0, fatigue = 0, reductionFin = 0, vapeur = 0, hypnose = 0, porteFin = 0,
 		serie = 0, serieId = nil, tient = nil, arme = nil, direction = nil, point = nil,
@@ -162,13 +165,56 @@ function Serums.finir(e: Etat.Joueur, raison: string)
 end
 Commun.finir = Serums.finir
 
+-- Il se détransforme : il s'accroupit, la vapeur sort de sa nuque, puis le joueur sort. Rien ne l'atteint pendant ce temps.
+function Serums.sortir(e: Etat.Joueur, raison: string)
+	local f = e.forme
+	if not f or f.sort or not Etat.actif(e) then
+		return
+	end
+	local t = os.clock()
+	if f.hypnose > t or f.porteFin > t or f.tient then
+		return -- tenu, ou il tient quelqu'un : on attend
+	end
+	f.sort = true
+	Serums.baisser(e, f)
+	f.charge = t + T.Sortie.duree + 1
+	e.protege = math.max(e.protege, t + T.Sortie.duree + 0.5)
+	Etat.diffuser(Reseau.Forme, "sortie", e.joueur.UserId, workspace:GetServerTimeNow())
+	task.delay(T.Sortie.duree, function()
+		if e.forme == f then
+			Serums.finir(e, raison)
+		end
+	end)
+end
+
+-- La touche 5. Au milieu d'un coup ou d'une capacité, on retient la demande : il sort dès que le geste est fini.
+function Serums.vouloirSortir(e: Etat.Joueur)
+	local f = e.forme
+	if not f or f.sort or f.veutSortir or os.clock() - f.debut <= 1 then
+		return
+	end
+	f.veutSortir = true
+	task.spawn(function()
+		local limite = os.clock() + 4
+		while e.forme == f and not f.sort and os.clock() < limite do
+			local t = os.clock()
+			-- Épuisé après sa rage, ou une arme qui se forme : rien ne l'empêche de sortir.
+			if t > f.charge or f.formation == f.charge or (t > f.rage and f.charge <= f.fatigue) then
+				Serums.sortir(e, "voulu")
+			end
+			task.wait(0.05)
+		end
+		f.veutSortir = false
+	end)
+end
+
 Joueurs.surForme = function(e: any, degats: number, dir: Vector3, par: any)
 	Commun.encaisser(e, degats, dir, {}, par)
 end
 
 -- Tenu, jeté ou hypnotisé : il ne peut plus rien faire.
 local function impuissant(f: Etat.Forme, t: number): boolean
-	return f.hypnose > t or f.porteFin > t
+	return f.sort or f.hypnose > t or f.porteFin > t
 end
 
 -------------------------------------------------------------- Coups
@@ -243,7 +289,7 @@ function Serums.baisser(e: Etat.Joueur, f: Etat.Forme)
 end
 function Serums.garde(e: Etat.Joueur, actif: any)
 	local f = e.forme
-	if not f or not Etat.actif(e) or type(actif) ~= "boolean" or actif == f.garde then
+	if not f or f.sort or not Etat.actif(e) or type(actif) ~= "boolean" or actif == f.garde then
 		return
 	end
 	local t = os.clock()
@@ -257,10 +303,10 @@ function Serums.garde(e: Etat.Joueur, actif: any)
 	end
 end
 
--------------------------------------------------------------- Capacités : A, E et R
+-------------------------------------------------------------- Capacités : celles des cases 2, 3 et 4
 function Serums.pouvoir(e: Etat.Joueur, touche: any, cible: any, force: any)
 	local f = e.forme
-	if not f or not e.racine or not Etat.actif(e) or (touche ~= "A" and touche ~= "E" and touche ~= "R") then
+	if not f or not e.racine or not Etat.actif(e) or type(touche) ~= "string" or not table.find(f.cases, touche) then
 		return
 	end
 	local t = os.clock()
@@ -279,7 +325,8 @@ function Serums.pouvoir(e: Etat.Joueur, touche: any, cible: any, force: any)
 	-- L'attente commence tout de suite : deux demandes ne passent jamais ensemble.
 	f.attentes[touche] = t + k.attente
 	Serums.baisser(e, f)
-	if m[touche](e, f, point, Gardien.nombre(force, 0, 1)) == false then
+	local action = m[touche] or Commun.ondeAuSol
+	if action(e, f, point, Gardien.nombre(force, 0, 1)) == false then
 		f.attentes[touche] = 0
 		return
 	end
@@ -326,7 +373,7 @@ function Serums.avancer(dt: number)
 		if f and r then
 			f.energie = math.min(C.Energie, f.energie + (if f.garde then 0 else C.EnergieRegain) * pas)
 			if t > f.fin then
-				Serums.finir(e, "temps")
+				Serums.sortir(e, "temps")
 			elseif not C.Formes[f.id].toits and Maths.plat(r.AssemblyLinearVelocity).Magnitude > C.SeuilMaisons * math.min(1, 48 / f.taille) and r.Position.Y - 3 - Navigation.sol(r.Position.X, r.Position.Z) < 14 then
 				Carte.ecrouler(r.Position, f.taille * 0.13)
 			end

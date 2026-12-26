@@ -89,6 +89,7 @@ local function qualite(): number
 	local q = Contexte.options.qualite
 	return if q == "basse" then 0.35 elseif q == "moyenne" then 0.65 else 1
 end
+Effets.qualite = qualite
 function Effets.souffle(sorte: string, position: Vector3, nombre: number, k: number?, dir: Vector3?, couleur: Color3?)
 	local cam = workspace.CurrentCamera
 	if cam and (cam.CFrame.Position - position).Magnitude > 1100 then

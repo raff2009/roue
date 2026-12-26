@@ -105,11 +105,12 @@ function ecrire(nom, vue)
 	local cam = vue or X.Camera.dernier
 	if not decor then
 		decor = {}
-		for _, d in (W:FindFirstChild("Map") or Instance_vide()):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not X_loin and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
+		for _, d in (if X.sansDecor then Instance_vide() else W:FindFirstChild("Map") or Instance_vide()):GetDescendants() do if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not X_loin and not (vue and X.centre and (d.Position - X.centre).Magnitude < 150) then piece(d, decor, cam.Position) end end
 	end
 	local o = { nom = nom, cam = { cam:GetComponents() }, fov = if vue then 60 else W.CurrentCamera.FieldOfView, pieces = {}, corps = {}, parts = {}, rubans = {} }
 	local Map = W:FindFirstChild("Map")
 	for _, d in W:GetDescendants() do
+		if X.sansDecor and d:IsA("BasePart") and not d:IsDescendantOf(X.M("Effets").dossier) then continue end -- « vide » : rien que le titan et ses effets
 		if d:IsA("BasePart") and d.ClassName ~= "Terrain" and not (Map and d:IsDescendantOf(Map) and not (X_loin and (d.Position - cam.Position).Magnitude < 1536 and d.Transparency < 1)) then
 			if d.ClassName ~= "MeshPart" or d:GetAttribute("Forme") or not d:FindFirstChildWhichIsA("Bone", true) then piece(d, o.pieces, cam.Position) end
 		elseif d.ClassName == "Beam" and d.Enabled and d.Attachment0 and d.Attachment1 then

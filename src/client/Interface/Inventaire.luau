@@ -1,5 +1,5 @@
 --!strict
--- L'inventaire : les quatre catégories de skins (titans, lames, équipement, sacs à dos), puis le matériel, les potions et les sérums.
+-- L'inventaire : les titans et leurs capacités (Pouvoirs), les quatre catégories de skins (titans, lames, équipement, sacs à dos), puis le matériel, les potions et les sérums.
 local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Noms = require(Vertige.Config.Noms)
 local Butin = require(Vertige.Config.Boutique)
@@ -7,6 +7,7 @@ local Formes = require(Vertige.Config.Formes)
 local Reseau = require(Vertige.Commun.Reseau)
 local Kit = require(script.Parent.Kit)
 local Catalogue = require(script.Parent.Catalogue)
+local Pouvoirs = require(script.Parent.Pouvoirs)
 local Contexte = require(script.Parent.Parent.Contexte)
 local C = Kit.C
 local D2, D = UDim2.fromOffset, UDim2.new
@@ -20,7 +21,7 @@ local VIDES: { [string]: { string } } = {
 }
 -- Les catégories et les types d'objets qu'elles rangent.
 Inventaire.CATEGORIES = {
-	{ "titans", "TITANS", "titan", { "skin_titan" } }, { "lames", "LAMES", "lames", { "skin_lames" } }, { "equipement", "ÉQUIPEMENT", "equipement", { "skin_equipement" } }, { "sacs", "SACS À DOS", "sac", { "skin_sac" } },
+	{ "capacites", "TITANS", "poings", {} }, { "titans", "SKINS", "titan", { "skin_titan" } }, { "lames", "LAMES", "lames", { "skin_lames" } }, { "equipement", "ÉQUIPEMENT", "equipement", { "skin_equipement" } }, { "sacs", "SACS", "sac", { "skin_sac" } },
 	{ "materiel", "MATÉRIEL", "bobine", { "lames", "reservoir", "bobine" } }, { "potions", "POTIONS", "potion", { "potion" } }, { "serums", "SÉRUMS", "serum", {} },
 } :: { { any } }
 
@@ -67,7 +68,7 @@ end
 local LISTESERUMS = serums()
 
 function Inventaire.construire(parent: Frame): any
-	local actuel = "titans"
+	local actuel = "capacites"
 	local types: { [string]: { string } } = {}
 	local liste: { { any } } = {}
 	for _, x in Inventaire.CATEGORIES do
@@ -75,18 +76,28 @@ function Inventaire.construire(parent: Frame): any
 		table.insert(liste, { x[1], x[2], x[3] })
 	end
 	local vue: Catalogue.Vue
+	local pouvoirs: any
 	local onglets: Kit.Onglets
 	local pastilles: { [string]: Kit.Pastille } = {}
 	local function montrer(nom: string)
 		actuel = nom
 		onglets.choisir(nom)
-		vue.montrer(nom)
+		local cap = nom == "capacites"
+		pouvoirs.zone.Visible, pouvoirs.liste.Visible = cap, not cap
+		if cap then
+			pouvoirs.vue.ouvrir()
+		else
+			pouvoirs.vue.fermer()
+			vue.montrer(nom)
+		end
 	end
 	onglets = Kit.onglets(parent, D2(4, 0), D(1, -8, 0, 46), liste, montrer, 17)
 	for n, b in onglets.boutons do
 		pastilles[n] = Kit.pastille(b.corps)
 	end
 	local zone = Kit.cadre(parent, D2(0, 56), D(1, 0, 1, -56), { Name = "Zone" })
+	local zoneCap = Kit.cadre(parent, D2(0, 56), D(1, 0, 1, -56), { Name = "Pouvoirs" })
+	pouvoirs = { zone = zoneCap, liste = zone, vue = Pouvoirs.construire(zoneCap) }
 	vue = Catalogue.creer(zone, {
 		vide = VIDES,
 		entrees = function(nom: string)
@@ -180,27 +191,31 @@ function Inventaire.construire(parent: Frame): any
 			end
 			x.mettre(k)
 		end
-		if parent.Visible then
+		if parent.Visible and actuel ~= "capacites" then
 			vue.peindre()
 		end
 	end
 	Contexte.sur("profil", peindre)
 	Contexte.sur("image", function(dt: number)
-		if Contexte.ecran == "menu" and parent.Visible and Contexte.pageOuverte == "inventaire" then
+		if Contexte.ecran == "menu" and parent.Visible and Contexte.pageOuverte == "inventaire" and actuel ~= "capacites" then
 			vue.avancer(dt)
 		end
 	end)
-	montrer("titans")
+	montrer("capacites")
 	return {
 		ouvrir = function()
 			montrer(actuel)
 		end,
 		fermer = function() -- il a tout vu : plus de pastille
+			pouvoirs.vue.fermer()
 			if Contexte.profil and next(Contexte.profil.nouveaux) then
 				Reseau.Demande:FireServer("vu")
 			end
 		end,
-		premier = vue.premier, montrer = montrer, vue = vue,
+		premier = function(): GuiObject?
+			return if actuel == "capacites" then pouvoirs.vue.premier() else vue.premier()
+		end,
+		montrer = montrer, vue = vue, pouvoirs = pouvoirs.vue,
 	}
 end
 

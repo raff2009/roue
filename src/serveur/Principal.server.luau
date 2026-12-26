@@ -6,6 +6,7 @@ local Vertige = game:GetService("ReplicatedStorage"):WaitForChild("Vertige")
 local Reseau = require(Vertige.Commun.Reseau)
 local General = require(Vertige.Config.General)
 local Formes = require(Vertige.Config.Formes)
+local Capacites = require(Vertige.Commun.Capacites)
 local Butin = require(Vertige.Config.Boutique)
 local Vol = require(Vertige.Config.Vol)
 local Serveur = script.Parent
@@ -125,6 +126,14 @@ local DEMANDES: { [string]: (Player, ...any) -> () } = {
 			Donnees.envoyer(j)
 		end
 	end,
+	-- Les trois capacités rangées dans les cases 2, 3 et 4 de ce titan.
+	capacites = function(j, id, choix)
+		local p = Donnees.de(j)
+		if p and Capacites.valide(id, choix) then
+			p.capacites[id] = choix
+			Donnees.envoyer(j)
+		end
+	end,
 	acheter = Magasin.acheter,
 	utiliser = Magasin.utiliser,
 	essayerProduit = Magasin.essayer,
@@ -222,10 +231,7 @@ local ACTIONS: { [string]: (Etat.Joueur, ...any) -> () } = {
 		Serums.demander(e, Gardien.vecteur(regard))
 	end,
 	finirForme = function(e)
-		local f = e.forme
-		if f and os.clock() - f.debut > 1 and (os.clock() > f.charge or f.formation == f.charge) then
-			Serums.finir(e, "voulu")
-		end
+		Serums.vouloirSortir(e)
 	end,
 	coupForme = Serums.coup,
 	garde = Serums.garde,

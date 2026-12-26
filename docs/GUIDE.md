@@ -38,20 +38,27 @@ Si ça s'arrête en route, recolle la même ligne : elle reprend où elle en ét
 
 | Touche | En soldat | En titan |
 |---|---|---|
+| **Ctrl** | bloque la souris au centre pour viser ; encore Ctrl : elle est libre | pareil |
 | Z Q S D | au sol : marcher. **En vol : Z monter, S descendre, Q à gauche, D à droite** | se diriger |
-| A (maintenir) | câble gauche : il te tire droit vers le petit carré du milieu | capacité 1 |
-| E (maintenir) | câble droit : pareil, vers le même point | capacité 2 |
-| Espace | saut, puis gaz si tu maintiens ; deux fois : double saut | saut lourd |
-| S deux fois vite | saut en arrière | |
-| Clic gauche | lames : maintenir pour charger, relâcher pour frapper ; lances : tirer | frapper (le coup change selon ta direction) |
+| **1** | **se transformer en titan** (jauge pleine) | |
+| **2** | lames | capacité de la case 2 (ou A) |
+| **3** | lances | capacité de la case 3 (ou E) |
+| **4** | | capacité de la case 4 (ou R) |
+| **5** | | **se détransformer** : le titan s'accroupit, la vapeur sort de sa nuque, tu sors |
+| A (maintenir) | câble gauche : il te tire droit vers le petit carré du milieu | capacité de la case 2 |
+| E (maintenir) | câble droit : pareil, vers le même point | capacité de la case 3 |
+| Espace | saut normal ; **deux fois : double saut, très haut** | saut lourd |
+| S deux fois vite | le plus grand saut | |
+| Clic gauche | lames : maintenir pour charger, relâcher pour frapper ; lances : tirer | frapper **là où tu regardes** : le sol, le milieu ou le haut |
 | Clic droit | | se protéger |
-| 1 et 2 | lames, lances | |
-| R | changer de lames | capacité 3 |
-| F | se ravitailler près d'une caisse (maintenir) ; sinon, sérum | redevenir humain (maintenir) |
+| R | changer de lames | capacité de la case 4 |
+| F | se ravitailler près d'une caisse (maintenir) ; sinon, se transformer | se détransformer (maintenir) |
 | Maj | courir | courir |
 | Tab | menu | menu |
 | **P** (Studio) | tous les réglages, avec des curseurs | |
 | **O** (Studio) | la salle de test : animations et sons | |
+
+**Choisir les capacités** : INVENTAIRE, onglet **TITANS**. Clique sur un titan, puis sur une case (2, 3 ou 4), puis sur la capacité à y mettre. Chaque titan en a quatre, tu en emportes trois.
 
 Le petit carré du milieu change quand le point visé est accrochable. La manette et le téléphone marchent aussi : les boutons apparaissent tout seuls.
 
@@ -67,7 +74,7 @@ Le petit carré du milieu change quand le point visé est accrochable. La manett
 | **J** | la grande explosion du Colossal, devant toi |
 | **N** | remet la map à neuf : maisons, arbres, sol, ciel |
 | **U**, **I** | en titan : joue sa capacité (mains durcies, marteau, épée, lancer) ; I au ralenti |
-| **5** | vide un quart du gaz |
+| **0** | vide un quart du gaz |
 | **6** | casse un carré de lame |
 | **7** | casse la lame |
 | **8** | recharge tout |

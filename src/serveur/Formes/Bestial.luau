@@ -44,7 +44,7 @@ function M.A(e: any, f: any, point: Vector3?): boolean
 		for i, w in Cailloux.eventail(depart, vise, graine) do
 			task.spawn(function()
 				local p, v = depart, w
-				for _ = 1, 60 do
+				for _ = 1, math.ceil(Cailloux.Duree / 0.05) do
 					local q = p + v * 0.05
 					v -= HAUT * Cailloux.Chute * 0.05
 					local mur = Carte.rayon(p, q)
@@ -69,7 +69,7 @@ function M.A(e: any, f: any, point: Vector3?): boolean
 								end
 							end
 						end
-						if i % 2 == 1 then
+						if i % 4 == 1 then
 							Carte.ecrouler(ici, K.A.rayon * 0.9)
 						end
 						return

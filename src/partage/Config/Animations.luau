@@ -120,6 +120,7 @@ A.Titans = liste({
 	{ "saisir_titan", 1, "Il attrape l'adversaire par la tête et le soulève.", "grab head", "cuirasse" },
 	{ "tenir_titan", 1, "Il le tient au-dessus du sol.", "holding choke lift", "cuirasse" },
 	{ "jeter_titan", 1, "Un tour complet sur lui-même, puis il le projette.", "throw spin", "cuirasse" },
+	{ "circulaire_tour", 1, "Coup de pied circulaire sur un tour complet, la jambe tendue.", "spinning roundhouse kick", "feminin" },
 	{ "projection", 1, "Prise par-dessus l'épaule, l'adversaire s'écrase devant.", "shoulder throw judo", "feminin" },
 	{ "esquive", 1, "Pas de côté très rapide, le buste se penche.", "dodge", "feminin" },
 	{ "vapeur", 1, "Bras écartés, tout le corps se contracte, la vapeur sort.", "power release", "colossal" },
@@ -133,7 +134,7 @@ A.Titans = liste({
 	{ "masse_haut", 1, "Le marteau monte lentement, puis s'écrase.", "hammer overhead", "marteau" },
 	{ "masse_saut", 1, "Il saute, le marteau au-dessus de la tête, et retombe avec.", "hammer jump attack", "marteau" },
 	{ "parade", 2, "L'arme en travers devant lui.", "sword block", "marteau" },
-	{ "rocher", 1, "Lancer de baseball complet : il ramasse, arme le bras, monte la jambe, puis fouette.", "baseball pitch", "bestial" },
+	{ "rocher", 1, "Une main arrache un rocher du sol, l'autre se pose dessus, elles le broient ; puis lancer de baseball complet.", "baseball pitch", "bestial" },
 	{ "grimper", 2, "Il monte au mur, une main puis l'autre.", "climbing wall", "bestial" },
 	{ "plongeon", 1, "Il bondit, corps tendu vers la cible.", "leap attack", "feminin" },
 	-- Garde et coups reçus
@@ -156,6 +157,7 @@ A.Titans = liste({
 	{ "defier", 2, "Un boss change de phase : il se ramasse, puis se redresse d'un coup, bouche fermée.", "power up", "raid" },
 	{ "eveil", 1, "Transformation : accroupi dans la vapeur, il déplie son corps et se met debout.", "rising from crouch", "tous" },
 	{ "accroupi", 1, "Le début de la transformation, en boule.", "crouching idle", "tous" },
+	{ "sortir", 1, "Se détransformer : il pose un genou et un poing au sol, baisse la tête et offre sa nuque.", "kneeling down exhausted", "tous" },
 	-- Titans ennemis
 	{ "repere", 1, "Il se fige, puis la tête tourne lentement vers sa proie.", "alert look", "ennemi" },
 	{ "attraper", 1, "La main s'ouvre et se referme sur le joueur, les doigts un par un.", "grab reach", "ennemi feminin" },

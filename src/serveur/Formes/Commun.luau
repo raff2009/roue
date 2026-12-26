@@ -274,6 +274,35 @@ function Commun.zone(e: Etat.Joueur, centre: Vector3, rayon: number, degats: num
 	return n
 end
 
+-------------------------------------------------------------- Écraser le sol (capacité « Onde » : Assaillant, Cuirassé, Colossal, Bestial)
+function Commun.ondeAuSol(e: Etat.Joueur, f: any): boolean
+	local k = C.Capacites[f.id].T
+	local dans = Gestes.Liste[k.geste].impacts[1] / (f.rythme * k.rythme)
+	Commun.annoncer(e, "Onde", f.rythme * k.rythme)
+	f.charge = os.clock() + dans + 0.45
+	f.dernierCoup = os.clock()
+	task.delay(dans, function()
+		if not Commun.tient(e, f) then
+			return
+		end
+		local p = (e.racine :: BasePart).Position - HAUT * 3 + Commun.avant(e) * f.taille * 0.3
+		Carte.ecrouler(p, k.rayon * 0.75)
+		for _, x in Commun.cibles(e) do
+			local v = plat(Commun.pos(x) - p)
+			if v.Magnitude < k.rayon + x.taille * 0.12 then
+				-- Plus c'est loin, moins ça fait mal ; les gros sont seulement sonnés.
+				local d = k.degats * (1 - 0.45 * math.clamp(v.Magnitude / k.rayon, 0, 1))
+				if x.boss or x.taille > f.taille * 1.2 then
+					Commun.toucher(e, x, d, Commun.pos(x) + HAUT * x.taille * 0.3, { sonne = 1.8 })
+				else
+					Commun.projeter(e, x, Maths.unite(v, Commun.avant(e)) * k.vitesse + HAUT * k.montee, d)
+				end
+			end
+		end
+	end)
+	return true
+end
+
 -------------------------------------------------------------- Porter, jeter
 -- Immobilise une cible. Un titan du jeu arrête de penser ; un joueur ne contrôle plus son titan.
 function Commun.tenir(x: any, duree: number, geste: string, porteur: Etat.Joueur?)

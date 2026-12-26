@@ -19,11 +19,11 @@ local LIBRE = 0.18 -- un bouton qu'on ne touche pas laisse un peu voir le jeu
 -- Les lames, les lances et la transformation se touchent directement sur leurs cases, au milieu en bas.
 local BOUTONS: { { any } } = {
 	{ "frapper", 84, 96, 100, "lames", C.Rouge }, { "espace", 192, 74, 78, "gaz", C.Violet }, { "cableD", 80, 212, 78, "bobine", C.Or }, { "cableG", 180, 176, 78, "bobine", C.Or },
-	{ "recharger", 266, 166, 60, "actualiser", C.Bleu }, { "serum", 122, 304, 50, "croix", C.Rouge }, { "bond", 52, 308, 58, "fleche", C.Vert }, { "ravitailler", 320, 250, 92, "reservoir", C.Vert },
+	{ "recharger", 266, 166, 60, "actualiser", C.Bleu }, { "finir", 122, 304, 54, "sortir", C.Rouge }, { "bond", 52, 308, 58, "fleche", C.Vert }, { "ravitailler", 320, 250, 92, "reservoir", C.Vert },
 	{ "saisir", 300, 62, 66, "bouclier", C.Bleu }, { "course", 44, 300, 54, "fleche", C.Vert }, -- en titan seulement : se protéger, courir
 }
--- En titan, les trois capacités prennent la place des câbles : A, E et R.
-local TITAN: { [string]: { any } } = { cableG = { 184, 178, 80, "A" }, cableD = { 84, 212, 80, "E" }, recharger = { 284, 148, 74, "R" } }
+-- En titan, ses trois capacités prennent la place des câbles, dans l'ordre choisi dans l'inventaire (cases 2, 3 et 4).
+local TITAN: { [string]: { any } } = { cableG = { 184, 178, 80, 1 }, cableD = { 84, 212, 80, 2 }, recharger = { 284, 148, 74, 3 } }
 
 function Tactile.demarrer()
 	if not UserInputService.TouchEnabled then
@@ -143,7 +143,7 @@ function Tactile.demarrer()
 	Contexte.sur("ecran", etat)
 	Contexte.sur("forme", function(oui: boolean)
 		vues.bond.Visible = not oui
-		vues.saisir.Visible, vues.course.Visible, vues.serum.Visible = oui, oui, oui
+		vues.saisir.Visible, vues.course.Visible, vues.finir.Visible = oui, oui, oui
 		local f = Contexte.forme
 		for nom, h in habits do
 			local x = TITAN[nom]
@@ -161,7 +161,7 @@ function Tactile.demarrer()
 					h.lettre.Visible = not oui
 				end
 				if oui and f then
-					h.titan = Kit.icone(h.o, CF.Capacites[f.id][l].icone, x[3] * 0.58, C.Texte, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
+					h.titan = Kit.icone(h.o, CF.Capacites[f.id][f.cases[l]].icone, x[3] * 0.58, C.Texte, nil, UDim2.fromScale(0.5, 0.5), V2(0.5, 0.5))
 				end
 			end
 		end
@@ -174,7 +174,7 @@ function Tactile.demarrer()
 		end
 		local t = os.clock()
 		for nom, h in habits do
-			local l = TITAN[nom][4]
+			local l = f.cases[TITAN[nom][4]]
 			if l then
 				local reste = f.attentes[l] - t
 				local cher = f.energie < CF.Capacites[f.id][l].cout
@@ -184,7 +184,7 @@ function Tactile.demarrer()
 			end
 		end
 	end)
-	vues.saisir.Visible, vues.course.Visible, vues.serum.Visible = false, false, false
+	vues.saisir.Visible, vues.course.Visible, vues.finir.Visible = false, false, false
 	-- Le gros bouton de ravitaillement n'apparaît que près d'une caisse.
 	Contexte.sur("image", function()
 		vues.ravitailler.Visible = (Contexte.ravitaillable or Contexte.immobile) and not Contexte.forme

@@ -849,9 +849,6 @@ end
 function Transformation.demarrer()
 	Contexte.sur("appui", function(action: string)
 		if action == "serum" and Contexte.enJeu() and not Contexte.bloque and not Contexte.forme and not Contexte.enScene and not Contexte.pris then
-			if Contexte.ravitaillable then
-				return -- près d'une caisse, F sert à se ravitailler
-			end
 			if Contexte.armes.jauge < 0.999 then
 				Contexte.dire("avis", "JAUGE DE SÉRUM INCOMPLÈTE : tranche des nuques")
 				return

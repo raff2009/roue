@@ -6,6 +6,7 @@ local C = require(Vertige.Config.Formes)
 local CT = require(Vertige.Config.Titans)
 local T = require(Vertige.Config.TransformationConfig)
 local Maths = require(Vertige.Commun.Maths)
+local Gestes = require(Vertige.Commun.Gestes)
 local Client = script.Parent.Parent
 local Contexte = require(Client.Contexte)
 local Effets = require(Client.Effets)
@@ -155,6 +156,80 @@ function Commun.boule(p: Vector3, rayon: number, duree: number, couleur: Color3,
 end
 function Commun.debris(f: any): Color3
 	return CT.Modeles[f.forme.modele].matiere
+end
+
+-------------------------------------------------------------- De la vraie fumée
+-- De gros nuages épais et blancs qui sortent du corps lui-même et le suivent. Chaque bouche : un os (ou un point du modèle), sa place
+-- autour de cet os (en part de la taille du titan), et le sens du jet dans le repère du titan (z vers son dos).
+export type Bouche = { os: string, place: Vector3?, vers: Vector3, debit: number? }
+function Commun.fumer(f: any, cle: string, bouches: { Bouche }, duree: number, o: { debit: number, vitesse: number?, vie: number?, couleur: Color3?, force: (number) -> number })
+	local H = f.taille
+	local vie, vitesse = o.vie or 2.2, H * (o.vitesse or 0.34)
+	local clair = o.couleur or rgb(250, 249, 247)
+	local jets: { { p: Part, e: ParticleEmitter, b: Bouche, a: number } } = {}
+	for i, b in bouches do
+		local p = Effets.piece(V(1, 1, 1), CFrame.new(f.pos), clair, Enum.Material.SmoothPlastic, 1)
+		local e = Effets.emetteur("vapeur", 1, p)
+		-- Un nuage naît petit et serré contre la peau, gonfle, puis se dissout.
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, H * 0.04), NumberSequenceKeypoint.new(0.2, math.min(30, H * 0.15), H * 0.03), NumberSequenceKeypoint.new(1, math.min(48, H * 0.36), H * 0.05) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.07, 0.12), NumberSequenceKeypoint.new(0.5, 0.36), NumberSequenceKeypoint.new(1, 1) })
+		e.Color = ColorSequence.new(clair, clair:Lerp(rgb(186, 186, 190), 0.55))
+		e.Lifetime, e.Speed = NumberRange.new(vie * 0.7, vie), NumberRange.new(vitesse * 0.6, vitesse * 1.15)
+		e.SpreadAngle, e.Drag, e.Acceleration = Vector2.new(20, 20), 1.7, V(0, H * 0.16, 0)
+		e.RotSpeed, e.LightEmission, e.LightInfluence = NumberRange.new(-26, 26), 0.05, 0.85
+		e.Enabled = true
+		jets[i] = { p = p, e = e, b = b, a = i * 2.4 }
+	end
+	local debut = os.clock()
+	Commun.effet(f, cle, function(t: number): boolean
+		local age = t - debut
+		local k = math.clamp(o.force(age), 0, 1) * Effets.qualite()
+		local repere = CFrame.Angles(0, f.lacet, 0)
+		for _, j in jets do
+			j.e.Rate = o.debit * (j.b.debit or 1) * k
+			local base: Vector3 = if j.b.os == "nuque" then f.corps:point("nuque") else (f.corps:os(j.b.os) * CFrame.new((j.b.place or Vector3.zero) * H)).Position
+			-- Le jet ondule un peu : il ne sort jamais deux fois pareil.
+			local dir = repere:VectorToWorldSpace((j.b.vers + V(math.sin(t * 1.9 + j.a), math.sin(t * 1.3 + j.a * 2), math.cos(t * 1.6 + j.a)) * 0.22).Unit)
+			local cote = dir:Cross(if math.abs(dir.Y) > 0.9 then V(1, 0, 0) else V(0, 1, 0)).Unit
+			j.p.CFrame = CFrame.fromMatrix(base, cote, dir)
+		end
+		return age < duree
+	end, function()
+		-- Les derniers nuages finissent de monter tout seuls.
+		for _, j in jets do
+			j.e.Enabled = false
+			task.delay(vie + 0.2, function()
+				j.p:Destroy()
+			end)
+		end
+	end)
+end
+
+-------------------------------------------------------------- Écraser le sol (capacité « Onde »)
+Commun.pouvoirs = {} :: { [string]: (any, number, ...any) -> () }
+function Commun.pouvoirs.Onde(f: any, retard: number, rythme: number)
+	local k = C.Capacites[f.id].T
+	local dans = Gestes.Liste[k.geste].impacts[1] / rythme - retard
+	f.charge = { nom = "Onde", mode = "fixe", debut = os.clock(), fin = os.clock() + dans + 0.5 }
+	Commun.jouer(f, k.geste, rythme, retard, if Gestes.Liste[k.geste].jambe then 0 else -1)
+	Commun.apres(f, dans, function()
+		local p = Commun.sol(f.pos + Commun.avant(f) * f.taille * 0.3)
+		Commun.fracas(p, k.rayon * 0.62, 2.6, { cratere = true })
+		-- Le sol se soulève en cercle, de plus en plus loin.
+		for tour = 1, 3 do
+			Commun.apres(f, tour * 0.075, function()
+				local r = k.rayon * (0.3 + 0.24 * tour)
+				local n = 5 + tour * 3
+				for i = 1, n do
+					local a = (i + math.random() * 0.6) / n * math.pi * 2
+					local d = V(math.cos(a), 0, math.sin(a))
+					local q = Commun.sol(p + d * r)
+					Effets.gravats(q, 3, f.taille * (0.045 - 0.008 * tour), 70 - 12 * tour, TERRE)
+					Effets.souffle("poussiere", q, 3, math.clamp(k.rayon / 16, 2, 6), d * 0.5 + V(0, 1, 0))
+				end
+			end)
+		end
+	end)
 end
 
 -------------------------------------------------------------- Plaques qui poussent sur le corps (diamant, armure)

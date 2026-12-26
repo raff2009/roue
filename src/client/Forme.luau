@@ -9,6 +9,7 @@ local CT = require(Vertige.Config.Titans)
 local T = require(Vertige.Config.TransformationConfig)
 local Gestes = require(Vertige.Commun.Gestes)
 local Animateur = require(Vertige.Commun.Animateur)
+local Capacites = require(Vertige.Commun.Capacites)
 local Cris = require(Vertige.Config.Cris)
 local Maths = require(Vertige.Commun.Maths)
 local Mur = require(Vertige.Commun.Mur)
@@ -111,11 +112,13 @@ local function debuter(userId: number, id: string, duree: number)
 	end
 	corps:montrer(1)
 	Transformation.cacher(perso, true)
+	local choix = Contexte.profil and Contexte.profil.capacites
 	local f: any = {
+		cases = Capacites.ordre(id, choix and choix[id]), sort = false, -- ses trois capacités ; vrai pendant qu'il se détransforme
 		userId = userId, id = id, forme = forme, taille = forme.taille, corps = corps, perso = perso, racine = racine, moi = moi, pos = pos, lacet = lacet, vit = Vector3.zero,
 		vy = 0, enAir = false, fin = os.clock() + duree, duree = duree, vie = 1, visee = 0, coup = 0, geste = nil :: string?, tGeste = 0, rythmeGeste = forme.rythme, demande = 0, dernierCoup = 0,
 		charge = nil :: any, vapeur = 0, effets = {},
-		energie = C.Energie, attentes = { A = 0, E = 0, R = 0 }, armure = if forme.armure then 1 else nil, stade = 2,
+		energie = C.Energie, attentes = { A = 0, E = 0, R = 0, T = 0 }, armure = if forme.armure then 1 else nil, stade = 2,
 		garde = false, gardeServeur = false, gardeEnvoi = 0, gardeBloque = 0,
 		arme = nil :: string?, rage = 0, fatigue = 0, durci = 0, hypnose = 0, porteFin = 0, projete = nil :: any, grimpe = nil :: any, attache = nil :: any,
 	}
@@ -150,7 +153,7 @@ local function debuter(userId: number, id: string, duree: number)
 		Contexte.dire("forme", true)
 		-- Les touches de la dernière demi-seconde comptent.
 		for a, t in memoire do
-			if os.clock() - t < T.Memoire + 0.2 and (a ~= "cableG" and a ~= "cableD" and a ~= "recharger") then
+			if os.clock() - t < T.Memoire + 0.2 and (a ~= "cableG" and a ~= "cableD" and a ~= "recharger" and a ~= "finir") then
 				Contexte.dire("appui", a)
 			end
 		end
@@ -320,7 +323,7 @@ end
 Forme.occupe = occupe
 
 local function impuissant(f: any, t: number): boolean
-	return t < f.hypnose or t < f.porteFin or f.projete ~= nil
+	return f.sort or t < f.hypnose or t < f.porteFin or f.projete ~= nil
 end
 local function charger(f: any, nom: string, mode: string, duree: number, o: any?): any
 	local t = os.clock()
@@ -411,7 +414,7 @@ local function frapper(f: any)
 	local x = Forme.cible(f)
 	local y, zone = Forme.hauteurVisee(f, x)
 	if s then
-		local K = C.Capacites.feminin.A
+		local K = C.Capacites.feminin.E
 		s.n += 1
 		nom = s.gestes[s.n]
 		local bon = s.n == 1 or math.abs(t - s.prochain) < K.tolerance
@@ -450,16 +453,19 @@ local function frapper(f: any)
 end
 
 -------------------------------------------------------------- Capacités
-local LETTRES = { cableG = "A", cableD = "E", recharger = "R" } :: { [string]: string }
+-- Les touches 2, 3 et 4 (ou A, E et R, ou la manette) lancent la capacité rangée dans cette case.
+local CASES = { cableG = 1, cableD = 2, recharger = 3 } :: { [string]: number }
+local PORTEE = 900 -- distance de visée, en studs ; le lancer du Bestial va plus loin
 -- Ce que vise le centre de l'écran.
 function Forme.point(f: any): Vector3
+	local portee = if f.id == "bestial" then C.Capacites.bestial.A.portee else PORTEE
 	local o, dir = Camera.rayon()
 	local mieux = 260
 	local m = map()
 	if m then
 		filtre.FilterDescendantsInstances = { m, workspace.Terrain }
-		local x = workspace:Raycast(o, dir * 900, filtre)
-		mieux = if x then x.Distance else 900
+		local x = workspace:Raycast(o, dir * portee, filtre)
+		mieux = if x then x.Distance else portee
 	end
 	local tt, d = RenduTitans.viser(o, dir, mieux, 6)
 	if tt and d then
@@ -889,6 +895,13 @@ end
 local function retardDe(t0: number): number
 	return math.clamp(workspace:GetServerTimeNow() - t0, 0, 0.5)
 end
+-- D'où sort la vapeur quand il se détransforme : surtout de la nuque, puis des épaules et du dos, jusqu'à cacher tout le haut du corps.
+local SORTIE: { Commun.Bouche } = {
+	{ os = "nuque", vers = V(0, 1, 0.5), debit = 1.5 }, { os = "nuque", vers = V(0.7, 0.6, 0.35) }, { os = "nuque", vers = V(-0.7, 0.6, 0.35) },
+	{ os = "epauleG", vers = V(-0.6, 0.8, 0.2), debit = 0.6 }, { os = "epauleD", vers = V(0.6, 0.8, 0.2), debit = 0.6 },
+	{ os = "buste", place = V(0, 0.02, 0.07), vers = V(0, 0.5, 1), debit = 0.8 }, { os = "colonne", place = V(0, 0, 0.07), vers = V(0, 0.4, 1) }, { os = "bassin", place = V(0, 0.03, 0.07), vers = V(0, 0.6, 0.8) },
+	{ os = "tete", vers = V(0, 0.9, -0.3), debit = 0.6 }, { os = "hancheG", vers = V(-0.8, 0.5, 0.2), debit = 0.7 }, { os = "hancheD", vers = V(0.8, 0.5, 0.2), debit = 0.7 },
+}
 local MESSAGES: { [string]: (...any) -> () } = {
 	debut = debuter,
 	fin = finir,
@@ -921,7 +934,7 @@ local MESSAGES: { [string]: (...any) -> () } = {
 		if not f then
 			return
 		end
-		local action = Modules[f.id].pouvoirs[nom]
+		local action = Modules[f.id].pouvoirs[nom] or Commun.pouvoirs[nom]
 		if action then
 			f.garde = false
 			action(f, retardDe(t0), ...)
@@ -1007,6 +1020,36 @@ local MESSAGES: { [string]: (...any) -> () } = {
 				Contexte.dire("avis", "TOUCHÉ À LA NUQUE")
 			end
 		end
+	end,
+	-- Il se détransforme : il s'accroupit, tête baissée, un écran de vapeur sort de sa nuque, puis « fin » arrive et on sort à travers.
+	sortie = function(userId: number, t0: number)
+		local f = Forme.actives[userId]
+		if not f then
+			return
+		end
+		local S = T.Sortie
+		local retard = retardDe(t0)
+		f.sort = true
+		f.garde, f.grimpe, f.elan = false, nil, nil
+		if f.moi then
+			Forme.serie = nil
+		end
+		f.charge = { nom = "Sortie", mode = "fixe", debut = os.clock(), fin = os.clock() + S.duree + 1.5 }
+		Forme.jouer(f, "sortir", 1, nil, retard)
+		Commun.apres(f, 0.62 - retard, function()
+			-- Le genou et le poing touchent le sol.
+			local p = f.pos + Commun.avant(f) * f.taille * 0.12
+			Commun.fracas(p, f.taille * 0.16, 0.5 + f.taille / 180)
+		end)
+		Commun.fumer(f, "sortie", SORTIE, S.duree + 0.4, { debit = 34, vitesse = 0.3, vie = S.apres, force = function(age: number): number
+			return Maths.plage(age + retard, S.vapeur, S.plein) ^ 1.4
+		end })
+		Commun.apres(f, S.vapeur - retard, function()
+			Sons.jouer("vapeur", f.corps:point("nuque"), 1, 0.85)
+			Sons.pendant("vapeur_pression", function(): Vector3
+				return f.corps:point("nuque")
+			end, S.duree - S.vapeur, 0.9)
+		end)
 	end,
 	-- Un autre le tient : il ne peut plus que se débattre.
 	porte = function(userId: number, porteur: number, geste: string, duree: number)
@@ -1156,8 +1199,10 @@ function Forme.demarrer()
 		if action == "frapper" then
 			f.demande = os.clock()
 			frapper(f)
-		elseif LETTRES[action] then
-			lancer(f, LETTRES[action])
+		elseif CASES[action] then
+			lancer(f, f.cases[CASES[action]])
+		elseif action == "finir" then
+			Reseau.Action:FireServer("finirForme") -- touche 5 : il s'accroupit et on sort
 		elseif action == "espace" then
 			sauter(f)
 		elseif action == "serum" then
@@ -1178,8 +1223,8 @@ function Forme.demarrer()
 		end
 		if action == "serum" then
 			f.quitter = nil
-		elseif LETTRES[action] and Modules[f.id].relache then
-			Modules[f.id].relache(f, LETTRES[action])
+		elseif CASES[action] and Modules[f.id].relache then
+			Modules[f.id].relache(f, f.cases[CASES[action]])
 		end
 	end)
 end

@@ -457,7 +457,7 @@ end
 local function habillerTitan(f: any)
 	ecrire(texteTitan, Kit.maj(Noms.Titans[f.id].nom))
 	Images.mettre(tete, "portrait_" .. Atouts.style(f.id))
-	Atouts.habiller(f.id)
+	Atouts.habiller(f.id, f.cases)
 	local a = f.armure ~= nil
 	armureTitan.o.Visible = a
 	if a then

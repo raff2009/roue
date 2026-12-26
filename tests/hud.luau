@@ -160,7 +160,7 @@ return function(o)
 	presser("F", 0.1)
 	for _ = 1, 400 do Faux.image(1 / 30) if Contexte.forme then break end end
 	Faux.avancer(1.5)
-	ok("affichage en titan", voit("Titan", "Hud") and not voit("Soldat", "Hud") and (o.tactile or voit("CapaciteA", "Hud")) and not trouver("Gaz", "Hud").Visible)
+	ok("affichage en titan", voit("Titan", "Hud") and not voit("Soldat", "Hud") and (o.tactile or (voit("Capacite2", "Hud") and voit("Capacite5", "Hud"))) and not trouver("Gaz", "Hud").Visible)
 	presser("Q"); Faux.avancer(0.12)
 	partout("titan")
 	Faux.avancer(1)

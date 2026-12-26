@@ -665,7 +665,7 @@ function Combat.demarrer()
 				Poses.changerArme(Contexte.perso, action)
 				Sons.jouer(if action == "lames" then "lame_change" else "lance_recharge", nil, 0.8)
 			end
-		elseif action == "ravitailler" or (action == "serum" and Combat.caisse) then
+		elseif action == "ravitailler" then
 			if Contexte.ravitaillable then
 				Reseau.Action:FireServer("ravitailler", true)
 			end
@@ -674,7 +674,7 @@ function Combat.demarrer()
 	Contexte.sur("relache", function(action: string)
 		if action == "frapper" then
 			Combat.relacher()
-		elseif (action == "ravitailler" or action == "serum") and Combat.ravitaille then
+		elseif action == "ravitailler" and Combat.ravitaille then
 			Reseau.Action:FireServer("ravitailler", false)
 		end
 	end)

@@ -1,13 +1,15 @@
 --!nocheck
 -- titan:<modèle>:<touches>:<temps,temps…>:<vue> — vue « jeu », ou lacet/tangage/distance[/hauteur]
--- touches : eveil (la transformation), clic, garde, A, E, R, ou une suite « A+0.9+E » (touche, attente, touche…)
+-- touches : eveil (la transformation), clic, garde, A, E, R, T, sortir (touche 5), ou une suite « A+0.9+E » (touche, attente, touche…)
 return function(X)
 	local Faux, CF, V3 = X.Faux, X.CF, X.V3
 	local _, id, touches, temps, vue = table.unpack(X.mots)
+	X.sansDecor = X.mots[9] == "vide" -- 9e mot : « vide » cache les maisons et les arbres, pour bien voir le geste
 	X.demande("essai"); Faux.avancer(6)
 	X.Partie.active.prochain = 1e12; X.Titans.vider()
 	local e = X.Etat.joueurs[X.a]; e.protege = 1e12
 	X.demande("serum", id); Faux.avancer(0.3)
+	if string.find(touches, "T") then X.demande("capacites", id, "TER"); Faux.avancer(0.3) end -- la quatrième capacité, à la place de la première
 	e.jauge = 1; X.Monde.module("Joueurs").envoyerArmes(e); Faux.avancer(0.3)
 	local function camera(f)
 		if vue == "jeu" or not vue then return nil end
@@ -58,7 +60,7 @@ return function(X)
 		cible.lacet = f.lacet + math.pi
 	end
 	Faux.avancer(0.8)
-	local NOMS = { clic = "MouseButton1", garde = "MouseButton2", A = "Q", E = "E", R = "R", saut = "Space", avant = "W", maj = "LeftShift" }
+	local NOMS = { T = "Q", sortir = "Five", clic = "MouseButton1", garde = "MouseButton2", A = "Q", E = "E", R = "R", saut = "Space", avant = "W", maj = "LeftShift" }
 	local suite, k, prochain = string.split(touches, "+"), 1, 0
 	local t0 = Faux.temps
 	local n = 1

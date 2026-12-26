@@ -9,6 +9,7 @@ local General = require(Vertige.Config.General)
 local Butin = require(Vertige.Config.Boutique)
 local Familles = require(Vertige.Config.Familles)
 local Formes = require(Vertige.Config.Formes)
+local Capacites = require(Vertige.Commun.Capacites)
 local Progression = require(Vertige.Commun.Progression)
 local Reseau = require(Vertige.Commun.Reseau)
 local Missions = require(Vertige.Config.Missions)
@@ -28,6 +29,7 @@ export type Profil = {
 	achats: { string }, recues: { string }, nouveaux: { [string]: boolean }, -- achats en Robux et missions déjà donnés, objets pas encore regardés
 	familles: { [string]: boolean }, famille: string?, -- familles gagnées, et celle qui est active
 	codes: { [string]: boolean }, essais: { jour: number, n: number }, -- codes déjà utilisés, et codes faux du jour
+	capacites: { [string]: string }, -- les trois capacités choisies pour chaque titan (voir Commun/Capacites)
 	rangs: { [string]: string }, -- meilleur rang réussi sur chaque map et chaque raid
 	jour: number, sansSerum: number, -- jour de la dernière première victoire, missions B et A sans sérum
 }
@@ -54,7 +56,7 @@ local function neuf(): Profil
 		options = { volume = 0.8, musique = 0.7, sonDecor = 1, sonEquipement = 1, sonTitans = 1, sonInterface = 1, sousTitres = false, sensibilite = 1, flashs = false, secousses = true, inclinaison = true, ralentis = true, inverser = false, qualiteAuto = true, qualite = "haute" },
 		stats = { titans = 0, missions = 0, missionsB = 0, missionsA = 0, raids = 0, plusGrosCoup = 0 },
 		potions = {}, actives = { xp = 0, or_ = 0 }, pass = { saison = 0, xp = 0, gratuits = {}, premiums = {} }, premiums = {},
-		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, familles = {}, famille = nil, codes = {}, essais = { jour = 0, n = 0 }, rangs = {}, jour = 0, sansSerum = 0,
+		quetes = { jour = 0, semaine = 0, progres = {}, prises = {} }, achats = {}, recues = {}, nouveaux = {}, familles = {}, famille = nil, capacites = {}, codes = {}, essais = { jour = 0, n = 0 }, rangs = {}, jour = 0, sansSerum = 0,
 	}
 end
 
@@ -104,6 +106,11 @@ local function reparer(p: any): Profil
 	for id in p.serums do
 		if not Formes.Formes[id] then
 			p.serums[id] = nil
+		end
+	end
+	for id, choix in table.clone(p.capacites) do
+		if not Capacites.valide(id, choix) then
+			p.capacites[id] = nil
 		end
 	end
 	for id in p.familles do
@@ -173,7 +180,7 @@ function Donnees.envoyer(j: Player)
 		objets = p.objets, equipe = p.equipe, serums = serums, serum = p.serum, scenes = p.scenes,
 		options = p.options, stats = p.stats, pitie = p.pitie, memoire = memoire,
 		potions = p.potions, actives = p.actives, pass = p.pass, premiums = p.premiums, quetes = p.quetes, nouveaux = p.nouveaux,
-		familles = p.familles, famille = p.famille, rangs = p.rangs, sansCoffre = j:GetAttribute("SansCoffre") == true,
+		familles = p.familles, famille = p.famille, capacites = p.capacites, rangs = p.rangs, sansCoffre = j:GetAttribute("SansCoffre") == true,
 		premiereFaite = p.jour >= math.floor(os.time() / 86400), rangA = Donnees.rangA(p), mapsLibres = RunService:IsStudio() and Missions.MapsLibresDansStudio,
 	})
 	j:SetAttribute("Niveau", p.niveau)

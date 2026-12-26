@@ -7,7 +7,7 @@ return {
 	LargeurBarre = 200, -- longueur des deux barres (gaz et lames, toujours pareilles)
 	HauteurBarre = 26, -- hauteur des deux barres
 	Case = 62, -- côté d'une case d'atout
-	CaseTitan = 84, -- côté de la case « se transformer en titan »
+	CaseTitan = 84, -- côté de la case « se transformer en titan » du soldat
 	Ecart = 14, -- vide entre les cases, et entre les cases et les barres
 	EchelleTactile = 0.94, -- taille de la ligne sur téléphone et tablette, pour laisser la place aux pouces
 	Contour = 4, -- épaisseur du contour noir
@@ -52,12 +52,15 @@ return {
 	Secousse = 9, -- force de la secousse quand la lame casse, en points
 
 	-------------------------------------------------------------- Atouts spéciaux, de gauche à droite
-	-- id : ce que montre la case ; action : la touche du jeu ; icone : voir Config/ThemeMenu ; grande : la case du milieu.
+	-- Dans l'ordre des touches 1, 2, 3. id : ce que montre la case ; action : la touche du jeu ; icone : voir Config/ThemeMenu ; grande : la plus grosse case.
 	Atouts = {
-		{ id = "lames", action = "lames", icone = "lames", nom = "LAMES" }, -- touche 1 : prendre les lames
-		{ id = "titan", action = "serum", icone = "titan", nom = "TITAN", grande = true }, -- touche F : se transformer en titan
-		{ id = "lances", action = "lances", icone = "lance", nom = "LANCES" }, -- touche 2 : prendre les lances
+		{ id = "titan", action = "serum", icone = "titan", nom = "TITAN", grande = true }, -- touche 1 : se transformer en titan
+		{ id = "lames", action = "lames", icone = "lames", nom = "LAMES" }, -- touche 2 : prendre les lames
+		{ id = "lances", action = "lances", icone = "lance", nom = "LANCES" }, -- touche 3 : prendre les lances
 	} :: { { [string]: any } },
+	-- En titan, cinq cases : 1 = titan (le temps qui reste), 2 à 4 = ses capacités, 5 = se détransformer.
+	CaseCapacite = 74, -- côté de ces cinq cases
+	EcartCapacite = 46, -- vide entre elles, pour écrire leur nom en entier
 	Rythme = 0.09, -- les petits éclairs changent de forme toutes les tant de secondes
 
 	-------------------------------------------------------------- Arrivée et disparition
@@ -65,7 +68,7 @@ return {
 	Fondu = 0.3, -- secondes pour disparaître pendant la scène de transformation
 
 	-------------------------------------------------------------- Touches de la zone de test (dans Studio seulement)
-	ToucheGaz = "Five", -- touche 5 : vide un quart du gaz
+	ToucheGaz = "Zero", -- touche 0 (la 5 sert à se détransformer) : vide un quart du gaz
 	ToucheCarre = "Six", -- touche 6 : casse un carré
 	ToucheLame = "Seven", -- touche 7 : casse la lame
 	TouchePlein = "Eight", -- touche 8 : recharge tout

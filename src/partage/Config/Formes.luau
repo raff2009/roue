@@ -101,37 +101,45 @@ return {
 		},
 	} :: { [string]: any },
 
-	-- Trois capacités par titan, sur A, E et R. cout : énergie. attente : secondes avant de pouvoir recommencer.
+	-- Quatre capacités par titan : A, E, R et T. Le joueur en range trois dans les cases 2, 3 et 4 (inventaire, onglet TITANS).
+	-- cout : énergie. attente : secondes avant de pouvoir recommencer.
+	-- « Onde » : il écrase le sol, tout ce qui est dans le rayon est jeté en arrière (geste : comment il frappe, rythme : vitesse du geste).
 	Capacites = {
 		assaillant = {
 			A = { nom = "Diamant", icone = "diamant", cout = Cap.Durcir.Cout, attente = Cap.Durcir.Attente, duree = Cap.Durcir.Actif, montee = Cap.Durcir.Fin, force = Cap.Durcir.Force, contreBoss = Cap.Durcir.ContreBoss }, -- mains durcies : cassent armures et murs (réglages dans Config/CapacitesConfig)
 			E = { nom = "Rage", icone = "rage", cout = 45, attente = 34, duree = 11, vitesse = 1.35, rythme = 1.4, force = 1.45, fatigue = 3.2 }, -- marques rouges, puis fatigue
 			R = { nom = "Charge", icone = "charge", cout = 25, attente = 11, duree = 1.6, vitesse = 118, degats = 260 }, -- à travers les maisons
+			T = { nom = "Onde", icone = "onde", cout = 30, attente = 12, geste = "marteau", rythme = 1, rayon = 62, degats = 360, vitesse = 80, montee = 42 }, -- ses deux poings écrasent le sol
 		},
 		cuirasse = {
 			A = { nom = "Saisie", icone = "saisie", cout = 20, attente = 8, tenir = 3.2, vitesse = 175, montee = 66, degats = 420, porteur = 0.5 }, -- attrape, puis A encore pour jeter
 			E = { nom = "Charge", icone = "charge", cout = 30, attente = 10, duree = 2.1, vitesse = 112, degats = 300 }, -- épaule en avant
 			R = { nom = "Blindage", icone = "bouclier", cout = 35, attente = 24, duree = 6, reduction = 0.85, repare = 0.5 }, -- durcit et répare l'armure
+			T = { nom = "Onde", icone = "onde", cout = 30, attente = 12, geste = "ecraser", rythme = 1, rayon = 70, degats = 380, vitesse = 70, montee = 48 }, -- son pied fait sauter le sol
 		},
 		feminin = {
-			A = { nom = "Enchainement", icone = "poings", cout = 25, attente = 12, coups = 5, tolerance = 0.16, tempo = 0.46, degats = 130, final = 380, gestes = { "low_kick", "coude", "genou", "balayage_jambe", "pied_retourne" } }, -- cinq coups en rythme
-			E = { nom = "Projection", icone = "saisie", cout = 25, attente = 9, degats = 460, sonne = 2.4 }, -- par-dessus l'épaule
+			A = { nom = "Circulaire", icone = "tour", cout = 22, attente = 7, degats = 420, rayon = 46, vitesse = 90, montee = 40 }, -- un tour complet, le talon balaie tout autour
+			E = { nom = "Enchainement", icone = "poings", cout = 25, attente = 12, coups = 5, tolerance = 0.16, tempo = 0.46, degats = 130, final = 380, gestes = { "direct", "direct_g", "crochet", "genou", "pied_retourne" } }, -- cinq coups de poing et de pied en rythme
 			R = { nom = "Bond", icone = "bond", cout = 20, attente = 8, portee = 260, vitesse = 190, degats = 380, rayon = 26 }, -- bond, coup de pied
+			T = { nom = "Projection", icone = "saisie", cout = 25, attente = 9, degats = 460, sonne = 2.4 }, -- par-dessus l'épaule
 		},
 		colossal = {
 			A = { nom = "Vapeur", icone = "vapeur", cout = 35, attente = 16, duree = 5, rayon = 210, degats = 95, pousse = 70 }, -- brûle et repousse tout autour
 			E = { nom = "CoupDePied", icone = "pied", cout = 30, attente = 12, degats = 900, rayon = 95, vitesse = 190, montee = 90 }, -- lent, puis dévastateur
 			R = { nom = "Explosion", icone = "explosion", cout = 60, attente = 40, charge = 3, rayon = 330, degatsMin = 220, degatsMax = 1600 }, -- libère toute sa chaleur et met fin à la forme
+			T = { nom = "Onde", icone = "onde", cout = 25, attente = 9, geste = "ecraser", rythme = 1, rayon = 130, degats = 700, vitesse = 120, montee = 70 }, -- son pied écrase tout un quartier
 		},
 		marteau = {
 			A = { nom = "Epee", icone = "epee", cout = Cap.Arme.Cout, attente = Cap.Arme.Attente }, -- rapide, coups larges (encore la touche : il la range)
 			E = { nom = "Masse", icone = "marteau", cout = Cap.Arme.Cout, attente = Cap.Arme.Attente }, -- lent, très gros dégâts (encore la touche : il le range)
 			R = { nom = "Special", icone = "eclair", cout = 40, attente = 13, tour = 420, saut = 820, rayon = 44, portee = 90 }, -- tour complet à l'épée, saut écrasant au marteau
+			T = { nom = "Pics", icone = "pics", cout = 30, attente = 11, nombre = 9, pas = 0.3, delai = 0.07, rayon = 15, degats = 340, hauteur = 0.5, reste = 2.6 }, -- une ligne de pics blancs sort du sol (pas et hauteur : en part de sa taille)
 		},
 		bestial = {
-			A = { nom = "Rocher", icone = "rocher", cout = Cap.Lancer.Cout, attente = Cap.Lancer.Attente, cailloux = Cap.Lancer.Pierres, vitesse = Cap.Lancer.Vitesse, ecart = 7, degats = Cap.Lancer.Degats, rayon = 13, portee = 900 }, -- garde A appuyé pour viser
+			A = { nom = "Rocher", icone = "rocher", cout = Cap.Lancer.Cout, attente = Cap.Lancer.Attente, cailloux = Cap.Lancer.Pierres, vitesse = Cap.Lancer.Vitesse, ecart = Cap.Lancer.Ecart, degats = Cap.Lancer.Degats, rayon = 13, portee = Cap.Lancer.Portee }, -- garde A appuyé pour viser
 			E = { nom = "Cri", icone = "cri", cout = 40, attente = 28, rayon = 260, obeissance = 9, hypnose = 5 }, -- les titans obéissent, un joueur transformé perd le contrôle
 			R = { nom = "Fauchage", icone = "tour", cout = 25, attente = 9, degats = 300, rayon = 60, vitesse = 95, montee = 46 }, -- ses longs bras dégagent tout autour
+			T = { nom = "Onde", icone = "onde", cout = 30, attente = 12, geste = "marteau", rythme = 0.95, rayon = 74, degats = 380, vitesse = 80, montee = 46 }, -- ses deux longs bras écrasent le sol
 		},
 	} :: { [string]: { [string]: any } },
 

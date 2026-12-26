@@ -108,10 +108,10 @@ local TOUCHES: { { any } } = {
 	{ "Se diriger en vol", { "avant", "gauche", "arriere", "droite" } }, { "Sauter, puis gaz (maintenir)", { "espace" } }, { "Double saut, très haut", { "espace", "espace" } }, { "Grand saut : le plus haut, on flotte", { "bond", "bond" } },
 	{ "Prendre les lames", { "lames" } }, { "Prendre les lances", { "lances" } }, { "Lames : maintenir, puis relâcher", { "clicG" } }, { "Lances : tirer", { "clicG" } }, { "Recharger", { "recharger" } },
 	{ "Se ravitailler (maintenir)", { "ravitailler" } }, { "Se transformer en titan", { "serum" } }, { "Menu", { "menu" } },
-	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : capacités", { "cableG", "cableD", "recharger" } },
-	{ "En titan : courir", { "course" } }, { "En titan : redevenir humain (maintenir)", { "serum" } },
+	{ "En titan : frapper", { "clicG" } }, { "En titan : se protéger (maintenir)", { "clicD" } }, { "En titan : ses trois capacités", { "case2", "case3", "case4" } },
+	{ "En titan : courir", { "course" } }, { "En titan : se détransformer", { "finir" } },
 }
-local FIXES = { clicG = "Clic gauche", clicD = "Clic droit" }
+local FIXES = { clicG = "Clic gauche", clicD = "Clic droit", case2 = "2", case3 = "3", case4 = "4" }
 
 -- « Effets sonores » règle ces quatre sortes de sons d'un coup.
 local EFFETS = { "sonDecor", "sonEquipement", "sonTitans", "sonInterface" }
