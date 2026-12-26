@@ -8,7 +8,7 @@ for p in rempart foret quartiers villehaute chateau essai; do lancer vivant $p; 
 lancer vol
 for p in Rempart Foret Quartiers VilleHaute Chateau Essai; do lancer sol_alentours $p; done
 lancer client bord
-for p in normal copie fige petit "normal mission" "petit mission" "copie mission"; do lancer memoire "$p"; done
+for p in normal copie fige petit sansfige "normal mission" "petit mission" "copie mission" "sansfige mission"; do lancer memoire "$p"; done
 lancer fluidite
 for p in "hud - clavier mission" "hud - clavier raid" "hud - tactile mission" "hud - tactile raid"; do lancer client "$p"; done
 for p in complet ancien sansos; do lancer installeur $p; done

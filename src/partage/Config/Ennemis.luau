@@ -121,6 +121,7 @@ return {
 	-- Pour ajouter un corps, un visage ou une coiffure : regarde LISEZ_MOI, chapitre « Ajouter un titan ennemi ».
 	Corps = { "maigre", "ventru", "trapu", "muscle", "elance", "longsbras", "grossetete", "voute" },
 	Visages = { "sourire", "coin", "enerve", "beant", "vide", "triste", "surpris", "fourire", "endormi", "travers" },
+	Reserve = 4, -- corps, visages et coiffures gardés prêts dès le début : ils se prêtent quand la mémoire de l'appareil est pleine
 	Coiffures = { "chauve", "court", "milong", "long", "frise", "frange", "degarni", "ebouriffe" },
 	Peaux = { rgb(255, 246, 238), rgb(250, 226, 206), rgb(236, 204, 178), rgb(214, 174, 144), rgb(186, 142, 112), rgb(234, 220, 210), rgb(248, 214, 202) }, -- teintes de peau
 	Cheveux = { rgb(74, 52, 38), rgb(34, 28, 26), rgb(132, 92, 52), rgb(196, 158, 96), rgb(136, 62, 36), rgb(150, 142, 134) }, -- couleurs de cheveux

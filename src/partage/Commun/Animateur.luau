@@ -87,6 +87,11 @@ function Animateur.posture(s: any, nom: string): { os: { [string]: CFrame }, bas
 	return p
 end
 
+-- Un dos voûté se déplie quand le corps s'allonge (bas de -1 à -2) : sinon la tête passerait sous le sol.
+local function deplie(s: any, bas: number): number
+	return if s.dos > 0 then math.clamp(-1 - bas, 0, 1) else 0
+end
+
 function Animateur.nouveau(s: any, graine: number?, nomStyle: string?): any
 	local self = setmetatable({}, Animateur) :: any
 	self.s = s
@@ -490,6 +495,8 @@ function Animateur.avancer(self: any, dt: number, e: Etat): { CFrame }
 		-- Certains gestes redressent celui qui marche à quatre pattes (mordre la nuque, grimper, se réveiller).
 		if quatre and (g :: any).debout then
 			leve = garde
+		elseif not quatre then
+			leve = deplie(s, Gestes.bas(geste :: string, self.t))
 		end
 		premier, dernier = (g :: any).cles[1].os, (g :: any).cles[math.max(1, #(g :: any).cles - 1)].os
 	end
@@ -956,9 +963,14 @@ end
 function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: number, sortie: { [string]: CFrame }, visee: number?): number
 	local vise = if geste and visee then osVise(Gestes.Liste[geste]) else nil
 	local posture = if nomStyle then Animateur.posture(s, nomStyle) else nil
+	local bas = if geste then Gestes.bas(geste, t) else 0
+	local plat = deplie(s, bas)
 	for _, o in s.os do
 		local nom = o.nom
 		local b = (posture and posture.os[nom]) or ZERO
+		if plat > 0 then
+			b = b:Lerp(ZERO, plat)
+		end
 		if geste then
 			b = b * Gestes.rotation(geste, nom, t)
 			if nom == vise then
@@ -967,7 +979,6 @@ function Animateur.poseServeur(s: any, nomStyle: string?, geste: string?, t: num
 		end
 		sortie[nom] = b
 	end
-	local bas = if geste then Gestes.bas(geste, t) else 0
 	local L = s.longueurs
 	if bas < -0.05 then
 		local a = L.bassin - (L.cuisse * 0.95 + s.rayons[s.index.genouD])

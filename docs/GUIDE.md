@@ -109,7 +109,7 @@ Le petit carré du milieu change quand le point visé est accrochable. La manett
 
 ## 6. Les achats en Robux
 
-**Les prix sont une proposition : change-les si tu veux.** Le jeu doit d'abord être publié. Ensuite, pour chaque ligne :
+Voici les prix validés. Tu peux les changer quand tu veux, dans `Config > Boutique` et sur Roblox. Le jeu doit d'abord être publié. Ensuite, pour chaque ligne :
 
 1. Va sur le [tableau de bord](https://create.roblox.com/dashboard/creations) et ouvre ton jeu.
 2. **Monetization > Developer Products > Create developer product**.

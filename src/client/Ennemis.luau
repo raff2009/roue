@@ -10,6 +10,7 @@ local PiecesEnnemis = require(Vertige.Commun.PiecesEnnemis)
 local Squelette = require(Vertige.Commun.Squelette)
 local Animateur = require(Vertige.Commun.Animateur)
 local C = require(Vertige.Config.Ennemis)
+local Atelier = require(script.Parent.Atelier)
 local Contexte = require(script.Parent.Contexte)
 local Images = require(script.Parent.Images)
 local Modeles = require(script.Parent.Modeles)
@@ -72,7 +73,7 @@ local function construire(nom: string): Gabarit
 	end
 	if not liste then
 		local mesh, c = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh, 2)
+		local q = Modeles.pieceFigee(mesh, 1)
 		finir(q)
 		return { etat = "pret", piece = q, centre = c }
 	end
@@ -85,7 +86,7 @@ local function construire(nom: string): Gabarit
 	-- Roblox refuse les os : la tête reste d'une pièce, le corps est découpé aux articulations.
 	if sorte == "tete" then
 		local mesh, c0 = Modeles.forme(b, TAILLE)
-		local q = Modeles.pieceFigee(mesh, 2)
+		local q = Modeles.pieceFigee(mesh, 1)
 		finir(q)
 		return { etat = "pret", piece = q, centre = c0 }
 	end
@@ -108,7 +109,7 @@ local function construire(nom: string): Gabarit
 	for i, os_ in Modeles.Noms do
 		local mesh, c0 = Modeles.morceau(b, TAILLE, i, porteur)
 		if mesh then
-			local q = Modeles.pieceFigee(mesh, 2)
+			local q = Modeles.pieceFigee(mesh, 1)
 			finir(q)
 			q:SetAttribute("Appui", c0 - rig.repos[os_] * TAILLE)
 			local m: any = g.morceaux
@@ -173,6 +174,10 @@ local function demander(nom: string, rang: number)
 		ouvriers += 1
 		task.spawn(function()
 			while #file > 0 do
+				-- Si Roblox refuse de figer, tout pèse : tes titans passent alors avant les pièces qui ne pressent pas.
+				while not Atelier.fige and Modeles.occupe and #file > 0 and file[1].rang > 0 do
+					task.wait(0.1)
+				end
 				charger((table.remove(file, 1) :: any).nom)
 			end
 			ouvriers -= 1
@@ -192,15 +197,29 @@ local function noms(look: Look, niveau: number): (string, string, string?)
 end
 
 -- Prévient qu'on aura besoin de ces titans : tout se prépare pendant l'écran de chargement.
-function Ennemis.prevoir(look: Look)
+local premiers = { corps = false, tete = false, cheveux = false } -- a-t-on déjà demandé au moins une pièce de chaque sorte ?
+function Ennemis.prevoir(look: Look, loinSeulement: boolean?)
 	-- D'abord de quoi montrer tout le monde de loin, puis les versions détaillées, puis celles du milieu.
-	for rang, n in { 3, 1, 2 } do
+	-- Une pièce de chaque sorte passe avant tout : si la mémoire est pleine, elle se prête à ceux à qui il en manque une.
+	local ordre: { number } = if loinSeulement then { 3 } else { 3, 1, 2 }
+	for rang, n in ordre do
 		local a, b, c = noms(look, n)
-		demander(a, rang)
-		demander(b, rang)
+		demander(a, if premiers.corps then rang else 0)
+		demander(b, if premiers.tete then rang + 0.3 else 0)
+		premiers.corps, premiers.tete = true, true
 		if c then
-			demander(c, rang)
+			demander(c, if premiers.cheveux then rang + 0.6 else 0)
+			premiers.cheveux = true
 		end
+	end
+end
+-- Quelques pièces légères prises dès le début, si Roblox refuse de figer : elles se prêtent ensuite, et aucun titan ennemi n'est invisible en mission.
+function Ennemis.reserver()
+	for i = 1, C.Reserve do
+		local function prendre(liste: { string }, d: number): string
+			return liste[(i - 1 + d) % #liste + 1]
+		end
+		Ennemis.prevoir({ corps = prendre(C.Corps, 0), visage = prendre(C.Visages, 0), coiffure = prendre(C.Coiffures, 1), peau = 1, cheveux = 1 }, true)
 	end
 end
 function Ennemis.enAttente(): number
@@ -208,20 +227,58 @@ function Ennemis.enAttente(): number
 end
 
 -- Prend la version voulue d'une pièce, sinon la plus proche qui a pu être chargée.
-local function choisir(look: Look, niveau: number, quoi: number): Gabarit?
+-- `presse` : sans attendre, avec ce qui est déjà prêt (la pièce est quand même demandée).
+local function choisir(look: Look, niveau: number, quoi: number, presse: boolean?): Gabarit?
 	for _, n in { niveau, niveau + 1, niveau - 1, niveau + 2, niveau - 2 } do
 		if n >= 1 and n <= 3 then
 			local nom = (select(quoi, noms(look, n))) :: string?
 			if not nom then
 				return nil
 			end
-			local g = charger(nom)
-			if g.etat == "pret" then
+			local g: Gabarit?
+			if presse then
+				demander(nom, n)
+				g = gabarits[nom]
+			else
+				g = charger(nom)
+			end
+			if g and g.etat == "pret" then
 				return g
 			end
 		end
 	end
 	return nil
+end
+-- Mémoire pleine : mieux vaut un autre visage ou une autre coiffure, déjà chargés, qu'un titan sans tête ou sans cheveux.
+-- Rend la pièce et le nom du visage ou de la coiffure prêtés. Le même titan reçoit toujours la même.
+local function preter(sorte: string, liste: { string }, voulu: string, niveau: number): (Gabarit?, string)
+	local depart = table.find(liste, voulu) or 1
+	local ordre: { string } = if niveau == 1 then { "pres", "loin" } else { "loin", "pres" }
+	for _, n in ordre do
+		for i = 1, #liste - 1 do
+			local nom = liste[(depart + i - 1) % #liste + 1]
+			local g = gabarits[`{sorte}_{nom}_{n}`]
+			if g and g.piece then
+				return g, nom
+			end
+		end
+	end
+	return nil, voulu
+end
+-- Pareil pour un corps, en dernier recours : celui dont le cou est à la hauteur la plus proche. Les gestes tournent les os, ils lui vont donc aussi.
+local function preterCorps(voulu: string): (Gabarit?, string)
+	local cou = Rigs["ennemi_" .. voulu].repos.cou.Y
+	local choix: Gabarit?, qui, ecart = nil, voulu, math.huge
+	for _, nom in C.Corps do
+		for _, n in NIVEAUX do
+			local g = gabarits[`corps_{nom}_{n}`]
+			local d = math.abs(Rigs["ennemi_" .. nom].repos.cou.Y - cou)
+			if g and g.etat == "pret" and d < ecart then
+				choix, qui, ecart = g, nom, d
+			end
+		end
+	end
+	return choix, qui
 end
 function Ennemis.pret(look: Look, niveau: number): boolean
 	local a, b, c = noms(look, niveau)
@@ -273,11 +330,19 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 		end
 	end
 	local peauC = C.Peaux[look.peau] or BLANC
-	local gc = choisir(look, niveau, 1)
+	-- Quand Roblox refuse de figer, tout est long à charger : on emprunte tout de suite ce qui est prêt.
+	local presse = not Atelier.fige
+	local gc, porte = choisir(look, niveau, 1, presse), rig
+	if not gc then
+		local nom
+		gc, nom = preterCorps(look.corps)
+		porte = Rigs["ennemi_" .. nom]
+		gc = gc or choisir(look, niveau, 1)
+	end
 	if gc and gc.piece then
 		local p = copier(gc.piece, k, modele)
 		v.corps = p
-		v.bassin = (rig.repos.bassin * TAILLE - gc.centre) * k
+		v.bassin = (porte.repos.bassin * TAILLE - gc.centre) * k
 		for i, nom in Modeles.Noms do
 			local b = p:FindFirstChild(nom, true)
 			if b and b:IsA("Bone") then
@@ -294,7 +359,14 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 			noter(p, peauC)
 		end
 	end
-	local gt = choisir(look, niveau, 2)
+	local gt = choisir(look, niveau, 2, presse)
+	if not gt then
+		local nom
+		gt, nom = preter("tete", C.Visages, look.visage, niveau)
+		gt = gt or choisir(look, niveau, 2)
+		visage = RigsEnnemis.Visages[nom] or visage
+		v.ferme = visage.ferme
+	end
 	if gt and gt.piece then
 		local p = copier(gt.piece, v.kt, modele)
 		v.tete = p
@@ -306,7 +378,10 @@ function Ennemis.creer(look: Look, taille: number, niveau: number): any
 		end
 		noter(p, peauC)
 	end
-	local gh = choisir(look, niveau, 3)
+	local gh = choisir(look, niveau, 3, presse)
+	if not gh and look.coiffure ~= "chauve" then
+		gh = preter("cheveux", C.Coiffures, look.coiffure, niveau)
+	end
 	if gh and gh.piece then
 		local p = copier(gh.piece, v.kt, modele)
 		v.cheveux = p

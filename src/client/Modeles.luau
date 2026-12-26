@@ -328,8 +328,8 @@ function Modeles.pieceSouple(b: buffer, hauteur: number, liste: { Os }, famille:
 		local p = if petit then essayer(Content.fromObject(petit)) else nil
 		if typeof(p) == "Instance" then
 			Atelier.jeter(mesh)
-			-- Tes titans jouables passent avant les autres.
-			if Atelier.place(if famille == "titan" or Atelier.fige then 1 else 2) then
+			-- Les titans, jouables ou ennemis, passent avant les habitants et le décor.
+			if Atelier.place(if famille == "habitant" and not Atelier.fige then 2 else 1) then
 				return p :: MeshPart, centre
 			end
 			(p :: MeshPart):Destroy()
@@ -790,8 +790,10 @@ local function refuse(raison: string): boolean
 end
 Modeles.refuse = refuse
 
+Modeles.occupe = false -- vrai pendant que tes titans se chargent
 function Modeles.precharger(suivi: ((number, number) -> ())?)
 	local ids = CT.Fournis
+	Modeles.occupe = true
 	for i, id in ids do
 		Modeles.preparer(id)
 		if suivi then
@@ -805,6 +807,7 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 			Modeles.preparer(id)
 		end
 	end
+	Modeles.occupe = false
 	local manquants: { string } = {}
 	for _, id in ids do
 		if Modeles.source(id) == "manquant" then
@@ -815,6 +818,9 @@ function Modeles.precharger(suivi: ((number, number) -> ())?)
 	Contexte.sansTitans = #manquants > 0 and (refuse(Modeles.raison) or #manquants == #ids)
 	Contexte.dire("modeles", manquants, Modeles.raison)
 	for _, id in require(Vertige.Config.Formes).Ordre do
+		if not Atelier.fige then
+			break -- tout pèse : un sérum se charge seulement quand on le regarde
+		end
 		Modeles.serum(id, 1):Destroy()
 		task.wait()
 	end
